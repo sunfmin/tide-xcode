@@ -700,8 +700,8 @@ fn specifier(
   if v.has_suffix(".count") || literal(v) == "Int" {
     return Some("%lld")
   }
-  if operands(v) is Some(parts) {
-    return arithmetic(parts, p => specifier(p, sources, bound, scope))
+  if arithmetic(v, p => specifier(p, sources, bound, scope)) is Some(s) {
+    return s
   }
   let parameter = v.has_prefix("$") &&
     v.length() > 1 &&
@@ -836,8 +836,8 @@ fn declared(name : String, sources : Array[(String, String)]) -> String? {
 }
 
 ///|
-/// The type of the literal `v`: `Int` of `108` (`1_000` too), `Double` of
-/// `0.5`, `String` of `"…"`, `Bool` of `true`; empty where it is none.
+/// The type of the number literal `v`: `Int` of `108` (`1_000` too),
+/// `Double` of `0.5`; empty where it is none.
 fn literal(v : StringView) -> String {
   let digits = (d : StringView) => {
     d != "" && d.iter().all(c => c.is_ascii_digit() || c == '_')
@@ -845,58 +845,26 @@ fn literal(v : StringView) -> String {
   match v.split(".").collect() {
     [i] if digits(i) => "Int"
     [i, f] if digits(i) && digits(f) => "Double"
-    _ =>
-      if v.length() > 1 && v.has_prefix("\"") && v.has_suffix("\"") {
-        "String"
-      } else if v == "true" || v == "false" {
-        "Bool"
-      } else {
-        ""
-      }
+    _ => ""
   }
 }
 
 ///|
-/// The operands of `v` where it is arithmetic, split at each `+`, `-`, `*`,
-/// `/` or `%` outside brackets (`item.rounds + 1`, `n * 2`); a sign before
-/// an operand is none. None where it is not.
-fn operands(v : String) -> Array[String]? {
-  let parts = []
-  let part = StringBuilder()
-  let mut depth = 0
-  for c in v {
-    if "([{".contains_char(c) {
-      depth += 1
-    } else if ")]}".contains_char(c) {
-      depth -= 1
-    }
-    if depth == 0 && "+-*/%".contains_char(c) {
-      let p = part.to_string().trim().to_owned()
-      if p != "" {
-        parts.push(p)
-      }
-      part.reset()
-    } else {
-      part.write_char(c)
-    }
-  }
-  let p = part.to_string().trim().to_owned()
-  if p != "" {
-    parts.push(p)
-  }
-  if parts.length() > 1 {
-    Some(parts)
-  } else {
-    None
-  }
-}
-
-///|
-/// The specifier of arithmetic of `parts`, each operand's by `of`: the one
-/// every operand not a number literal has, a literal taking it as Swift
-/// does (`%lld` where all are integers, `%lf` where one has a fraction);
-/// none where an operand's type is not told, or two disagree.
-fn arithmetic(parts : Array[String], of : (String) -> String?) -> String? {
+/// The specifier of `v` where it is arithmetic (`item.rounds + 1`, `n * 2`),
+/// each operand's by `of`: the one every operand not a number literal has, a
+/// literal taking it as Swift does (`%lld` where all are integers, `%lf`
+/// where one has a fraction). None where it is not arithmetic, an operand's
+/// type is not told (one in brackets never is), or two disagree.
+fn arithmetic(v : String, of : (String) -> String?) -> String?? {
+  let marked = String::from_iter(
+    v.iter().map(c => if "+-*/%".contains_char(c) { '\u{1}' } else { c }),
+  )
+  let parts : Array[String] = marked
+    .split("\u{1}")
+    .map(p => p.trim().to_owned())
+    .filter(p => p != "")
+    .collect()
+  guard parts.length() > 1 else { return None }
   let mut fraction = false
   let kinds = []
   for p in parts {
@@ -906,14 +874,14 @@ fn arithmetic(parts : Array[String], of : (String) -> String?) -> String? {
       _ =>
         match of(p) {
           Some(k) => if !kinds.contains(k) { kinds.push(k) }
-          None => return None
+          None => return Some(None)
         }
     }
   }
   match kinds {
-    [] => Some(if fraction { "%lf" } else { "%lld" })
-    [k] if !(fraction && k == "%lld") => Some(k)
-    _ => None
+    [] => Some(Some(if fraction { "%lf" } else { "%lld" }))
+    [k] if !(fraction && k == "%lld") => Some(Some(k))
+    _ => Some(None)
   }
 }
 
