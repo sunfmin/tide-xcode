@@ -712,7 +712,8 @@ final class EvidenceTests: XCTestCase {
 
     /// A container's fill is none of the pictures drawn in it, a button's
     /// `Canvas` as an image's, however much of it they cover; one that
-    /// covers all of it is what it shows.
+    /// covers all of it leaves it none: a labelled `Canvas` a row holds
+    /// alone is the subject's drawing, not the row's fill.
     func testAContainersFillIsNoneOfThePicturesInIt() throws {
         // A red picture over the left 6 of 10 points of a white pane.
         let picture = CGRect(x: 0, y: 0, width: 6, height: 20)
@@ -722,7 +723,7 @@ final class EvidenceTests: XCTestCase {
             return Evidence.elements(found, png: png, scale: 1, window: CGSize(width: 10, height: 20), drawings: Drawings(pictures: [picture]))[0].background
         }
         XCTAssertEqual(fill(CGRect(x: 0, y: 0, width: 10, height: 20)), "#FFFFFF")
-        XCTAssertEqual(fill(picture), "#FF0000", "all picture")
+        XCTAssertNil(fill(picture), "all picture")
     }
 
     /// A container with less than 3 points left in the open carries no fill:
