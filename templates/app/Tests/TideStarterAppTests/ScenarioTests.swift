@@ -14,7 +14,17 @@ import XCTest
 final class ScenarioTests: XCTestCase {
     /// The sample's first three items, by whatever ids it gives them: the
     /// tests read the sample, so an app's own, of any size, keeps them green.
+    /// Those that start from `detail` take the item it opens from it, `opened`.
     let first = TideStarter.sample[0].id, second = TideStarter.sample[1].id, third = TideStarter.sample[2].id
+
+    /// The item the `detail` scenario opens, read from its own state, so
+    /// an app's `detail` may open any item of its sample.
+    let opened: String = {
+        guard case .detail(let id)? = TideStarter.scenarios.first(where: { $0.id == "detail" })!.state.path.last else {
+            preconditionFailure("the detail scenario opens an item")
+        }
+        return id
+    }()
 
     /// An item as the tests compare one they add: its id, title and note, so
     /// an app's `Item` may gain fields the tests do not name.
@@ -101,16 +111,17 @@ final class ScenarioTests: XCTestCase {
     /// `Item` gains, and the item stays open.
     func testEditOpensTheEditorOnTheOpenedItemAndSaveChangesIt() {
         var run = TideStarter.scenarios.first { $0.id == "detail" }!.start
-        run.send(.toggle(id: first))
-        let item = run.state.items[0]
-        XCTAssertNotEqual(item.done, TideStarter.sample[0].done, "ticking flips the first item, done or not in the sample")
+        run.send(.toggle(id: opened))
+        let at = run.state.items.firstIndex { $0.id == opened }!
+        let item = run.state.items[at]
+        XCTAssertNotEqual(item.done, TideStarter.sample[at].done, "ticking flips the opened item, done or not in the sample")
         run.send(.edit)
         XCTAssertEqual(fields(run.state.editor), [item.id, item.title, item.note])
         run.send(.editNote(text: "Tuesday"))
         run.send(.save)
         var saved = item
         saved.note = "Tuesday"
-        XCTAssertEqual(run.state.items[0], saved)
+        XCTAssertEqual(run.state.items[at], saved)
         XCTAssertEqual(run.state.path, [.detail(item.id)])
         var none = TideStarter.scenarios.first { $0.id == "list-loaded" }!.start
         none.send(.edit)
@@ -145,7 +156,7 @@ final class ScenarioTests: XCTestCase {
         run.send(.add)
         run.send(.editTitle(text: "Milk"))
         run.send(.save)
-        XCTAssertEqual(run.state.path, [.detail(first)])
+        XCTAssertEqual(run.state.path, [.detail(opened)])
         XCTAssertEqual(run.state.items.last?.title, "Milk")
     }
 
@@ -190,8 +201,8 @@ final class ScenarioTests: XCTestCase {
 
     func testDeletingTheOpenedItemClosesIt() {
         var run = TideStarter.scenarios.first { $0.id == "detail" }!.start
-        run.send(.delete(id: first))
-        XCTAssertEqual(run.state.items.map(\.id), ids(without: first))
+        run.send(.delete(id: opened))
+        XCTAssertEqual(run.state.items.map(\.id), ids(without: opened))
         XCTAssertEqual(run.state.path, [])
     }
 

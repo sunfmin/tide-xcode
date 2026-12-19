@@ -910,6 +910,8 @@ async test "help design says, beside wide, which starter tests go with the list:
   )
   assert_true(said.contains("delete it with the list"))
   assert_true(said.contains("compiles and passes under `wide` with no edit"))
+  // And whichever item an app's `detail` opens: its tests read it.
+  assert_true(said.contains("so `detail` may open any item of the sample"))
   // The file it names is one the template writes.
   assert_true(
     @project.template_text("Tests/TideStarterAppTests/StarterListTests.swift") !=
