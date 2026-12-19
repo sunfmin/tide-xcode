@@ -28,14 +28,13 @@ final class EditorTests: XCTestCase, ReadsTheSample {
     }
 
     /// Edit opens the editor on the opened item's title and note; Save
-    /// changes them alone, keeping done and every other field an app's
-    /// `Item` gains, and the item stays open.
+    /// changes them alone, keeping every other field an app's `Item` has or
+    /// gains, and the item stays open. It sends no tick, so an app whose
+    /// items are not ticked keeps this file (`TickTests`).
     func testEditOpensTheEditorOnTheOpenedItemAndSaveChangesIt() {
         var run = TideStarter.scenarios.first { $0.id == "detail" }!.start
-        run.send(.toggle(id: opened))
         let at = run.state.items.firstIndex { $0.id == opened }!
         let item = run.state.items[at]
-        XCTAssertNotEqual(item.done, TideStarter.sample[at].done, "ticking flips the opened item, done or not in the sample")
         run.send(.edit)
         XCTAssertEqual(fields(run.state.editor), [item.id, item.title, item.note])
         run.send(.editNote(text: "Tuesday"))
@@ -109,8 +108,9 @@ final class EditorTests: XCTestCase, ReadsTheSample {
     func testEditingRenamesTheOpenedItemAndKeepsItsPlace() {
         let run = TideStarter.scenarios.first { $0.id == "edit-item" }!.finish
         XCTAssertEqual(run.state.items.map(\.id), TideStarter.sample.map(\.id))
-        XCTAssertEqual(run.state.items.first?.title, TideStarter.renamed)
-        XCTAssertEqual(run.state.items.first?.done, TideStarter.sample.first?.done)
+        var renamed = TideStarter.sample[0]
+        renamed.title = TideStarter.renamed
+        XCTAssertEqual(run.state.items.first, renamed, "renaming keeps every other field")
     }
 
     #if os(macOS)

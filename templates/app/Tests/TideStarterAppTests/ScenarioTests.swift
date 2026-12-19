@@ -6,11 +6,12 @@ import XCTest
 @testable import TideStarterApp
 
 /// The app's behaviour, whatever shape its first screen takes and whichever
-/// of the starter's flows it keeps: its scenarios, opening and ticking, the
+/// of the starter's flows it keeps: its scenarios, opening an item, the
 /// window's title, toolbar and least size, the states with no items, the
 /// catalog. Each flow an app may delete (ADR 0093) has its tests in a file of
 /// its own, deleted whole with it: the editor sheet's `EditorTests`, the undo
-/// bar's `UndoTests`, the recovery's `RecoveryTests`. The to-do list's own
+/// bar's `UndoTests`, the recovery's `RecoveryTests`, the to-do's tick's
+/// (`Item.done`, `toggle`) `TickTests`. The to-do list's own
 /// layout, its sidebar's rows and the pane beside them, is
 /// `StarterListTests`', which an app whose first screen takes the wide place
 /// deletes with the list (`tide-xcode help design`, `wide`). This file holds
@@ -57,29 +58,6 @@ final class ScenarioTests: XCTestCase, ReadsTheSample {
         var run = TideStarter.scenarios.first { $0.id == "list-loaded" }!.start
         run.send(.open(id: "gone"))
         XCTAssertEqual(run.state.path, [])
-    }
-
-    func testTickingAnItemFromTheListOpensNothing() {
-        var run = TideStarter.scenarios.first { $0.id == "list-loaded" }!.start
-        run.send(.toggle(id: third))
-        var done = TideStarter.sample.map(\.done)
-        done[2].toggle()
-        XCTAssertEqual(run.state.items.map(\.done), done)
-        XCTAssertEqual(run.state.path, [])
-    }
-
-    /// Ticking changes done alone: the item keeps its note and every other
-    /// field an app's `Item` gains. The test gives the item its note, so a
-    /// sample's first item may have none.
-    func testTickingAnItemKeepsEveryOtherField() {
-        var run = TideStarter.scenarios.first { $0.id == "list-loaded" }!.start
-        var item = TideStarter.sample[0]
-        item.note = "A note the tick keeps"
-        run.state.list = .loaded([item] + TideStarter.sample.dropFirst())
-        run.send(.toggle(id: first))
-        var ticked = item
-        ticked.done.toggle()
-        XCTAssertEqual(run.state.items[0], ticked)
     }
 
     /// The opened item shows more than its row: its detail says, as text,
