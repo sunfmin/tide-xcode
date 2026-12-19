@@ -1,0 +1,34 @@
+{
+  "tip": "2c8909e208c52687f7c12dff5aee8cc3e2e3d5f1",
+  "from": "812548a65fc6c200a1e59e5e0746f38a263ab6bd",
+  "pool": 11,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "review/workflow.mbt:659:6: replace self.inputs.length() == 0 with true in Record::differs [m-b5f651af50b95e3b]",
+        "outcome": "killed",
+        "at": "659:6"
+      },
+      {
+        "name": "review/workflow.mbt:666:26: replace && with || in Record::differs [m-4ca03e6e6b54189a]",
+        "outcome": "killed",
+        "at": "666:26"
+      },
+      {
+        "name": "review/workflow.mbt:671:17: replace fields.contains(\"plan\") with false in Record::differs [m-593e59438b770a59]",
+        "outcome": "killed",
+        "at": "671:17"
+      },
+      {
+        "name": "review/workflow.mbt:600:8: replace kept.1.length() > 0 with false in Record::body [m-c6c268c69be6f31f]",
+        "outcome": "killed",
+        "at": "600:8"
+      },
+      {
+        "name": "review/workflow.mbt:600:24: replace > with < in Record::body [m-9c705114a75fbc8b]",
+        "outcome": "killed",
+        "at": "600:24"
+      }
+    ]
+  }
+}

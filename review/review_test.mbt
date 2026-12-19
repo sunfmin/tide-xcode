@@ -2162,3 +2162,81 @@ test "the reviewer weighs the plan's concepts: three that differ in kind, each l
     told[at:].contains("AD-152 first in its `guidance` and its `element` null"),
   )
 }
+
+///|
+/// The reason `review check` gives for a stale record of `was` checked
+/// against `now`: the record keeping `inputs` of `was`.
+fn stale(
+  was : @review.Request,
+  now : @review.Request,
+  inputs : Array[(String, String)],
+) -> String raise {
+  let (_, _, captures) = @review.Request::read(ToJson::to_json(was))
+  let record = @review.Record::new(
+    was.digest(),
+    was.revision(),
+    "reviewer",
+    verdict(was, []),
+    captures~,
+    inputs~,
+  )
+  guard outcome(now, Some(record)).get("blocking") is Some(Array(blocking)) &&
+    blocking.iter().find_first(b => b is String(s) && s.contains("stale"))
+    is Some(String(reason)) else {
+    fail("no stale reason")
+  }
+  reason
+}
+
+///|
+test "a stale record names the request's fields that changed, the plan's with why, and only guesses when it kept none" {
+  let ev = evidence("r1", covered("S", "s", [text("t")]))
+  let was = @review.request(ev, None, system(), @design.catalog(), plan="A")
+  let now = @review.request(ev, None, system(), @design.catalog(), plan="B")
+  let kept = @review.inputs(ToJson::to_json(was))
+  // A request's revision and digest are not among the inputs a record keeps.
+  assert_true(!kept.iter().any(i => i.0 == "revision" || i.0 == "digest"))
+  assert_true(kept.iter().any(i => i.0 == "plan"))
+  assert_true(
+    stale(was, now, kept).contains(
+      "the revision and the captures of scope are the same, but the design plan differs: it, `plan.md` beside `--system`, is read from the working tree",
+    ),
+  )
+  // Another field changed: named alone, without the plan's why.
+  let findings = @review.inputs(ToJson::to_json(now)).map(i => {
+    if i.0 == "findings" {
+      (i.0, "fnv1a64:0")
+    } else {
+      i
+    }
+  })
+  let reason = stale(was, now, findings)
+  assert_true(
+    reason.contains("but the findings differs;") && !reason.contains("plan.md"),
+    msg=reason,
+  )
+  // A record from before it kept them names what may have changed.
+  assert_true(
+    stale(was, now, []).contains(
+      "the revision and the captures of scope are the same, so the findings, guidance, design plan, critiques or approved captures differ",
+    ),
+  )
+}
+
+///|
+test "a record keeps `captures` and `inputs` in its JSON only when it has some" {
+  let r = @review.request(
+    evidence("r1", covered("S", "s", [text("t")])),
+    None,
+    system(),
+    @design.catalog(),
+  )
+  let record = @review.Record::new(
+    r.digest(),
+    r.revision(),
+    "reviewer",
+    verdict(r, []),
+  )
+  guard ToJson::to_json(record) is Object(o) else { fail("not an object") }
+  assert_true(o.get("captures") is None && o.get("inputs") is None)
+}

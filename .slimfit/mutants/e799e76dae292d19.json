@@ -1,0 +1,34 @@
+{
+  "tree": "2c8909e208c52687f7c12dff5aee8cc3e2e3d5f1+ff73eb08ec3f7a3f",
+  "picker": "codex:01a28cab-2921-7073-bc86-429096f03224:default",
+  "author": "claude-code:f1b1c7f1-d447-5601-9da1-82f4fbed73fb:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "review/workflow.mbt:600:8: replace kept.1.length() > 0 with true in Record::body [m-9bbcf79d536699fa]",
+        "why": "Writing empty maps can invalidate legacy record digests even when newly generated records round-trip successfully.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "review/workflow.mbt:659:6: replace self.inputs.length() == 0 with false in Record::differs [m-697324f423c3f270]",
+        "why": "A stale legacy record without input digests would incorrectly report every current request field as changed.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "review/workflow.mbt:671:17: replace fields.contains(\"plan\") with true in Record::differs [m-11ce237c7a62debc]",
+        "why": "The plan-edit test requires the working-tree explanation but leaves its absence on unrelated changes unchecked.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "review/workflow.mbt:686:34: replace && with || in inputs [m-9329986727503ade]",
+        "why": "Including revision and digest violates the recorded inputs contract, and the plan-edit assertion may miss an extra field if the request lacks a digest at comparison time.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 67
+}
