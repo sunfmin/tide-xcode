@@ -1366,7 +1366,8 @@ async test "help design says which side of a wide window the content takes, with
       "the starter's least-size test holds the window to it", "if beside, case .loaded(let items) = list, let item = items.first(where: { $0.id == selected }) { return Text(verbatim: name(item)) }",
       "The undo bar, `beside` or not, stands at the top on the Mac", "never in a scroll view's top inset",
       "Raise nothing about its name or its disabled state", "ToolbarItem(placement: .primaryAction) { edit.tint(closes ? DesignTokens.Colors.textPrimary : nil) }",
-      "the accent does not reach 4.5:1 there in dark",
+      "the accent does not reach 4.5:1 there in dark", "if #available(iOS 26.0, *) { ToolbarSpacer(.fixed, placement: .primaryAction) }",
+      "draws them as two capsules, Edit's and the trash's",
     ] {
     assert_true(out.contains(line), msg=line)
   }
