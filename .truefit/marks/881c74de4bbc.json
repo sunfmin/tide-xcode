@@ -1,0 +1,6 @@
+{
+  "kind": "fixed-often",
+  "mark": "not",
+  "summary": "cmd/main/main.mbt was changed by 7 fixes in 180 days, and no registered promise's check covers it",
+  "why": "the 7 fixes change help text and check's refusals (axis labels, catalog symbol collisions, a subcommand's usage refusal, review prompts, truncation, prominent action): each a message or a rule's judgement, no order of steps or state a model or sim would hold; each is held by a cmd/main test"
+}
