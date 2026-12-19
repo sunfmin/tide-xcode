@@ -417,6 +417,14 @@
       "reason": "one concept behind Strings (new, samples, missing, same_symbol, lacks, passes_over, passed_over_within): what the app's string catalog holds against the Swift sources that use it; the source scanning it needs is private, and its churn is the checks the catalog's trials asked for, each through that interface"
     },
     {
+      "suite": "moonbit",
+      "file": "service/project.mbt",
+      "prod_lines": 626,
+      "commits_90d": 27,
+      "commits_total": 27,
+      "reason": "the effect half of the project commands (new, add, apply, measure, record, rollback): each a short function over project/'s pure files and checks and the host's run; its churn is commands gained, and the decisions live in project/, already deep"
+    },
+    {
       "suite": "runtime",
       "file": "runtime/Sources/TideHost/AppKitCanvas.swift",
       "prod_lines": 582,
