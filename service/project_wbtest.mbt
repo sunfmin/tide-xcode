@@ -143,3 +143,47 @@ async test "check is red on each key the sources use that the catalog has no ent
     @fs.remove(root, recursive=true)
   })
 }
+
+///|
+async test "check --no-build is red on catalog keys whose string symbols collide, before any build" {
+  @scratch.with_dir("strings-symbol", async fn(root) {
+    let project = "\{root}/Kupela"
+    let created = handle(
+      New(dir=project, options={
+        name: "Kupela",
+        bundle_id: "com.example.kupela",
+        summary: "",
+        platforms: ["macOS"],
+        locales: ["en"],
+        editions: ["main"],
+      }),
+    )
+    assert_true(
+      created.exit_code().get() == 0,
+      msg=ToJson::to_json(created).stringify(),
+    )
+    let catalog = "\{project}/Sources/KupelaApp/Localizable.xcstrings"
+    guard @json.parse(existing(catalog).unwrap()) is Object(o) &&
+      o.get("strings") is Some(Object(strings)) else {
+      fail("the new project's catalog does not read")
+    }
+    strings["Poured tonight"] = Json::empty_object()
+    strings["Poured Tonight"] = Json::empty_object()
+    put(catalog, Json::object(o).stringify())
+    put(
+      "\{project}/Sources/KupelaApp/Pour.swift",
+      "import SwiftUI\n\nstruct Pour: View {\n    @State var on = false\n    var body: some View {\n        Toggle(isOn: $on) { Text(\"Poured Tonight\", bundle: .module) }\n            .accessibilityValue(Text(\"Poured tonight\", bundle: .module))\n    }\n}\n",
+    )
+    guard handle(Check(dir=project, no_build=true)) is Refused(faults~, error~) else {
+      fail("check --no-build passed keys whose string symbols collide")
+    }
+    assert_true(error.contains("Poured Tonight"), msg=error)
+    assert_eq(Array::from_fixed_array(faults.map(f => (f.code, f.message))), [
+      (
+        @core.BuildFailed,
+        "\"Poured tonight\" (used at Sources/KupelaApp/Pour.swift:7) and \"Poured Tonight\" (used at Sources/KupelaApp/Pour.swift:6) name one string symbol in Sources/KupelaApp/Localizable.xcstrings, which the build refuses",
+      ),
+    ])
+    @fs.remove(root, recursive=true)
+  })
+}

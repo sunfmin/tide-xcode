@@ -289,6 +289,51 @@ pub fn Strings::missing(
 }
 
 ///|
+/// Each set of the catalog's keys that name one string symbol, which the
+/// build's string-symbol generation (`GenerateStringSymbols`) refuses: keys
+/// equal once case is folded and all but letters and digits dropped
+/// (`Poured tonight`, `Poured Tonight`). Each key with every place the
+/// sources use it, `<path>:<line>`, in the catalog's order; the sets in the
+/// order of their first key.
+pub fn Strings::same_symbol(
+  self : Strings,
+) -> Array[Array[(String, Array[String])]] {
+  let sets : Array[(String, Array[(String, Array[String])])] = []
+  for e in self.entries {
+    let at = []
+    for u in self.uses {
+      if self.entry(u) is Some(found) && found.key == e.key {
+        let place = "\{u.path}:\{u.line}"
+        if !at.contains(place) {
+          at.push(place)
+        }
+      }
+    }
+    let name = symbol(e.key)
+    match sets.iter().find_first(s => s.0 == name) {
+      Some(s) => s.1.push((e.key, at))
+      None => sets.push((name, [(e.key, at)]))
+    }
+  }
+  sets.filter(s => s.1.length() > 1).map(s => s.1)
+}
+
+///|
+/// What the string symbol of the catalog key `key` is named by: its letters
+/// and digits, case folded.
+fn symbol(key : String) -> String {
+  let out = StringBuilder()
+  for c in key {
+    if c >= 'A' && c <= 'Z' {
+      out.write_char((c.to_int() + 32).unsafe_to_char())
+    } else if (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c > '\u{7f}' {
+      out.write_char(c)
+    }
+  }
+  out.to_string()
+}
+
+///|
 /// Whether `text`, drawn in `locale`, is a string the locale lacks: the
 /// source language's words (or the key) of a string the catalog leaves
 /// untranslated there, or of a key the sources use that it has no entry

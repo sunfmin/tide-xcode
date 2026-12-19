@@ -490,3 +490,35 @@ test "check: a literal passed to a LocalizedStringKey parameter of the app's own
     ("How to Tie It", "missing", ["Sources/KnopApp/Editor.swift:5"]),
   ])
 }
+
+///|
+test "check: catalog keys that differ only in case or punctuation name one string symbol, each named with its uses" {
+  let source =
+    #|struct Pour: View {
+    #|    var body: some View {
+    #|        Toggle(isOn: $on) { Text("Poured Tonight", bundle: .module) }
+    #|            .accessibilityValue(Text("Poured tonight", bundle: .module))
+    #|        Text("Poured, tonight!", bundle: .module)
+    #|        Text("Poured", bundle: .module)
+    #|    }
+    #|}
+  let strings = @project.Strings::new(
+    catalog=Some(
+      catalog([
+        ("Poured Tonight", "", ""),
+        ("Poured tonight", "", ""),
+        ("Poured, tonight!", "", ""),
+        ("Poured", "", ""),
+        ("Unused", "", ""),
+      ]),
+    ),
+    sources=[("Sources/KupelaApp/Pour.swift", source)],
+  )
+  assert_eq(strings.same_symbol(), [
+    [
+      ("Poured Tonight", ["Sources/KupelaApp/Pour.swift:3"]),
+      ("Poured tonight", ["Sources/KupelaApp/Pour.swift:4"]),
+      ("Poured, tonight!", ["Sources/KupelaApp/Pour.swift:5"]),
+    ],
+  ])
+}
