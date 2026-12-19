@@ -24,6 +24,26 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|
     #|Entries in time, newest first: nights slept, sets swum, a diary. On the iPhone one figure leads, the latest or the period's, in title 2 to title (22 to 28 pt) bold with tabular digits; under it at most one chart, the screen's width and 150 to 250 pt tall, with no grid lines and its range as a segmented control right under it; then the entries as rows of their day and their value, trailing and tabular, on a 44 to 52 pt pitch (CARROT Weather's days on 49; Acorns, Coinbase). Colour is for meaning alone: up or down, the selected range.
     #|
+    #|The range is SwiftUI's `Picker`, segmented at `.controlSize(.extraLarge)` on iOS and iPadOS, and a menu at the accessibility sizes, tinted `accent`:
+    #|
+    #|```swift
+    #|@Environment(\.dynamicTypeSize) private var typeSize
+    #|
+    #|let picker = Picker(selection: $range) {
+    #|    ForEach(Span.allCases) { Text($0.name, bundle: .module).tag($0) }
+    #|} label: { Text("Range", bundle: .module) }
+    #|if typeSize.isAccessibilitySize {
+    #|    picker.pickerStyle(.menu).tint(DesignTokens.Colors.accent)
+    #|} else {
+    #|    picker.pickerStyle(.segmented)
+    #|        #if os(iOS)
+    #|        .controlSize(.extraLarge)
+    #|        #endif
+    #|}
+    #|```
+    #|
+    #|Why each: the system's segmented control is 32 pt tall, and `review check` warns its segments `target_size`, "smaller than 44 pt on iPadOS", on every capture holding the log, at both text sizes (18 warnings, QA trial of 0.1.128); `.extraLarge` makes them 44 pt. At accessibility3 the segments keep their small text while every other text doubles, so the range becomes the hardest text to read on the screen (AD-074); the menu's label grows with the rest. Left to the List, the menu takes the selection's tint, `accent.fill`, 2.85:1 on a dark row, a `contrast` error: it is tinted `accent`, never the selection's `accent.fill`.
+    #|
     #|Wide: the chart takes the window's width and grows taller with it, the rows under it; the opened entry in an inspector. Why: a log is read as its latest entry and its trend; the rows are there to correct one.
     #|
     #|## A collection
