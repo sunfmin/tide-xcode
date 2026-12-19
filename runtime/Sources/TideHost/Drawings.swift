@@ -15,8 +15,9 @@ struct Drawings {
     /// its fill on iOS. A transparent button (`Color.clear`) draws none.
     var fills: [Fill] = []
     /// Each fill SwiftUI draws of a view's shape (a `RoundedRectangle`'s
-    /// `.fill`, a `Circle`'s): a plain button's label, a tray's cell, a
-    /// chart's bar. None is a button style's bezel, which SwiftUI draws in
+    /// `.fill`, a `Circle`'s, a path's of the app's own `Shape`): a plain
+    /// button's label, a tray's cell, a chart's bar, a jar filled to its
+    /// level. None is a button style's bezel, which SwiftUI draws in
     /// a layer of the same kind (`isBezel`).
     var shapes: [CGRect] = []
 
@@ -43,6 +44,8 @@ struct Drawings {
             }
             if Drawings.drawsWords(layer) {
                 if !shown.isEmpty { words.append(inScene(shown)) }
+            } else if Drawings.isPath(layer) {
+                if !shown.isEmpty, !Drawings.isBezel(layer) { shapes.append(inScene(shown)) }
             } else if layer.contents != nil || layer.backgroundColor != nil, !shown.isEmpty {
                 fills.append(Fill(frame: inScene(shown), over: pictures.count))
                 if Drawings.isShape(layer), !Drawings.isBezel(layer) { shapes.append(inScene(shown)) }
@@ -74,6 +77,17 @@ struct Drawings {
     /// colors, none of AppKit's or UIKit's views.
     private static func isShape(_ layer: CALayer) -> Bool {
         type(of: layer) == CALayer.self && layer.backgroundColor != nil
+            && layer.delegate.map { String(describing: type(of: $0)) } == "_SwiftUILayerDelegate"
+    }
+
+    /// Whether `layer` is a path SwiftUI fills or strokes, a `Shape` of the
+    /// app's own (a jar's outline, a chart's mark), which it draws in a
+    /// layer of its own kind holding a `CAShapeLayer`, with neither a
+    /// background color nor contents (macOS 27.2): a 2026-12-19 QA trial
+    /// read the fullest of a season's jars, each filled with the accent to
+    /// its litres, as prominent actions.
+    private static func isPath(_ layer: CALayer) -> Bool {
+        String(describing: type(of: layer)) == "ColorShapeLayer"
             && layer.delegate.map { String(describing: type(of: $0)) } == "_SwiftUILayerDelegate"
     }
 
