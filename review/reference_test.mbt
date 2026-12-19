@@ -43,6 +43,22 @@ test "Reference::read: the kind named first, the departures, the readout's size"
     ),
     Some(Conversation),
   )
+  // The kind named first wins over one named after it, longer or listed
+  // before it in help screens.
+  assert_eq(
+    @review.Reference::read(
+      plan([
+        "Follows: a form of the ride, a log of them and a plan of a place beside it.",
+      ]),
+    ).map(r => r.kind),
+    Some(Form),
+  )
+  assert_eq(
+    @review.Reference::read(
+      plan(["Follows: a log of rides, a plan of a place beside it."]),
+    ).map(r => r.kind),
+    Some(Log),
+  )
   // A word that holds a kind's is not it; a plan naming none, or with no
   // Reference, follows none.
   assert_eq(

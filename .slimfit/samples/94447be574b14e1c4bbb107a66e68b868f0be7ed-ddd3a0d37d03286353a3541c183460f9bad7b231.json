@@ -1,0 +1,34 @@
+{
+  "tip": "94447be574b14e1c4bbb107a66e68b868f0be7ed",
+  "from": "ddd3a0d37d03286353a3541c183460f9bad7b231",
+  "pool": 20,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "review/bar.mbt:44:72: replace / with * in figure_first [m-5c7e0313ad1b7691]",
+        "outcome": "killed",
+        "at": "44:72"
+      },
+      {
+        "name": "review/bar.mbt:36:27: replace && with || in figure_first [m-8c77940f0222c72c]",
+        "outcome": "unviable",
+        "at": "36:27"
+      },
+      {
+        "name": "review/bar.mbt:39:30: replace + with - in figure_first [m-605c55d11abde095]",
+        "outcome": "killed",
+        "at": "39:30"
+      },
+      {
+        "name": "review/bar.mbt:161:30: replace && with || in bar [m-7d4e4fe4b8188af4]",
+        "outcome": "killed",
+        "at": "161:30"
+      },
+      {
+        "name": "review/bar.mbt:37:32: replace && with || in figure_first [m-7d7a70cad0227b46]",
+        "outcome": "unviable",
+        "at": "37:32"
+      }
+    ]
+  }
+}

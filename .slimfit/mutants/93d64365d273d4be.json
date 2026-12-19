@@ -1,0 +1,40 @@
+{
+  "tree": "94447be574b14e1c4bbb107a66e68b868f0be7ed+d97eb7dfe8ac9174",
+  "picker": "codex:01a28c29-11fb-7e80-ad7b-0245b7429297:default",
+  "author": "claude-code:7e1ea90d-f32e-5c27-9ced-03f8e11c2796:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "review/bar.mbt:44:67: replace - with + in figure_first [m-30443cbe72bc27f3]",
+        "why": "The fixture's middle rows share a height, so selecting the upper middle instead of the lower middle may go unnoticed.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "review/bar.mbt:46:54: replace > with < in figure_first [m-d4c3845a4c4b530e]",
+        "why": "The larger-title fixture already qualifies by height, leaving the direction of the type-size comparison untested in isolation.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "review/bar.mbt:45:41: replace && with || in figure_first [m-e65ee4b7a47389f4]",
+        "why": "Checks whether missing first-row type information can incorrectly qualify a separate section as a figure.",
+        "outcome": "unviable",
+        "first_outcome": "unviable"
+      },
+      {
+        "name": "review/reference.mbt:107:12: replace < with > in Reference::read [m-5b7e9725a493614a]",
+        "why": "The shared-prefix test exercises equal positions but may miss reversed precedence when distinct kinds occur at different positions.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "review/reference.mbt:108:23: replace && with || in Reference::read [m-835b8382c671f029]",
+        "why": "A longer phrase appearing later could override the first kind even though the shared-prefix example still passes.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 54
+}
