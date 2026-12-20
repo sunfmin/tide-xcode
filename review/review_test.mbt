@@ -1952,6 +1952,19 @@ test "the reviewer is told to weigh a wide grid drawn at the phone's size over a
 }
 
 ///|
+test "the reviewer is told `list-many`'s rest beyond its captures owes no finding, and any other screen's does" {
+  let told = @review.instructions
+  let note = "when no capture of `scope` shows the rest, say so in one `review` finding for that screen."
+  assert_true(told.contains(note), msg=note)
+  let at = told.find(note).unwrap()
+  assert_true(
+    told[at:].contains(
+      "The scenario `list-many` owes none: it holds more items than its largest screen by design (`many_fits`)",
+    ),
+  )
+}
+
+///|
 test "many_fits: `list-many` with nothing beyond its capture at `large` warns, per platform; one that scrolls there does not" {
   let many = (platform, size, text_size, below : Double?) => {
     let host = if platform == "macOS" { "macOS" } else { "iOS" }
