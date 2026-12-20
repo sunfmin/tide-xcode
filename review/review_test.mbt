@@ -2474,3 +2474,48 @@ test "contrast: an element with no semantic id is named with its words, its firs
   assert_true(says("distance")[0].has_prefix("`distance` is"))
   assert_true(says("text-5a")[0].has_prefix("`text-5a` is"))
 }
+
+///|
+test "target size: the composer `help screens` gives a conversation passes on iPadOS, SwiftUI's field in the same pill warns" {
+  // As the iOS host captured each docked under a thread on an iPad at the
+  // large size (iOS 27.2, SimulatorTests'
+  // testTheHelpsComposerFieldIsAsTallAsItsPill): the help's `ComposerField`
+  // as tall as its pill, SwiftUI's `TextField` at its own line whatever its
+  // frame (QA trial of 0.1.147: 8 warnings on its thread).
+  let thread = (field : Array[Json]) => {
+    let reply : Map[String, Json] = {
+      "id": "detail.reply",
+      "role": "text_field",
+      "label": "Reply",
+      "text": "",
+      "prompt": "Reply",
+      "frame": Json::array(field),
+    }
+    let send : Map[String, Json] = {
+      "id": "detail.send",
+      "role": "button",
+      "label": "Send",
+      "frame": [972, 1304, 44, 44],
+    }
+    let window : Map[String, Json] = {
+      "id": "window",
+      "role": "container",
+      "frame": [0, 0, 1032, 1376],
+    }
+    found([
+      capture(
+        "thread",
+        "thread-loaded",
+        [window, reply, send],
+        platform="iPadOS",
+        size="1032x1376",
+      ),
+    ])
+    .filter(f => f.0.has_prefix("target_size"))
+    .map(f => f.0)
+  }
+  assert_eq(thread([32, 1304, 936, 44]), [])
+  assert_eq(thread([16, 1263, 1000, 22]), [
+    "target_size:thread/thread-loaded#detail.reply",
+  ])
+}
