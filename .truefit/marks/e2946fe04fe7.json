@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "A rerun asked all 416 again, so the change could never pass.",
+  "source": "docs/adr/0103-a-first-review-of-hundreds-of-captures-finishes.md:3",
+  "why": "history, a measurement, and a limit of the decision, no promise of the system's"
+}

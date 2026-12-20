@@ -683,7 +683,7 @@ pub(all) enum Answer {
   /// `review request`'s answer.
   Asked(@review.Request)
   /// `review run`'s answer.
-  Recorded(@review.Record)
+  Recorded(@review.Record, blocked~ : Bool)
   /// `review check`'s answer, blocked unless it passes. Made by
   /// `Answer::checked`.
   Checked(@review.Outcome, blocked~ : Bool)
@@ -932,6 +932,16 @@ pub fn Answer::tokens(findings : Array[@design.Finding]) -> Answer {
 }
 
 ///|
+/// `review run`'s answer: blocked when its record lacks comparisons or
+/// captures.
+pub fn Answer::recorded(record : @review.Record) -> Answer {
+  Recorded(
+    record,
+    blocked=record.uncompared.length() > 0 || !record.unexamined().is_empty(),
+  )
+}
+
+///|
 /// `review check`'s answer: blocked unless the change passes.
 pub fn Answer::checked(outcome : @review.Outcome) -> Answer {
   Checked(outcome, blocked=!outcome.pass())
@@ -966,8 +976,8 @@ pub fn Answer::exit_code(
       }
     // A record that lacks comparisons or captures, asked for again, holds
     // what was answered, for `--last` to complete; the run did not.
-    Recorded(record) =>
-      if record.uncompared.length() > 0 || !record.unexamined().is_empty() {
+    Recorded(_, blocked~) =>
+      if blocked {
         blocked_exit()
       } else {
         ExitCode::new(0)

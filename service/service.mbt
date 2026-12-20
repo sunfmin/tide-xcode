@@ -163,7 +163,8 @@ async fn answer(
       say("review request: \{sized.size()}")
       Asked(request)
     }
-    Review(Run(request~, last~)) => Recorded(run_reviewer(request, last~))
+    Review(Run(request~, last~)) =>
+      @core.Answer::recorded(run_reviewer(request, last~))
     Review(Check(change, record~, explanations~)) => {
       let request = review_request(change)
       let given : @review.Given = match record {

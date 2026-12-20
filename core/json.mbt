@@ -597,7 +597,7 @@ pub impl ToJson for Answer with fn to_json(self) {
       }
     Swift(swift~) => { "swift": Json::string(swift) }
     Asked(request) => ToJson::to_json(request)
-    Recorded(record) => ToJson::to_json(record)
+    Recorded(record, ..) => ToJson::to_json(record)
     Checked(outcome, ..) => ToJson::to_json(outcome)
     Upgraded(
       dry_run~,
@@ -840,7 +840,7 @@ pub impl @json.FromJson for Answer with fn from_json(json, path) {
     raise path.error("an answer is an object")
   }
   if object.get("kind") is Some(String(kind)) && kind == @review.record_kind {
-    Recorded(
+    Answer::recorded(
       @review.Record::read(json) catch {
         e => raise path.error(e.message())
       },
