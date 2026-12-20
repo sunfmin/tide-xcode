@@ -761,11 +761,9 @@ fn specifier(
   if v.contains("format:") {
     return Some("%@")
   }
-  // `a ?? b` is of `a`'s type.
-  let v = match v.split("??").next() {
-    Some(a) => a.trim().trim_end(chars="!?").to_owned()
-    None => v
-  }
+  // `a ?? b` is of `a`'s type; a `??` inside a call's arguments is the
+  // call's (`Text(verbatim: a ?? "")`).
+  let v = coalesced(v).trim().trim_end(chars="!?").to_owned()
   if v.has_suffix(".count") || literal(v) == "Int" {
     return Some("%lld")
   }
@@ -858,6 +856,35 @@ fn kind(t : String) -> String? {
     "Float" => Some("%f")
     _ => Some("%@")
   }
+}
+
+///|
+/// The left side of `v`'s first `??` outside brackets and string literals;
+/// all of `v` where it has none.
+fn coalesced(v : String) -> String {
+  let cs = v.to_array()
+  let n = cs.length()
+  let mut depth = 0
+  let mut quoted = false
+  let mut k = 0
+  while k < n {
+    let c = cs[k]
+    if quoted && c == '\\' {
+      k += 1
+    } else if c == '"' {
+      quoted = !quoted
+    } else if quoted {
+      ()
+    } else if c == '(' || c == '[' || c == '{' {
+      depth += 1
+    } else if c == ')' || c == ']' || c == '}' {
+      depth -= 1
+    } else if depth == 0 && c == '?' && k + 1 < n && cs[k + 1] == '?' {
+      return String::from_array(cs[:k])
+    }
+    k += 1
+  }
+  v
 }
 
 ///|
