@@ -458,6 +458,21 @@ enum Evidence {
                 prominent = share >= Pixels.filledShare
             }
             let lettering = Evidence.own(drawings.words, in: drawn)
+            // Its words are judged broken or cut only where nothing that
+            // does not scroll with it stands over it: a text or a control of
+            // a bar the screen insets over a list, on its ground, the largest
+            // shape holding it but not the element (the starter's Undo bar,
+            // on the ground its `safeAreaInset` draws from above its box to
+            // the window's foot), or where there is none, the bar's own frame.
+            // The words drawn there are the bar's, or hidden by it (dutar's
+            // rows read broken in "Instrument Deleted" and cut under the
+            // ground, a 2026-12-20 QA trial).
+            let overlays = shown.filter { over in
+                texts.union(labelled).contains(over.role) && !over.scrolls.starts(with: item.scrolls) && over.shown(over.frame).intersects(drawn)
+            }.map { over in
+                drawings.shapes.filter { $0.contains(over.frame) && !$0.contains(drawn) }.max { $0.width * $0.height < $1.width * $1.height } ?? over.shown(over.frame)
+            }
+            let judged = lettering.filter { words in !overlays.contains { $0.intersects(words) } }
             // Where the canvas tells where words are drawn, a control that
             // draws none of its own (a colour swatch named "Amber", a mark of
             // shapes on a plan) only says its label: it is broken inside no
@@ -484,7 +499,7 @@ enum Evidence {
             // starter's bar Edit, its 44 pt frame holding "Editar", drawn
             // "Edita" over "r" in the width "Edit" took, a 2026-12-19 QA
             // trial, iPhone at large, gl).
-            let drawnBroken = !renamed && Evidence.drawnBroken(item.drawnTexts, in: lettering)
+            let drawnBroken = !renamed && Evidence.drawnBroken(item.drawnTexts, in: judged)
             // A text's icon is none of its words: a `Label`'s, a shape or a
             // picture in its frame clear of every box its words are drawn
             // in, which the Mac's text frame takes in (an orange dot read as
@@ -535,8 +550,8 @@ enum Evidence {
                 }
             }
             let cut = (item.overflows && whole(line) && pixels?.ellipsis(in: line) == true)
-                || item.needs.map { needs in endsCut(lettering.filter { $0.width + 1 < needs }) } == true
-                || (item.rowOfLines && endsCut(lettering.isEmpty ? [line] : lettering))
+                || item.needs.map { needs in endsCut(judged.filter { $0.width + 1 < needs }) } == true
+                || (item.rowOfLines && endsCut(lettering.isEmpty ? [line] : judged))
             func points(_ f: CGRect) -> [Double] { [f.minX, f.minY, f.width, f.height].map { (Double($0) * 2).rounded() / 2 } }
             return Element(
                 id: id, role: item.role, label: item.label, text: item.text, prompt: item.prompt, value: item.value,
@@ -596,13 +611,22 @@ enum Evidence {
     /// smaller one, its lines shorter than said, more than an eighth of a
     /// line from the said words' height (Pisanki's turn button, "Перавярнуць"
     /// over "пісанку" drawn in 36 pt, said in 40 pt, a 2026-12-19 QA trial).
+    /// Where there are as many boxes as texts, each at its own height, each
+    /// text is drawn in its own, top to bottom as said, and judged in that
+    /// one alone: a row's name fits the box of the grey line under it as
+    /// well as broken words do (dutar's "نۇرمۇھەممەدنىڭ دۇتارى", 113 pt
+    /// wide at 17 pt, in its 27 days' box, 107 by 46 pt, a 2026-12-20 QA
+    /// trial, iPad at large, ug).
     static func drawnBroken(_ texts: [NSAttributedString], in lettering: [CGRect]) -> Bool {
-        texts.contains { text in
-            let one = line(text).height, widest = widestWord(text)
-            return lettering.contains { box in
-                box.height >= 1.5 * one && box.width + 1 < widest && abs(wrapped(text, in: box.width + 1) - box.height) < one / 8
-            }
+        func broken(_ text: NSAttributedString, in box: CGRect) -> Bool {
+            let one = line(text).height
+            return box.height >= 1.5 * one && box.width + 1 < widestWord(text) && abs(wrapped(text, in: box.width + 1) - box.height) < one / 8
         }
+        let stacked = lettering.sorted { $0.midY < $1.midY }
+        if texts.count > 1, stacked.count == texts.count, zip(stacked, stacked.dropFirst()).allSatisfy({ $0.midY + 1 < $1.midY }) {
+            return zip(texts, stacked).contains { broken($0, in: $1) }
+        }
+        return texts.contains { text in lettering.contains { broken(text, in: $0) } }
     }
 
     /// The width the widest piece of `text` no line may break inside needs,
