@@ -61,8 +61,9 @@ test "a signature that changes its state in one frame, with no haptic, is warned
   let found = @project.signature_warnings(gauge_plan, gauge_sources(""))
   assert_eq(found.length(), 1)
   assert_true(found[0].contains("`range-year` sends `.span`"), msg=found[0])
+  // `.loaded` in `guard case .loaded = state.list` is a pattern, no member.
   assert_true(
-    found[0].contains("whose reducer case reads `span`, `list`"),
+    found[0].contains("whose reducer case reads `span`, `list`, and no view"),
     msg=found[0],
   )
   assert_true(found[0].contains("its own haptic"), msg=found[0])
@@ -219,4 +220,28 @@ test "a field the signature's case assigns through an optional chain or a force 
     assert_eq(none.length(), 1)
     assert_true(none[0].contains("`quote`, `agreed`"), msg=none[0])
   }
+}
+
+///|
+test "a field assigned on a call's result counts, one only read at the source's end does not" {
+  let sources = gauge_sources("").map(f => {
+    if f.0.has_suffix("Model.swift") {
+      (
+        f.0,
+        (
+          #|        case .span(let span):
+          #|            chart(span).wet = true
+          #|            state.span = last.rain
+        ),
+      )
+    } else {
+      f
+    }
+  })
+  let found = @project.signature_warnings(gauge_plan, sources)
+  assert_eq(found.length(), 1)
+  assert_true(
+    found[0].contains("reads `span`, `wet`, and no view"),
+    msg=found[0],
+  )
 }

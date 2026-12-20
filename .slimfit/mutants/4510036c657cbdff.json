@@ -1,0 +1,28 @@
+{
+  "tree": "434826189808fe238a1db51baa1b3da9ce112ccd+352bb1bb9231b6eb",
+  "picker": "codex:01a29333-fddd-7a31-a2f1-a6116d8954c7:default",
+  "author": "claude-code:a739a745-3970-512e-82ba-17aa72cd53db:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "project/signature.mbt:250:22: replace == with != in written_members [m-e5e8c916a381ffe6]",
+        "why": "The new tests use indexed receivers and may miss both rejected parenthesized receivers and false positives from unrelated punctuation.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "project/signature.mbt:281:40: replace && with || in unwraps [m-1565968c0dd3b4be]",
+        "why": "Both tested unwraps have a following dot, leaving ordinary nested member access and standalone unwrap markers vulnerable to being mistaken for optional chains.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "project/signature.mbt:280:6: replace + with - in unwraps [m-55a28f8b08c8ab65]",
+        "why": "The complete assignment fixtures may never exercise the lookahead boundary when a member ends at the end of the reducer body.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 22
+}
