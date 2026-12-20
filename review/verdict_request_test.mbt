@@ -129,6 +129,42 @@ test "a verdict request too large for one reviewer is split into parts each with
 }
 
 ///|
+test "a verdict request of more captures than one reviewer opens is split by them, and asked again of those left out alone, each in its part" {
+  let request = many(20)
+  guard get(request, "scope") is Array(full) else { fail("no scope") }
+  let ids = full.map(c => {
+    guard get(c, "capture") is String(id) else { "" }
+    id
+  })
+  let scopes = (asked : @review.VerdictRequest) => {
+    asked.parts.map(part => {
+      let view = @input.parse(part, "a part") catch { _ => Json::null() }
+      guard get(view, "scope") is Array(scope) else { (Json::null(), []) }
+      (get(view, "part"), scope.map(c => get(c, "capture")))
+    })
+  }
+  let whole = @review.VerdictRequest::new(request, "/d")
+  let shares = scopes(whole)
+  assert_eq(shares.length(), (ids.length() + 31) / 32)
+  for s in shares {
+    assert_true(s.1.length() <= @review.reviewer_captures)
+  }
+  assert_eq(
+    shares.iter().flat_map(s => s.1.iter()).collect(),
+    [
+      for id in ids => Json::string(id)
+    ],
+  )
+  // The last capture alone left: its own part asks it, and no other.
+  let last = ids[ids.length() - 1]
+  let left = @review.VerdictRequest::new(request, "/d", left=[last])
+  assert_eq(scopes(left), [
+    (shares[shares.length() - 1].0, [Json::string(last)]),
+  ])
+  assert_eq(left.details, [whole.details[ids.length() - 1]])
+}
+
+///|
 test "a verdict request whose part of one capture is past the budget says so, with what makes it so" {
   let plan = "a".repeat(@review.reviewer_budget)
   let size = @review.VerdictRequest::new(many(1, plan~), "/d").size()

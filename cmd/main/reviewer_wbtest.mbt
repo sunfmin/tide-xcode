@@ -196,6 +196,16 @@ async test "the built-in reviewer works in a scratch directory of its own, gone 
       let args = @fs.read_text("\{dir}/args")
       assert_true(args.contains("only under \{scratch}"), msg=args)
       assert_true(args.contains("\"sandbox\":{\"enabled\":true"), msg=args)
+      // Its commands are held by the sandbox alone, so it never runs without
+      // one; its Write by the rule, to the scratch directory.
+      assert_true(args.contains("\"failIfUnavailable\":true"), msg=args)
+      assert_true(args.contains("\"allowUnsandboxedCommands\":false"), msg=args)
+      assert_true(
+        args.contains(
+          "--allowedTools\nRead\nBash\nEdit(/\{scratch}/**)\n--permission-mode\ndontAsk\n",
+        ),
+        msg=args,
+      )
       assert_false(args.contains("bypassPermissions"), msg=args)
       let cwd = @fs.read_text("\{dir}/cwd").trim().to_owned()
       assert_true(cwd.has_suffix(scratch), msg=cwd)

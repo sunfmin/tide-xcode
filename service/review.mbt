@@ -126,9 +126,14 @@ async fn mark_reviewed(evidence : String) -> Unit {
 
 ///|
 /// The refusal of a review no reviewer gave.
-fn unavailable(why : String) -> Stop {
-  Stop(@core.Answer::refuse(ReviewerUnavailable, why, reviewer_fix))
+fn unavailable(why : String, fix~ : String = reviewer_fix) -> Stop {
+  Stop(@core.Answer::refuse(ReviewerUnavailable, why, fix))
 }
+
+///|
+/// What to do about a reviewer that ran and answered what is no answer: it
+/// is installed and starts, so no `reviewer_fix`.
+let answer_fix : String = "read what it printed: where it names a login or a limit, log in or wait for it; else run the command again, which asks afresh. `\{@core.reviewer_log_variable}` set to a directory keeps what the built-in reviewer was asked and answered"
 
 ///|
 /// `line` on stderr, a progress line: one that cannot be written is lost.
@@ -303,19 +308,112 @@ async fn compare_all(
 }
 
 ///|
+/// The verdict of one reviewer on `part`, refused unless it answers the
+/// request of `digest`.
+async fn judge(
+  reviewer : Reviewer,
+  part : String,
+  digest : String,
+  input~ : String,
+) -> @review.Verdict {
+  let (out, err) = ask(reviewer, part, input~)
+  let answer = @review.Verdict::read(@input.parse(out, "the verdict")) catch {
+    e =>
+      raise unavailable(
+        "the reviewer `\{reviewer.name}` answered no verdict: \{e.message()}; \{said(out, err)}",
+        fix=answer_fix,
+      )
+  }
+  if answer.request() != digest {
+    raise unavailable(
+      "the reviewer `\{reviewer.name}` answered request \{answer.request()}, not \{digest}",
+      fix=answer_fix,
+    )
+  }
+  answer
+}
+
+///|
+/// The verdict of `reviewer` on the captures `asked` of `request`, whose
+/// digest is `digest`: `first`, their verdict request, one reviewer a part,
+/// at most `at_once` running, then once more, fresh, on those it left out,
+/// the captures of a part that answered no verdict among them. What is still
+/// left out is named on stderr. Refused when no part answers the first time.
+async fn examine(
+  reviewer : Reviewer,
+  request : Json,
+  digest : String,
+  asked : Array[String],
+  first : @review.VerdictRequest,
+  dir~ : String,
+  at_once~ : Int32,
+) -> @review.Verdict {
+  let answered = []
+  let mut verdict_request = first
+  for again in [false, true] {
+    for detail in verdict_request.details {
+      @fs.write_text(detail.0, detail.1)
+    }
+    say("review run: \{verdict_request.size()}")
+    let refused : Ref[Error?] = { val: None, }
+    let verdicts = @async.all(
+      verdict_request.parts.mapi((k, part) => {
+        () => {
+          let input = "\{dir}/verdict-\{if again { "again-" } else { "" }}\{k + 1}.json"
+          Some(judge(reviewer, part, digest, input~)) catch {
+            Stop(answer) as stop => {
+              if answer is Refused(error=why, ..) {
+                say("review run: no verdict on part \{k + 1}: \{why}")
+              }
+              refused.val = Some(stop)
+              None
+            }
+            e => raise e
+          }
+        }
+      }),
+      max_concurrency=at_once,
+    ).filter_map(v => v)
+    answered.append(verdicts)
+    if answered.is_empty() && refused.val is Some(stop) {
+      raise stop
+    }
+    for note in verdicts.iter().flat_map(v => v.notes.iter()) {
+      say("review run: the reviewer noted: \{note}")
+    }
+    let left = @review.Verdict::joined(answered).unexamined(asked)
+    if left.is_empty() {
+      break
+    }
+    if again {
+      say(
+        "review run: left \{left.join(", ")} unexamined; the record keeps every finding: run `review run` on the same request with `--last` this record, which asks only them",
+      )
+    } else {
+      say(
+        "review run: \{left.length()} of \{asked.length()} captures unexamined, asking once more on them",
+      )
+      verdict_request = @review.VerdictRequest::new(request, dir, left~)
+    }
+  }
+  @review.Verdict::joined(answered)
+}
+
+///|
 /// Starts the reviewer on the request at `path`, unless its rules found an
 /// error, which no verdict passes: refused then, naming each. It is given
 /// nothing but its
-/// verdict request on stdin, once a part, the detail files in a directory
-/// of their own, and once more, fresh, on each comparison the request asks
+/// verdict request on stdin, once a part and once more on the captures left
+/// out (`examine`), the detail files in a directory of their own, and once
+/// more, fresh, on each comparison the request asks
 /// (`@review.comparisons`), in each order: all of them at once, at
 /// most `@core.reviewer_pool` running, each comparison answered said on
 /// stderr with how many are left. Answers the record of its verdict and
 /// preferences: a comparison answered no preference twice, and twice again
 /// after the rest, is left out of it and named in its `uncompared`, any
 /// other refusal stops the rest. A record at `last` that answers this
-/// request, its verdict whole, and lacks comparisons is completed instead:
-/// only those are asked (`Record::lacks`). Of the record at `last`, the findings
+/// request and lacks captures or comparisons is completed instead: only
+/// those are asked (`Record::lacks`). Of the record at `last`, the findings
 /// on captures unchanged since stand. The verdict's reviewer is told nothing
 /// of them; once it has answered, one more is asked which of its findings
 /// restate them.
@@ -347,96 +445,95 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
     raise Stop(refused)
   }
   let reviewer = reviewer_or_stop()
-  if last is Some(last) && last.lacks(request, digest) is Some(lacked) {
-    say(
-      "review run: the last record answers this request, its verdict whole: asking only the \{lacked.length()} comparisons it lacks, at most \{@core.reviewer_pool} at once",
-    )
-    return @scratch.with_dir("review", async fn(dir) {
-      let (answers, uncompared) = compare_all(
-        reviewer,
-        lacked,
-        dir~,
-        at_once=@core.reviewer_pool,
-      )
-      last.completed(answers.filter_map(p => p), uncompared)
-    })
+  let lacked = last.bind(last => last.lacks(request, digest))
+  let asked = match lacked {
+    Some(lacked) => lacked.comparisons
+    None => @review.comparisons(request, notes=@review.notes(last, captures))
   }
-  let asked = @review.comparisons(request, notes=@review.notes(last, captures))
+  let ids = match lacked {
+    Some(lacked) => lacked.captures
+    None => captures.map(c => c.0)
+  }
   // What each reviewer reads, its stdin and the verdict's detail files, for
   // as long as the run lasts.
   @scratch.with_dir("review", async fn(dir) {
-    let verdict_request = @review.VerdictRequest::new(request, dir)
-    for detail in verdict_request.details {
-      @fs.write_text(detail.0, detail.1)
+    // None when the last record lacks comparisons alone.
+    let first = match lacked {
+      None => Some(@review.VerdictRequest::new(request, dir))
+      Some({ captures: [], .. }) => None
+      Some({ captures: left, .. }) =>
+        Some(@review.VerdictRequest::new(request, dir, left~))
     }
-    let parts = verdict_request.parts
-    say(
-      "review run: asking \{parts.length()} verdict\{if parts.length() == 1 { "" } else { "s (one a part)" }} and \{asked.length()} comparisons, at most \{@core.reviewer_pool} at once",
-    )
-    say("review run: \{verdict_request.size()}")
-    // One part's verdict, refused unless it answers this request.
-    let judge = async fn(k : Int32, part : String) -> @review.Verdict {
-      let (out, err) = ask(
-        reviewer,
-        part,
-        input=if parts.length() == 1 {
-          "\{dir}/verdict.json"
-        } else {
-          "\{dir}/verdict-\{k + 1}.json"
-        },
+    let parts = match first {
+      Some(first) => first.parts.length()
+      None => 0
+    }
+    if lacked is Some(_) {
+      let left = if ids.is_empty() {
+        ""
+      } else {
+        "\{ids.length()} captures its verdict left out and the "
+      }
+      say(
+        "review run: the last record answers this request: asking only the \{left}\{asked.length()} comparisons it lacks, at most \{@core.reviewer_pool} at once",
       )
-      let answer = @review.Verdict::read(@input.parse(out, "the verdict")) catch {
-        e =>
-          raise unavailable(
-            "the reviewer `\{reviewer.name}` answered no verdict: \{e.message()}; \{said(out, err)}",
-          )
-      }
-      if answer.request() != digest {
-        raise unavailable(
-          "the reviewer `\{reviewer.name}` answered request \{answer.request()}, not \{digest}",
-        )
-      }
-      answer
+    } else {
+      say(
+        "review run: asking \{parts} verdict\{if parts == 1 { "" } else { "s (one a part)" }} and \{asked.length()} comparisons, at most \{@core.reviewer_pool} at once",
+      )
     }
+    // The pool's share of the verdict's parts: one is left to the comparisons.
+    let judging = @cmp.minimum(parts, @core.reviewer_pool - 1)
     let verdict : Ref[@review.Verdict?] = { val: None, }
-    let mut preferences = []
     let mut restated = []
-    let mut uncompared = []
+    let mut compared : (Array[@review.Preference?], Array[@review.Uncompared]) = (
+      [],
+      [],
+    )
     @async.with_task_group(group => {
-      group.spawn_bg(() => {
-        let answer = @review.Verdict::joined(
-          @async.all(
-            parts.mapi((k, part) => () => judge(k, part)),
-            max_concurrency=parts.length(),
-          ),
-        )
-        verdict.val = Some(answer)
-        if last is Some(last) &&
-          @review.Restatement::new(answer, captures~, last~) is Some(question) {
-          say("review run: asking which findings restate standing ones")
-          restated = ask_twice(
+      if first is Some(first) {
+        group.spawn_bg(() => {
+          let answer = examine(
             reviewer,
-            question.text,
-            input="\{dir}/restatement.json",
-            question="the restatement question",
-            answer="restated list",
-            json => question.read(json),
-          ).unwrap_or([])
-        }
-      })
-      let (answers, left) = compare_all(
+            request,
+            digest,
+            ids,
+            first,
+            dir~,
+            at_once=judging,
+          )
+          verdict.val = Some(answer)
+          if lacked is None &&
+            last is Some(last) &&
+            @review.Restatement::new(answer, captures~, last~) is Some(question) {
+            say("review run: asking which findings restate standing ones")
+            restated = ask_twice(
+              reviewer,
+              question.text,
+              input="\{dir}/restatement.json",
+              question="the restatement question",
+              answer="restated list",
+              json => question.read(json),
+            ).unwrap_or([])
+          }
+        })
+      }
+      compared = compare_all(
         reviewer,
         asked,
         dir~,
-        at_once=@cmp.maximum(1, @core.reviewer_pool - parts.length()),
+        at_once=@core.reviewer_pool - judging,
       )
-      uncompared = left
-      let orders = @review.agreement(answers)
-      say(
-        "review run: the two orders preferred the same capture in \{orders.agreed} of \{orders.pairs} pairs",
-      )
-      preferences = answers.filter_map(p => p)
     })
+    let (answers, uncompared) = compared
+    let preferences = answers.filter_map(p => p)
+    if lacked is Some(_) && last is Some(last) {
+      return last.completed(verdict.val, preferences, uncompared)
+    }
+    let orders = @review.agreement(answers)
+    say(
+      "review run: the two orders preferred the same capture in \{orders.agreed} of \{orders.pairs} pairs",
+    )
     @review.Record::new(
       digest,
       revision,

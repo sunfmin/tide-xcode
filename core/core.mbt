@@ -964,10 +964,10 @@ pub fn Answer::exit_code(
       } else {
         ExitCode::new(0)
       }
-    // A record that lacks comparisons, asked twice in two rounds, holds
+    // A record that lacks comparisons or captures, asked for again, holds
     // what was answered, for `--last` to complete; the run did not.
     Recorded(record) =>
-      if record.uncompared.length() > 0 {
+      if record.uncompared.length() > 0 || !record.unexamined().is_empty() {
         blocked_exit()
       } else {
         ExitCode::new(0)

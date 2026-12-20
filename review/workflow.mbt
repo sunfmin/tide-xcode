@@ -491,17 +491,53 @@ pub struct Verdict {
   request : String
   examined : FixedArray[String]
   findings : FixedArray[Judged]
+  /// What the reviewer said in fields of its own, each `<field>: <what>`.
+  notes : FixedArray[String]
 }
 
 ///|
 pub impl ToJson for Verdict with fn to_json(self) {
-  {
+  let body : Map[String, Json] = {
     "kind": Json::string(verdict_kind),
     "version": Json::number(1.0),
     "request": Json::string(self.request),
     "examined": ToJson::to_json(self.examined),
     "findings": ToJson::to_json(self.findings),
   }
+  if self.notes.length() > 0 {
+    body["notes"] = ToJson::to_json(self.notes)
+  }
+  Json::object(body)
+}
+
+///|
+/// The fields a finding holds.
+let judged_fields : Array[String] = [
+  "severity", "guidance", "capture", "element", "finding", "fix", "evidence", "key",
+  "judged_by",
+]
+
+///|
+/// `json` without the fields that are none of `known`, each put in `notes`
+/// as `<at><field>: <what it holds>`: a reviewer that says more than it was
+/// asked has still answered. What is no object is left to its reader.
+fn noted(
+  json : Json,
+  known : Array[String],
+  at : String,
+  notes : Array[String],
+) -> Json {
+  guard json is Object(fields) else { json }
+  let kept : Map[String, Json] = Map([])
+  for key, value in fields {
+    if known.contains(key) {
+      kept[key] = value
+    } else {
+      let said = if value is String(s) { s } else { value.stringify() }
+      notes.push("\{at}\{key}: \{said}")
+    }
+  }
+  Json::object(kept)
 }
 
 ///|
@@ -512,10 +548,7 @@ fn judged(
   path : String,
   keyed~ : Bool = false,
 ) -> Judged raise @input.InputError {
-  let f = @input.Obj::new(f, path, [
-    "severity", "guidance", "capture", "element", "finding", "fix", "evidence", "key",
-    "judged_by",
-  ])
+  let f = @input.Obj::new(f, path, judged_fields)
   let severity = match f.string("severity") {
     "warning" => @design.Severity::Warning
     "review" => Review
@@ -544,20 +577,47 @@ fn judged(
 }
 
 ///|
-/// A verdict's JSON read, refused when its shape is wrong. Whether it
-/// answers the request is `check`'s to judge.
+/// A verdict's JSON read, refused when its shape is wrong; a field it or a
+/// finding of it has beside those asked for is a note. Whether it answers
+/// the request is `check`'s to judge.
 pub fn Verdict::read(json : Json) -> Verdict raise @input.InputError {
-  let o = @input.Obj::stamped(json, "the verdict", verdict_kind, 1, [
-    "request", "examined", "findings",
-  ])
+  let fields = ["request", "examined", "findings"]
+  let notes = []
+  // The notes of a verdict a record holds are read back as they are.
+  if json is Object({ "notes": Array(said), .. }) &&
+    said.iter().all(n => n is String(_)) {
+    fields.push("notes")
+    for n in said {
+      if n is String(n) {
+        notes.push(n)
+      }
+    }
+  }
+  let json = noted(json, ["kind", "version", ..fields], "", notes)
+  let o = @input.Obj::stamped(json, "the verdict", verdict_kind, 1, fields)
   let findings = o
     .items("findings")
-    .mapi((i, f) => judged(f, "the verdict's findings[\{i}]"))
+    .mapi((i, f) => {
+      judged(
+        noted(f, judged_fields, "findings[\{i}].", notes),
+        "the verdict's findings[\{i}]",
+      )
+    })
   {
     request: o.string("request"),
     examined: FixedArray::from_array(o.strings("examined")),
     findings: FixedArray::from_array(findings),
+    notes: FixedArray::from_array(notes),
   }
+}
+
+///|
+/// The captures of `ids` the verdict does not say it examined, in order.
+pub fn Verdict::unexamined(
+  self : Verdict,
+  ids : Array[String],
+) -> Array[String] {
+  ids.filter(id => !self.examined.contains(id))
 }
 
 ///|
@@ -572,6 +632,9 @@ pub fn Verdict::joined(parts : Array[Verdict]) -> Verdict {
     ),
     findings: FixedArray::from_array(
       parts.iter().flat_map(v => v.findings.iter()).collect(),
+    ),
+    notes: FixedArray::from_array(
+      parts.iter().flat_map(v => v.notes.iter()).collect(),
     ),
   }
 }
@@ -757,41 +820,66 @@ pub fn Record::intact(self : Record) -> Bool {
 }
 
 ///|
+/// The captures of the request's scope the verdict left unexamined: none in
+/// a complete record.
+pub fn Record::unexamined(self : Record) -> Array[String] {
+  self.verdict.unexamined(self.captures.iter().map(c => c.0).collect())
+}
+
+///|
+/// What a record lacks of the review of its request.
+pub struct Lacked {
+  /// The captures its verdict left unexamined.
+  captures : Array[String]
+  /// The comparisons left unanswered, each as its run asked it.
+  comparisons : Array[Comparison]
+}
+
+///|
 /// What `review run --last` with this record, on `request`, the JSON of
 /// the request of digest `digest`, asks to complete it rather than
-/// reviewing anew: when the record answers that request, its verdict
-/// examined every capture of scope and it lacks some comparisons, those,
-/// each as its run asked it, with the record's `notes`. The verdict and
-/// every answer then stand. A complete record is none: run on it, the
+/// reviewing anew: when the record answers that request, the captures and
+/// the comparisons it lacks, these with the record's `notes`. Its verdict
+/// and every answer then stand. A complete record is none: run on it, the
 /// review is done anew.
-pub fn Record::lacks(
-  self : Record,
-  request : Json,
-  digest : String,
-) -> Array[Comparison]? {
-  let whole = self.captures
-    .iter()
-    .all(c => self.verdict.examined.iter().any(e => e == c.0))
-  guard self.request == digest && whole else { None }
+pub fn Record::lacks(self : Record, request : Json, digest : String) -> Lacked? {
+  guard self.request == digest else { None }
+  let captures = self.unexamined()
   let asked = comparisons(request, notes=Array::from_fixed_array(self.notes))
-  let lacked = unanswered(asked, answered(asked, Some(self)))
-  if lacked.is_empty() {
+  let comparisons = unanswered(asked, answered(asked, Some(self)))
+  if captures.is_empty() && comparisons.is_empty() {
     None
   } else {
-    Some(lacked)
+    Some({ captures, comparisons, })
   }
 }
 
 ///|
-/// The record with `preferences`, a rerun's answers to what it lacked,
-/// added to its own, and `uncompared` those still unanswered, sealed again.
+/// The record with a rerun's answers to what it lacked added to its own,
+/// sealed again: `verdict` on the captures left out, each finding of it
+/// that states none the record lists already, and `preferences`; with
+/// `uncompared` those still unanswered.
 pub fn Record::completed(
   self : Record,
+  verdict : Verdict?,
   preferences : Array[Preference],
   uncompared : Array[Uncompared],
 ) -> Record {
+  let more = match verdict {
+    Some(v) =>
+      Carried::new(v, Array::from_fixed_array(self.captures), Some(self)).others.map(o => {
+          o.1
+        },
+      )
+    None => []
+  }
   let r = {
     ..self,
+    verdict: match verdict {
+      Some(v) => Verdict::joined([self.verdict, v])
+      None => self.verdict
+    },
+    findings: FixedArray::from_array([..self.findings, ..more]),
     preferences: FixedArray::from_array([..self.preferences, ..preferences]),
     uncompared: FixedArray::from_array(uncompared),
     digest: "",
@@ -1126,7 +1214,7 @@ pub impl @help.Table for Reviewer with fn help(self) {
     Altered =>
       "The record does not match its digest, or its verdict names another request: it was not written as `review run` wrote it. Run `review run` again."
     Incomplete =>
-      "The verdict leaves a capture of scope unexamined, or the record lacks a comparison of a changed capture with its approved one, in either order. Run `review run` again; for a comparison alone, with `--last` the record on the same request."
+      "The verdict leaves a capture of scope unexamined, or the record lacks a comparison of a changed capture with its approved one, in either order. Run `review run` again with `--last` the record on the same request, which asks only what it lacks."
     Invalid =>
       "A finding of the verdict cites no catalog entry, an unknown one, or a capture outside scope. Run `review run` again."
     Done => "The record answers this request, every capture of scope examined."
@@ -1321,13 +1409,11 @@ fn judge(
       "the record answers request \{record.request} of revision \{record.revision}, not \{request.digest}: \{record.differs(request)}; run `review request` and `review run` again",
     )
   }
-  let unexamined = ids.filter(id => {
-    !record.verdict.examined.iter().any(e => e == id)
-  })
+  let unexamined = record.verdict.unexamined(ids)
   if !unexamined.is_empty() {
     return (
       Incomplete,
-      "the reviewer did not examine \{unexamined.join(", ")}: run `review run` again",
+      "the reviewer did not examine \{unexamined.join(", ")}: run `review run --last` with this record on the same request, which asks only those",
     )
   }
   let uncompared = unanswered(asked, answers).map(c => c.uncompared().name())
