@@ -95,6 +95,8 @@ pub fn run(Array[Capture], Array[String], @tokens.DesignSystem, starter? : Array
 
 pub fn scope(Evidence, Evidence?) -> Scope
 
+pub let script_scale : Double
+
 pub fn settle((Side, Margin), (Side, Margin)) -> Taste
 
 pub let severity_rule : String
@@ -526,6 +528,7 @@ pub(all) enum Rule {
   Backgrounds
   Spacing
   TypeScale
+  ScriptSize
   Sample
   StarterWords
   ManyFits
