@@ -191,7 +191,7 @@ pub impl @help.Table for Rule with fn help(self) {
     Contrast =>
       "Error. Visible, enabled text, a control's label and an empty field's `prompt` among it, whose `foreground` on `background` is below 4.5:1, or 3:1 at 18 pt and above or bold (AD-075). Hidden and disabled elements are not judged. Not judged either, and counted under `unjudged`: text whose color its host could not tell from the pixels (a control that is an icon or a picture, a `Canvas` or an image whatever its label says, where a caption beside the picture is judged; a Mac's switch or graphical `DatePicker`, text over a picture, text partly under a bar, text that scrolls under a bar or its scroll edge to the window's edge, wholly or partly (a turn of a conversation opened at its latest, under an iPhone's status bar or a Mac's toolbar), a row scrolled under words that do not scroll with it, as those of a bar the app insets), text of no known size between 3:1 and 4.5:1, small text `measured` up to \{smoothed * 100.0}% under what it needs, as smoothed edges measure small text that much fainter, the section headers of a Mac's sidebar, which macOS itself draws at about 2.1:1, and the text a Swift Charts `Chart` draws, its axis labels and annotations, which no host reads as an element: each `chart` is counted, and its text judged only in the image (Swift Charts' own axis grey is under 4.5:1 in light; draw it in a color token). A control's words are judged by their own color, on the fill or `Canvas` they are drawn on (an answer's bubble), whatever shapes it draws beside them; where one draws no text of SwiftUI's, as a wrapped AppKit or UIKit view, shapes may be read as words, and go in a `Canvas`. A stock section header or footer of a List or Form on iOS and iPadOS is judged, and in light fails: iOS's own grey is under 4.5:1 on the grouped background (a header's 3.6 to 3.9:1), and the app sets another. Draw each in a color token that reads there, as the starter's `text.secondary` does: `Section { … } header: { Text(…).foregroundStyle(DesignTokens.Colors.textSecondary) }`. So is an empty field's prompt there, and fails: iOS's own is about 1.7:1 in light and 2.5:1 in dark. Draw it in a token too, on iOS and iPadOS alone, `prompt: Text(…).foregroundStyle(DesignTokens.Colors.textSecondary)`: on macOS a prompt given a color leaves the caret's side of the field, and its host reads no prompt, so none is judged or counted there. A `contrast` message names the element, and one of no semantic id, its host's (its role numbered, `text-5`, which stands for other texts in other captures), by its words too, its first capture's (`text-5` \"160 km\" is …); then what it measured: the text's color on what it is drawn on, each as `#RRGGBB` and, where they draw it, the design system's tokens of its role: the text by those declared a foreground, its ground by those declared a background (a `contrast` pair's `background`, or a `surface.*`), every one that shares the value (#8E8E93 (`text.faint`) on #FFFFFF (`surface.base`, `surface.row`)), never the white of words on an accent as a row's, then the ratio, the one it needs and the capture it was read in. One finding stands for the element in every capture it fails in, listed under its captures; its message gives the first's reading, so change the color it names and capture again."
     Label =>
-      "Error. A visible `button`, `link`, `toggle`, `text_field`, `slider`, `tab`, `menu`, `picker` or `back` with no `label` (AD-082). A stock control's `part` (a stepper's arrow or half, a scroller's, the switch of an iOS `Toggle`) carries its control's name: unnamed, its control is."
+      "Error. A visible `button`, `link`, `toggle`, `text_field`, `slider`, `radio`, `tab`, `menu`, `picker` or `back` with no `label` (AD-082). A stock control's `part` (a stepper's arrow or half, a scroller's, the switch of an iOS `Toggle`) carries its control's name: unnamed, its control is."
     Localized =>
       "Error. Visible text the evidence marks `localized: false`: the locale's strings lack it (`check` names each such key and where the sources use it), or it is a title (`navigation-title`) drawn in the source language though the locale's strings have it, or it holds inside it, as a whole word run, the source words of a string the locale has in other words (`passed_over`, which the message names: a word a view looked up as a `String`, `String(localized:)`, which resolves in the process's language, and drew in a translated sentence; draw it as a `Text` interpolated into the `Text`). Text marked `verbatim` (a name, a number the user typed) is not judged, nor is text that reads the same in two locales (AD-097, AD-122)."
     Coverage =>
@@ -203,7 +203,7 @@ pub impl @help.Table for Rule with fn help(self) {
     Scaling =>
       "Warning. Text whose `points` are the same at `large` and at an accessibility size, the variant otherwise the same (AD-074, AD-121)."
     Target =>
-      "Warning. A visible control narrower or shorter than the design system's target on its platform: `controls.minimum_target`, 44 pt or more, on iOS and iPadOS; on macOS, where a control's size is its `.controlSize`, 20 pt, a `small` control's height. On iOS and iPadOS a control is measured by its hit area as UIKit hits it: in a `toolbar`, by the bar's height and its `hit` area's width, which UIKit gives its own button (a plain `+`) and not a label the app frames; a `text_field`, or a `picker` (a menu `Picker`, a `DatePicker`), in a list row (its innermost `container`, under twice the target tall, or of any height where a `picker` is all it holds and stands at its foot, as iOS puts a long value under its label, or a `DatePicker` stands there \{label_gap} pt under texts alone, as iOS puts one under a long label), by the row's height, a `picker` by its width too, the app's own button there by its frame. A `slider` in a list row, a `container` of any height shorter than the one around it, is measured by the row's height and its own width. UIKit gives a stock `Slider` no more than the 31 pt it draws: its hit testing takes no touch above or below them, in a row or under a taller `.frame`, and within them only one on the thumb drags it (iOS 27.2). That height is the system's, so in a row it is not judged; in no row it warns, and no frame clears it: put it in a List's or Form's row, or explain it. On macOS a List row's button is measured by its `hit` area, the row a click selects; a `text_field` in a grouped Form's section is as tall as the system draws it (\{form_field_height} pt) and its height not judged, a shorter one is. A `slider` on macOS is hit in the height its `.controlSize` draws and no more, whatever its row or `.frame`: one as tall as `.regular` draws it (\{slider_height} pt) or taller has its height not judged, anywhere; a shorter one (`.small`, `.mini`, or scaled down) warns, and `.controlSize(.regular)` clears it (macOS 27.2). A stock control's `part` is sized by the system and not judged (AD-068, AD-069, AD-070, AD-175)."
+      "Warning. A visible control narrower or shorter than the design system's target on its platform: `controls.minimum_target`, 44 pt or more, on iOS and iPadOS; on macOS, where a control's size is its `.controlSize`, 20 pt, a `small` control's height. On iOS and iPadOS a control is measured by its hit area as UIKit hits it: in a `toolbar`, by the bar's height and its `hit` area's width, which UIKit gives its own button (a plain `+`) and not a label the app frames; a `text_field`, or a `picker` (a menu `Picker`, a `DatePicker`), in a list row (its innermost `container`, under twice the target tall, or of any height where a `picker` is all it holds and stands at its foot, as iOS puts a long value under its label, or a `DatePicker` stands there \{label_gap} pt under texts alone, as iOS puts one under a long label), by the row's height, a `picker` by its width too, the app's own button there by its frame. A `slider` in a list row, a `container` of any height shorter than the one around it, is measured by the row's height and its own width. UIKit gives a stock `Slider` no more than the 31 pt it draws: its hit testing takes no touch above or below them, in a row or under a taller `.frame`, and within them only one on the thumb drags it (iOS 27.2). That height is the system's, so in a row it is not judged; in no row it warns, and no frame clears it: put it in a List's or Form's row, or explain it. On macOS a List row's button is measured by its `hit` area, the row a click selects; a `text_field` in a grouped Form's section is as tall as the system draws it (\{form_field_height} pt) and its height not judged, a shorter one is. A `slider` on macOS is hit in the height its `.controlSize` draws and no more, whatever its row or `.frame`: one as tall as `.regular` draws it (\{regular_height} pt) or taller has its height not judged, anywhere; a shorter one (`.small`, `.mini`, or scaled down) warns, and `.controlSize(.regular)` clears it (macOS 27.2). A `radio`, a radio button of a `Picker` (`.radioGroup`, or `.inline` in a `Form`), is judged alike: `.regular` draws one of one line \{regular_height} to 17 pt tall, which is not judged, and a shorter one warns. A stock control's `part` is sized by the system and not judged (AD-068, AD-069, AD-070, AD-175)."
     ImageLabel =>
       "Warning. An `image` neither `hidden` from VoiceOver, as a decorative one is, nor given a `label` (AD-083, AD-084)."
     Token =>
@@ -388,9 +388,9 @@ fn Capture::table_fill(self : Capture, e : Element) -> Bool {
 let form_field_height : Double = 16.0
 
 ///|
-/// The height macOS draws a `Slider` at under `.controlSize(.regular)`, in
-/// points, and the one it is hit in, whatever frame the app gives it.
-let slider_height : Double = 16.0
+/// The least height macOS draws a `Slider` or a `Picker`'s radio button at
+/// under `.controlSize(.regular)`, in points, whatever frame the app gives it.
+let regular_height : Double = 16.0
 
 ///|
 /// The least and the most macOS draws between a grouped Form's section and
@@ -628,12 +628,10 @@ fn Capture::form_field(self : Capture, e : Element) -> Bool {
 }
 
 ///|
-/// Whether `e` is a Mac's slider no shorter than macOS draws the stock one:
-/// its height is the system's, not the app's.
-fn Capture::stock_slider(self : Capture, e : Element) -> Bool {
-  self.variant.platform is MacOS &&
-  e.role == "slider" &&
-  e.height.unwrap_or(0.0) >= slider_height - 0.5
+/// Whether `e` is a control whose height on a Mac only its `.controlSize`
+/// sets, never a frame: a slider or a radio button.
+fn Capture::control_sized(self : Capture, e : Element) -> Bool {
+  self.variant.platform is MacOS && (e.role == "slider" || e.role == "radio")
 }
 
 ///|
@@ -1138,16 +1136,21 @@ pub fn run(
       let narrow = c.hit_width(e, target) < target
       let short = c.hit_height(e, target) < target &&
         !c.form_field(e) &&
-        !c.stock_slider(e)
+        !(c.control_sized(e) && e.height.unwrap_or(0.0) >= regular_height - 0.5)
       if interactive_role(e.role) && !e.part && (narrow || short) {
         gather.add(
           Target.finding(
             at,
             "`\{e.id}` is smaller than \{target} pt on \{c.variant.platform.name()}",
-            if e.role != "slider" || narrow {
+            if !narrow && c.control_sized(e) {
+              let drawn = if e.role == "slider" {
+                "Slider's hit area"
+              } else {
+                "radio button"
+              }
+              "draw it at `.controlSize(.regular)` or larger, as a frame leaves a \{drawn} as tall as its control size, or explain why it may stay"
+            } else if e.role != "slider" || narrow {
               "enlarge its hit area to the platform's minimum, or explain why it may stay"
-            } else if c.variant.platform is MacOS {
-              "draw it at `.controlSize(.regular)` or larger, as a frame leaves a Slider's hit area as tall as its control size, or explain why it may stay"
             } else {
               "put it in a List's or Form's row, as a frame leaves a stock Slider's hit area 31 pt tall, or explain why it may stay"
             },

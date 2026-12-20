@@ -13,7 +13,8 @@ public struct Element: Codable, Equatable {
     /// second of that role on (`button-2`): the same in every variant.
     public var id: String
     /// `text`, `image`, `button`, `link`, `toggle`, `text_field`, `slider`,
-    /// `tab`, `menu`, `picker`, `back`, `container`, `toolbar`, `sidebar`,
+    /// `radio` (a Mac's radio button), `tab` (a segment too), `menu`,
+    /// `picker`, `back`, `container`, `toolbar`, `sidebar`,
     /// `progress` (a `ProgressView`, a `Gauge`: an amount or a wait shown).
     public var role: String
     public var label: String?
@@ -241,7 +242,7 @@ enum Evidence {
     /// The roles whose own words alone are in their frame, and those whose
     /// label shares it with an icon or a control.
     static let texts: Set<String> = ["text", "text_field", "progress"]
-    static let labelled: Set<String> = ["button", "link", "toggle", "tab", "menu", "picker", "back"]
+    static let labelled: Set<String> = ["button", "link", "toggle", "radio", "tab", "menu", "picker", "back"]
 
     /// The color of `item`'s text and of what it is drawn on, off the
     /// frame's pixels: nil for one that shows no words, or not all of them,

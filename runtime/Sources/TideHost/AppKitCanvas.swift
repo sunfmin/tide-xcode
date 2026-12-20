@@ -659,7 +659,7 @@ final class Canvas {
     private static let roles: [String: String] = [
         "AXButton": "button", "AXTextField": "text_field", "AXTextArea": "text_field", "AXStaticText": "text",
         "AXHeading": "text", "AXImage": "image", "AXCheckBox": "toggle", "AXSwitch": "toggle", "AXLink": "link",
-        "AXSlider": "slider", "AXPopUpButton": "picker", "AXDateTimeArea": "picker", "AXMenuButton": "menu", "AXRadioButton": "tab",
+        "AXSlider": "slider", "AXPopUpButton": "picker", "AXDateTimeArea": "picker", "AXMenuButton": "menu", "AXRadioButton": "radio",
         "AXToolbar": "toolbar", "AXGroup": "container", "AXScrollArea": "container",
         "AXBusyIndicator": "progress", "AXProgressIndicator": "progress",
     ]
@@ -700,6 +700,10 @@ final class Canvas {
             let valued = role == "AXUnknown" && Accessibility.attribute(element, "Value") != nil
             if var mapped = Canvas.roles[role] ?? (valued ? "progress" : nil), let frame = Canvas.drawnFrame(element).map(inScene) {
                 if mapped == "button", Canvas.isBack(element) { mapped = "back" }
+                // AppKit's radio buttons too, told by their subrole: a
+                // `TabView`'s tab and a segmented control's segment (macOS
+                // 27.2).
+                if mapped == "radio", ["AXTabButton", "AXSegment"].contains(Accessibility.string(element, "Subrole")) { mapped = "tab" }
                 let value = Canvas.date(element) ?? Accessibility.attribute(element, "Value") as? String
                     ?? (mapped == "progress" && role != "AXBusyIndicator" ? share(element) : nil)
                 // A text is named by itself: the label titling a

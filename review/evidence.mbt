@@ -388,7 +388,8 @@ pub fn Evidence::keeping(
 ///|
 /// The roles a person acts on, each needing a name VoiceOver reads.
 let interactive : FixedArray[String] = [
-  "button", "link", "toggle", "text_field", "slider", "tab", "menu", "picker", "back",
+  "button", "link", "toggle", "text_field", "slider", "radio", "tab", "menu", "picker",
+  "back",
 ]
 
 ///|
