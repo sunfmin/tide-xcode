@@ -1,6 +1,8 @@
 # 0097 · A row's line limit is no cut, and a broken word is keyed apart
 
-Accepted 2026-12-20, Claude for Felix, from the QA trial of 0.1.147 (Xalca, iPad and Mac). `help screens` draws a thread's row as its name over the last turn in one or two grey lines; Xalca's, `Text(last.text).lineLimit(2)`, raised `truncated` on every row of every scenario showing the sidebar: 48 keys, each explained by hand. One of those keys, `truncated:list/list-loaded#item-6`, also carried the name "İsm-/ayılova" broken inside its word at accessibility3, which the preview's explanation cleared unseen. It extends [ADR 0046](0046-words-that-do-not-fit.md) and [ADR 0077](0077-an-ellipsis-is-read-in-whole-lines.md).
+Accepted 2026-12-20, Claude for Felix, from the QA trial of 0.1.147 (Xalca, iPad and Mac). `help screens` draws a thread's row as its name over the last turn in one or two grey lines; Xalca's, `Text(last.text).lineLimit(2)`, raised `truncated` on every row of every scenario showing the sidebar: 48 keys, each explained by hand.
+
+One of those keys, `truncated:list/list-loaded#item-6`, also carried the name "İsm-/ayılova" broken inside its word at accessibility3, which the preview's explanation cleared unseen. It extends [ADR 0046](0046-words-that-do-not-fit.md) and [ADR 0077](0077-an-ellipsis-is-read-in-whole-lines.md).
 
 ## Decision
 

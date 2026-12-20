@@ -350,6 +350,26 @@ test "check: an interpolation of a type the sources do not tell is named as one 
 }
 
 ///|
+test "check: a Text interpolated into a Text is %@, whatever it holds" {
+  let source = "Text(\"You: \\(Text(verbatim: last.text))\", bundle: .module)\nText(\"We wrote, \\(Text(\"just now\", bundle: .module))\", bundle: .module)"
+  let keys = (de : Array[(String, String, String)]) => {
+    @project.Strings::new(catalog=Some(catalog(de)), sources=[
+      ("Sources/AApp/A.swift", source),
+    ])
+    .missing(["de"])
+    .map(m => m.key)
+  }
+  assert_eq(keys([]), ["You: %@", "We wrote, %@"])
+  assert_eq(
+    keys([
+      ("You: %@", "translated", "Du: %@"),
+      ("We wrote, %@", "translated", "Wir schrieben, %@"),
+    ]),
+    [],
+  )
+}
+
+///|
 test "check: an Int's entry under %i is the %lld one the app looks up" {
   let source = "let days: Int\nText(\"\\(days) days\", bundle: .module)"
   let keys = (de : Array[(String, String, String)]) => {

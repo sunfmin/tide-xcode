@@ -1769,5 +1769,5 @@ check = ["test a scenario whose capture does not show what it expects is failing
 [[promise]]
 name = "a-broken-word-is-keyed-apart-from-a-cut"
 says = "The rule stays one, `truncated`, and keys a broken word by the element and `:broken` (`truncated:list/list-loaded#item-6:broken`), so an explanation of an element's cut never clears a word broken in it, nor the reverse."
-source = "docs/adr/0097-a-rows-line-limit-is-no-cut-and-a-broken-word-is-keyed-apart.md:9"
+source = "docs/adr/0097-a-rows-line-limit-is-no-cut-and-a-broken-word-is-keyed-apart.md:11"
 check = ["test truncated: a word broken inside is keyed apart from a cut of the same element", "test EvidenceTests/testARowsSecondaryLineHeldByItsLineLimitIsNotCut, HostTests/testAMacRowsTurnHeldToTwoLinesIsNotTruncated"]

@@ -61,7 +61,8 @@ final class ScenarioTests: XCTestCase, ReadsTheSample {
     }
 
     /// The opened item shows more than its row: its detail says, as text,
-    /// something the list does not, and holds no field. The starter's is the
+    /// something the list does not, and holds no field but a conversation's
+    /// docked reply (`unread(_:saying:)`). The starter's is the
     /// note, said where an item has one; an item with none still opens to
     /// more than its row, as an app's own facts may stand in the note's
     /// place (a sign's code and look-alikes).
@@ -69,13 +70,63 @@ final class ScenarioTests: XCTestCase, ReadsTheSample {
         let list = TideStarter.semantics(of: AppState(list: .loaded(TideStarter.sample))).map(\.label)
         for item in TideStarter.sample {
             let said = TideStarter.semantics(of: AppState(path: [.detail(item.id)], list: .loaded(TideStarter.sample)))
-            XCTAssertFalse(said.contains { $0.role == "field" }, "\(item.id): the opened item is read: no field")
+            XCTAssertNil(Self.unread(said, saying: [item.title, item.note]), item.id)
             let more = said.filter { text in text.role == "text" && !text.label.isEmpty && !list.contains { $0.contains(text.label) } }
             XCTAssertFalse(more.isEmpty, "\(item.id): the opened item says nothing as text that its row does not")
             if !item.note.isEmpty {
                 XCTAssertEqual(said.first { $0.id == StarterID.note }?.label, item.note, item.id)
                 XCTAssertFalse(list.contains { $0.contains(item.note) }, "\(item.id): the list does not say the note")
             }
+        }
+    }
+
+    /// Why `said`, an opened item's semantics, is not read, or nil where it
+    /// is. An opened item is read and holds no field (ADR 0087), but for a
+    /// conversation's next turn, docked at the thread's foot (`tide-xcode
+    /// help screens`, A conversation): one field, after every title and
+    /// text, only its buttons (Send) after it, its label a prompt or a
+    /// draft, none of `words`, the item's own. A field among the facts, a
+    /// second one, or one that holds the item's words is an editor inline:
+    /// its editing waits behind Edit or in a sheet.
+    static func unread(_ said: [SemanticItem], saying words: [String]) -> String? {
+        let fields = said.indices.filter { said[$0].role == "field" }
+        guard let field = fields.first else { return nil }
+        if fields.count > 1 {
+            return "the opened item is read: \(fields.count) fields, where only a conversation's reply is docked at its foot"
+        }
+        let after = said[(field + 1)...]
+        if after.isEmpty || after.contains(where: { $0.role != "button" }) {
+            return "the opened item is read: \(said[field].id) is no docked reply, after every text with only its send after it"
+        }
+        if words.contains(where: { !$0.isEmpty && $0 == said[field].label }) {
+            return "the opened item is read: \(said[field].id) holds the item's own words, an editor inline"
+        }
+        return nil
+    }
+
+    /// A thread's reply docked at its foot is read as such; an opened item
+    /// whose facts are fields is not, wherever they stand.
+    func testOnlyAConversationsDockedReplyIsAFieldOfAnOpenedItem() {
+        func shown(_ roles: [(String, String)]) -> [SemanticItem] {
+            roles.enumerated().map { SemanticItem(String($0.offset), role: $0.element.0, label: $0.element.1) }
+        }
+        let words = ["Mira's rug", "Wool, 2 by 3 m"]
+        let read: [[(String, String)]] = [
+            [("title", "Mira's rug"), ("text", "Wool, 2 by 3 m")],
+            [("title", "Mira's rug"), ("text", "Is it ready?"), ("text", "On Friday."), ("field", "Reply"), ("button", "Send")],
+        ]
+        for roles in read {
+            XCTAssertNil(Self.unread(shown(roles), saying: words), "\(roles)")
+        }
+        let editors: [[(String, String)]] = [
+            [("title", "Mira's rug"), ("field", "Title"), ("field", "Note"), ("button", "Save")],
+            [("title", "Mira's rug"), ("field", "Reply"), ("text", "On Friday."), ("button", "Send")],
+            [("title", "Mira's rug"), ("text", "On Friday."), ("field", "Reply")],
+            [("title", "Mira's rug"), ("text", "On Friday."), ("field", "Reply"), ("button", "Send"), ("field", "Reply")],
+            [("title", "Mira's rug"), ("text", "On Friday."), ("field", "Wool, 2 by 3 m"), ("button", "Save")],
+        ]
+        for roles in editors {
+            XCTAssertNotNil(Self.unread(shown(roles), saying: words), "\(roles)")
         }
     }
 
