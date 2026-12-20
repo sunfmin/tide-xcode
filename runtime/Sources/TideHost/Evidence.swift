@@ -541,16 +541,25 @@ enum Evidence {
             // fill's rounded edge, an icon) is none of them. A row's or a
             // control's label that holds an ellipsis of its own
             // ("Counting…") is not read for one.
+            // Words the canvas tells clipped where the window's edge or its
+            // scroll view's cuts the element, as iOS clips a List's, end at
+            // that edge: the line it runs through shows in part, its top
+            // alone (Tij's last row in view at an 852 pt screen's foot, the
+            // dots over its ckb name's letters read three alike, a QA trial
+            // of 0.1.156).
+            let seenOf = seen(item)
             func inView(_ rect: CGRect) -> (rect: CGRect, above: Bool, below: Bool)? {
                 guard !rect.isEmpty, item.shown(rect).intersection(scene) == rect else { return nil }
-                guard !item.scrolls.isEmpty else { return (rect, false, false) }
+                let edgeAbove = item.frame.minY < seenOf.minY - 0.5 && rect.minY <= seenOf.minY + 0.5
+                let edgeBelow = item.frame.maxY > seenOf.maxY + 0.5 && rect.maxY >= seenOf.maxY - 0.5
+                guard !item.scrolls.isEmpty else { return (rect, edgeAbove, edgeBelow) }
                 var (top, bottom) = (rect.minY, rect.maxY)
                 for fade in faded where fade.intersects(rect) {
                     guard fade.minX <= rect.minX, fade.maxX >= rect.maxX else { return nil }
                     if fade.minY <= scene.minY { top = max(top, fade.maxY) } else { bottom = min(bottom, fade.minY) }
                 }
                 guard top < bottom else { return nil }
-                return (CGRect(x: rect.minX, y: top, width: rect.width, height: bottom - top), top > rect.minY, bottom < rect.maxY)
+                return (CGRect(x: rect.minX, y: top, width: rect.width, height: bottom - top), top > rect.minY || edgeAbove, bottom < rect.maxY || edgeBelow)
             }
             func whole(_ rect: CGRect) -> Bool { inView(rect).map { !$0.above && !$0.below } ?? false }
             let unsaid = !["…", "..."].contains { (item.label ?? "").contains($0) }
