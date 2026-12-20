@@ -341,6 +341,7 @@ pub struct Judged {
   finding : String
   fix : String
   evidence : String
+  on_plan : Bool
   named : String?
 }
 pub fn Judged::key(Self) -> String
@@ -503,7 +504,7 @@ pub struct Restatement {
   text : String
   candidates : Array[(Int32, Array[Int32])]
 }
-pub fn Restatement::new(Verdict, captures~ : Array[(String, String)], last~ : Record) -> Self?
+pub fn Restatement::new(Verdict, captures~ : Array[(String, String)], inputs~ : Array[(String, String)], last~ : Record) -> Self?
 pub fn Restatement::read(Self, @json.Json) -> Array[Restated] raise @input.InputError
 
 #derive(Eq, @debug.Debug)

@@ -414,7 +414,8 @@ async fn examine(
 /// other refusal stops the rest. A record at `last` that answers this
 /// request and lacks captures or comparisons is completed instead: only
 /// those are asked (`Record::lacks`). Of the record at `last`, the findings
-/// on captures unchanged since stand. The verdict's reviewer is told nothing
+/// on captures unchanged since stand, but those that rest on a plan changed
+/// since (`Record::stands`). The verdict's reviewer is told nothing
 /// of them; once it has answered, one more is asked which of its findings
 /// restate them.
 async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
@@ -444,6 +445,7 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
   if @core.Answer::rule_errors(request) is Some(refused) {
     raise Stop(refused)
   }
+  let inputs = @review.inputs(request)
   let reviewer = reviewer_or_stop()
   let lacked = last.bind(last => last.lacks(request, digest))
   let asked = match lacked {
@@ -505,7 +507,8 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
           verdict.val = Some(answer)
           if lacked is None &&
             last is Some(last) &&
-            @review.Restatement::new(answer, captures~, last~) is Some(question) {
+            @review.Restatement::new(answer, captures~, inputs~, last~)
+            is Some(question) {
             say("review run: asking which findings restate standing ones")
             restated = ask_twice(
               reviewer,
@@ -544,7 +547,7 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
       last?,
       restated~,
       uncompared~,
-      inputs=@review.inputs(request),
+      inputs~,
     )
   })
 }
