@@ -1,0 +1,10 @@
+{
+  "tree": "a32f20148be74e6722cf76724e95a9dd8091bafa+d1fba762150c532c",
+  "lines": 57,
+  "serves": "tide-xcode#640",
+  "considered": "judging a cut box by width alone, with no lines read (marks a name by its grey line's narrower box); CoreText's height with room for hyphens (language-dependent, takes in other texts' boxes); DrawnFonts' PDF is reused for the lines, and breaksAWord's tokenizer for the words",
+  "reviewer": "codex:01a2940a-6485-7ee3-a05a-afd42fc1b949:default",
+  "author": "claude-code:ed5704ba-d1ef-553b-8eeb-5588c5983a96:opus",
+  "cut": "runtime/Sources/TideHost/Drawings.swift: move the CGRect-based words initializer used by test fixtures into runtime/Tests/TideHostTests/EvidenceTests.swift. runtime/Sources/TideHost/Evidence.swift: simplify starts(of:in:) by filtering text.unicodeScalars.indices and using utf16Offset(in:) for matched line starts, eliminating the manual UTF-16 counter and scalar-offset tuple construction.",
+  "answer": "made both cuts; the host tests pass again"
+}
