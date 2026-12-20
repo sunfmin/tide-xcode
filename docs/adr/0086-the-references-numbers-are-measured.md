@@ -8,7 +8,7 @@ Accepted 2026-12-18, Claude for Felix. The plan's `## Reference` names the kind 
 
 - On every kind and platform, a list's row (a `container` stacked on another of its width, no header) carrying more than three things side by side, or holding more than three lines of text, read off the picture.
 - For a log, a collection and a plan of a place, more than a quarter of the Mac's or a regular-width iPad's window bare below or beside the content, in the pane beside its sidebar.
-- For a tool of one value, the readout's size, the points its host read where its figures can be of them, else their height over 0.705, SF's Latin figures' (Arabic-Indic ones are 0.78; a label set by `.accessibilityLabel` is said at 17 pt whatever is drawn): on the iPhone outside 28 to 100 pt or off the plan's own number by more than a tenth; in a wide window no larger than on the iPhone.
+- For a tool of one value, the readout's size, its host's points if its figures fit, else their height over 0.705: on the iPhone outside 28 to 100 pt or off the plan's own number by more than a tenth; in a wide window no larger than on the iPhone.
 
 A departure the plan names, the text of a Reference line from its word `depart` on, is no finding where it names the number: `things`, `lines`, the `readout` with its `pt` or `size`, the wide window as `Mac`, `iPad`, `wide` or `window`. The reviewer weighs the rest of the Reference and raises no `review` for a number the rule measures.
 
