@@ -1933,6 +1933,24 @@ async test "help screens names the starter's sidebar tests a reference changes: 
 }
 
 ///|
+async test "help screens says a Mac conversation's reply is docked at the window's foot, the one control kept there, and the reviewer is told so" {
+  let (code, out, err) = run(["help", "screens"])
+  assert_eq((code, err), (0, ""))
+  let at = out.find("## A conversation").unwrap()
+  let end = out.find("## An opened item").unwrap()
+  let said = out[at:end]
+  for
+    line in [
+      "On the Mac too the thread's reply field and its Send are docked at the window's foot",
+      "the reviewer is told so (AD-019, AD-184)", "anything else there",
+    ] {
+    assert_true(said.contains(line), msg=line)
+  }
+  // In the author's words: the reviewer's instruction stays the reviewer's.
+  assert_true(!said.contains(@review.conversation_dock_rule))
+}
+
+///|
 async test "help screens tells the author a conversation's tinted bubble once, in the author's words, and leaves the reviewer's instruction to the reviewer" {
   let (code, out, err) = run(["help", "screens"])
   assert_eq((code, err), (0, ""))

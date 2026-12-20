@@ -2645,6 +2645,47 @@ test "the reviewer is told a conversation's trailing bubble in the tint is the v
 }
 
 ///|
+test "a Mac conversation's review request tells the reviewer its reply docked at the window's foot is no AD-184 finding, and leaves every other control there to AD-184" {
+  let thread = [
+    capture(
+      "Thread",
+      "list-loaded",
+      [text("reply")],
+      platform="macOS",
+      host="macOS",
+      size="1200x800",
+    ),
+  ]
+  let request = ToJson::to_json(
+    @review.request(
+      evidence("r1", thread),
+      None,
+      system(),
+      @design.catalog(),
+      plan="## Reference\n\nFollows: a conversation (`tide-xcode help screens`).",
+    ),
+  )
+  guard request
+    is { "instructions": String(told), "guidance": Array(guidance), .. } else {
+    fail("no instructions")
+  }
+  // AD-184 is still the reviewer's to judge on the Mac.
+  assert_true(
+    guidance.iter().any(e => e is { "id": String("AD-184"), .. }),
+    msg="AD-184 not asked",
+  )
+  // Its one exception, the conversation's reply, is told once.
+  assert_eq(told.split("docked at the window's foot").count() - 1, 1)
+  for
+    line in [
+      "conversation", "docked at the window's foot", "help screens", "Raise nothing about",
+      "AD-184", "Any other control or key fact at a Mac window's bottom edge",
+    ] {
+    assert_true(told.contains(line), msg=line)
+  }
+}
+
+///|
 test "contrast: an element with no semantic id is named with its words, its first capture's" {
   let says = (id : String) => {
     let faint = (appearance : String, words : String) => {
