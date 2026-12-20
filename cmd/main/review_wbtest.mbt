@@ -516,6 +516,58 @@ async test "review run --last: the reviewer is asked which findings restate stan
 }
 
 ///|
+async test "review run: a review asked in parts asks which of their findings are one fault, and lists it once, every capture named; unanswered, apart" {
+  let exe = binary()
+  @scratch.with_dir("parts", async fn(dir) {
+    // r2's screens in five states: more captures than one reviewer is given.
+    let r2 = @json.parse(@fs.read_text("\{fixtures}/r2.json"))
+    guard r2 is Object(evidence) &&
+      evidence.get("captures") is Some(Array(drawn)) else {
+      fail("no captures")
+    }
+    let captures = []
+    for i in 0..<5 {
+      for c in drawn {
+        guard c is Object(c) else { continue }
+        let c = c.copy()
+        c["state"] = Json::string("state\{i}")
+        captures.push(Json::object(c))
+      }
+    }
+    evidence["captures"] = Json::array(captures)
+    let change = [
+      "--evidence",
+      save(dir, "evidence.json", r2),
+      "--system",
+      "\{fixtures}/design-system.json",
+      "--revision",
+      "r2",
+    ]
+    let (_, request) = tide(exe, ["review", "request", ..change])
+    let path = save(dir, "request.json", request)
+    let reviewed = async fn(env : Map[String, String]) {
+      let (code, record) = tide(exe, ["review", "run", "--request", path], env~)
+      assert_eq(code, 0, msg=record.stringify())
+      let record = save(dir, "record.json", record)
+      let (_, json) = tide(
+        exe,
+        ["review", "check", ..change, "--record", record],
+      )
+      field(json, "review")
+    }
+    let env = reviewer("review")
+    guard reviewed(env) is Array([item]) else { fail("not one item") }
+    guard field(item, "captures") is Array([first, second]) &&
+      field(item, "also") is Array([also]) else {
+      fail("\{item.stringify()}")
+    }
+    assert_eq((field(item, "capture"), field(also, "capture")), (first, second))
+    env["REVIEWER_BAD"] = "tide-xcode.restatement"
+    assert_eq(keys(reviewed(env)).length(), 2)
+  })
+}
+
+///|
 async test "the author cannot assert the review: an edited or stale or partial record blocks" {
   let exe = binary()
   @scratch.with_dir("forged", async fn(dir) {

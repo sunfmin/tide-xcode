@@ -417,7 +417,8 @@ async fn examine(
 /// on captures unchanged since stand, but those that rest on a plan changed
 /// since (`Record::stands`). The verdict's reviewer is told nothing
 /// of them; once it has answered, one more is asked which of its findings
-/// restate them.
+/// restate them, and of a verdict in parts, another which of the rest
+/// restate each other.
 async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
   let last = match last {
     Some(path) =>
@@ -488,6 +489,7 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
     let judging = @cmp.minimum(parts, @core.reviewer_pool - 1)
     let verdict : Ref[@review.Verdict?] = { val: None, }
     let mut restated = []
+    let mut joined = []
     let mut compared : (Array[@review.Preference?], Array[@review.Uncompared]) = (
       [],
       [],
@@ -505,19 +507,36 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
             at_once=judging,
           )
           verdict.val = Some(answer)
-          if lacked is None &&
-            last is Some(last) &&
-            @review.Restatement::new(answer, captures~, inputs~, last~)
-            is Some(question) {
-            say("review run: asking which findings restate standing ones")
-            restated = ask_twice(
+          if lacked is Some(_) {
+            return
+          }
+          let restating = (question : @review.Restatement, name : String) => {
+            ask_twice(
               reviewer,
               question.text,
-              input="\{dir}/restatement.json",
-              question="the restatement question",
+              input="\{dir}/\{name}.json",
+              question="the \{name} question",
               answer="restated list",
               json => question.read(json),
             ).unwrap_or([])
+          }
+          if last is Some(last) &&
+            @review.Restatement::new(answer, captures~, inputs~, last~)
+            is Some(question) {
+            say("review run: asking which findings restate standing ones")
+            restated = restating(question, "restatement")
+          }
+          if parts > 1 &&
+            @review.Restatement::between(
+              answer,
+              captures~,
+              inputs~,
+              last?,
+              restated~,
+            )
+            is Some(question) {
+            say("review run: asking which findings of its parts are one fault")
+            joined = restating(question, "joining")
           }
         })
       }
@@ -546,6 +565,7 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
       captures~,
       last?,
       restated~,
+      joined~,
       uncompared~,
       inputs~,
     )

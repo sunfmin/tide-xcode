@@ -1779,6 +1779,30 @@ source = "docs/adr/0103-a-first-review-of-hundreds-of-captures-finishes.md:15"
 check = ["test the built-in reviewer works in a scratch directory of its own, gone as it ends, green or by TERM"]
 
 [[promise]]
+name = "findings-of-one-key-are-one-entry"
+says = "An open warning is counted once a key."
+source = "docs/adr/0106-a-fault-several-parts-name-is-listed-once.md:9"
+check = ["test two parts of one verdict citing one key on two platforms are one entry, every capture and every word named, counted once"]
+
+[[promise]]
+name = "a-fault-several-parts-name-is-one-entry"
+says = "One that does takes that one's key in the record's `findings`, so both are one entry."
+source = "docs/adr/0106-a-fault-several-parts-name-is-listed-once.md:11"
+check = ["test one fault two reviewers side by side name on other states and elements is one entry once the reviewer says so, a warning never", "test review run: a review asked in parts asks which of their findings are one fault, and lists it once, every capture named; unanswered, apart"]
+
+[[promise]]
+name = "a-warning-is-never-joined"
+says = "A warning is never joined by that question"
+source = "docs/adr/0106-a-fault-several-parts-name-is-listed-once.md:13"
+check = ["test one fault two reviewers side by side name on other states and elements is one entry once the reviewer says so, a warning never"]
+
+[[promise]]
+name = "a-part-knows-every-state-of-the-evidence"
+says = "A review request's `states` names every screen and state the whole evidence holds."
+source = "docs/adr/0106-a-fault-several-parts-name-is-listed-once.md:15"
+check = ["test each part of a verdict request names every state the whole evidence holds, and its reviewer is told to ask for none of them"]
+
+[[promise]]
 name = "mac-host-veils-what-scrolls-under-the-toolbar"
 says = "The capture blurs each pocket's part of the picture by the radius its backdrop's filter names, lays the window's ground over it as much as the pocket replays it, then draws the title bar and toolbar over that."
 source = "docs/adr/0024-mac-host-linked-with-its-sdk.md:13"
