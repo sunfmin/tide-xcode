@@ -408,6 +408,7 @@ pub fn Strings::passed_over_within(Self, String, String) -> String?
 pub fn Strings::passes_over(Self, String, String) -> Bool
 pub fn Strings::same_symbol(Self) -> Array[Array[(String, Array[String])]]
 pub fn Strings::samples(Self, Array[String]) -> Array[SampleGap]
+pub fn Strings::untyped(Self) -> Array[UntypedString]
 
 pub(all) struct Target {
   name : String
@@ -423,6 +424,14 @@ pub(all) struct Untranslated {
   strings : Int32
   samples : Int32
   missing : Array[String]
+  untyped : Array[UntypedString]
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct UntypedString {
+  form : String
+  values : Array[String]
+  at : Array[String]
 }
 
 #derive(Eq, @debug.Debug)

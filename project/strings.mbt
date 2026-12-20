@@ -107,14 +107,32 @@ pub(all) struct MissingString {
 }
 
 ///|
+/// A string the app's sources use, with no catalog entry, that holds an
+/// interpolation whose type the sources do not tell: its key cannot be
+/// read, as the build looks up the one of that type's specifier, until its
+/// author writes the type (`let total: Int = …`).
+#derive(Eq, Debug, ToJson)
+pub(all) struct UntypedString {
+  /// The literal, each interpolation of a told type its specifier, each
+  /// other `%{specifier of \(…)}`.
+  form : String
+  /// The expression of each interpolation whose type is not told.
+  values : Array[String]
+  /// Every use, `<path>:<line>`, the path the project's.
+  at : Array[String]
+}
+
+///|
 /// One key a source uses: as the source writes it, the catalog's form of
 /// it (each interpolation its format specifier, or `%{specifier of \(…)}`
 /// where the sources do not tell its type, and each literal `%` beside one
-/// `%%`), the shape of the keys it may look up, where.
+/// `%%`), the shape of the keys it may look up, each interpolation whose
+/// type the sources do not tell (its expression), where.
 priv struct Use {
   key : String
   form : String
   shape : String
+  untold : Array[String]
   path : String
   line : Int32
 }
@@ -273,6 +291,8 @@ pub fn Strings::missing(
     let mine : Array[MissingString] = []
     for u in self.uses {
       let (key, state) = match self.entry(u) {
+        // No key a build looks up: `untyped` names it.
+        None if !u.untold.is_empty() => continue
         None => (u.form, "missing")
         Some(e) if !e.translate => continue
         Some(e) => (e.key, e.state(locale))
@@ -287,6 +307,23 @@ pub fn Strings::missing(
       }
     }
     found.append(mine)
+  }
+  found
+}
+
+///|
+/// Each string the sources use with no catalog entry whose key is not
+/// read, as an interpolation's type is not told (see `UntypedString`), in
+/// the order the sources first use them; never one of `missing`'s.
+pub fn Strings::untyped(self : Strings) -> Array[UntypedString] {
+  let found : Array[UntypedString] = []
+  for u in self.uses {
+    guard !u.untold.is_empty() && self.entry(u) is None else { continue }
+    let at = "\{u.path}:\{u.line}"
+    match found.iter().find_first(m => m.form == u.form) {
+      Some(m) => if !m.at.contains(at) { m.at.push(at) }
+      None => found.push({ form: u.form, values: u.untold, at: [at], })
+    }
   }
   found
 }
@@ -644,6 +681,8 @@ fn used(
       let mut depth = 0
       // Whether the literal holds an interpolation.
       let mut formatted = false
+      // Each interpolation of a type the sources do not tell.
+      let untold = []
       // A character of the literal: the key's, and the form's outside an
       // interpolation, a `%` there doubled, as a format writes it.
       let write = (ch : Char) => {
@@ -704,6 +743,7 @@ fn used(
             None => {
               form.write_string("%{specifier of \\(\{expr})}")
               shaped.write_string("%*")
+              untold.push(expr.trim().to_owned())
             }
           }
         }
@@ -717,6 +757,7 @@ fn used(
           // With no interpolation the key is no format: its `%` is single.
           form: (if formatted { form } else { key }).to_string(),
           shape: catalog_shape(shaped.to_string()),
+          untold,
           path,
           line,
         })
@@ -776,12 +817,21 @@ fn specifier(
   if v.has_suffix(".count") || literal(v) == "Int" {
     return Some("%lld")
   }
+  // A fold (`xs.reduce(0) { $0 + $1.kg }`, `xs.reduce(into: 0.0) { … }`):
+  // its seed's type, which Swift gives its result.
+  if seed(v) is Some(s) {
+    return agreed([s], sources, bound, scope)
+  }
   // A call (`weight(item.kg)`): the type its function returns; a `Text`
   // (`Text(verbatim: x)`) is `%@`, whatever it holds.
   // A number's or a `String`'s initializer (`Int(x * 100)`) is of its
   // type, whatever its arguments.
   match called(v) {
     Some("Text") => return Some("%@")
+    // `max(a, b)`, `min(…)`, `abs(…)`: their arguments' one type, a number
+    // literal taking it as Swift does.
+    Some("max" | "min" | "abs") =>
+      return agreed(arguments(v), sources, bound, scope)
     Some(name) if name == "String" || kind(name) is Some("%lld" | "%lf" | "%f") =>
       return kind(name)
     Some(name) => return returned(name, sources).bind(kind)
@@ -798,24 +848,7 @@ fn specifier(
     .filter(p => p != "")
     .collect()
   if parts.length() > 1 {
-    let mut kind = None
-    let mut fraction = false
-    for p in parts {
-      match literal(p) {
-        "Int" => ()
-        "Double" => fraction = true
-        _ => {
-          let k = specifier(p.to_owned(), sources, bound, scope)
-          guard k is Some(_) && (kind is None || kind == k) else { return None }
-          kind = k
-        }
-      }
-    }
-    return match kind {
-      None => Some(if fraction { "%lf" } else { "%lld" })
-      Some("%lld") if fraction => None
-      k => k
-    }
+    return agreed(parts.map(p => p.to_owned()), sources, bound, scope)
   }
   let parameter = v.has_prefix("$") &&
     v.length() > 1 &&
@@ -866,6 +899,99 @@ fn specifier(
     String::from_array(t.iter().take_while(word).collect())
   }
   kind(t)
+}
+
+///|
+/// The one specifier of `values` (arithmetic's operands, `max`'s
+/// arguments), a number literal taking it as Swift does; none where one is
+/// not told or two disagree.
+fn agreed(
+  values : Array[String],
+  sources : Array[(String, String)],
+  bound : (String, String)?,
+  scope : (Array[Char], Int32),
+) -> String? {
+  let mut kind = None
+  let mut fraction = false
+  for p in values {
+    match literal(p) {
+      "Int" => ()
+      "Double" => fraction = true
+      _ => {
+        let k = specifier(p, sources, bound, scope)
+        guard k is Some(_) && (kind is None || kind == k) else { return None }
+        kind = k
+      }
+    }
+  }
+  match kind {
+    None => Some(if fraction { "%lf" } else { "%lld" })
+    Some("%lld") if fraction => None
+    k => k
+  }
+}
+
+///|
+/// The seed of the fold `v` is, where it is one: a `reduce` its last call,
+/// at no bracket's depth, followed by nothing or its trailing closure
+/// (`xs.filter { … }.reduce(0) { $0 + $1 }` the seed `0`, `reduce(0, +)`
+/// too, `reduce(into: 0) { … }` too); its closure may run past the line.
+fn seed(v : String) -> String? {
+  let cs = v.to_array()
+  let call = ".reduce(".to_array()
+  let mut depth = 0
+  let mut found = None
+  for k in 0..<cs.length() {
+    let c = cs[k]
+    if depth == 0 &&
+      c == '.' &&
+      k + call.length() <= cs.length() &&
+      cs[k:k + call.length()] == call[:] {
+      found = Some(k + call.length() - 1)
+    }
+    if c == '(' || c == '[' || c == '{' {
+      depth += 1
+    } else if c == ')' || c == ']' || c == '}' {
+      depth -= 1
+    }
+  }
+  guard found is Some(open) else { return None }
+  let close = closing(cs, open)
+  guard close < cs.length() else { return None }
+  let rest = String::from_array(cs[close + 1:]).trim().to_owned()
+  // Its trailing closure, whole or cut at the line's end.
+  guard rest == "" ||
+    (rest.has_prefix("{") && (rest.has_suffix("}") || !rest.contains("}"))) else {
+    return None
+  }
+  guard split(String::from_array(cs[open + 1:close])) is [first, ..] else {
+    return None
+  }
+  Some(first.strip_prefix("into:").unwrap_or(first).trim().to_owned())
+}
+
+///|
+/// The arguments of the call `v` (see `called`), each trimmed.
+fn arguments(v : String) -> Array[String] {
+  let cs = v.to_array()
+  guard cs.search('(') is Some(open) else { return [] }
+  split(String::from_array(cs[open + 1:cs.length() - 1]))
+}
+
+///|
+/// `args`, a call's arguments, split at their commas outside brackets and
+/// string literals, each trimmed.
+fn split(args : String) -> Array[String] {
+  let found = []
+  let mut rest = args
+  while rest.trim() != "" {
+    let a = up_to(rest, (a, k) => a[k] == ',')
+    found.push(a.trim().to_owned())
+    rest = String::from_array(
+      rest.to_array()[(a.length() + 1).min(rest.length()):],
+    )
+  }
+  found
 }
 
 ///|

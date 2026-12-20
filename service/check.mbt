@@ -147,7 +147,7 @@ async fn check(dir : String, no_build~ : Bool) -> @core.Answer {
   let found = strings.missing(locales)
   let catalog = @project.strings_catalog(seen.manifest)
   let keys = merged(
-    lacking(found, catalog),
+    lacking(found, strings.untyped(), catalog),
     colliding(strings.same_symbol(), catalog),
   )
   // Each is read from the sources alone: named together, so one run tells
@@ -185,20 +185,30 @@ async fn check(dir : String, no_build~ : Bool) -> @core.Answer {
 /// The refusal of the keys of `found` the catalog at `catalog` has no
 /// entry for, each named once with every place the sources use it: such a
 /// string is drawn in the source's words in every locale, and no test of
-/// the catalog reads it. None when the catalog has every key.
+/// the catalog reads it. Each of `untyped`, whose key is not read as an
+/// interpolation's type is not told, is named with the value whose type
+/// its author is to write. None when the catalog has every key.
 fn lacking(
   found : Array[@project.MissingString],
+  untyped : Array[@project.UntypedString],
   catalog : String,
 ) -> @core.Answer? {
   // A key with no entry is missing alike in every locale: named once.
-  guard found is [{ locale, .. }, ..] else { None }
   let faults : Array[@core.Fault] = found
-    .filter(s => s.state == "missing" && s.locale == locale)
+    .filter(s => s.state == "missing" && s.locale == found[0].locale)
     .map(s => {
       code: BuildFailed,
       message: "\"\{s.key}\": no entry in \{catalog}, used at \{s.at.join(", ")}",
-      fix: "add the key to \{catalog} as written here, each `%{specifier of \\(…)}` the specifier of its value's type, translated in each of the manifest's locales, then run `check` again",
+      fix: "add the key to \{catalog} as written here, translated in each of the manifest's locales, then run `check` again",
     })
+  for u in untyped {
+    let values = u.values.map(v => "`\{v}`").join(", ")
+    faults.push({
+      code: BuildFailed,
+      message: "\"\{u.form}\": no entry in \{catalog}, and its key is not read, as the sources do not tell the type of \{values}, used at \{u.at.join(", ")}",
+      fix: "write the type of \{values} where it is declared (`let total: Int = …`), or give the interpolation one (`\\(Int(…))`), then add the key `check` names to \{catalog}, translated in each of the manifest's locales, and run `check` again",
+    })
+  }
   guard faults is [first, ..] else { None }
   Some(
     Refused(
