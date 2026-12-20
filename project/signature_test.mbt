@@ -190,3 +190,33 @@ test "a haptic and motion on the item field the signature's case writes pass" {
   assert_true(none[0].contains("its own haptic"), msg=none[0])
   assert_true(none[0].contains("its own motion"), msg=none[0])
 }
+
+///|
+test "a field the signature's case assigns through an optional chain or a force unwrap counts" {
+  let plan = gauge_plan.replace(
+    old="from `list-loaded`: `range-year`",
+    new="from `detail`: `restring`",
+  )
+  for mark in ["?", "!"] {
+    let sources = extra => {
+      restring_sources(extra).map(f => {
+        (
+          f.0,
+          f.1.replace(
+            old="items[index].days = 0",
+            new="items[index].quote\{mark}.agreed = true",
+          ),
+        )
+      })
+    }
+    for field in ["item.quote", "quote.agreed"] {
+      let both = "\n        .sensoryFeedback(.success, trigger: \{field})" +
+        "\n        .animation(.snappy, value: \{field})"
+      assert_eq(@project.signature_warnings(plan, sources(both)), [])
+    }
+    // With neither, it is still warned, and both fields are named.
+    let none = @project.signature_warnings(plan, sources(""))
+    assert_eq(none.length(), 1)
+    assert_true(none[0].contains("`quote`, `agreed`"), msg=none[0])
+  }
+}

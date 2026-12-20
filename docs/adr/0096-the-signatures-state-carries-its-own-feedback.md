@@ -4,7 +4,7 @@ Accepted 2026-12-20, Claude for Felix, from the QA trials of 0.1.143 and 0.1.145
 
 ## Decision
 
-`tide-xcode check` (and `--no-build`) reads, once the Brief is the app's own, the signature interaction's scenario ([ADR 0091](0091-the-signature-interaction-is-a-core-task.md)): the actions its steps send, and the state fields their reducer case reads or changes, with the fields it assigns on an item (`items[index].days = 0`, `days`, which `trigger: item.days` names).
+`tide-xcode check` (and `--no-build`) reads, once the Brief is the app's own, the signature interaction's scenario ([ADR 0091](0091-the-signature-interaction-is-a-core-task.md)): the actions its steps send, and the state fields their reducer case reads or changes, with the fields it assigns on an item (`items[index].days = 0`, `days`, which `trigger: item.days` names; `items[index].quote?.agreed = true`, or with `!`, both `quote` and `agreed`).
 
 Where no source gives a `.sensoryFeedback(_:trigger:)` whose trigger names one of those fields, or no motion of it (`.animation(_, value:)` naming one, a `withAnimation` around the action, a `contentTransition` or `matchedGeometryEffect` in a source that reads it), its answer's `warnings` names the scenario, the state and what it lacks.
 
