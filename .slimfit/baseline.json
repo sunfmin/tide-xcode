@@ -1,26 +1,26 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 26410,
-      "test_lines": 20631,
-      "tests": 652,
+      "prod_lines": 26716,
+      "test_lines": 20925,
+      "tests": 658,
       "failures": 0,
       "test_seconds": 0.948,
-      "covered_lines": 7612,
+      "covered_lines": 7712,
       "uncovered_lines": 195
     },
     "runtime": {
-      "prod_lines": 7033,
-      "test_lines": 7608,
-      "tests": 308,
+      "prod_lines": 7120,
+      "test_lines": 7712,
+      "tests": 313,
       "failures": 0,
       "test_seconds": 19.329,
-      "covered_lines": 3908,
+      "covered_lines": 3969,
       "uncovered_lines": 265
     },
     "starter": {
-      "prod_lines": 3541,
-      "test_lines": 1582,
+      "prod_lines": 3542,
+      "test_lines": 1600,
       "tests": 104,
       "failures": 0,
       "test_seconds": 0.368,
@@ -32,7 +32,7 @@
       "test_lines": 83,
       "tests": 11,
       "failures": 0,
-      "test_seconds": 0.427,
+      "test_seconds": 0.4,
       "covered_lines": 109,
       "uncovered_lines": 122
     }
@@ -573,14 +573,6 @@
     },
     {
       "suite": "moonbit",
-      "file": "service/review.mbt",
-      "start": 143,
-      "end": 453,
-      "hash": "3336ce63a4051769",
-      "reason": "run through the built program by cmd/main/review_wbtest.mbt's tests of review run (e.g. 'review run asks the reviewer its verdict and comparisons at once, in a bounded pool, saying how far it is', 'an unavailable reviewer is refused and the change stays blocked'), which start tide with a stand-in reviewer"
-    },
-    {
-      "suite": "moonbit",
       "file": "service/webdriver.mbt",
       "start": 294,
       "end": 479,
@@ -751,20 +743,20 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 2579,
-      "test_seconds": 1162.435
+      "uncovered_lines": 2590,
+      "test_seconds": 1295.444
     },
     "runtime": {
       "uncovered_lines": 805,
-      "test_seconds": 358.238
+      "test_seconds": 413.54
     },
     "starter": {
       "uncovered_lines": 291,
-      "test_seconds": 12.284
+      "test_seconds": 13.112
     },
     "tasks": {
       "uncovered_lines": 186,
-      "test_seconds": 0.617
+      "test_seconds": 0.4
     }
   }
 }
