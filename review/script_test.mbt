@@ -21,14 +21,13 @@ fn flower(words : String, points : Double) -> Array[Map[String, Json]] {
 }
 
 ///|
-/// The keys of the `script_size` findings on Metok's opened flower on the
-/// Mac, in English at 13 pt and in Tibetan at `points`, with the captures
-/// each fired in.
+/// The `script_size` findings on Metok's opened flower on the Mac, in
+/// English at 13 pt and in Tibetan at `points`.
 fn script_size(
   points : Double,
   platform~ : String = "macOS",
   english~ : Bool = true,
-) -> Array[(String, Array[String])] raise {
+) -> Array[@review.Found] raise {
   let host = if platform == "macOS" { "macOS" } else { "iOS" }
   let bo = capture(
     "list",
@@ -48,40 +47,18 @@ fn script_size(
     size="880x560",
   )
   let e = evidence("r1", if english { [en, bo] } else { [bo] })
-  @review.run(e.captures(), [], system())
-  .filter(f => f.finding().key().has_prefix("script_size:"))
-  .map(f => (f.finding().key(), f.captures()))
+  @review.run(e.captures(), [], system()).filter(f => {
+    f.finding().key().has_prefix("script_size:")
+  })
 }
 
 ///|
 test "script_size: Metok's Tibetan on the Mac at the English's 13 pt warns, naming the capture and the locale" {
-  assert_eq(script_size(13.0), [
+  let found = script_size(13.0)
+  assert_eq(found.map(f => (f.finding().key(), f.captures())), [
     ("script_size:list/detail", ["list/detail@macOS,880x560,light,bo,large"]),
   ])
-  let e = evidence("r1", [
-    capture(
-      "list",
-      "detail",
-      flower(tibetan, 13.0),
-      locale="bo",
-      platform="macOS",
-      host="macOS",
-      size="880x560",
-    ),
-    capture(
-      "list",
-      "detail",
-      flower("Latin Name", 13.0),
-      platform="macOS",
-      host="macOS",
-      size="880x560",
-    ),
-  ])
-  let said = ToJson::to_json(
-    @review.run(e.captures(), [], system()).filter(f => {
-      f.finding().key().has_prefix("script_size:")
-    })[0].finding(),
-  ).stringify()
+  let said = ToJson::to_json(found[0].finding()).stringify()
   for
     words in [
       "\"severity\":\"warning\"", "`bo`", "Tibetan", "13 pt", "`en`", "1.3 times",

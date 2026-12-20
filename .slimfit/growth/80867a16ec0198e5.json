@@ -1,0 +1,10 @@
+{
+  "tree": "376c1bcc78f7dcc2761987dd14627ac4b85ec087+963b224b08929609",
+  "lines": 97,
+  "serves": "tide-xcode#597",
+  "considered": "Extending Bitmap::ink (review/ink.mbt) with a letter-core height and widening Evidence::pictured to every Mac capture, the pixel measure the issue named: measured, Tibetan's core equals Latin's (0.538 em), so it was dropped; the per-element twin matching of text_scaling in rules.mbt, which needs ids alike across locales; a typography field per locale in tokens, which upgrade would write: larger than a help snippet the views use",
+  "reviewer": "codex:01a291a0-9ca7-7832-beba-6590af00bab5:default",
+  "author": "claude-code:024795d2-c1c4-5434-b29c-4b46ff63a56f:opus",
+  "cut": "In review/script.mbt, compare variants with the locale replaced via a record update, scan candidates directly so the first eligible baseline median is computed once, and sort the locally collected sizes in place using the average of indices (n-1)/2 and n/2 for both odd and even counts. In review/script_test.mbt, return the filtered findings from script_size and reuse them for the key, capture and message assertions, deleting the second fixture and review run.",
+  "answer": "Made every cut: the twin compares { ..d.variant, locale } with c.variant in one scan that keeps the first eligible capture's median; median() is gone, text_size_of sorts its own sizes and averages (n-1)/2 and n/2; the test helper returns the findings and the first test reads key, captures and message from one run (net -37 lines)."
+}

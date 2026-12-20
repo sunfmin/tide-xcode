@@ -30,19 +30,6 @@ fn writes(words : String, first : Int32, last : Int32) -> Bool {
 }
 
 ///|
-/// The median of `sizes`, which holds one at least.
-fn median(sizes : Array[Double]) -> Double {
-  let sorted = sizes.copy()
-  sorted.sort()
-  let n = sorted.length()
-  if n % 2 == 1 {
-    sorted[n / 2]
-  } else {
-    (sorted[n / 2 - 1] + sorted[n / 2]) / 2.0
-  }
-}
-
-///|
 /// The median size of the visible texts of `c` whose host told their size,
 /// of those that `keep` keeps; none where it holds none.
 fn Capture::text_size_of(self : Capture, keep : (String) -> Bool) -> Double? {
@@ -52,11 +39,10 @@ fn Capture::text_size_of(self : Capture, keep : (String) -> Bool) -> Double? {
       sizes.push(p)
     }
   }
-  if sizes.is_empty() {
-    None
-  } else {
-    Some(median(sizes))
-  }
+  guard !sizes.is_empty() else { return None }
+  sizes.sort()
+  let n = sizes.length()
+  Some((sizes[(n - 1) / 2] + sizes[n / 2]) / 2.0)
 }
 
 ///|
@@ -72,24 +58,24 @@ fn small_script(captures : Array[Capture], gather : Gather) -> Unit {
       guard c.text_size_of(t => writes(t, first, last)) is Some(drawn) else {
         continue
       }
-      let latin = captures.search_by(d => {
-        d.screen == c.screen &&
-        d.state == c.state &&
-        d.variant.platform == c.variant.platform &&
-        d.variant.size == c.variant.size &&
-        d.variant.appearance == c.variant.appearance &&
-        d.variant.text_size == c.variant.text_size &&
-        d.variant.locale != c.variant.locale &&
-        d.text_size_of(_ => true) is Some(_) &&
-        !d.elements.iter().any(e => e.text is Some(t) && writes(t, first, last))
-      })
-      guard latin is Some(i) &&
-        captures[i].text_size_of(_ => true) is Some(base) else {
-        continue
+      let mut latin : (String, Double)? = None
+      for d in captures {
+        guard latin is None &&
+          d.variant.locale != c.variant.locale &&
+          { ..d.variant, locale: c.variant.locale, } == c.variant &&
+          d.screen == c.screen &&
+          d.state == c.state &&
+          !d.elements
+          .iter()
+          .any(e => e.text is Some(t) && writes(t, first, last)) &&
+          d.text_size_of(_ => true) is Some(size) else {
+          continue
+        }
+        latin = Some((d.variant.locale, size))
       }
+      guard latin is Some((other, base)) else { continue }
       if drawn < base * script_scale * (1.0 - script_within) {
         let locale = c.variant.locale
-        let other = captures[i].variant.locale
         gather.add(
           ScriptSize.finding(
             "\{c.screen}/\{c.state}",
