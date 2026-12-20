@@ -338,3 +338,51 @@ async test "every command's usage refusal names that command's --help, in its me
     assert_true(faults[0].message.contains(help), msg=out)
   }
 }
+
+///|
+/// Each topic `text` sends its reader to by `tide-xcode help <topic>`.
+fn topics_named(text : String) -> Array[String] {
+  text
+  .split("\{@core.binary} help ")
+  .drop(1)
+  .map(after => {
+    let name = StringBuilder()
+    for c in after {
+      guard c is ('a'..<='z' | '-') else { break }
+      name.write_char(c)
+    }
+    name.to_string()
+  })
+  .filter(name => name != "")
+  .to_array()
+}
+
+///|
+async test "each topic the manual and the starter's sources name is one help answers" {
+  let manual = manual()
+  let texts = [("the manual", manual.manual())]
+  @fs.walk("templates/app", (path, names) => {
+    for name in names {
+      if name.has_suffix(".swift") || name.has_suffix(".md") {
+        let file = "\{path}/\{name}"
+        texts.push((file, @fs.read_text(file)))
+      }
+    }
+  })
+  let missing = []
+  let sources = Ref(0)
+  for text in texts {
+    let (at, text) = text
+    let named = topics_named(text)
+    if at.has_suffix(".swift") && !named.is_empty() {
+      sources.val += 1
+    }
+    for topic in named {
+      ignore(manual.topic_help(topic)) catch {
+        _ => missing.push("\{at}: \{topic}")
+      }
+    }
+  }
+  assert_eq(missing, [])
+  assert_true(sources.val > 0, msg="no source of the starter names a topic")
+}
