@@ -213,9 +213,12 @@ pub fn task_problems(
       continue
     }
     let marks = marks + scenarios.map(s => "\"\{s}\"")
-    let left = (sources + tests)
-      .filter(f => marks.iter().any(mark => f.1.contains(mark)))
-      .map(f => f.0)
+    let left = []
+    for f in sources + tests {
+      if first_mark(f.1, marks) is Some((line, mark)) {
+        left.push("`\{f.0}:\{line}` (`\{mark}`)")
+      }
+    }
     if !left.is_empty() {
       let flows = scenarios.map(s => "`\{s}`").join(", ")
       found.push(
@@ -224,4 +227,50 @@ pub fn task_problems(
     }
   }
   found
+}
+
+///|
+/// The first line of the Swift `text` whose code holds one of `marks`,
+/// counted from 1, and the mark. Its comments (`//` to the line's end,
+/// `/* */` blocks) are not code, so the starter's own word that a flow's
+/// tests go with it never keeps it; its string literals are.
+fn first_mark(text : String, marks : Array[String]) -> (Int32, String)? {
+  let mut block = false
+  let mut quoted = false
+  for n, text_line in text.split("\n").to_array() {
+    let chars = text_line.to_array()
+    let line = StringBuilder()
+    let mut i = 0
+    while i < chars.length() {
+      let c = chars[i]
+      let pair = if i + 1 < chars.length() { "\{c}\{chars[i + 1]}" } else { "" }
+      i += 1
+      if block {
+        if pair == "*/" {
+          block = false
+          i += 1
+        }
+      } else if quoted {
+        line.write_char(c)
+        if c == '\\' {
+          i += 1
+        } else {
+          quoted = c != '"'
+        }
+      } else if pair == "//" {
+        break
+      } else if pair == "/*" {
+        block = true
+        i += 1
+      } else {
+        quoted = c == '"'
+        line.write_char(c)
+      }
+    }
+    let code = line.to_string()
+    if marks.iter().find_first(m => code.contains(m)) is Some(m) {
+      return Some((n + 1, m))
+    }
+  }
+  None
 }
