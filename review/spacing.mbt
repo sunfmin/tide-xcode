@@ -3,6 +3,35 @@
 // them, as measured on the trials' evidence in ADR 0063.
 
 ///|
+/// How far apart, in points, macOS sets the radio buttons of a `Picker`
+/// down its group, at every control size and font (macOS 27.2).
+let radio_gap_down : Double = 6.0
+
+///|
+/// How far apart, in points, macOS sets them along a
+/// `.horizontalRadioGroupLayout()` (macOS 27.2).
+let radio_gap_along : Double = 8.0
+
+///|
+/// Whether the `gap` from `a` to `b`, below it or after it, is the one macOS
+/// sets between a `Picker`'s radio buttons, within the half a point their
+/// frames round by. Nothing read says which group a radio button is of: two
+/// groups another distance apart are the app's to space.
+fn within_radio_group(
+  c : Capture,
+  a : Element,
+  b : Element,
+  gap : Double,
+  down : Bool,
+) -> Bool {
+  let set = if down { radio_gap_down } else { radio_gap_along }
+  c.variant.platform is MacOS &&
+  a.role == "radio" &&
+  b.role == "radio" &&
+  (gap - set).abs() <= 0.5
+}
+
+///|
 /// The most a gap is, in points, that joins two elements as a seam (a
 /// List's rows, a segmented control's segments, a Stepper's halves) rather
 /// than spacing them.
@@ -266,6 +295,10 @@ fn spacing(
       _ => None
     }
   }
+  // The gaps the app sets: none macOS does inside a radio group.
+  let set_by_app = (g : (Int32, Int32, Double, Bool)) => {
+    !within_radio_group(c, boxes[g.0], boxes[g.1], g.2, g.3)
+  }
   for g in gaps {
     let (i, j, gap, down) = g
     let a = boxes[i]
@@ -295,13 +328,17 @@ fn spacing(
     // A segment may be drawn past its control's frame, into the gap.
     let reach = if segment[i] || segment[j] { segment_overreach } else { 0.0 }
     guard !scale.is_empty() &&
+      set_by_app(g) &&
       gap > seam + 0.25 &&
       gap <= biggest + 0.5 &&
       !scale.iter().any(s => gap >= s - reach - 0.5 && gap <= s + 0.5) else {
       continue
     }
     // A constant repeats: the same gap between other pairs too.
-    let same = gaps.iter().filter(h => (h.2 - gap).abs() <= 0.5).count()
+    let same = gaps
+      .iter()
+      .filter(h => set_by_app(h) && (h.2 - gap).abs() <= 0.5)
+      .count()
     if same >= 2 &&
       steady(a, b, (o, oa, ob) => gap_between(o, oa, ob, down), gap) {
       gather.add(

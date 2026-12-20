@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "The gap was 5.5 to 6.5 pt down a group at every control size and font, 8 along a horizontal one.",
+  "source": "docs/adr/0105-a-macs-radio-button-is-no-tab.md:19",
+  "why": "what macOS 27.2 was measured to draw, not what the tool does; HostTests/testAMacRadioButtonIsNoTabAndAsTallAsItsControlSize holds the gap to the real host"
+}

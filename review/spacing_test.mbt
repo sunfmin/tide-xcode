@@ -341,3 +341,57 @@ test "spacing: a plan's marks of varied widths are a drawing where its scale mak
   let keys = spaced(_ => plot_plan(wide=80, tall=44, across=12, down=12))
   assert_true(keys.length() > 0)
 }
+
+///|
+/// A Mac `Picker`'s radio buttons from y 386, as macOS 27.2 lays out the
+/// `.inline` one of a QA trial's grouped Form: rows 22 to 22.5 pt apart,
+/// the gaps between them 5.5 to 6.5.
+fn radio_group() -> Array[Map[String, Json]] {
+  let rows = [
+    (386.0, 16.0),
+    (408.5, 16.5),
+    (431, 16),
+    (453, 16.5),
+    (475, 16.5),
+    (497.5, 16.5),
+    (519.5, 16.5),
+    (542, 16),
+  ]
+  rows.mapi((i, row) => {
+    el("radio-\{i}", "radio", [335, row.0, 99, row.1], fields={
+      "label": Json::string("Choice \{i}"),
+    })
+  })
+}
+
+///|
+test "spacing: the gaps between a Mac radio group's buttons are the system's; what the app stacks beside it is judged" {
+  let mac = (elements : Array[Map[String, Json]]) => {
+    spaced(_ => elements, platform="macOS", size="1080x660")
+  }
+  assert_eq(mac(radio_group()), [])
+  // Texts the app stacks 13 pt under the group, which ends at 558.
+  let under = [
+    line("text", "Worn on the left", [335, 571, 200, 16]),
+    line("text-2", "Since the spring", [335, 600, 200, 16]),
+  ]
+  assert_eq(mac([..radio_group(), ..under]), [
+    "spacing:S/s#text", "spacing:S/s#text-2",
+  ])
+  // A lone 6 pt gap of the app's is no constant for the group's repeating it.
+  let close = line("text", "Worn on the left", [335, 564, 200, 16])
+  assert_eq(mac([..radio_group(), close]), [])
+  // Three groups the app stacks 10 pt apart: a choice's rows 6 pt apart.
+  let groups = [100.0, 148.0, 196.0]
+    .mapi((i, y) => {
+      ["\{i}-yes", "\{i}-no"].mapi((j, id) => {
+        el(id, "radio", [335, y + j.to_double() * 22.0, 99, 16], fields={
+          "label": Json::string(id),
+        })
+      })
+    })
+    .flatten()
+  assert_eq(mac(groups), ["spacing:S/s#1-yes", "spacing:S/s#2-yes"])
+  // The same buttons 6 pt apart, as no radio buttons, are the app's.
+  assert_eq(mac(stack(["a", "b", "c"], 6)), ["spacing:S/s#b", "spacing:S/s#c"])
+}
