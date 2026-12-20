@@ -213,6 +213,35 @@ final class EvidenceTests: XCTestCase {
         XCTAssertEqual(elements.map(\.truncated), [true], "the evidence says it")
     }
 
+    /// A `Canvas` named for VoiceOver, `.accessibilityLabel` and no trait,
+    /// which iOS reads as static text, is a picture: it draws none of the
+    /// words it says, and is read as an image, with no text and no color
+    /// of words (Bryggja's boat, "Sjúrður, drawn from above", read #000000
+    /// on #1F4F78 at 2.44:1 off the drawing, a QA trial of 0.1.152, iPhone).
+    /// A text drawn over a picture stays a text.
+    func testALabelledCanvasIsAnImageNotText() throws {
+        let frame = CGRect(x: 36, y: 126, width: 321, height: 110.5)
+        let boat = Found(role: "text", label: "A boat", text: "A boat", frame: frame, font: TextFont(name: ".SFUI-Regular", points: 17))
+        let title = CGRect(x: 36, y: 250, width: 120, height: 22)
+        let caption = Found(role: "text", label: "Hull", text: "Hull", frame: CGRect(x: 40, y: 130, width: 40, height: 20))
+        let elements = Evidence.elements([boat, caption], png: Data(), scale: 1, window: CGSize(width: 393, height: 852),
+                                         drawings: Drawings(pictures: [frame], words: [title, caption.frame]))
+        let drawing = try XCTUnwrap(elements.first)
+        XCTAssertEqual(drawing.role, "image", "\(drawing)")
+        XCTAssertEqual(drawing.label, "A boat")
+        XCTAssertNil(drawing.text)
+        XCTAssertNil(drawing.foreground)
+        XCTAssertNil(drawing.points)
+        XCTAssertEqual(elements.last?.role, "text", "words drawn over it")
+        XCTAssertEqual(elements.last?.text, "Hull")
+        // A text that draws its words beside a picture of its own, a
+        // `Label`'s symbol, stays a text.
+        let label = Found(role: "text", label: "Moored", text: "Moored", frame: CGRect(x: 16, y: 300, width: 100, height: 22))
+        let symbol = CGRect(x: 16, y: 300, width: 22, height: 22), words = CGRect(x: 44, y: 300, width: 72, height: 22)
+        XCTAssertEqual(Evidence.elements([label], png: Data(), scale: 1, window: CGSize(width: 393, height: 852),
+                                         drawings: Drawings(pictures: [symbol], words: [words])).map(\.role), ["text"])
+    }
+
     /// A label is broken inside a word where it is drawn, whatever its
     /// frame: the starter's bar Edit, 44 pt wide, says "Editar", 44.2 pt on
     /// one line, which its frame holds within a point; the bar's capsule

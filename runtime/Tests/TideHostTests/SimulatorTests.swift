@@ -1788,6 +1788,54 @@ final class SimulatorTests: XCTestCase {
         }
     }
 
+    /// A `Canvas` named for VoiceOver with `.accessibilityLabel` and no
+    /// trait heading a grouped Form's section, which iOS reads as static
+    /// text there, is captured as an `image`: no text, no color of words,
+    /// so `contrast` judges none of its drawing (Bryggja's boat, read
+    /// #000000 on #1F4F78 at 2.44:1, a QA trial of 0.1.152). Opt in as the
+    /// tests above.
+    func testALabelledCanvasIsCapturedAsAnImage() throws {
+        try optIn()
+        let starter = IOSHost.runtimePackage.deletingLastPathComponent().appendingPathComponent("templates/app")
+        let copy = try IOSHostTests.copy(of: starter)
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let screens = copy.appendingPathComponent("Sources/TideStarterApp/Screens.swift")
+        let text = try String(contentsOf: screens, encoding: .utf8)
+        let pane = "{ sidebar } detail: { pane }\n            .navigationSplitViewStyle"
+        XCTAssertTrue(text.contains(pane))
+        try text.replacingOccurrences(of: pane, with: """
+        { sidebar } detail: {
+                    Form {
+                        Section {
+                            Text(verbatim: "Hull")
+                        } header: {
+                            Canvas { context, size in
+                                context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(red: 0.12, green: 0.31, blue: 0.47)))
+                                context.fill(Path(ellipseIn: CGRect(x: 20, y: 30, width: size.width - 40, height: 50)), with: .color(.black))
+                            }
+                            .frame(height: 110)
+                            .accessibilityLabel(Text(verbatim: "A boat"))
+                        }
+                    }
+                    .formStyle(.grouped)
+                }
+                    .navigationSplitViewStyle
+        """).write(to: screens, atomically: true, encoding: .utf8)
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try SimulatorHosts { device in
+            try Simulator.leased(device) { simulator in
+                try IOSHost(package: copy, product: "TideStarterScenes", scratch: scratch.appendingPathComponent(device), simulator: simulator)
+            }
+        }
+        defer { hosts.close() }
+        let iPad = Variant("ipad", platform: "iPad", width: 1032, height: 1376, dark: true)
+        let elements = try Captures.capture(hosts, "list-loaded", store: iPad, to: scratch.appendingPathComponent("list-loaded.png").path).elements
+        let boat = try XCTUnwrap(elements.first { $0.label == "A boat" }, "\(elements)")
+        XCTAssertEqual(boat.role, "image", "\(boat)")
+        XCTAssertNil(boat.text, "\(boat)")
+        XCTAssertNil(boat.foreground, "\(boat)")
+    }
+
     /// The starter's opened iPad row keeps the accent of a list with focus
     /// in a right-to-left session drawn after a left-to-right one, as in
     /// every one left to right, and in a session captured after another
