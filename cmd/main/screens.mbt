@@ -120,7 +120,8 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|                .onSubmit(send)
     #|            #endif
     #|            Button(action: send) {
-    #|                Image(systemName: "arrow.up.circle.fill").font(.system(size: 32)).frame(width: 44, height: 44)
+    #|                Image(systemName: "arrow.up.circle.fill").font(.system(size: 32))
+    #|                    .frame(width: 44, height: 44).contentShape(Rectangle())
     #|            }
     #|            .buttonStyle(.plain)
     #|            .foregroundStyle(DesignTokens.Colors.accent)
@@ -169,7 +170,7 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|#endif
     #|```
     #|
-    #|Why UIKit's: SwiftUI's `TextField` is laid out at its own line, 22 pt at the large size, whatever frame, padding or pill is given it, and a tap on the pill around it lands on SwiftUI's hosting view, which no host can tell from a pill that ignores it. `review check` measures the field UIKit lays out, so the SwiftUI composer warns `target_size`, "smaller than 44 pt on iPadOS", on every capture of the thread (8 warnings, QA trial of 0.1.147, two revisions of frames that changed nothing); `ComposerField` is the pill's height, 44 pt, or its line and 4 pt where the text size makes that taller, and passes (iOS 27.2). The Mac's field is SwiftUI's, which macOS measures by its control size. Give the field the ID the thread declares for it in `semantics`, and Send its own (`.semantic`).
+    #|Why UIKit's: SwiftUI's `TextField` is laid out at its own line, 22 pt at the large size, whatever frame, padding or pill is given it, and a tap on the pill around it lands on SwiftUI's hosting view, which no host can tell from a pill that ignores it. `review check` measures the field UIKit lays out, so the SwiftUI composer warns `target_size`, "smaller than 44 pt on iPadOS", on every capture of the thread (8 warnings, QA trial of 0.1.147, two revisions of frames that changed nothing); `ComposerField` is the pill's height, 44 pt, or its line and 4 pt where the text size makes that taller, and passes (iOS 27.2). Send's `.contentShape(Rectangle())` makes its whole 44 pt frame the target: without it a plain button is its 32 pt disc, and warns the same. The Mac's field is SwiftUI's, which macOS measures by its control size. Give the field the ID the thread declares for it in `semantics`, and Send its own (`.semantic`).
     #|
     #|A list of threads, where there are several, gives each one row of words, never its bubbles: a 34 to 40 pt avatar, the other voice's name in subheadline semibold with the time in caption trailing, and the last turn in one or two grey footnote lines (`.lineLimit(2)`, its ellipsis on its last line no cut to `truncated`), on a 64 to 85 pt pitch (Claude's chats on 64, Linear's inbox on 68, Gmail's on 85). An app of one thread (questions to one person) has no list: its thread is the first screen.
     #|

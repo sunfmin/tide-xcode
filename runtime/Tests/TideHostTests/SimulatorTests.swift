@@ -2332,18 +2332,22 @@ final class SimulatorTests: XCTestCase {
     }
 
     /// The composer `tide-xcode help screens` gives a conversation, its code
-    /// read from the help itself, is a `text_field` 44 pt tall on iPad, at the
-    /// large size and at accessibility3, which `target_size` passes; SwiftUI's
-    /// `TextField` in the same pill is laid out at its line, whatever its
-    /// frame. Opt in as the tests above.
-    func testTheHelpsComposerFieldIsAsTallAsItsPill() throws {
+    /// read from the help itself with `.semantic` on its Send, is a
+    /// `text_field` 44 pt tall and a button 44 pt square on iPhone and iPad,
+    /// at the large size and at accessibility3, which `target_size` passes;
+    /// SwiftUI's `TextField` in the same pill is laid out at its line,
+    /// whatever its frame. Opt in as the tests above.
+    func testTheHelpsComposerFieldAndSendAreAsTallAsThePill() throws {
         try optIn()
         let help = try String(contentsOf: HostTests.package.deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("cmd/main/screens.mbt"), encoding: .utf8)
         let lines = help.components(separatedBy: "\n").map { $0.replacingOccurrences(of: #"^\s*#\|"#, with: "", options: .regularExpression) }
         let lead = try XCTUnwrap(lines.firstIndex { $0.hasPrefix("The docked field is UIKit's") }, "the help's composer")
         let open = try XCTUnwrap(lines[lead...].firstIndex(of: "```swift")), close = try XCTUnwrap(lines[(open + 1)...].firstIndex(of: "```"))
-        let composer = lines[(open + 1)..<close].joined(separator: "\n")
+        let label = #".accessibilityLabel(Text("Send", bundle: .module))"#
+        let code = lines[(open + 1)..<close].joined(separator: "\n")
+        XCTAssertTrue(code.contains(label), code)
+        let composer = code.replacingOccurrences(of: label, with: label + #".semantic("detail.send")"#)
         let copy = try IOSHostTests.copyOfTasks()
         defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
         let screens = copy.appendingPathComponent("Sources/TasksApp/Screens.swift")
@@ -2355,7 +2359,7 @@ final class SimulatorTests: XCTestCase {
                     VStack(spacing: 0) {
                         TextField("Bare", text: .constant("")).frame(minHeight: 44).padding(.horizontal, 16)
                             .background(Capsule().fill(DesignTokens.Colors.surfaceRow)).accessibilityIdentifier("bare")
-                        Composer(draft: .constant(""), send: {}).accessibilityIdentifier("composer")
+                        Composer(draft: .constant(""), send: {})
                     }
                 }
 
@@ -2376,14 +2380,18 @@ final class SimulatorTests: XCTestCase {
         let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
         let hosts = try leased(copy, scratch)
         defer { hosts.close() }
-        for size in ["large", "accessibility3"] {
-            let variant = Variant("ipad-\(size)", platform: "iPad", width: 1032, height: 1376, textSize: size)
-            let fields = try Captures.capture(hosts, "detail", store: variant, to: scratch.appendingPathComponent("\(variant.id).png").path)
-                .elements.filter { $0.role == "text_field" }
-            let bare = try XCTUnwrap(fields.first { $0.id == "bare" }, "\(fields)")
-            let composer = try XCTUnwrap(fields.first { $0.id != "bare" }, "\(fields)")
-            XCTAssertGreaterThanOrEqual(composer.frame[3], max(44, bare.frame[3]), "\(size): as tall as the pill and its line: \(composer)")
-            if size == "large" { XCTAssertLessThan(bare.frame[3], 44, "SwiftUI's at its line: \(bare)") }
+        for (platform, width, height) in [("iPhone", 393.0, 852.0), ("iPad", 1032, 1376)] {
+            for size in ["large", "accessibility3"] {
+                let variant = Variant("\(platform)-\(size)", platform: platform, width: width, height: height, textSize: size)
+                let elements = try Captures.capture(hosts, "detail", store: variant, to: scratch.appendingPathComponent("\(variant.id).png").path).elements
+                let fields = elements.filter { $0.role == "text_field" }
+                let bare = try XCTUnwrap(fields.first { $0.id == "bare" }, "\(fields)")
+                let composer = try XCTUnwrap(fields.first { $0.id != "bare" }, "\(fields)")
+                XCTAssertGreaterThanOrEqual(composer.frame[3], max(44, bare.frame[3]), "\(variant.id): as tall as the pill and its line: \(composer)")
+                if size == "large" { XCTAssertLessThan(bare.frame[3], 44, "SwiftUI's at its line: \(bare)") }
+                let send = try XCTUnwrap(elements.first { $0.id == "detail.send" }, "\(elements)")
+                XCTAssertEqual(Array(send.frame[2...]), [44, 44], "\(variant.id): \(send)")
+            }
         }
     }
 }
