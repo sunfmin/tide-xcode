@@ -95,7 +95,7 @@ pub fn evidence_variant(
 /// its variant's platform, size, appearance, locale and text size, whether
 /// the host laid it out right to left, the host that drew it, its image and digest, and each element the host read,
 /// its text `localized: false` where `strings` says the variant's locale
-/// lacks it, or, the window's or bar's title, has it in other words, or
+/// lacks it, or, the window's or bar's title or an empty field's prompt, has it in other words, or
 /// where it holds inside it the source words of a string the locale has in
 /// other words, those its `passed_over`; and each scenario a host's drawing crashed in, uncovered with
 /// the crash; each scenario a host drew `failing`, with the host's reasons;
@@ -179,7 +179,10 @@ pub fn evidence(
               // A title alone: in the content the same words may be the
               // user's, and no explanation clears an Error.
               (e.id == "navigation-title" && strings.passes_over(v.locale, t))
-            )),
+            )) &&
+            // A prompt is the app's own words, never the user's.
+            !(e.prompt is Some(p) &&
+            (strings.lacks(v.locale, p) || strings.passes_over(v.locale, p))),
             passed_over,
             frame: e.frame,
             enabled: e.enabled,

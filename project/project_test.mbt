@@ -1594,6 +1594,92 @@ test "evidence: a Korean Mac capture titled in English, its catalog holding the 
 }
 
 ///|
+test "evidence: an empty field's prompt in the source's words is a `localized` error where the locale has or lacks the string" {
+  let m = @project.Manifest::{
+    ..manifest(),
+    platforms: [IPadOS],
+    locales: ["en", "ti"],
+  }
+  let system = @tokens.read(@json.parse(@project.seed_design_system(m)))
+  let variants = @project.evidence_variants(m, system)
+  // What the catalog's `Reply` is in Tigrinya, what the field draws there,
+  // and whether it is told.
+  for
+    (entry, drawn, told) in [
+      (
+        "{\"localizations\": {\"ti\": {\"stringUnit\": {\"state\": \"translated\", \"value\": \"መልሲ\"}}}}",
+        "Reply", true,
+      ),
+      (
+        "{\"localizations\": {\"ti\": {\"stringUnit\": {\"state\": \"translated\", \"value\": \"መልሲ\"}}}}",
+        "መልሲ", false,
+      ),
+      (
+        "{\"localizations\": {\"ti\": {\"stringUnit\": {\"state\": \"translated\", \"value\": \"Reply\"}}}}",
+        "Reply", false,
+      ),
+      ("{}", "Reply", true),
+    ] {
+    let captures = variants
+      .filter(v => v.1.locale == "ti")
+      .map(v => {
+        let c = host_capture(v.1.id, "iOS")
+        let field = {
+          ..c.elements.unwrap()[1],
+          id: "talk.reply",
+          role: "text_field",
+          heading: false,
+          label: Some(drawn),
+          text: Some(""),
+          prompt: Some(drawn),
+        }
+        @hostwire.Capture::{ ..c, platform: "iPad", elements: Some([field]), }
+      })
+    let strings = @project.Strings::new(
+      catalog=Some(
+        "{\"sourceLanguage\": \"en\", \"strings\": {\"Reply\": \{entry}}}",
+      ),
+      sources=[],
+    )
+    let e = @review.Evidence::read(
+      @project.evidence(
+        "r1",
+        [captures_manifest("iOS", captures)],
+        variants,
+        strings~,
+      ),
+      "the evidence",
+    )
+    let found = @review.run(e.captures(), e.captures().map(c => c.id()), system).filter(f => {
+        f.finding().key().has_prefix("localized")
+      },
+    )
+    assert_eq(
+      found.map(f => {
+        (
+          f.finding().key(),
+          f.finding().message,
+          f.finding().fix.contains(
+            "a `LocalizedStringResource` whose `locale` is the view's",
+          ),
+        )
+      }),
+      if told {
+        [
+          (
+            "localized:list/list-loaded#talk.reply", "`talk.reply`'s prompt is not drawn in `ti`'s words",
+            true,
+          ),
+        ]
+      } else {
+        []
+      },
+      msg="\{entry} \{drawn}",
+    )
+  }
+}
+
+///|
 test "the starter's quiet text is 4.5:1 and more on every surface and on the sidebar's glass" {
   let source = @json.parse(@project.template_text(@project.design_system_path))
   guard source is { "colors": Object(colors), "contrast": Array(pairs), .. } &&

@@ -193,7 +193,7 @@ pub impl @help.Table for Rule with fn help(self) {
     Label =>
       "Error. A visible `button`, `link`, `toggle`, `text_field`, `slider`, `radio`, `tab`, `menu`, `picker` or `back` with no `label` (AD-082). A stock control's `part` (a stepper's arrow or half, a scroller's, the switch of an iOS `Toggle`) carries its control's name: unnamed, its control is."
     Localized =>
-      "Error. Visible text the evidence marks `localized: false`: the locale's strings lack it (`check` names each such key and where the sources use it), or it is a title (`navigation-title`) drawn in the source language though the locale's strings have it, or it holds inside it, as a whole word run, the source words of a string the locale has in other words (`passed_over`, which the message names: a word a view looked up as a `String`, `String(localized:)`, which resolves in the process's language, and drew in a translated sentence; draw it as a `Text` interpolated into the `Text`). Text marked `verbatim` (a name, a number the user typed) is not judged, nor is text that reads the same in two locales (AD-097, AD-122)."
+      "Error. Visible text the evidence marks `localized: false`: the locale's strings lack it (`check` names each such key and where the sources use it), or it is a title (`navigation-title`) or an empty field's `prompt`, drawn in the source language though the locale's strings have it (a Mac's prompt is not read: look at the image), or it holds inside it, as a whole word run, the source words of a string the locale has in other words (`passed_over`, which the message names: a word a view looked up as a `String`, `String(localized:)`, which resolves in the process's language, and drew in a translated sentence; draw it as a `Text` interpolated into the `Text`). Text marked `verbatim` (a name, a number the user typed) is not judged, nor is text that reads the same in two locales (AD-097, AD-122)."
     Coverage =>
       "Error. A screen and state in scope lacking a capture in `light` or `dark`, in one of the design system's locales, or at one of its text sizes on iOS and iPadOS, macOS having no Dynamic Type (AD-024, AD-074, AD-122)."
     Truncated =>
@@ -1102,16 +1102,22 @@ pub fn run(
         )
       }
       // Text.
-      if e.text is Some(_) && !e.localized && !e.verbatim {
+      if (e.text is Some(_) || e.shows_prompt()) && !e.localized && !e.verbatim {
         gather.add(
           Localized.finding(
             at,
             match e.passed_over {
               Some(words) =>
                 "`\{e.id}` draws \"\{words}\" in the source's words inside its text, though `\{c.variant.locale}` has the string `\{words}` in its own"
+              None if e.shows_prompt() =>
+                "`\{e.id}`'s prompt is not drawn in `\{c.variant.locale}`'s words"
               None => "`\{e.id}` is not drawn in `\{c.variant.locale}`'s words"
             },
-            "add its string to the `\{c.variant.locale}` table; if it is there, draw it as `Text(\"…\", bundle: .module)`, which takes the view's locale, not as a `String`, which takes the process's; or mark it verbatim if it is not to be translated",
+            if e.shows_prompt() {
+              "add its string to the `\{c.variant.locale}` table; if it is there, give SwiftUI's field `prompt: Text(\"…\", bundle: .module)`, and a field of UIKit's or AppKit's the `String(localized:)` of a `LocalizedStringResource` whose `locale` is the view's (`\\.locale`), as `tide-xcode help screens`' `Composer` does: a plain `String(localized:)` takes the process's"
+            } else {
+              "add its string to the `\{c.variant.locale}` table; if it is there, draw it as `Text(\"…\", bundle: .module)`, which takes the view's locale, not as a `String`, which takes the process's; or mark it verbatim if it is not to be translated"
+            },
           ),
           id,
         )

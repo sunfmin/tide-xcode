@@ -1,0 +1,10 @@
+{
+  "tree": "bea4d695331eecd9621d16b9d30a87c947dc2df3+aafa6945845d0082",
+  "lines": 50,
+  "serves": "tide-xcode#664",
+  "considered": "Reusing the existing iOS SimulatorTests composer test alone (it read the help but checked neither the Mac, the name, the locale nor the contrast): its extraction moved into IOSHostTests.copyWithHelpsComposer, shared by it and the new Mac test, on the starter instead of Tasks. The rule reuses Strings.lacks and passes_over and Element.shows_prompt, adding no matcher.",
+  "reviewer": "codex:01a29520-5e70-7b80-a271-45e5f081b5e7:default",
+  "author": "claude-code:a03f51bb-ec38-5ed5-af26-372087975d9a:opus",
+  "cut": "cmd/main/screens.mbt: pass locale directly to LocalizedStringResource’s initializer and share ComposerField’s stored properties, makeCoordinator, and Coordinator parent and initializer across platforms, putting only platform-specific representable and delegate methods in conditional extensions.",
+  "answer": "Done both: LocalizedStringResource(\"Reply\", locale: locale, bundle:), and one ComposerField struct with its Coordinator, the UIKit and AppKit conformances in extensions; both host tests green after."
+}

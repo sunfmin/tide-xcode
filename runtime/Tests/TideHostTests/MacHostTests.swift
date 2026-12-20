@@ -75,6 +75,31 @@ final class MacHostTests: XCTestCase {
         XCTAssertEqual(Captures.failing(host.catalog, [end]), [:])
     }
 
+    /// The composer `tide-xcode help screens` gives a conversation, compiled
+    /// as printed into the starter: its field has a name VoiceOver reads, in
+    /// the variant's language as its prompt is, and is the Mac's 20 pt tall,
+    /// where SwiftUI's plain field in a pill is its line and has none.
+    func testTheHelpsComposerFieldIsNamedInTheVariantsLanguageAndTheMacsTarget() throws {
+        let out = IOSHostTests.scratch
+        defer { try? FileManager.default.removeItem(at: out) }
+        let copy = try IOSHostTests.copyWithHelpsComposer()
+        let executable = Bundle(for: MacHostTests.self).bundleURL.deletingLastPathComponent().appendingPathComponent("tide-host")
+        let host = try MacHost(Builder(package: copy, product: "TideStarterScenes"), executable: executable,
+                               scratch: out.appendingPathComponent("scratch"))
+        defer { host.close() }
+        for (locale, reply, send) in [("en", "Reply", "Send"), ("zh-Hans", "回复", "发送")] {
+            let mac = Variant("mac-\(locale)", platform: "Mac", width: 880, height: 560, locale: locale)
+            let shown = try Captures.capture(host, "detail", store: mac, to: out.appendingPathComponent("\(locale).png").path).elements
+            let field = try XCTUnwrap(shown.first { $0.id == "detail.reply" }, "\(shown)")
+            XCTAssertEqual([field.role, field.label], ["text_field", reply])
+            XCTAssertGreaterThanOrEqual(field.frame[3], 20, "\(field)")
+            XCTAssertEqual(shown.first { $0.id == "detail.send" }?.label, send)
+            let bare = try XCTUnwrap(shown.first { $0.id == "bare" }, "\(shown)")
+            XCTAssertNil(bare.label, "the help says SwiftUI's has no name: \(bare)")
+            XCTAssertLessThan(bare.frame[3], 20, "the help says SwiftUI's is its line: \(bare)")
+        }
+    }
+
     /// `host` on its first three scenarios, with `before` told of each
     /// command just before it is given. A launch has its whole patience back,
     /// whatever `before` left of it.
