@@ -457,9 +457,11 @@ enum Evidence {
                 // drawn clear of both its sides: a ground reaches its sides,
                 // and what stands inset on it (a card, an undo bar's box) is
                 // on it, as a 2026-12-19 QA trial read a full screen white
-                // from the box of the bar under a grey list.
+                // from the box of the bar under a grey list. Nor a Mac
+                // button's bezel, inset alike: a Form's section of one filled button
+                // is its own grey, however little of it shows.
                 let own = seen(item)
-                let onIt = drawings.shapes.map { $0.intersection(scene) }.filter { $0.minX > own.minX + 0.5 && $0.maxX < own.maxX - 0.5 }
+                let onIt = (drawings.shapes + drawings.bezels.map(\.frame)).map { $0.intersection(scene) }.filter { $0.minX > own.minX + 0.5 && $0.maxX < own.maxX - 0.5 }
                 // A picture that fills it whole covers it too: a `Canvas` a
                 // row holds alone, labelled for VoiceOver, is the subject's
                 // drawing, no fill of the app's (a saree's dye, a 2026-12-19
@@ -480,7 +482,11 @@ enum Evidence {
             let own = labelled.contains(item.role) ? own(drawings.pictures, in: drawn) : []
             var prominent = item.confirmation && !item.selected
             // A shape its label draws is no style's fill, whatever its color.
-            let shapes = Evidence.own(drawings.shapes, in: drawn)
+            // One larger than the opaque bezel the button draws is what it
+            // stands on, though most of it is under the button: a Mac Form's
+            // section, 10 points out from its one button.
+            let bezels = Evidence.own(drawings.bezels.filter(\.opaque).map(\.frame), in: drawn)
+            let shapes = Evidence.own(drawings.shapes, in: drawn).filter { shape in !bezels.contains { $0 != shape && shape.contains($0) } }
             if !prominent, !item.selected, item.role == "button", let share = pixels?.saturatedShare(in: drawn, outside: own + bare(drawings, in: drawn) + shapes) {
                 prominent = share >= Pixels.filledShare
             }

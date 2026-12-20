@@ -390,6 +390,15 @@ test "light/dark: the fills a stock grouped list draws are tokens; an app's own 
   assert_eq(off([fill("banner", "#3D3D42")], "dark"), [
     ("off_token:S/s#banner", "warning"),
   ])
+  // Read one level off a token in a channel, as a frame rounds it, a fill
+  // is that token's; two off, it is the app's own.
+  assert_eq(
+    off([fill("near", "#1D1C1F"), fill("ground", "#FEFFFF")], "light"),
+    [],
+  )
+  assert_eq(off([fill("banner", "#1E1C1E")], "light"), [
+    ("off_token:S/s#banner", "warning"),
+  ])
   // Text is no stock container: its background is judged as ever.
   let caption = text("caption")
   caption["background"] = "#2C2C2E"
