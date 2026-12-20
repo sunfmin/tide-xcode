@@ -1,0 +1,36 @@
+{
+  "tip": "f7e8b1ced0dbe13f572544c397284d9408dc5179",
+  "from": "40cdaee9a6c737500f254dc0720a8d700e5b5ec4",
+  "pool": 118,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "review/workflow.mbt:587:51: replace && with || in Verdict::read [m-4d9578e21ca7ddd2]",
+        "outcome": "unviable",
+        "at": "587:51"
+      },
+      {
+        "name": "core/core.mbt:940:44: replace || with && in Answer::recorded [m-e0c8c68eb9eaf371]",
+        "outcome": "killed",
+        "at": "940:44"
+      },
+      {
+        "name": "review/verdict_request.mbt:131:8: replace share.length() >= reviewer_captures || (!share.is_empty() && used + size > reviewer_budget) with false in split [m-fe4b5f03f841aab5]",
+        "outcome": "killed",
+        "at": "131:8"
+      },
+      {
+        "name": "review/verdict_request.mbt:132:26: replace && with || in split [m-5b61797ec1ccef6a]",
+        "outcome": "killed",
+        "at": "132:26"
+      }
+    ],
+    "runtime": [
+      {
+        "name": "Sources/TideHost/Drawings.swift:50:100: replace + with - in Drawings.then",
+        "outcome": "unviable",
+        "at": "50:100"
+      }
+    ]
+  }
+}

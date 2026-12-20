@@ -96,12 +96,13 @@ fn many(n : Int32, plan? : String) -> Json raise {
 
 ///|
 test "a verdict request too large for one reviewer is split into parts each within the budget, every capture of scope in one" {
-  let request = many(300)
-  // Detail files under a long path, as a scratch directory's may be.
-  let asked = @review.VerdictRequest::new(request, "/\{"d".repeat(200)}")
+  let request = many(20)
+  // Detail files under a path so long that the bytes of a few captures, far
+  // under `reviewer_captures`, fill a part.
+  let asked = @review.VerdictRequest::new(request, "/\{"d".repeat(20_000)}")
   let n = asked.parts.length()
-  assert_true(n > 1, msg="\{n} parts")
   guard get(request, "scope") is Array(full) else { fail("no scope") }
+  assert_true(n > full.length() / @review.reviewer_captures + 1, msg="\{n}")
   let seen = []
   for k, part in asked.parts {
     assert_true(

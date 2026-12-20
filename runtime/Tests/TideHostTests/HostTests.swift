@@ -894,6 +894,29 @@ final class HostTests: XCTestCase {
         XCTAssertNil(DrawnFonts.drawing(said: [said], shown: []))
     }
 
+    /// The lines a flipped layer draws are read top to bottom, wherever its
+    /// bounds begin, as those of one that is not flipped are.
+    func testTheLinesOfAFlippedLayerAreRead() {
+        final class Lettering: CALayer {
+            override func draw(in context: CGContext) {
+                let flipped = contentsAreFlipped()
+                context.textMatrix = CGAffineTransform(scaleX: 1, y: flipped ? -1 : 1)
+                for (index, line) in ["Ustad", "Bachal"].enumerated() {
+                    let down = 20 + CGFloat(index) * 25
+                    context.textPosition = CGPoint(x: 5, y: flipped ? bounds.minY + down : bounds.maxY - down)
+                    CTLineDraw(CTLineCreateWithAttributedString(NSAttributedString(string: line, attributes: [.font: NSFont.systemFont(ofSize: 17)])), context)
+                }
+            }
+        }
+        for (flipped, top) in [(false, 0), (true, 0), (true, 30)] {
+            let layer = Lettering()
+            layer.isGeometryFlipped = flipped
+            layer.bounds = CGRect(x: 0, y: top, width: 100, height: 60)
+            XCTAssertEqual(layer.contentsAreFlipped(), flipped)
+            XCTAssertEqual(DrawnFonts.lines(of: layer), ["Ustad", "Bachal"], "flipped \(flipped), from \(top)")
+        }
+    }
+
     /// A font a PDF names is named as accessibility names it: its subset
     /// tag dropped, its weight axis read as the nearest weight.
     func testADrawnFontIsNamedAsAccessibilityNamesIt() {

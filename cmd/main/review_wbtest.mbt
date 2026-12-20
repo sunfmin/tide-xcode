@@ -1151,6 +1151,61 @@ async test "review run asks the reviewer its verdict and comparisons at once, in
 }
 
 ///|
+async test "a verdict in many parts and the comparisons share one pool: never more reviewers at once than it holds" {
+  let exe = binary()
+  @scratch.with_dir("shared-pool", async fn(dir) {
+    // Beside the change's captures, 88 new screens of four captures each: a
+    // verdict in 12 parts, and the change's 8 comparisons.
+    let evidence = @json.parse(@fs.read_text("\{fixtures}/r2.json"))
+    guard evidence is Object(e) && e.get("captures") is Some(Array(all)) else {
+      fail("no captures")
+    }
+    let home = all.filter(c => field(c, "screen") == "Home")
+    let captures = all.copy()
+    for i in 0..<88 {
+      for c in home {
+        guard c is Object(c) else { fail("no capture") }
+        let c = c.copy()
+        c["screen"] = Json::string("Home\{i}")
+        captures.push(Json::object(c))
+      }
+    }
+    e["captures"] = Json::array(captures)
+    let args = change("r2", "r2", base="r1")
+    args[1] = save(dir, "evidence.json", evidence)
+    let (_, request) = tide(exe, ["review", "request", ..args])
+    let running = "\{dir}/running"
+    @fs.mkdir(running, permission=0o700)
+    let env = reviewer("review")
+    env["REVIEWER_DELAY"] = "1"
+    env["REVIEWER_RUNNING"] = running
+    let ran = @process.run(
+      exe,
+      ["review", "run", "--request", save(dir, "request.json", request)],
+      extra_env=env,
+      stdin=Empty,
+      stdout=Collect,
+      stderr=Collect,
+      accepted_exit_code=_ => true,
+    )
+    let err = ran.stderr_text()
+    assert_eq(ran.exit_code, 0, msg=err)
+    assert_true(err.contains("asking 12 verdicts"), msg=err)
+    assert_true(err.contains("and 8 comparisons,"), msg=err)
+    let seen = [
+      for l in @fs.read_text("\{running}/seen").split("\n") if l != "" => l
+    ]
+    assert_eq(seen.length(), 20)
+    for n in seen {
+      assert_true(
+        @string.parse_int(n.trim()) <= @core.reviewer_pool,
+        msg="\{n} at once",
+      )
+    }
+  })
+}
+
+///|
 async test "one comparison answered badly costs that comparison alone: a wrong id is its own, garbage is asked again and after the rest, garbage every time is named, exit 20, and `--last` asks it alone" {
   let exe = binary()
   @scratch.with_dir("slip", async fn(dir) {

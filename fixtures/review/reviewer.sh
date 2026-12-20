@@ -17,9 +17,16 @@
 # A restatement it answers that its first finding restates its first standing
 # one; REVIEWER_BAD holds for it as for a comparison.
 # REVIEWER_DELAY, when set, is the seconds it takes over each answer, as a
-# model would.
+# model would. REVIEWER_RUNNING, when set, is a directory where it appends to
+# `seen` how many of it run as it starts, itself among them.
 set -eu
 request=$(cat)
+if [ -n "${REVIEWER_RUNNING:-}" ]; then
+    trap 'rm -f "$REVIEWER_RUNNING/up-$$"' EXIT
+    : > "$REVIEWER_RUNNING/up-$$"
+    set -- "$REVIEWER_RUNNING"/up-*
+    echo "$#" >> "$REVIEWER_RUNNING/seen"
+fi
 sleep "${REVIEWER_DELAY:-0}"
 digest=$(printf '%s' "$request" | grep -o '"digest":"fnv1a64:[0-9a-f]*"' | tail -n 1 | sed 's/.*"\(fnv1a64:[0-9a-f]*\)"/\1/')
 case $request in

@@ -911,6 +911,9 @@ test "a verdict's unknown fields, its own or a finding's, are kept as notes, nev
   assert_eq(Array::from_fixed_array(answered.notes), [
     "note: INCOMPLETE REVIEW", "findings[0].confidence: 0.5",
   ])
+  // A verdict with none says nothing of them, so a record sealed before they
+  // were kept is intact still.
+  assert_eq(get(ToJson::to_json(verdict(r, [])), "notes"), Json::null())
   // The record keeps them, its seal too, read back; the review is judged by
   // what `examined` lists, its finding kept and each capture left named.
   let record = @review.Record::new(
