@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Any text's last line, alone in its element too: a bubble's turn cut by a line limit is a fault `truncated` caught (Ata v1). A rule of its own for a broken word: ADR 0046 keeps every misfit of width one rule, corrected one way.",
+  "source": "docs/adr/0097-a-rows-line-limit-is-no-cut-and-a-broken-word-is-keyed-apart.md:13",
+  "why": "context and rejected options, no promise"
+}

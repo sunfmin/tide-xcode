@@ -53,15 +53,21 @@ public struct Element: Codable, Equatable {
     /// axis, a `TextEditor`): as tall as its lines, not as its control. No
     /// other platform's says so.
     public var multiline: Bool
-    /// Its words do not fit its width: a menu `Picker`'s value, a one-line
-    /// text, a bar's title, a button's, a link's or a toggle's label or an
-    /// empty field's prompt cut with an ellipsis, a field of a vertical axis
-    /// held to one line too narrow, or a text or a control's label broken
-    /// inside a word. On macOS a one-line text or a control's label cut with
-    /// an ellipsis, a label broken inside a word, and a List row's one
-    /// element where a line it draws ends in one its label does not hold
-    /// (`Found.rowOfLines`).
+    /// Its words are cut short of its width: a menu `Picker`'s value, a
+    /// one-line text, a bar's title, a button's, a link's or a toggle's label
+    /// or an empty field's prompt cut with an ellipsis, or a field of a
+    /// vertical axis held to one line too narrow. On macOS a one-line text or
+    /// a control's label cut with an ellipsis, and a List row's one element
+    /// where a line it draws ends in one its label does not hold
+    /// (`Found.rowOfLines`). A text drawn on several lines under another of
+    /// its element's (a row's grey line of the last turn, under the name)
+    /// ending in one on its last line is held there by its line limit, not
+    /// cut (`Pixels.ellipsisOnALine`).
     public var truncated: Bool
+    /// A text, or one of the texts a control's label joins, broken inside a
+    /// word ("La/st/do/ne"): a fault of its own beside a cut, as a row's
+    /// name broken under its preview cut is. Written only when so.
+    public var broken: Bool? = nil
     /// Drawn over by a Mac sheet, half of it or more: kept, as VoiceOver
     /// still reads it, but none of what the capture shows, so no rule judges
     /// it. Written only when so.
@@ -118,8 +124,10 @@ struct Found {
     var part = false
     /// A field of several lines, as `Element.multiline`.
     var multiline = false
-    /// Cut off or broken inside a word, as `Element.truncated`.
+    /// Cut short of its width, as `Element.truncated`.
     var truncated = false
+    /// Broken inside a word, as `Element.broken`.
+    var broken = false
     /// Under a sheet, as `Element.hidden`.
     var hidden = false
     /// One line narrower than its words or its prompt (`Evidence.overflows`):
@@ -131,13 +139,13 @@ struct Found {
     /// Off the S…" is.
     var needs: CGFloat?
     /// The height a text's or a progress's words broken inside a word
-    /// (`truncated`) take, wrapped in its width (`Evidence.misfit`): drawn
+    /// (`broken`) take, wrapped in its width (`Evidence.misfit`): drawn
     /// taller, it draws other words than it says.
     var wraps: CGFloat?
     /// The texts a text, a progress or a control's label draws as it says
     /// them (`Evidence.misfit`): one drawn in lines narrower than its
     /// widest word is broken inside a word, whatever the frame
-    /// (`Evidence.drawnBroken`, `truncated`).
+    /// (`Evidence.drawnBroken`, `broken`).
     var drawnTexts: [NSAttributedString] = []
     /// A Mac List row's one element, whose texts the row sets each to one
     /// line: cut, if a line it draws ends in an ellipsis its `label` does
@@ -514,9 +522,16 @@ enum Evidence {
             }
             func whole(_ rect: CGRect) -> Bool { inView(rect).map { !$0.above && !$0.below } ?? false }
             let unsaid = !["…", "..."].contains { (item.label ?? "").contains($0) }
+            // A text under another of the element's (a thread's last turn
+            // under its name, a row's secondary line) drawn on several lines
+            // is held to them by its line limit: the ellipsis on its last
+            // line is not read, as a text's alone is not (Xalca's sidebar
+            // rows, `Text(last.text).lineLimit(2)`, a QA trial of 0.1.147,
+            // iPad). One on a line above its last, or on its one line, is.
             func endsCut(_ lines: [CGRect]) -> Bool {
                 unsaid && lines.contains { line in
-                    inView(line).map { pixels?.ellipsisOnALine(in: $0.rect, cutAbove: $0.above, cutBelow: $0.below) == true } ?? false
+                    let under = lettering.contains { $0 != line && $0.midY < line.minY }
+                    return inView(line).map { pixels?.ellipsisOnALine(in: $0.rect, cutAbove: $0.above, cutBelow: $0.below, lastHeld: under) == true } ?? false
                 }
             }
             let cut = (item.overflows && whole(line) && pixels?.ellipsis(in: line) == true)
@@ -526,7 +541,7 @@ enum Evidence {
             return Element(
                 id: id, role: item.role, label: item.label, text: item.text, prompt: item.prompt, value: item.value,
                 frame: points(item.frame),
-                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, multiline: item.multiline, truncated: (item.truncated && !unlettered && !oneLined && !renamed) || drawnBroken || cut, hidden: item.hidden ? true : nil, hit: item.hit.map(points), background: background ?? ink?.on,
+                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, multiline: item.multiline, truncated: item.truncated || cut, broken: (item.broken && !unlettered && !oneLined && !renamed) || drawnBroken ? true : nil, hidden: item.hidden ? true : nil, hit: item.hit.map(points), background: background ?? ink?.on,
                 points: item.font.map { ($0.points * 10).rounded() / 10 }, weight: item.font?.weight, foreground: ink?.text
             )
         }
@@ -980,12 +995,17 @@ struct Pixels {
     /// holds an ellipsis: the lines of several texts, or of a text and what
     /// is drawn beside it, one under another. Where `rect`'s top or bottom
     /// cuts the text (`cutAbove`, `cutBelow`), the line its edge runs
-    /// through is not read: what shows of it is no line's.
-    func ellipsisOnALine(in rect: CGRect, cutAbove: Bool = false, cutBelow: Bool = false) -> Bool {
+    /// through is not read: what shows of it is no line's. Of a text a line
+    /// limit holds (`lastHeld`) drawn on several lines, its last line, which
+    /// that limit ends in an ellipsis, is not read either; a run half as tall
+    /// as the tallest or less (the dot of an "İ" over its line) is no line.
+    func ellipsisOnALine(in rect: CGRect, cutAbove: Bool = false, cutBelow: Bool = false, lastHeld: Bool = false) -> Bool {
         guard let drawn = contrasts(in: rect, excluding: []) else { return false }
-        let lines = Pixels.spans(0..<drawn.rows, gap: 0) { y in (0..<drawn.columns).contains { drawn.contrast[y * drawn.columns + $0] > Pixels.inked } }
-            .filter { !(cutAbove && $0.lowerBound == 0) && !(cutBelow && $0.upperBound == drawn.rows) }
-        return lines.contains { Pixels.ellipsis(drawn, rows: $0) }
+        var lines = Pixels.spans(0..<drawn.rows, gap: 0) { y in (0..<drawn.columns).contains { drawn.contrast[y * drawn.columns + $0] > Pixels.inked } }
+        let tallest = lines.map(\.count).max() ?? 0
+        if lastHeld, !cutBelow, lines.filter({ $0.count * 2 > tallest }).count > 1 { lines.removeLast() }
+        return lines.filter { !(cutAbove && $0.lowerBound == 0) && !(cutBelow && $0.upperBound == drawn.rows) }
+            .contains { Pixels.ellipsis(drawn, rows: $0) }
     }
 
     /// Whether `rows` of `drawn` hold an ellipsis. The dots are read at

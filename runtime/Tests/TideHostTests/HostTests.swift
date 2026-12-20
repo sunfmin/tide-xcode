@@ -707,8 +707,41 @@ final class HostTests: XCTestCase {
         for drawings in [Drawings(), canvas.drawings] {
             let elements = Evidence.elements(found, png: png, scale: 2, window: CGSize(width: 800, height: 600), drawings: drawings)
             XCTAssertEqual(elements.filter { ids.contains($0.id) }.map(\.id), ids, "\(found)")
-            XCTAssertEqual(elements.filter(\.truncated).map(\.id), ["cut", "cut-unselected", "row-cut"], "\(drawings.words) \(elements.filter { ids.contains($0.id) })")
+            XCTAssertEqual(elements.filter(\.misfits).map(\.id), ["cut", "cut-unselected", "row-cut"], "\(drawings.words) \(elements.filter { ids.contains($0.id) })")
         }
+    }
+
+    /// A Mac sidebar row of a thread, its name over the last turn held to
+    /// two lines (`.lineLimit(2)`, Xalca's, a QA trial of 0.1.147), its
+    /// texts combined in its button: the turn's ellipsis on its last line
+    /// is no cut. The same turn held to one line is.
+    func testAMacRowsTurnHeldToTwoLinesIsNotTruncated() throws {
+        Accessibility.enable()
+        let canvas = Canvas(Variant("mac", platform: "Mac", width: 800, height: 600), whole: false)
+        defer { canvas.close() }
+        let turn = "Wonderful. Is the red still as deep as the sample you showed me at the market last week, or has it faded?"
+        canvas.place(NSHostingView(rootView: NavigationSplitView {
+            List(selection: .constant("none")) {
+                ForEach([("two", 2), ("one", 1)], id: \.0) { id, lines in
+                    Button {} label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Ilyas Rahimov").font(.subheadline.weight(.semibold))
+                            Text(turn).font(.footnote).foregroundStyle(.secondary).lineLimit(lines)
+                        }
+                        .accessibilityElement(children: .combine).accessibilityIdentifier(id)
+                    }.buttonStyle(.plain).tag(id)
+                }
+            }
+        } detail: {
+            Text("Body")
+        }.frame(width: 800, height: 600)))
+        for _ in 0..<5 { canvas.turn() }
+        let found = canvas.found()
+        let elements = Evidence.elements(found, png: try canvas.png(opaque: true).png, scale: 2, window: CGSize(width: 800, height: 600), drawings: canvas.drawings)
+        let rows = elements.filter { ["two", "one"].contains($0.id) }
+        XCTAssertEqual(rows.map(\.id), ["two", "one"], "\(found)")
+        XCTAssertEqual(rows.map(\.truncated), [false, true], "\(canvas.drawings.words) \(rows)")
+        XCTAssertEqual(rows.map(\.broken), [nil, nil], "\(rows)")
     }
 
     /// A text wrapped in a frame narrower than one of its words is broken
@@ -743,7 +776,7 @@ final class HostTests: XCTestCase {
         let ids = ["name", "bed", "joined", "whole", "icon"]
         let elements = Evidence.elements(found, png: try canvas.png(opaque: true).png, scale: 2, window: CGSize(width: 600, height: 400), drawings: canvas.drawings)
         XCTAssertEqual(elements.filter { ids.contains($0.id) }.map(\.id), ids, "\(found)")
-        XCTAssertEqual(elements.filter(\.truncated).map(\.id), ["name", "bed", "joined"], "\(elements.filter { ids.contains($0.id) })")
+        XCTAssertEqual(elements.filter(\.misfits).map(\.id), ["name", "bed", "joined"], "\(elements.filter { ids.contains($0.id) })")
     }
 
     /// A button labelled by `.accessibilityLabel` is judged in the font it
@@ -770,7 +803,7 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(found.filter { ["bed", "body"].contains($0.id) }.map(\.font),
                        [TextFont(name: ".SFNS-Semibold", points: 10), TextFont(name: ".SFNS-Regular", points: 13)], "\(found)")
         let elements = Evidence.elements(found, png: try canvas.png(opaque: true).png, scale: 2, window: CGSize(width: 600, height: 400), drawings: canvas.drawings)
-        XCTAssertEqual(elements.filter { $0.id == "bed" }.map(\.truncated), [false], "\(elements)")
+        XCTAssertEqual(elements.filter { $0.id == "bed" }.map(\.misfits), [false], "\(elements)")
     }
 
     /// A button whose label combines texts drawn in several fonts is judged
@@ -813,7 +846,7 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(turn.font, TextFont(name: ".SFNS-Regular", points: 13), "\(turn)")
         XCTAssertNil(turn.needs, "\(turn)")
         let elements = Evidence.elements(found, png: try canvas.png(opaque: true).png, scale: 2, window: CGSize(width: 600, height: 400), drawings: canvas.drawings)
-        XCTAssertEqual(elements.filter { $0.id == "turn" }.map(\.truncated), [false], "\(elements)")
+        XCTAssertEqual(elements.filter { $0.id == "turn" }.map(\.misfits), [false], "\(elements)")
     }
 
     /// A font a PDF names is named as accessibility names it: its subset
@@ -2243,4 +2276,10 @@ private func renderTitled(_ view: UnsafeMutableRawPointer?, _ request: UnsafePoi
         hosting.rootView = root
         return Unmanaged.passRetained(hosting).toOpaque()
     }
+}
+
+extension Element {
+    /// Cut short or broken inside a word: either fault of words that do
+    /// not fit their width.
+    var misfits: Bool { truncated || broken == true }
 }
