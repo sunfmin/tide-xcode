@@ -222,5 +222,6 @@ test "each part of a verdict request names every state the whole evidence holds,
     assert_eq(get(view, "states"), Json::array([..states, "T/end"]))
     guard get(view, "instructions") is String(told) else { fail("untold") }
     assert_true(told.contains("`states` names every screen and state"))
+    assert_true(told.contains("\"not in this share\""))
   }
 }

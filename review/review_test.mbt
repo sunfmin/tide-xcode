@@ -2828,7 +2828,57 @@ test "two parts of one verdict citing one key on two platforms are one entry, ev
 }
 
 ///|
-test "one fault two reviewers side by side name on other states and elements is one entry once the reviewer says so, a warning never" {
+test "one fault two parts weigh differently is one warning, every capture named, each finding as its part weighed it" {
+  let r = shared()
+  let (_, _, captures) = @review.Request::read(ToJson::to_json(r))
+  let inputs = @review.inputs(ToJson::to_json(r))
+  let pole = (capture : String, severity : String) => {
+    on(r, capture, None, "AD-074", severity~)
+  }
+  let said = @review.Verdict::joined([
+    verdict(r, [pole(phone_loaded, "review")], examined=[phone_loaded]),
+    verdict(r, [pole(phone_empty, "warning"), pole(mac_empty, "warning")], examined=[
+      phone_empty, mac_empty,
+    ]),
+  ])
+  guard @review.Restatement::between(said, captures~, inputs~) is Some(question) else {
+    fail("no question")
+  }
+  let record = @review.Record::new(
+    r.digest(),
+    r.revision(),
+    "reviewer",
+    said,
+    captures~,
+    inputs~,
+    joined=question.read(restated_answer([(1, 0), (2, 1)])),
+  )
+  let key = "reviewer:AD-074:list/loaded#"
+  guard ToJson::to_json(record) is Object({ "findings": Array(kept), .. }) else {
+    fail("no findings")
+  }
+  assert_eq(kept.map(f => (get(f, "key"), get(f, "severity"))), [
+    (Json::string(key), "review"),
+    (Json::string(key), "warning"),
+    (Json::string(key), "warning"),
+  ])
+  let o = outcome(r, Some(record))
+  guard o.get("warnings") is Some(Array([warning])) else {
+    fail("not one warning")
+  }
+  assert_eq(
+    (get(warning, "key"), get(warning, "severity")),
+    (Json::string(key), "warning"),
+  )
+  assert_eq(
+    get(warning, "captures"),
+    ToJson::to_json([phone_empty, phone_loaded, mac_empty]),
+  )
+  assert_eq(o.get("review"), Some([]))
+}
+
+///|
+test "one fault two reviewers side by side name on other states and elements is one entry once the reviewer says so" {
   let r = shared()
   let (_, _, captures) = @review.Request::read(ToJson::to_json(r))
   let inputs = @review.inputs(ToJson::to_json(r))
@@ -2847,12 +2897,15 @@ test "one fault two reviewers side by side name on other states and elements is 
   let text = @input.parse(question.text, "the question")
   assert_eq(get(text, "standing"), Json::null())
   guard get(text, "findings") is Array(asked) else { fail("no findings") }
-  // Every Review item, each with the earlier ones of its screen.
+  // Every finding, whatever its severity, each with the earlier ones of its
+  // screen.
   assert_eq(asked.map(f => (get(f, "finding"), get(f, "candidates"))), [
     (0, []),
-    (2, [0]),
-    (3, [0, 2]),
-    (5, [0, 2, 3]),
+    (1, [0]),
+    (2, [0, 1]),
+    (3, [0, 1, 2]),
+    (4, [0, 1, 2, 3]),
+    (5, [0, 1, 2, 3, 4]),
   ])
   // The Mac's is the loaded list's, and that the empty one's; the last is
   // said of its own key's.
@@ -2881,7 +2934,7 @@ test "one fault two reviewers side by side name on other states and elements is 
     ),
   ])
   guard o.get("warnings") is Some(Array([_, _])) else {
-    fail("a warning was joined")
+    fail("a warning the reviewer did not name was joined")
   }
   // Kept by the next review, which is asked nothing of what stands.
   let next = @review.Record::new(
