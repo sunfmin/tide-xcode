@@ -110,7 +110,8 @@ async fn step(
 /// `check`: refuses a design plan whose core tasks are not the app's own,
 /// or whose concepts are not each whole and judged by another call, and
 /// each key the sources use that the string catalog has no entry for, and
-/// each set of the catalog's keys that name one string symbol, all in one
+/// each set of the string or sample catalog's keys that name one string
+/// symbol, all in one
 /// refusal; then runs each of the project's checks in order, timing
 /// each, and stops at the first that fails; answers with each string the
 /// sources use that a locale of the manifest lacks, and what its sample
@@ -147,8 +148,15 @@ async fn check(dir : String, no_build~ : Bool) -> @core.Answer {
   let found = strings.missing(locales)
   let catalog = @project.strings_catalog(seen.manifest)
   let keys = merged(
-    lacking(found, strings.untyped(), catalog),
-    colliding(strings.same_symbol(), catalog),
+    merged(
+      lacking(found, strings.untyped(), catalog),
+      colliding(strings.same_symbol(), catalog, what="string catalog"),
+    ),
+    colliding(
+      strings.sample_same_symbol(),
+      @project.xcstrings_path(seen.manifest.name, "Sample"),
+      what="sample catalog",
+    ),
   )
   // Each is read from the sources alone: named together, so one run tells
   // all that a build would wait in the queue to refuse.
@@ -220,12 +228,14 @@ fn lacking(
 
 ///|
 /// The refusal of each set of catalog keys in `sets` (`Strings::same_symbol`)
-/// that name one string symbol in the catalog at `catalog`, each key with
-/// where the sources use it: the build's string-symbol generation refuses
-/// them. None when there is no such set.
+/// (or `Strings::sample_same_symbol`) that name one string symbol in the
+/// catalog at `catalog`, the `what` catalog, each key with where the
+/// sources use it: the build's string-symbol generation refuses them. None
+/// when there is no such set.
 fn colliding(
   sets : Array[Array[(String, Array[String])]],
   catalog : String,
+  what~ : String,
 ) -> @core.Answer? {
   let faults : Array[@core.Fault] = sets.map(keys => {
     let named = keys.map(k => {
@@ -244,7 +254,7 @@ fn colliding(
   guard faults is [first, ..] else { None }
   Some(
     Refused(
-      error="the string catalog has \{faults.length()} set(s) of keys the build's string-symbol generation names alike: \{first.message}",
+      error="the \{what} has \{faults.length()} set(s) of keys the build's string-symbol generation names alike: \{first.message}",
       faults=FixedArray::from_array(faults),
     ),
   )

@@ -293,6 +293,46 @@ async test "check --no-build is red on catalog keys whose string symbols collide
 }
 
 ///|
+async test "check --no-build is red on sample catalog keys whose string symbols collide, before any build" {
+  @scratch.with_dir("sample-symbol", async fn(root) {
+    let project = "\{root}/Raag"
+    let created = handle(
+      New(dir=project, options={
+        name: "Raag",
+        bundle_id: "com.example.raag",
+        summary: "",
+        platforms: ["macOS"],
+        locales: ["en"],
+        editions: ["main"],
+      }),
+    )
+    assert_true(
+      created.exit_code().get() == 0,
+      msg=ToJson::to_json(created).stringify(),
+    )
+    let catalog = "\{project}/Sources/RaagApp/Sample.xcstrings"
+    guard @json.parse(existing(catalog).unwrap()) is Object(o) &&
+      o.get("strings") is Some(Object(strings)) else {
+      fail("the new project's sample catalog does not read")
+    }
+    strings["S r G"] = Json::empty_object()
+    strings["S R G"] = Json::empty_object()
+    put(catalog, Json::object(o).stringify())
+    guard handle(Check(dir=project, no_build=true)) is Refused(faults~, error~) else {
+      fail("check --no-build passed sample keys whose string symbols collide")
+    }
+    assert_true(error.contains("Sample.xcstrings"), msg=error)
+    assert_eq(Array::from_fixed_array(faults.map(f => (f.code, f.message))), [
+      (
+        @core.BuildFailed,
+        "\"S r G\" and \"S R G\" name one string symbol in Sources/RaagApp/Sample.xcstrings, which the build refuses",
+      ),
+    ])
+    @fs.remove(root, recursive=true)
+  })
+}
+
+///|
 async test "check warns while the project is behind its design system, naming what upgrade would write, and not after it" {
   @scratch.with_dir("behind", async fn(root) {
     let project = "\{root}/Marka"
