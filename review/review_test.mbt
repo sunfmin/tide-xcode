@@ -2514,7 +2514,7 @@ test "contrast: an element with no semantic id is named with its words, its firs
 test "target size: the composer `help screens` gives a conversation passes on iPadOS, SwiftUI's field in the same pill warns" {
   // As the iOS host captured each docked under a thread on an iPad at the
   // large size (iOS 27.2, SimulatorTests'
-  // testTheHelpsComposerFieldIsAsTallAsItsPill): the help's `ComposerField`
+  // testTheHelpsComposerFieldAndSendAreAsTallAsThePill): the help's `ComposerField`
   // as tall as its pill, SwiftUI's `TextField` at its own line whatever its
   // frame (QA trial of 0.1.147: 8 warnings on its thread).
   let thread = (field : Array[Json]) => {
