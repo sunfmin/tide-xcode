@@ -348,11 +348,8 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
   } catch {
     e => raise Stop(@core.Answer::input(e))
   }
-  let errors = @review.rule_errors(request) catch {
-    e => raise Stop(@core.Answer::input(e))
-  }
-  if !errors.is_empty() {
-    raise Stop(@core.Answer::rule_errors(errors))
+  if @core.Answer::rule_errors(request) is Some(refused) {
+    raise Stop(refused)
   }
   guard @env.get_env_var(@core.reviewer_variable) is Some(reviewer) &&
     reviewer != "" else {

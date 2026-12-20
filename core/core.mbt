@@ -977,28 +977,47 @@ pub fn Answer::design_system(errors : Array[@design.Finding]) -> Answer {
 }
 
 ///|
-/// The refusal of a review of a request whose rules found `errors`: one
-/// fault for each, its fix naming the draft that confirms it, of the first
-/// capture it fired in.
-pub fn Answer::rule_errors(errors : Array[@review.RuleError]) -> Answer {
-  let faults = errors.map(e => {
-    let (fired, confirm) = match e.first {
-      Some(c) =>
-        (
-          ", in \{e.captures} capture(s), `\{c.id}` the first",
-          "; confirm it with `\{binary} evidence <dir> --scenario \{c.state} --variant \{c.variant}`",
-        )
-      None => ("", "")
+/// The refusal of a review of `request`, as `Request::read` took it, when
+/// its rules found errors, none when they did not: one fault for each, its
+/// fix naming the draft of the first capture it fired in that confirms it.
+pub fn Answer::rule_errors(request : Json) -> Answer? {
+  guard request is { "findings": Array(findings), .. } else { None }
+  let faults = findings.filter_map(f => {
+    guard f
+      is {
+        "severity": "error",
+        "key": String(key),
+        "message": String(message),
+        "fix": String(fix),
+        "captures": Array(captures),
+        ..
+      } else {
+      return None
     }
-    {
+    // A capture's id is `<screen>/<state>@<variant>`; `coverage` names no
+    // variant, only the screen and state that lack one.
+    let (fired, confirm) = if captures is [String(id), ..] &&
+      id.split("@").collect() is [at, variant] &&
+      at.split("/").collect() is [.., state] {
+      (
+        ", in \{captures.length()} capture(s), `\{id}` the first",
+        "; confirm it with `\{binary} evidence <dir> --scenario \{state} --variant \{variant}`",
+      )
+    } else {
+      ("", "")
+    }
+    Some({
       code: RuleErrors,
-      message: "\{e.key}: \{e.message}\{fired}",
-      fix: "\{e.fix}\{confirm}",
-    }
+      message: "\{key}: \{message}\{fired}",
+      fix: "\{fix}\{confirm}",
+    })
   })
-  Refused(
-    error="the change is blocked: the review request holds \{errors.length()} error(s) the rules found, so no reviewer was started",
-    faults=FixedArray::from_array(faults),
+  guard !faults.is_empty() else { None }
+  Some(
+    Refused(
+      error="the change is blocked: the review request holds \{faults.length()} error(s) the rules found, so no reviewer was started",
+      faults=FixedArray::from_array(faults),
+    ),
   )
 }
 

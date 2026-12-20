@@ -77,7 +77,7 @@ pub fn Answer::module_fault(String, String) -> Self?
 pub fn Answer::ready(Array[@project.Signing], Array[@project.Gap]) -> Self
 pub fn Answer::refuse(Refusal, String, String) -> Self
 pub fn Answer::rehearsed(Array[@project.Gap], Array[Archive], Array[String], Array[@project.Screenshot]) -> Self
-pub fn Answer::rule_errors(Array[@review.RuleError]) -> Self
+pub fn Answer::rule_errors(@json.Json) -> Self?
 pub fn Answer::tokens(Array[@design.Finding]) -> Self
 pub fn Answer::upgraded(Array[@project.Step], dry_run~ : Bool, checks~ : Array[String], manifest~ : @project.Manifest, untranslated~ : Array[@project.Untranslated], replay? : Replay, git? : Git) -> Self
 pub fn Answer::usage(String, command? : String) -> Self

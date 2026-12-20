@@ -19,11 +19,7 @@ async fn evidence(
   platforms : FixedArray[@design.Platform],
   tool~ : String,
 ) -> @core.Answer {
-  let left_out : FixedArray[@design.Platform] = if platforms.length() == 0 {
-    []
-  } else {
-    left_out(see(dir).manifest, platforms)
-  }
+  let left_out = left_out(see(dir).manifest, platforms)
   let out = at(
     dir,
     if left_out.length() == 0 {
@@ -42,9 +38,15 @@ async fn evidence(
     @fs.rename(out, kept)
   }
   let drawing = try {
-    let m = see(dir).manifest
-    let variants = matrix(dir, m).filter(v => !left_out.contains(v.0.platform))
-    draw(dir, tool~, out, variants, left_out~)
+    let seen = see(dir)
+    draw(
+      dir,
+      seen,
+      tool~,
+      out,
+      matrix(dir, seen.manifest, left_out~),
+      left_out~,
+    )
   } catch {
     e => {
       @fs.remove(out, recursive=true, allow_missing=true)
@@ -106,12 +108,12 @@ async fn draft(
   variants : Array[String],
   tool~ : String,
 ) -> @core.Answer {
-  let m = see(dir).manifest
-  // Refuses a platform the project does not target.
-  left_out(m, platforms) |> ignore
-  let all = matrix(dir, m).filter(v => {
-    platforms.length() == 0 || platforms.contains(v.0.platform)
-  })
+  let seen = see(dir)
+  let all = matrix(
+    dir,
+    seen.manifest,
+    left_out=left_out(seen.manifest, platforms),
+  )
   let label = (v : (@project.Display, @hostwire.Variant)) => {
     @project.evidence_variant(v.0, v.1).label()
   }
@@ -128,6 +130,7 @@ async fn draft(
   @fs.remove(out, recursive=true, allow_missing=true)
   let { path, evidence, failing, steps, .. } = draw(
     dir,
+    seen,
     tool~,
     out,
     all.filter(v => variants.is_empty() || variants.contains(label(v))),
@@ -157,8 +160,8 @@ async fn draft(
 }
 
 ///|
-/// The platforms `m` targets that `platforms` does not name. Refused when
-/// `platforms` names one `m` does not target.
+/// The platforms `m` targets that `platforms` does not name, none when it
+/// names none. Refused when it names one `m` does not target.
 fn left_out(
   m : @project.Manifest,
   platforms : FixedArray[@design.Platform],
@@ -170,6 +173,9 @@ fn left_out(
         command="evidence",
       ),
     )
+  }
+  if platforms.length() == 0 {
+    return []
   }
   FixedArray::from_iter(m.platforms.iter().filter(p => !platforms.contains(p)))
 }
@@ -210,14 +216,16 @@ async fn keep_earlier(
 
 ///|
 /// Every variant the project at `dir`, of manifest `m`, is captured in by a
-/// host there is here, as its design system requires, with its display.
+/// host there is here, as its design system requires, with its display, but
+/// those of the platforms `left_out`.
 async fn matrix(
   dir : String,
   m : @project.Manifest,
+  left_out~ : FixedArray[@design.Platform] = [],
 ) -> Array[(@project.Display, @hostwire.Variant)] {
   let system = design_system(at(dir, @project.design_system_path))
   @project.evidence_variants(m, system).filter(v => {
-    v.0.platform.unavailable() == ""
+    v.0.platform.unavailable() == "" && !left_out.contains(v.0.platform)
   })
 }
 
@@ -239,6 +247,7 @@ priv struct Drawing {
 /// of `kind`, names the platforms `left_out`.
 async fn draw(
   dir : String,
+  seen : Seen,
   tool~ : String,
   out : String,
   variants : Array[(@project.Display, @hostwire.Variant)],
@@ -246,7 +255,6 @@ async fn draw(
   left_out~ : FixedArray[@design.Platform] = [],
   kind~ : String = @review.evidence_kind,
 ) -> Drawing {
-  let seen = see(dir)
   if behind_seen(dir, seen) is Some(behind) {
     say("evidence: \{behind}")
   }

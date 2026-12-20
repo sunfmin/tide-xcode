@@ -93,8 +93,6 @@ pub let restatement_kind : String
 
 pub let reviewer_budget : Int32
 
-pub fn rule_errors(@json.Json) -> Array[RuleError] raise @input.InputError
-
 pub fn run(Array[Capture], Array[String], @tokens.DesignSystem, starter? : Array[String], reference? : Reference) -> Array[Found]
 
 pub fn scope(Evidence, Evidence?) -> Scope
@@ -305,13 +303,6 @@ pub(all) struct Failing {
   state : String
   host : String
   why : String
-}
-
-#derive(Eq, @debug.Debug)
-pub struct Fired {
-  id : String
-  state : String
-  variant : String
 }
 
 #derive(Eq, @debug.Debug)
@@ -553,15 +544,6 @@ pub(all) enum Rule {
 pub fn Rule::all() -> Array[Self]
 pub fn Rule::severity(Self) -> @design.Severity
 pub impl @help.Table for Rule
-
-#derive(Eq, @debug.Debug)
-pub struct RuleError {
-  key : String
-  message : String
-  fix : String
-  captures : Int32
-  first : Fired?
-}
 
 #derive(Eq, @debug.Debug)
 pub struct Scope {
