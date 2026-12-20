@@ -680,3 +680,32 @@ test "check: a call to a function the sources declare is of the type it returns;
     "%{specifier of \\(heft(item.kg))} heft", "%@ both",
   ])
 }
+
+///|
+test "check: a name bound by if let or guard let is of its value's unwrapped type" {
+  let source =
+    #|public struct Item {
+    #|    public var tempo: Int?
+    #|    public var mood: String?
+    #|    public var minutes: Int
+    #|}
+    #|struct Probe: View {
+    #|    let item: Item
+    #|    let lookalike: Item?
+    #|    var body: some View {
+    #|        if let tempo = item.tempo { Text("\(tempo) bpm", bundle: .module) }
+    #|        if let mood = item.mood, flag { Text("Feeling \(mood)", bundle: .module) }
+    #|        if let pace = lookalike?.tempo { Text("\(pace) steps", bundle: .module) }
+    #|    }
+    #|    var other: some View {
+    #|        guard let left = lookalike?.mood else { return EmptyView() }
+    #|        Text("\(left) left", bundle: .module)
+    #|    }
+    #|}
+  let strings = @project.Strings::new(catalog=Some(catalog([])), sources=[
+    ("Sources/AApp/Probe.swift", source),
+  ])
+  assert_eq(strings.missing(["de"]).map(m => m.key), [
+    "%lld bpm", "Feeling %@", "%lld steps", "%@ left",
+  ])
+}
