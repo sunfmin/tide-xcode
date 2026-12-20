@@ -647,7 +647,7 @@ enum Evidence {
             return Element(
                 id: id, role: item.role, label: item.label, text: item.text, prompt: item.prompt, value: item.value,
                 frame: points(item.frame),
-                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, multiline: item.multiline, truncated: item.truncated || cut, broken: (item.broken && !unlettered && !oneLined && !renamed) || drawnBroken ? true : nil, covered: covered ? true : nil, overlaps: overlaps[index].isEmpty ? nil : overlaps[index], hidden: item.hidden ? true : nil, hit: item.hit.map(points), background: background ?? ink?.on,
+                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, multiline: item.multiline, truncated: item.truncated || cut, broken: (item.broken && !unlettered && !oneLined && !renamed) || drawnBroken ? true : nil, covered: covered ? true : nil, overlaps: overlaps[index], hidden: item.hidden ? true : nil, hit: item.hit.map(points), background: background ?? ink?.on,
                 points: item.font.map { ($0.points * 10).rounded() / 10 }, weight: item.font?.weight, foreground: ink?.text
             )
         }
@@ -658,21 +658,21 @@ enum Evidence {
     /// text or control that shows it as its own words (`words(of:)`), none
     /// a Mac sheet hides; a pair is of its first text's, or else of its
     /// second's.
-    static func overlaps(_ shown: [Found], ids: [String], in drawings: Drawings) -> [[Overlap]] {
-        var found = Array(repeating: [Overlap](), count: shown.count)
+    static func overlaps(_ shown: [Found], ids: [String], in drawings: Drawings) -> [Int: [Overlap]] {
+        var found: [Int: [Overlap]] = [:]
         guard !drawings.overlaps.isEmpty else { return found }
         let holders = shown.indices.filter { !shown[$0].hidden && !shown[$0].part && texts.union(labelled).contains(shown[$0].role) }
-        let lettering = holders.map { words(of: shown[$0], in: drawings) }
+            .map { (index: $0, lettering: words(of: shown[$0], in: drawings)) }
         func holder(_ words: Drawings.Words) -> Int? {
-            zip(holders, lettering).filter { $0.1.contains(words.shown) }.map(\.0)
+            holders.filter { $0.lettering.contains(words.shown) }.map(\.index)
                 .min { shown[$0].frame.width * shown[$0].frame.height < shown[$1].frame.width * shown[$1].frame.height }
         }
         for pair in drawings.overlaps {
             let (first, second) = (holder(pair.first), holder(pair.second))
             if let first {
-                found[first].append(Overlap(words: pair.first.said ?? "", over: pair.second.said ?? "", element: second.map { ids[$0] }))
+                found[first, default: []].append(Overlap(words: pair.first.said ?? "", over: pair.second.said ?? "", element: second.map { ids[$0] }))
             } else if let second {
-                found[second].append(Overlap(words: pair.second.said ?? "", over: pair.first.said ?? "", element: nil))
+                found[second, default: []].append(Overlap(words: pair.second.said ?? "", over: pair.first.said ?? "", element: nil))
             }
         }
         return found

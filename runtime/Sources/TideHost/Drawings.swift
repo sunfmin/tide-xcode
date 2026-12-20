@@ -42,7 +42,7 @@ struct Drawings {
     /// in, top to bottom, each as `DrawnFonts.lines` reads it: none where it
     /// is too low for two; and the box of the outermost scroll view it is
     /// in, nil in none.
-    struct Words: Equatable {
+    struct Words {
         var shown: CGRect
         var whole: CGRect
         var lines: [String] = []
@@ -52,7 +52,7 @@ struct Drawings {
     }
 
     /// Two of `texts`, `first` drawn before `second`.
-    struct Overlap: Equatable {
+    struct Overlap {
         var first: Words
         var second: Words
     }
@@ -186,15 +186,14 @@ extension Drawings {
         self.behind = covering.behind.map { Covering.Behind(box: inScene($0.box), shown: $0.shown.map(inScene)) }
         // Words an opaque drawing hides are `covered`, a fault of their own.
         let uncovered = texts.indices.filter { !self.covered.contains(texts[$0].shown) }
-        var pairs: [(Int, Int)] = []
+        func said(_ index: Int) -> Words {
+            if texts[index].said == nil { texts[index].said = DrawnFonts.lines(of: drawn[index]).joined(separator: " ") }
+            return texts[index]
+        }
         for (n, first) in uncovered.enumerated() {
             for second in uncovered[(n + 1)...] where Drawings.overlap(texts[first], texts[second]) {
-                pairs.append((first, second))
+                overlaps.append(Overlap(first: said(first), second: said(second)))
             }
         }
-        for index in Set(pairs.flatMap { [$0.0, $0.1] }) {
-            texts[index].said = DrawnFonts.lines(of: drawn[index]).joined(separator: " ")
-        }
-        overlaps = pairs.map { Overlap(first: texts[$0.0], second: texts[$0.1]) }
     }
 }

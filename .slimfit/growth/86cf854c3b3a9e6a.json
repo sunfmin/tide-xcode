@@ -1,0 +1,10 @@
+{
+  "tree": "aa6b448353a16a38d90f627e8174e8e9bd12368d+01c38eb1adb0d454",
+  "lines": 117,
+  "serves": "tide-xcode#677",
+  "considered": "Reusing Drawings' covered walk (Covering) and Evidence.words(of:) for the texts' owners instead of a second pass; reusing Box.overlaps in review (frames of accessibility elements alone miss the wheel's labels, one button's label); the Element.covered flag path through hostwire, project and review evidence",
+  "reviewer": "codex:01a295c6-160c-76a0-88a0-71f0251d15c7:default",
+  "author": "claude-code:3262a9e8-8378-522a-9bb3-1789adcad84d:opus",
+  "cut": "runtime/Sources/TideHost/Drawings.swift: replace the Equatable Overlap struct with a named pair tuple, drop Words’ Equatable conformance, and populate overlaps directly in the nested loop with lazily cached said values, deleting pairs, Set and the final map. runtime/Sources/TideHost/Evidence.swift: use an index-keyed dictionary with default empty arrays for findings so missing entries already yield nil, and combine holders and lettering into one collection to remove zip and the extra map.",
+  "answer": "Did all but the tuple: dropped Words' and Overlap's Equatable, read words lazily inside the loop (pairs, Set and the map gone), an index-keyed dictionary so a missing entry is nil, holders and lettering one array of named pairs. Overlap stays a two-field struct: a named tuple saves no line and reads worse in the AppKitCanvas filter."
+}
