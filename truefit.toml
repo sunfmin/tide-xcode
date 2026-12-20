@@ -1944,3 +1944,9 @@ name = "a-broken-word-is-read-in-the-lines-in-view"
 says = "The text is broken where its widest word is wider than the box and a line in view, whole but for what hangs under its letters, ends inside a word."
 source = "docs/adr/0104-a-broken-word-is-read-in-the-lines-in-view.md:9"
 check = ["test EvidenceTests/testANameIsBrokenOnlyInTheLinesInView, MacCanvasInkTests/testANameCutByAScrollViewsFootIsBrokenInTheLinesInView, SimulatorTests/testAGridCellsNameBrokenInTheLinesInViewSaysSoThoughTheWindowsFootCutsIt"]
+
+[[promise]]
+name = "a-scenario-that-drives-a-starters-flow-keeps-it"
+says = "A core task keeps the starter's editor sheet, or its undo bar, when its scenario, of any name, sends in its steps an action that opens or uses it: `.add` or `.edit` the sheet, `.delete` or `.undoDelete` the bar."
+source = "docs/adr/0110-a-scenario-that-drives-a-starters-flow-keeps-it.md:9"
+check = ["test a core task's scenario of the app's own name keeps the starter's editor and undo bar when its steps send their actions"]

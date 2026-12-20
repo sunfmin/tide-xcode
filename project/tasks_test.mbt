@@ -481,3 +481,50 @@ test "a scenario made by a function that returns a `Scenario` is declared by its
   ]
   assert_eq(@project.declared_scenarios(sources), ["add-item", "complete-item"])
 }
+
+///|
+test "a core task's scenario of the app's own name keeps the starter's editor and undo bar when its steps send their actions" {
+  let plan = guide_plan.replace(
+    old="- Tell what I am holding: `identify`\n- Tell it from its look-alikes: `look-alikes`",
+    new="- Correct a haul: `correct-haul`\n- Take a haul back: `delete-haul`",
+  )
+  let own = ["season", "correct-haul", "delete-haul"]
+  let scenarios =
+    #|        Scenario("season", "…"),
+    #|        Scenario(
+    #|            "correct-haul", "…", state: AppState(list: .loaded(sample)),
+    #|            steps: [.send(.open(id: "item-first")), .send(.edit), .send(.editTitle(text: renamed)), .send(.save)]
+    #|        ),
+    #|        Scenario("delete-haul", "…", steps: [.send(.delete(id: "item-second"))]),
+  let sources = [
+    ("Sources/GuideApp/Scenarios.swift", scenarios),
+    starter_file("Sources/TideStarterApp/Model.swift"),
+    starter_file("Sources/TideStarterApp/Screens.swift"),
+  ]
+  let tests = starter_tests().filter(t => !t.0.has_suffix("RecoveryTests.swift"))
+  assert_eq(@project.task_problems(flowing(own), Some(plan), sources, tests~), [])
+  // A scenario whose steps send neither keeps neither, and the refusal says
+  // what would keep it.
+  let still = scenarios
+    .replace(old=".send(.edit), ", new="")
+    .replace(old=".send(.delete(id: \"item-second\"))", new="")
+  let found = @project.task_problems(
+    flowing(own),
+    Some(plan),
+    [("Sources/GuideApp/Scenarios.swift", still)] + sources[1:].to_owned(),
+    tests~,
+  )
+  assert_eq(found.length(), 2, msg=found.join("\n"))
+  assert_true(
+    found[0].contains("the starter's editor sheet") &&
+    found[0].contains(
+      "one of any name whose steps send `.send(.add…)` or `.send(.edit…)`",
+    ),
+    msg=found[0],
+  )
+  assert_true(
+    found[1].contains("the starter's undo bar") &&
+    found[1].contains("`.send(.delete…)` or `.send(.undoDelete…)`"),
+    msg=found[1],
+  )
+}
