@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "The machine's free memory never fell under 74%.",
+  "source": "docs/adr/0109-evidence-draws-its-displays-at-once.md:21"
+}

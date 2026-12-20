@@ -384,6 +384,40 @@ pub(all) struct CapturesManifest {
 }
 
 ///|
+/// The one manifest of a host's runs at once, each on a display of its own,
+/// from each run's, in order, one at least: every capture, and each
+/// scenario's reasons, a scenario of several runs once, with each reason once.
+pub fn CapturesManifest::joined(
+  runs : Array[CapturesManifest],
+) -> CapturesManifest {
+  let failing : Map[String, Array[String]] = Map([])
+  let crashes : Map[String, Array[String]] = Map([])
+  let add = (to : Map[String, Array[String]], scenario : String, why : String) => {
+    let said = to.get_or_init(scenario, () => [])
+    if !said.contains(why) {
+      said.push(why)
+    }
+  }
+  for run in runs {
+    for scenario, reasons in run.failing {
+      for why in reasons {
+        add(failing, scenario, why)
+      }
+    }
+    for scenario, why in run.crashed.unwrap_or({}) {
+      add(crashes, scenario, why)
+    }
+  }
+  {
+    ..runs[0],
+    captures: runs.iter().flat_map(r => r.captures.iter()).collect(),
+    uncovered: runs.iter().flat_map(r => r.uncovered.iter()).collect(),
+    failing,
+    crashed: Some(crashes.map((_, said) => said.join("; "))),
+  }
+}
+
+///|
 /// One scenario as `tide-host replay` read it (`Replay.Scenario`).
 #derive(Eq, Debug, ToJson, FromJson)
 pub(all) struct ReplayScenario {

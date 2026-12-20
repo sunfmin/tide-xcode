@@ -174,11 +174,14 @@ public final class SimulatorHosts: Hosting {
     /// The runtime the first simulator reported at its launch.
     public let runtime: HostRuntime
 
-    /// Starts the iPad's at once where `targets`, the target platforms the
-    /// project declares, name iPadOS and not iOS, else the iPhone's.
-    public init(targets: Set<String>? = nil, _ start: @escaping (String) throws -> any SimulatorHosting) throws {
+    /// Starts at once the simulator of the first of `variants`, those a run
+    /// is to draw, that one draws; with none, the iPad's where `targets`, the
+    /// target platforms the project declares, name iPadOS and not iOS, else
+    /// the iPhone's.
+    public init(targets: Set<String>? = nil, variants: [Variant] = [], _ start: @escaping (String) throws -> any SimulatorHosting) throws {
         self.start = start
-        device = targets.map { $0.contains("iPadOS") && !$0.contains("iOS") } == true ? "iPad" : "iPhone"
+        device = variants.first { $0.host == .iOS }?.platform
+            ?? (targets.map { $0.contains("iPadOS") && !$0.contains("iOS") } == true ? "iPad" : "iPhone")
         let first = try start(device)
         host = first
         (catalog, revision, runtime) = (first.catalog, first.revision, first.runtime)

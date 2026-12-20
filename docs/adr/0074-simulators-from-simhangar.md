@@ -8,7 +8,7 @@ The iOS host's captures draw in simulators leased from simhangar, the host's one
 
 The host releases its simulator as it closes, with `--keep-app dev.tidexcode.host`, so the next lease finds the iOS host's app installed; a host that does not start releases it at once. One that ends without a release is freed by simhangar.
 
-A run holds one lease at a time. Two holding one each and waiting for a second could wait for each other in a pool of two, so `captures` draws one device class after another, every scenario in each, and a command of another class ends the host running, its sessions with it.
+A run holds one lease at a time. Two holding one each and waiting for a second could wait for each other in a pool of two, so `captures` draws one device class after another, every scenario in each, and a command of another class ends the host running, its sessions with it. `evidence` starts a run for each display ([ADR 0109](0109-evidence-draws-its-displays-at-once.md)).
 
 On a factorium host the pool is the resource `simhangar`, of as many slots as its limit (`simhangar doctor`).
 

@@ -74,18 +74,19 @@ test "a refused review check is its refusal's code" {
 }
 
 ///|
-test "each host's step of evidence is timed under its platform" {
+test "each host's longest step of evidence is timed under its platform, the steps run at once" {
   let steps : Json = [
     {
       "command": "/x/tide-host captures --package /p --targets iOS,macOS --platform iOS --variants v",
       "seconds": 60.5,
     },
+    { "command": "/x/tide-host captures --platform iOS", "seconds": 30.0 },
     { "command": "/x/tide-host captures --platform macOS", "seconds": 40.0 },
   ]
   assert_eq(@bench.evidence_seconds({ "steps": steps }, 105.0), {
     "evidence iOS": 60.5,
     "evidence macOS": 40.0,
-    "evidence rest": 4.5,
+    "evidence rest": 44.5,
   })
   // A refusal times no host: the whole run is the rest.
   assert_eq(@bench.evidence_seconds({ "error": "e" }, 3.0), {

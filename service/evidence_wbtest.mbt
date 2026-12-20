@@ -92,6 +92,69 @@ async fn todo(
 }
 
 ///|
+/// The last line of a stand-in host's script: writes the manifest of its
+/// platform `$on` in `root` where `--out` names, `$out`, without its one
+/// capture, the iPhone's, on iPhone Duo's displays.
+fn drew(root : String) -> String {
+  "case \"$out\" in */iphone-duo-*) not='s/\"captures\":.*,\"uncovered\"/\"captures\":[],\"uncovered\"/';; *) not=;; esac; sed \"$not\" \"\{root}/$on.json\" > \"$out/manifest.json\"\n"
+}
+
+///|
+async test "evidence draws every display at once, each in a run of its own, and names a scenario several of them lost once" {
+  @scratch.with_dir("evidence-at-once", async fn(root) {
+    let (dir, phone, mac) = todo(root)
+    let ios = {
+      ..mac,
+      host: "iOS",
+      captures: [
+        {
+          ..mac.captures[0],
+          host: "iOS",
+          platform: "iPhone",
+          variant: phone.id,
+        },
+      ],
+      failing: { "list-long": ["no row"] },
+      crashed: Some({ "list-empty": "it crashed" }),
+    }
+    @fs.write_text("\{root}/macOS.json", ToJson::to_json(mac).stringify())
+    @fs.write_text("\{root}/iOS.json", ToJson::to_json(ios).stringify())
+    // A host that draws nothing until a run of each of the four displays has
+    // started: run one after another, the first fails.
+    let host = "\{root}/host"
+    @fs.write_text(
+      host,
+      "#!/bin/sh\nwhile [ $# -gt 0 ]; do case \"$1\" in --out) out=$2;; --platform) on=$2;; esac; shift; done\nmkdir -p \"$out\" '\{root}/started'\ntouch \"\{root}/started/${out##*/}\"\nfor _ in $(seq 100); do [ $(ls '\{root}/started' | wc -l) = 4 ] && break; sleep 0.1; done\n[ $(ls '\{root}/started' | wc -l) = 4 ] || exit 1\n\{drew(root)}",
+    )
+    @process.run("chmod", ["+x", host]) |> ignore
+    stand_in(host)
+    defer stand_down()
+    let answer = ToJson::to_json(handle(Evidence(dir~, platforms=[])))
+    guard answer is Object(a) &&
+      a.get("captures") is Some(Number(2.0, ..)) &&
+      a.get("failed") is Some([]) &&
+      a.get("steps") is Some(Array(steps)) &&
+      a.get("evidence") is Some(String(path)) else {
+      fail("not drawn at once: \{answer.stringify()}")
+    }
+    assert_eq(steps.length(), 4)
+    let written = @review.Evidence::read(
+      @json.parse(@fs.read_text(path)),
+      "the evidence",
+    )
+    assert_eq(written.uncovered().map(u => (u.state, u.host, u.why)), [
+      ("list-empty", "iOS", "it crashed"),
+    ])
+    assert_eq(a.get("failing"), Some(["list-long"]))
+    let whole : @hostwire.CapturesManifest = @hostwire.read(
+      @fs.read_text("\{at(dir, @project.evidence_dir)}/iOS/manifest.json"),
+      "the iOS host's manifest",
+    )
+    assert_eq(whole, ios)
+  })
+}
+
+///|
 async test "evidence keeps the Mac's captures when the iOS host captures nothing, and names iOS failed with its cause" {
   @scratch.with_dir("evidence-failed", async fn(root) {
     let (dir, _, mac) = todo(root)
@@ -122,7 +185,7 @@ async test "evidence keeps the Mac's captures when the iOS host captures nothing
     assert_true(
       why.contains("the iOS host captured nothing") &&
       why.contains("the iOS host app got no window") &&
-      why.contains("evidence-iOS.log"),
+      why.contains("evidence-iphone-6.3.log"),
       msg=why,
     )
     assert_eq(lost, hung)
@@ -145,7 +208,8 @@ async test "evidence keeps the Mac's captures when the iOS host captures nothing
     assert_eq(written.failed.map(f => (f.platform, f.host)), [(IOS, "iOS")])
     // The iOS captures of an earlier good run, as PlantCare's 56 were.
     let out = at(dir, @project.evidence_dir)
-    put("\{out}/iOS/list-loaded/phone.png", "ios")
+    let phone = "iOS/iphone-6.3/list-loaded/phone.png"
+    put("\{out}/\{phone}", "ios")
     put("\{out}/iOS/manifest.json", "{}")
     let before = snapshot(out)
     // With no host drawing, there is no evidence: refused, as before, and
@@ -165,7 +229,6 @@ async test "evidence keeps the Mac's captures when the iOS host captures nothing
     // that run finished, and the last captures it completed stay apart, never
     // displaced by a failed run's.
     @fs.write_text(host, draws)
-    let phone = "iOS/list-loaded/phone.png"
     for _ in 0..<2 {
       handle(Evidence(dir~, platforms=[])) |> ignore
       assert_eq(@fs.read_text("\{out}/\{phone}"), "new")
@@ -218,7 +281,7 @@ async test "evidence of the Mac alone runs no iOS host, leaves the whole evidenc
     let host = "\{root}/host"
     @fs.write_text(
       host,
-      "#!/bin/sh\nwhile [ $# -gt 0 ]; do case \"$1\" in --out) out=$2;; --platform) on=$2;; esac; shift; done\necho \"$on\" >> '\{root}/ran'\nmkdir -p \"$out\"\ncp \"\{root}/$on.json\" \"$out/manifest.json\"\n",
+      "#!/bin/sh\nwhile [ $# -gt 0 ]; do case \"$1\" in --out) out=$2;; --platform) on=$2;; esac; shift; done\necho \"$on\" >> '\{root}/ran'\nmkdir -p \"$out\"\n\{drew(root)}",
     )
     @process.run("chmod", ["+x", host]) |> ignore
     stand_in(host)
@@ -311,7 +374,7 @@ async test "a draft draws only the scenario and variant named, answers the rules
     let host = "\{root}/host"
     @fs.write_text(
       host,
-      "#!/bin/sh\necho \"$@\" >> '\{root}/ran'\nwhile [ $# -gt 0 ]; do case \"$1\" in --out) out=$2;; --variants) variants=$2;; --platform) on=$2;; esac; shift; done\ncp \"$variants\" '\{root}/variants'\nmkdir -p \"$out\"\ncp \"\{root}/$on.json\" \"$out/manifest.json\"\n",
+      "#!/bin/sh\necho \"$@\" >> '\{root}/ran'\nwhile [ $# -gt 0 ]; do case \"$1\" in --out) out=$2;; --variants) variants=$2;; --platform) on=$2;; esac; shift; done\ncp \"$variants\" '\{root}/variants'\nmkdir -p \"$out\"\n\{drew(root)}",
     )
     @process.run("chmod", ["+x", host]) |> ignore
     stand_in(host)
@@ -431,7 +494,7 @@ async test "the evidence a review check passed on is kept when evidence runs aga
     let host = "\{root}/host"
     @fs.write_text(
       host,
-      "#!/bin/sh\nwhile [ $# -gt 0 ]; do case \"$1\" in --out) out=$2;; --platform) on=$2;; esac; shift; done\nmkdir -p \"$out\"\ncp \"\{root}/$on.json\" \"$out/manifest.json\"\n",
+      "#!/bin/sh\nwhile [ $# -gt 0 ]; do case \"$1\" in --out) out=$2;; --platform) on=$2;; esac; shift; done\nmkdir -p \"$out\"\n\{drew(root)}",
     )
     @process.run("chmod", ["+x", host]) |> ignore
     stand_in(host)

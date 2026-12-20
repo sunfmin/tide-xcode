@@ -401,10 +401,15 @@ public final class IOSHost: Hosting {
         try? files.removeItem(at: directory)
         try files.createDirectory(at: directory, withIntermediateDirectories: true)
         var seconds = 0.0
+        // Held until the bundle is made: another run's build in the same
+        // scratch path, as each of `evidence`'s runs at once makes, would
+        // write the library and its resources while they are copied.
         let made = {
-            let built = try build(library: library.build, app: app.executable)
-            seconds = built.seconds
-            return try bundle(built.library, built.executable, bundleID: bundleID, revision: revision, build: signing == nil ? buildName(library, revision: revision, app: app.digest ?? "") : nil, in: directory)
+            try AppBuild.exclusively(library.scratch, of: library.product) {
+                let built = try build(library: library.build, app: app.executable)
+                seconds = built.seconds
+                return try bundle(built.library, built.executable, bundleID: bundleID, revision: revision, build: signing == nil ? buildName(library, revision: revision, app: app.digest ?? "") : nil, in: directory)
+            }
         }
         guard let signing else { return (try made().app, seconds) }
         _ = try signing.sign(bundleID: bundleID, scratch: directory, made)
@@ -500,28 +505,27 @@ final class AppBuild {
     func executable() throws -> (URL, Double) {
         let digest = try SceneHost.digest(builder.package)
         if let built, built.digest == digest { return (built.file, 0) }
-        let (file, seconds) = try AppBuild.exclusively(Builder.splitScratch(builder.arguments).scratch ?? builder.package.appendingPathComponent(".build").path) {
+        let (file, seconds) = try AppBuild.exclusively(builder.scratch, of: "tide-ios-host") {
             try builder.build("tide-ios-host")
         }
         built = (digest, file)
         return (file, seconds)
     }
 
-    /// `body` run holding `<scratch>.lock`: one process builds in `scratch`
-    /// at a time. A run that finds the lock held waits for it, saying so,
-    /// and its wait is `wait`, not
-    /// `build`. SwiftPM's own lock in `scratch` makes a second `swift build`
+    /// `body`, the build of `product`, run holding `<scratch>.lock`: one
+    /// process builds in `scratch` at a time. A run that finds the lock held
+    /// waits for it, saying so, and its wait is `wait`, not `build`. SwiftPM's own lock in `scratch` makes a second `swift build`
     /// wait too, but says so only in the build's output; and a run once
     /// found the app's build database locked there, its cause not found.
-    static func exclusively<T>(_ scratch: String, _ body: () throws -> T) throws -> T {
+    static func exclusively<T>(_ scratch: String, of product: String, _ body: () throws -> T) throws -> T {
         let path = scratch + ".lock"
         try FileManager.default.createDirectory(at: URL(fileURLWithPath: path).deletingLastPathComponent(), withIntermediateDirectories: true)
         let lock = open(path, O_CREAT | O_RDWR, 0o600)
-        guard lock >= 0 else { throw HostError.build("could not open \(path), the lock of the iOS host's app's build: \(String(cString: strerror(errno)))") }
+        guard lock >= 0 else { throw HostError.build("could not open \(path), the lock of the build of \(product): \(String(cString: strerror(errno)))") }
         defer { close(lock) }
         if flock(lock, LOCK_EX | LOCK_NB) != 0 {
-            FileHandle.standardError.write(Data("tide-host: another run builds the iOS host's app in \(scratch): waiting for it\n".utf8))
-            Mark(.wait, of: "the build of tide-ios-host").say()
+            FileHandle.standardError.write(Data("tide-host: another run builds \(product) in \(scratch): waiting for it\n".utf8))
+            Mark(.wait, of: "the build of \(product)").say()
             flock(lock, LOCK_EX)
         }
         return try body()

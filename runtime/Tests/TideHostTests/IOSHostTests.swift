@@ -48,14 +48,14 @@ final class IOSHostSetupTests: XCTestCase {
         nonisolated(unsafe) var built = false
         let done = DispatchSemaphore(value: 0)
         DispatchQueue.global().async {
-            built = (try? AppBuild.exclusively(scratch) { true }) ?? false
+            built = (try? AppBuild.exclusively(scratch, of: "P") { true }) ?? false
             done.signal()
         }
         XCTAssertEqual(done.wait(timeout: .now() + 0.5), .timedOut, "built while another run built there")
         close(other)
         XCTAssertEqual(done.wait(timeout: .now() + 10), .success)
         XCTAssertTrue(built)
-        XCTAssertEqual(try AppBuild.exclusively(scratch) { 7 }, 7, "the lock is let go after each build")
+        XCTAssertEqual(try AppBuild.exclusively(scratch, of: "P") { 7 }, 7, "the lock is let go after each build")
     }
 
     func testAProfileLetsTheIdentityRunTheAppOnlyUnexpiredForItsTeamOnAMacItLists() {

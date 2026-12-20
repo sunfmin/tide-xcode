@@ -92,6 +92,7 @@ let usage = """
     --targets names the target platforms the project declares, comma
     separated: `captures` draws, and names uncovered, only their variants,
     so a project without iPadOS gets no iPad capture. In the simulators,
+    the first of --variants starts its own device class's; without them,
     iPadOS without iOS starts the iPad's alone. tide-xcode passes its
     manifest's `platforms`.
 
@@ -208,7 +209,7 @@ func main() {
     /// started. The macOS host never stands in for the iOS host.
     var ended: () -> Void = {}
     defer { ended() }
-    func hosting() throws -> any Hosting {
+    func hosting(_ variants: [Variant] = []) throws -> any Hosting {
         switch options.platform {
         case .macOS:
             guard options.command == "captures", let executable = Bundle.main.executableURL else { return try loaded() }
@@ -218,7 +219,7 @@ func main() {
         case .iOS:
             if options.device == nil, IOSHost.inSimulator(options.command, asked: options.runtime) {
                 let scratch = scratch.appendingPathComponent("ios")
-                let hosts = try SimulatorHosts(targets: options.targets) { device in
+                let hosts = try SimulatorHosts(targets: options.targets, variants: variants) { device in
                     try Simulator.leased(device) { simulator in
                         try IOSHost(package: options.package, product: options.product, arguments: options.arguments,
                                     scratch: scratch.appendingPathComponent(device), simulator: simulator)
@@ -282,7 +283,7 @@ func main() {
         case "captures":
             let out = options.out ?? URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("captures")
             let given = try options.variants.map { try JSONDecoder().decode([Variant].self, from: Data(contentsOf: $0)) }
-            emit(try Captures.write(try hosting(), to: out, by: options.hostBuild, variants: given, targets: options.targets, scenarios: options.scenarios), by: options.hostBuild)
+            emit(try Captures.write(try hosting(given ?? []), to: out, by: options.hostBuild, variants: given, targets: options.targets, scenarios: options.scenarios), by: options.hostBuild)
         case "screenshots":
             guard let plan = options.plan else { fail("screenshots takes --plan <file>") }
             let shots = try JSONDecoder().decode(Screenshots.Plan.self, from: Data(contentsOf: plan))
