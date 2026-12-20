@@ -26,6 +26,33 @@ private enum Waiting: Prototype {
     }
 }
 
+/// A prototype of one screen, linked into the test: a plan under a heading,
+/// its bed placed far down it by `.position`, in a `ScrollView` that follows
+/// its scenario's scroll target or not.
+private enum Plan: Prototype {
+    struct State: Codable, Equatable { var follows: Bool }
+    enum Action: Codable, Equatable { case none }
+    struct Fixtures: Codable, Equatable {}
+    static let name = "Plan"
+    static let scenarios = [
+        Scenario<Plan>("followed", "Followed", state: State(follows: true), fixtures: Fixtures(), scroll: "bed-deep"),
+        Scenario<Plan>("unfollowed", "Not followed", state: State(follows: false), fixtures: Fixtures(), scroll: "bed-deep"),
+    ]
+    static let variants = [Variant("mac", platform: "Mac", width: 800, height: 600)]
+    static func screen(of state: State) -> String { "plan" }
+    static func semantics(of state: State) -> [SemanticItem] { [SemanticItem("bed-deep", role: "button", label: "Deep bed")] }
+    static func reduce(_ state: inout State, _ action: Action, _ world: inout World<Action, Fixtures>) {}
+    static func view(_ state: State, send: @escaping (Action) -> Void) -> some View {
+        ScrollViewReader { proxy in
+            let plan = ScrollView {
+                Text("Plan").frame(height: 200)
+                ZStack { Button("Deep bed") {}.semantic("bed-deep").position(x: 200, y: 1800) }.frame(height: 2000)
+            }
+            if state.follows { plan.scrolls(proxy) } else { plan }
+        }
+    }
+}
+
 /// The host on the reference prototype, Examples/Tasks, built once for the
 /// whole case. Every program the host starts runs with a stand-in `xcrun`
 /// and `simctl` first on PATH, which record any use of a simulator.
@@ -2011,6 +2038,7 @@ final class HostTests: XCTestCase {
         XCTAssertNil(Captures.failing(host.catalog, [end])["list-end"])
         var unmoved = end
         unmoved.elements = top.elements
+        unmoved.beyond = top.beyond
         let unshown = try XCTUnwrap(Captures.failing(host.catalog, [unmoved])["list-end"])
         XCTAssertEqual(unshown.count, 1)
         // The Mac's own cause, which an app that names it and follows it has
@@ -2023,6 +2051,36 @@ final class HostTests: XCTestCase {
         ok(HostCommand(.open, session: "a", scenario: "list-loaded"))
         ok(HostCommand(.scenario, session: "a", scenario: "list-end", finished: true))
         XCTAssertEqual(capture("a", "switched").beyond, end.beyond)
+    }
+
+    /// A scroll that moved its content and left its target unshown went to
+    /// where the target is laid out, not to where `.position` draws it: its
+    /// scenario is told of placing, and not of the `.semantic` and
+    /// `.scrolls` it has. One whose content stays at its top is told of those.
+    func testAScrollTargetPlacedByPositionIsToldOfPlacing() throws {
+        let module = try LoadedModule(
+            describe: { Module<Plan>.describe() }, call: { Module<Plan>.call($0) },
+            render: { Module<Plan>.render($0, $1) },
+            free: { free($0) }, from: "Plan"
+        )
+        func fault(_ scenario: String, above: (Int) -> Bool) throws -> String {
+            let session = try Session(id: scenario, prototype: "Plan", scenario: scenario, variant: Plan.variants[0],
+                                      reply: module.ask(ModuleRequest(.start, scenario: scenario)))
+            defer { session.close() }
+            session.present(Presentation(scroll: "bed-deep"))
+            try session.draw(module)
+            let capture = try session.capture(as: out.appendingPathComponent("plan.png"), revision: "r1").capture
+            XCTAssertTrue(above(try XCTUnwrap(capture.beyond).above), "\(scenario): \(String(describing: capture.beyond))")
+            let faults = try XCTUnwrap(Captures.failing(module.catalog, [capture])[scenario], "\(capture.elements.map(\.id))")
+            XCTAssertEqual(faults.count, 1)
+            return faults[0]
+        }
+        let placed = try fault("followed") { $0 > 0 }
+        XCTAssertTrue(placed.contains("`.position` or `.offset`"), placed)
+        XCTAssertFalse(placed.contains("`.semantic(_:)`") || placed.contains("`.scrolls(_:)`"), placed)
+        let still = try fault("unfollowed") { $0 == 0 }
+        XCTAssertTrue(still.contains("name the control by `.semantic(_:)` and have its `Form` or `List` follow by `.scrolls(_:)`"), still)
+        XCTAssertFalse(still.contains("`.position`"), still)
     }
 
     /// ADR 0002: the macOS host draws macOS alone. A mobile variant is
