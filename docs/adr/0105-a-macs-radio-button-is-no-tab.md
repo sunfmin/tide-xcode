@@ -8,10 +8,12 @@ A `Picker`'s radio button has a role of its own, `radio`. AppKit gives a `TabVie
 
 On macOS a `radio` no shorter than the control size `.regular` draws it has its height not judged, as a slider's. A shorter one warns, and its correction names the control size. Its width is judged as any control's.
 
+The gap macOS sets between a `Picker`'s radio buttons is not the app's: `spacing` leaves it unjudged, and counts it for no other gap's constant ([ADR 0063](0063-spacing-judges-what-it-can-know.md)). Any other gap between two radio buttons, as between two groups, is judged.
+
 ## Rejected
 
 Reading it as a `toggle`: that says a switch or a checkbox, set alone, where a radio button is one choice of several. A role for the segment: no rule needs it told from a tab.
 
 ## Limits
 
-Measured on macOS 27.2: 16 to 16.8 pt at `.regular` whatever the font, 14 to 14.6 at `.small`, 12 at `.mini`, where a large font makes it 16 and unjudged. A frame around the group or a label changes none of them. Where a click lands was not measured.
+Measured on macOS 27.2: 16 to 16.8 pt at `.regular` whatever the font, 14 to 14.6 at `.small`, 12 at `.mini`, where a large font makes it 16 and unjudged. A frame around the group or a label changes none of them. Where a click lands was not measured. The gap was 5.5 to 6.5 pt down a group at every control size and font, 8 along a horizontal one. Nothing read says which group a radio button is of, so two groups stacked 6 pt apart go unjudged.

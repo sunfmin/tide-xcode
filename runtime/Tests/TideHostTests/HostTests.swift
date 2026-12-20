@@ -1735,8 +1735,10 @@ final class HostTests: XCTestCase {
 
     /// A `Picker`'s radio button is a `radio`, as tall as its control size
     /// and no less than the height review leaves unjudged on a Mac at
-    /// `.regular` (`regular_height`), in a grouped Form or not; a segment
-    /// and a `TabView`'s tab, radio buttons to AppKit too, are each a `tab`.
+    /// `.regular` (`regular_height`), in a grouped Form or not, and as far
+    /// from the next as review leaves unjudged (`radio_gap_down`,
+    /// `radio_gap_along`); a segment and a `TabView`'s tab, radio buttons to
+    /// AppKit too, are each a `tab`.
     func testAMacRadioButtonIsNoTabAndAsTallAsItsControlSize() {
         Accessibility.enable()
         func read(_ view: some View) -> [Found] {
@@ -1755,6 +1757,16 @@ final class HostTests: XCTestCase {
             XCTAssertEqual(stock.map(\.selected), [false, true, false, false])
             XCTAssertTrue(stock.allSatisfy { (16..<20).contains($0.frame.height) }, "\(stock.map(\.frame))")
             XCTAssertEqual(mini.map(\.frame.height), [12, 12, 12, 12])
+            for group in [stock, mini] {
+                for (one, next) in zip(group, group.dropFirst()) {
+                    XCTAssertEqual(next.frame.minY - one.frame.maxY, 6, accuracy: 0.5)
+                }
+            }
+        }
+        let along = read(Picker("Worn", selection: .constant(1)) { ForEach(0..<3, id: \.self) { Text("No. \($0)").tag($0) } }.pickerStyle(.radioGroup).horizontalRadioGroupLayout())
+        XCTAssertEqual(along.count, 3)
+        for (one, next) in zip(along, along.dropFirst()) {
+            XCTAssertEqual(next.frame.minX - one.frame.maxX, 8, accuracy: 0.5)
         }
         XCTAssertEqual(read(picker.pickerStyle(.segmented)).map(\.role), ["tab", "tab", "tab", "tab"])
         XCTAssertEqual(read(TabView {
