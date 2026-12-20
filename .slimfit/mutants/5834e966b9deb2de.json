@@ -1,0 +1,40 @@
+{
+  "tree": "8856590f5e7a9f2d2c526d081f168a36294d70b3+d1fba762150c532c",
+  "picker": "codex:01a291ba-244d-7830-a5ad-7964c49a7ab0:default",
+  "author": "claude-code:e7df5f5e-dbed-5cc9-83db-60d3ba50e78d:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "review/script.mbt:45:18: replace - with + in Capture::text_size_of [m-48b3bd304951328f]",
+        "why": "All three measured labels have identical sizes, so selecting the wrong middle element leaves the tested median unchanged.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "project/tasks.mbt:253:17: replace quoted with false in first_mark [m-17e12f10f52c44b9]",
+        "why": "Treating the URL's double slash as a comment still hides the trailing mark, so the fixture may miss a real mark later in a string.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "project/strings.mbt:872:8: replace quoted && c == '\\\\' with false in coalesced [m-835d02892a5bcaa9]",
+        "why": "The interpolation fixtures contain no escaped quote that could expose a literal question-mark pair to the scanner.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "project/strings.mbt:876:15: replace quoted with false in coalesced [m-3b04064ed72d4d63]",
+        "why": "The empty fallback string never tests whether delimiters or question marks inside quoted text affect parsing.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "project/strings.mbt:880:24: replace || with && in coalesced [m-b56aea355519e9b2]",
+        "why": "The tests separate nested and top-level coalescing, so failing to restore depth after a call or subscript may go unnoticed when an outer fallback follows.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 169
+}

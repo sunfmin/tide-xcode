@@ -682,6 +682,26 @@ test "check: a call to a function the sources declare is of the type it returns;
 }
 
 ///|
+test "check: a `??` is found past a string's brackets and escaped quotes, and past a call's arguments" {
+  let source =
+    #|struct Bloom: View {
+    #|    var names: [String: String]
+    #|    func pots(_ n: Int) -> Int? { n }
+    #|    var body: some View {
+    #|        Text("\(names["]"]?.count ?? 0) closes", bundle: .module)
+    #|        Text("\(names["\"]"]?.count ?? 0) quotes", bundle: .module)
+    #|        Text("\(pots(1) ?? 0) pots", bundle: .module)
+    #|    }
+    #|}
+  let strings = @project.Strings::new(catalog=Some(catalog([])), sources=[
+    ("Sources/AApp/Bloom.swift", source),
+  ])
+  assert_eq(strings.missing(["de"]).map(m => m.key), [
+    "%lld closes", "%lld quotes", "%lld pots",
+  ])
+}
+
+///|
 test "check: a name bound by if let or guard let is of its value's unwrapped type" {
   let source =
     #|public struct Item {
