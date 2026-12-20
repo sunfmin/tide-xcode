@@ -384,7 +384,7 @@ pub fn Strings::passes_over(
 /// it, outside every one of the locale's own translated words: a word a
 /// view looked up as a `String` (`String(localized:)`, in the process's
 /// language) and drew inside a translated sentence. None for a text that is
-/// wholly such words (`passes_over`'s, a title's alone), for words that read
+/// wholly such words (`passes_over`'s, a title's or a prompt's alone), for words that read
 /// the same in both, a format's, or none of a letter, and in the source
 /// language.
 pub fn Strings::passed_over_within(

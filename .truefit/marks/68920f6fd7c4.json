@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "A prompt is always the app's own words, so it needs no telling from what a user typed.",
+  "source": "docs/adr/0048-an-empty-fields-prompt.md:11"
+}

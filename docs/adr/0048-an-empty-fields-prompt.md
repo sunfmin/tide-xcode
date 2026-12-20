@@ -8,6 +8,8 @@ The iOS host reads an empty field's `prompt`, apart from its `text`, with the co
 
 Its color is read inside the label UIKit draws it in, beside the caret: the field's border and the caret's tint would pass for it.
 
+`localized` judges its words: one in the source language, where the locale lacks the string or has it in others, is an error. A prompt is always the app's own words, so it needs no telling from what a user typed.
+
 A Mac's prompt is not read. macOS draws it at about 3.9:1, and one the app colors leaves the caret's side of the field, so an error there would have no good correction.
 
 ## Limits

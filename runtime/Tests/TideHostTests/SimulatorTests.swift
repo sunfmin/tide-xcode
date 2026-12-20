@@ -369,10 +369,10 @@ final class SimulatorTests: XCTestCase {
 
     /// The iOS host of `package`'s Tasks in leased simulators, built under
     /// `scratch`.
-    private func leased(_ package: URL, _ scratch: URL) throws -> SimulatorHosts {
+    private func leased(_ package: URL, _ scratch: URL, product: String = "TasksScenes") throws -> SimulatorHosts {
         try SimulatorHosts { device in
             try Simulator.leased(device) { simulator in
-                try IOSHost(package: package, product: "TasksScenes", scratch: scratch.appendingPathComponent(device), simulator: simulator)
+                try IOSHost(package: package, product: product, scratch: scratch.appendingPathComponent(device), simulator: simulator)
             }
         }
     }
@@ -2385,62 +2385,30 @@ final class SimulatorTests: XCTestCase {
     }
 
     /// The composer `tide-xcode help screens` gives a conversation, its code
-    /// read from the help itself with `.semantic` on its Send, is a
-    /// `text_field` 44 pt tall and a button 44 pt square on iPhone and iPad,
-    /// at the large size and at accessibility3, which `target_size` passes;
-    /// SwiftUI's `TextField` in the same pill is laid out at its line,
-    /// whatever its frame. Opt in as the tests above.
+    /// read from the help itself (`IOSHostTests.copyWithHelpsComposer`), is
+    /// a `text_field` 44 pt tall and a button 44 pt square on iPhone and
+    /// iPad, at the large size and at accessibility3, which `target_size`
+    /// passes, its name and its prompt in the variant's language, the prompt
+    /// at 4.5:1 or more; SwiftUI's
+    /// `TextField` in the same pill is laid out at its line, whatever its
+    /// frame. Opt in as the tests above.
     func testTheHelpsComposerFieldAndSendAreAsTallAsThePill() throws {
         try optIn()
-        let help = try String(contentsOf: HostTests.package.deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().appendingPathComponent("cmd/main/screens.mbt"), encoding: .utf8)
-        let lines = help.components(separatedBy: "\n").map { $0.replacingOccurrences(of: #"^\s*#\|"#, with: "", options: .regularExpression) }
-        let lead = try XCTUnwrap(lines.firstIndex { $0.hasPrefix("The docked field is UIKit's") }, "the help's composer")
-        let open = try XCTUnwrap(lines[lead...].firstIndex(of: "```swift")), close = try XCTUnwrap(lines[(open + 1)...].firstIndex(of: "```"))
-        let label = #".accessibilityLabel(Text("Send", bundle: .module))"#
-        let code = lines[(open + 1)..<close].joined(separator: "\n")
-        XCTAssertTrue(code.contains(label), code)
-        let composer = code.replacingOccurrences(of: label, with: label + #".semantic("detail.send")"#)
-        let copy = try IOSHostTests.copyOfTasks()
+        let copy = try IOSHostTests.copyWithHelpsComposer()
         defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
-        let screens = copy.appendingPathComponent("Sources/TasksApp/Screens.swift")
-        var text = try String(contentsOf: screens, encoding: .utf8)
-        let old = "        .formStyle(.grouped)\n        .navigationTitle(item.title)\n"
-        XCTAssertTrue(text.contains(old), old)
-        text = text.replacingOccurrences(of: old, with: old + """
-                .safeAreaInset(edge: .bottom) {
-                    VStack(spacing: 0) {
-                        TextField("Bare", text: .constant("")).frame(minHeight: 44).padding(.horizontal, 16)
-                            .background(Capsule().fill(DesignTokens.Colors.surfaceRow)).accessibilityIdentifier("bare")
-                        Composer(draft: .constant(""), send: {})
-                    }
-                }
-
-        """)
-        // The starter's tokens the composer names, which the Tasks example has none of.
-        text += """
-
-        #if os(iOS)
-        import UIKit
-        #endif
-        enum DesignTokens {
-            enum Colors { static let accent = Color.blue; static let surfaceRow = Color.gray.opacity(0.2) }
-            enum Spacing { static let s: CGFloat = 8; static let m: CGFloat = 16 }
-        }
-
-        """ + composer + "\n"
-        try text.write(to: screens, atomically: true, encoding: .utf8)
         let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
-        let hosts = try leased(copy, scratch)
+        let hosts = try leased(copy, scratch, product: "TideStarterScenes")
         defer { hosts.close() }
         for (platform, width, height) in [("iPhone", 393.0, 852.0), ("iPad", 1032, 1376)] {
-            for size in ["large", "accessibility3"] {
-                let variant = Variant("\(platform)-\(size)", platform: platform, width: width, height: height, textSize: size)
+            for (size, locale, prompt) in [("large", "en", "Reply"), ("accessibility3", "en", "Reply"), ("large", "zh-Hans", "回复")] {
+                let variant = Variant("\(platform)-\(size)-\(locale)", platform: platform, width: width, height: height, textSize: size, locale: locale)
                 let elements = try Captures.capture(hosts, "detail", store: variant, to: scratch.appendingPathComponent("\(variant.id).png").path).elements
-                let fields = elements.filter { $0.role == "text_field" }
-                let bare = try XCTUnwrap(fields.first { $0.id == "bare" }, "\(fields)")
-                let composer = try XCTUnwrap(fields.first { $0.id != "bare" }, "\(fields)")
-                XCTAssertGreaterThanOrEqual(composer.frame[3], max(44, bare.frame[3]), "\(variant.id): as tall as the pill and its line: \(composer)")
+                let bare = try XCTUnwrap(elements.first { $0.id == "bare" }, "\(elements)")
+                let reply = try XCTUnwrap(elements.first { $0.id == "detail.reply" }, "\(elements)")
+                XCTAssertEqual([reply.role, reply.label, reply.prompt], ["text_field", prompt, prompt], "\(variant.id)")
+                func rgb(_ color: String?) throws -> UInt32 { try XCTUnwrap(color.flatMap { UInt32($0.dropFirst(), radix: 16) }, "\(reply)") }
+                XCTAssertGreaterThanOrEqual(try TideHost.Pixels.contrast(rgb(reply.foreground), rgb(reply.background)), 4.5, "\(variant.id): its prompt reads: \(reply)")
+                XCTAssertGreaterThanOrEqual(reply.frame[3], max(44, bare.frame[3]), "\(variant.id): as tall as the pill and its line: \(reply)")
                 if size == "large" { XCTAssertLessThan(bare.frame[3], 44, "SwiftUI's at its line: \(bare)") }
                 let send = try XCTUnwrap(elements.first { $0.id == "detail.send" }, "\(elements)")
                 XCTAssertEqual(Array(send.frame[2...]), [44, 44], "\(variant.id): \(send)")

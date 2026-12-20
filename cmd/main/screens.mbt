@@ -101,24 +101,29 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|
     #|Two voices in turn: messages, an interview, questions to someone and their answers, a phrase exchange. On the iPhone the thread is the screen, read top to bottom and opened at its latest turn, the next turn's field docked at the foot as a pill 40 to 44 pt tall with a 24 to 44 pt send disc. Each voice keeps one side: the person holding the phone, or the one asking, trailing, in the tint or a light grey; the other leading, in grey, led by a 28 pt avatar and its name in caption 10 to 12 over the first of a run where more than two speak (X's and Superlist's messages, blue trailing and grey leading; Sora). A bubble is as wide as its words and at most about three quarters of the column (Superlist's 290 of 393 pt, at a 16 pt margin), its corners 16 to 18 pt, 12 pt inside, its text subheadline; a voice's turns in a row 4 to 5 pt apart; the time in caption 11, inside the bubble or under the run. Where one voice is what is read (the answer, the interviewee), it may drop its bubble: plain subheadline on a 23 to 24 pt line across the column at a 16 pt margin, the question alone in a bubble (Google Gemini, Claude, ChatGPT). A trailing bubble in the tint takes `accent.fill` under white words, the other voice's bubbles grey, and the reviewer is told it is the voice's side, not a second meaning of the accent (AD-159): it judges only its words' contrast on that fill.
     #|
-    #|The docked field is UIKit's `UITextField` as tall as its pill, beside a send button framed 44 pt round its disc:
+    #|The docked field is the platform's own, UIKit's `UITextField` as tall as its pill and AppKit's `NSTextField`, beside a send button framed 44 pt round its disc:
     #|
     #|```swift
     #|struct Composer: View {
     #|    @Binding var draft: String
     #|    let send: () -> Void
+    #|    @Environment(\.locale) private var locale
     #|    @ScaledMetric(relativeTo: .body) private var line: CGFloat = 22
+    #|
+    #|    /// In the view's locale, which a plain `String(localized:)` does not take.
+    #|    private var prompt: String {
+    #|        var reply = LocalizedStringResource("Reply", bundle: .atURL(Bundle.module.bundleURL))
+    #|        reply.locale = locale
+    #|        return String(localized: reply)
+    #|    }
     #|
     #|    var body: some View {
     #|        HStack(spacing: 4) {
-    #|            #if os(iOS)
-    #|            ComposerField(prompt: String(localized: "Reply", bundle: .module), text: $draft, send: send)
+    #|            ComposerField(prompt: prompt, text: $draft, send: send)
+    #|                .accessibilityLabel(prompt)
+    #|                #if os(iOS)
     #|                .frame(height: max(44, line + 4))
-    #|            #else
-    #|            TextField(String(localized: "Reply", bundle: .module), text: $draft)
-    #|                .textFieldStyle(.plain)
-    #|                .onSubmit(send)
-    #|            #endif
+    #|                #endif
     #|            Button(action: send) {
     #|                Image(systemName: "arrow.up.circle.fill").font(.system(size: 32))
     #|                    .frame(width: 44, height: 44).contentShape(Rectangle())
@@ -142,8 +147,6 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|
     #|    func makeUIView(context: Context) -> UITextField {
     #|        let field = UITextField()
-    #|        field.placeholder = prompt
-    #|        field.accessibilityLabel = prompt
     #|        field.font = .preferredFont(forTextStyle: .body)
     #|        field.adjustsFontForContentSizeCategory = true
     #|        field.returnKeyType = .send
@@ -156,6 +159,7 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|    func updateUIView(_ field: UITextField, context: Context) {
     #|        context.coordinator.parent = self
     #|        if field.text != text { field.text = text }
+    #|        field.attributedPlaceholder = NSAttributedString(string: prompt, attributes: [.foregroundColor: UIColor(DesignTokens.Colors.textSecondary)])
     #|    }
     #|
     #|    func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -167,10 +171,53 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|        func textFieldShouldReturn(_ field: UITextField) -> Bool { parent.send(); return false }
     #|    }
     #|}
+    #|#else
+    #|struct ComposerField: NSViewRepresentable {
+    #|    let prompt: String
+    #|    @Binding var text: String
+    #|    let send: () -> Void
+    #|
+    #|    func makeNSView(context: Context) -> NSTextField {
+    #|        let field = NSTextField()
+    #|        field.isBordered = false
+    #|        field.drawsBackground = false
+    #|        field.focusRingType = .none
+    #|        field.font = .preferredFont(forTextStyle: .body)
+    #|        field.cell?.isScrollable = true
+    #|        field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    #|        field.delegate = context.coordinator
+    #|        return field
+    #|    }
+    #|
+    #|    func updateNSView(_ field: NSTextField, context: Context) {
+    #|        context.coordinator.parent = self
+    #|        if field.stringValue != text { field.stringValue = text }
+    #|        field.placeholderString = prompt
+    #|    }
+    #|
+    #|    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSTextField, context: Context) -> CGSize? {
+    #|        CGSize(width: proposal.width ?? 200, height: 20)
+    #|    }
+    #|
+    #|    func makeCoordinator() -> Coordinator { Coordinator(self) }
+    #|
+    #|    @MainActor final class Coordinator: NSObject, NSTextFieldDelegate {
+    #|        var parent: ComposerField
+    #|        init(_ parent: ComposerField) { self.parent = parent }
+    #|        func controlTextDidChange(_ note: Notification) {
+    #|            if let field = note.object as? NSTextField { parent.text = field.stringValue }
+    #|        }
+    #|        func control(_ control: NSControl, textView: NSTextView, doCommandBy command: Selector) -> Bool {
+    #|            guard command == #selector(NSResponder.insertNewline(_:)) else { return false }
+    #|            parent.send()
+    #|            return true
+    #|        }
+    #|    }
+    #|}
     #|#endif
     #|```
     #|
-    #|Why UIKit's: SwiftUI's `TextField` is laid out at its own line, 22 pt at the large size, whatever frame, padding or pill is given it, and a tap on the pill around it lands on SwiftUI's hosting view, which no host can tell from a pill that ignores it. `review check` measures the field UIKit lays out, so the SwiftUI composer warns `target_size`, "smaller than 44 pt on iPadOS", on every capture of the thread (8 warnings, QA trial of 0.1.147, two revisions of frames that changed nothing); `ComposerField` is the pill's height, 44 pt, or its line and 4 pt where the text size makes that taller, and passes (iOS 27.2). Send's `.contentShape(Rectangle())` makes its whole 44 pt frame the target: without it a plain button is its 32 pt disc, and warns the same. The Mac's field is SwiftUI's, which macOS measures by its control size. Give the field the ID the thread declares for it in `semantics`, and Send its own (`.semantic`).
+    #|Why UIKit's: SwiftUI's `TextField` is laid out at its own line, 22 pt at the large size, whatever frame, padding or pill is given it, and a tap on the pill around it lands on SwiftUI's hosting view, which no host can tell from a pill that ignores it. `review check` measures the field UIKit lays out, so the SwiftUI composer warns `target_size`, "smaller than 44 pt on iPadOS", on every capture of the thread (8 warnings, QA trial of 0.1.147, two revisions of frames that changed nothing); `ComposerField` is the pill's height, 44 pt, or its line and 4 pt where the text size makes that taller, and passes (iOS 27.2). Send's `.contentShape(Rectangle())` makes its whole 44 pt frame the target: without it a plain button is its 32 pt disc, and warns the same. macOS measures a field by the height it is laid out at, not its control size: SwiftUI's plain `TextField` is its line, 16 pt, under the Mac's 20 whatever `.frame` is given it, and VoiceOver reads no name for it outside a `Form`; `ComposerField` answers 20 pt in `sizeThatFits`, and is named by SwiftUI's `.accessibilityLabel`, as one set on the `NSTextField` is lost under `.semantic` (macOS 27.3). The prompt is looked up in the view's `\.locale`: `String(localized:)` alone takes the process's language, and every other locale's capture would read "Reply", a `localized` error on iOS and iPadOS. On iOS it is drawn in `text.secondary`, as UIKit's own grey for it is 1.7:1, a `contrast` error. Give the field the ID the thread declares for it in `semantics`, and Send its own (`.semantic`).
     #|
     #|A list of threads, where there are several, gives each one row of words, never its bubbles: a 34 to 40 pt avatar, the other voice's name in subheadline semibold with the time in caption trailing, and the last turn in one or two grey footnote lines (`.lineLimit(2)`, its ellipsis on its last line no cut to `truncated`), on a 64 to 85 pt pitch (Claude's chats on 64, Linear's inbox on 68, Gmail's on 85). An app of one thread (questions to one person) has no list: its thread is the first screen.
     #|

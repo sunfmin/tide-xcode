@@ -344,6 +344,49 @@ final class IOSHostTests: XCTestCase {
         return copy
     }
 
+    /// The starter with the composer `tide-xcode help screens` gives a
+    /// conversation docked under its opened item, the code read from the
+    /// help itself, only `.semantic` added (`detail.reply`, `detail.send`),
+    /// and over it SwiftUI's own field in a pill, `bare`. Its words are in
+    /// the catalog in the starter's two languages.
+    static func copyWithHelpsComposer() throws -> URL {
+        let root = IOSHost.runtimePackage.deletingLastPathComponent()
+        let help = try String(contentsOf: root.appendingPathComponent("cmd/main/screens.mbt"), encoding: .utf8)
+        let lines = help.components(separatedBy: "\n").map { $0.replacingOccurrences(of: #"^\s*#\|"#, with: "", options: .regularExpression) }
+        let start = try XCTUnwrap(lines.firstIndex(of: "struct Composer: View {"), "the help's composer")
+        let end = try XCTUnwrap(lines[start...].firstIndex(of: "```"))
+        var composer = lines[start..<end].joined(separator: "\n")
+        for (view, id) in [("ComposerField(prompt: prompt, text: $draft, send: send)", "detail.reply"), (#".accessibilityLabel(Text("Send", bundle: .module))"#, "detail.send")] {
+            XCTAssertTrue(composer.contains(view), composer)
+            composer = composer.replacingOccurrences(of: view, with: "\(view).semantic(\"\(id)\")")
+        }
+        let copy = try Self.copy(of: root.appendingPathComponent("templates/app"))
+        let app = copy.appendingPathComponent("Sources/TideStarterApp")
+        let screens = app.appendingPathComponent("Screens.swift")
+        let text = try String(contentsOf: screens, encoding: .utf8)
+        let after = "        #if !os(macOS)\n        .navigationTitle(Text(verbatim: \"\"))\n"
+        XCTAssertTrue(text.contains(after), after)
+        try (text.replacingOccurrences(of: after, with: """
+                .safeAreaInset(edge: .bottom) {
+                    VStack(spacing: 0) {
+                        TextField("Bare", text: .constant("")).textFieldStyle(.plain).accessibilityIdentifier("bare")
+                            .frame(minHeight: 44).padding(.horizontal, 16).background(Capsule().fill(DesignTokens.Colors.surfaceRow))
+                        Composer(draft: .constant(""), send: {})
+                    }
+                }
+
+        """ + after) + "\n" + composer + "\n").write(to: screens, atomically: true, encoding: .utf8)
+        let catalog = app.appendingPathComponent("Localizable.xcstrings")
+        var table = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: catalog)) as? [String: Any])
+        var strings = try XCTUnwrap(table["strings"] as? [String: Any])
+        for (key, words) in [("Reply", "回复"), ("Send", "发送")] {
+            strings[key] = ["localizations": ["zh-Hans": ["stringUnit": ["state": "translated", "value": words]]]]
+        }
+        table["strings"] = strings
+        try JSONSerialization.data(withJSONObject: table).write(to: catalog)
+        return copy
+    }
+
     /// The reference prototype, copied, its runtime named by its absolute path.
     static func copyOfTasks() throws -> URL {
         let copy = try Self.copy(of: HostTests.package)
