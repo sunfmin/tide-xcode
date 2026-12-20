@@ -16,6 +16,8 @@ import {
 // Values
 pub fn assets(Manifest, @tokens.DesignSystem) -> Array[File]
 
+pub fn behind(Array[Step], String, String) -> String?
+
 pub let check_dir : String
 
 pub fn checks(String, Manifest) -> Array[Array[String]]

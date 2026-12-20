@@ -285,3 +285,24 @@ pub fn no_longer_run(steps : Array[Step]) -> Array[String] {
   })
   .map(s => s.path)
 }
+
+///|
+/// What `check`, `evidence` and `review request` say of a project at `dir`
+/// whose plan is `steps`, while `upgrade` would write something (`inspect`'s
+/// `behind`): each file it would create, update or retire, and the fix. The
+/// app builds, draws and tests what the last upgrade wrote, so an edit of
+/// the design system or the manifest shows nowhere until then. None when an
+/// upgrade would write nothing.
+pub fn behind(steps : Array[Step], dir : String, binary : String) -> String? {
+  let parts = []
+  for action in [Update, Create, Retire] {
+    let paths = steps.filter(s => s.action == action).map(s => "`\{s.path}`")
+    if !paths.is_empty() {
+      parts.push("\{@help.Table::code(action)} \{paths.join(", ")}")
+    }
+  }
+  guard !parts.is_empty() else { return None }
+  Some(
+    "`\{dir}` is behind its design system, manifest or this \{binary}: `upgrade` would \{parts.join("; ")}, and until it does the app builds, draws and tests what the last upgrade wrote; run `\{binary} upgrade \{dir}`",
+  )
+}

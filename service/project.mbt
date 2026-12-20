@@ -741,3 +741,31 @@ async fn prune(dir : String, path : String) -> Unit {
     path = parent(path)
   }
 }
+
+///|
+/// What `@project.behind` says of the project at `dir` as `see` read it:
+/// None while an upgrade would write nothing.
+fn behind_seen(dir : String, seen : Seen) -> String? {
+  let (steps, _) = @project.plan(seen.files, seen.ledger, seen.disk)
+  @project.behind(steps, dir, @core.binary)
+}
+
+///|
+/// The same, of the project whose design system file `system` is, as
+/// `review request` names it: None when it is no project's, or the project
+/// does not read (`check` and `evidence` refuse that).
+async fn behind_system(system : String) -> String? {
+  guard system.strip_suffix(@project.design_system_path) is Some(prefix) else {
+    return None
+  }
+  let dir = match prefix.strip_suffix("/") {
+    _ if prefix == "" => "."
+    Some("") => "/"
+    Some(d) => d.to_owned()
+    None => return None
+  }
+  guard @fs.exists(at(dir, @project.manifest_path)) else { return None }
+  behind_seen(dir, see(dir)) catch {
+    _ => None
+  }
+}
