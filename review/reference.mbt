@@ -202,9 +202,25 @@ let readout_range : (Double, Double) = (28.0, 100.0)
 let readout_within : Double = 0.1
 
 ///|
-/// The height of SF's figures, of their type size: a readout's points are
-/// its figures' height over it.
+/// The height of SF's Latin figures, of their type size: a readout's points
+/// are its figures' height over it where its host read none they can be of.
+/// Other digits are drawn taller, Arabic-Indic ones 0.78.
 let figures_em : Double = 0.705
+
+///|
+/// The points of a readout whose figures are `tall` points tall: those its
+/// host read, whatever the script of its digits, where figures so tall can
+/// be of them, from SF's Latin ones, the lowest, less `readout_within`, to
+/// the type size itself; else, and where it read none, the figures' height
+/// over `figures_em`. A label set by `.accessibilityLabel` is said in the
+/// body's font, 17 pt, whatever the view draws.
+fn Element::readout_size(self : Element, tall : Double) -> Double {
+  match self.points {
+    Some(points) if tall >= points * figures_em * (1.0 - readout_within) &&
+      tall <= points => points
+    _ => tall / figures_em
+  }
+}
 
 ///|
 /// The tallest row a list's row is, in points: a container taller is a
@@ -452,11 +468,11 @@ fn followed(
     !followed.departs(["readout"], also=["pt", "size", "sized"]) else {
     return
   }
-  // A tool of one value's readout, its points read off its figures.
+  // A tool of one value's readout.
   let (least, most) = readout_range
   for c in loaded {
     guard c.readout() is Some((e, tall)) else { continue }
-    let size = tall / figures_em
+    let size = e.readout_size(tall)
     let place = "\{c.screen}/\{c.state}"
     if c.compact() {
       let drawn = "the readout `\{e.id}` is drawn at about \{pt(size)} pt (its figures \{pt(tall)} pt tall)"
