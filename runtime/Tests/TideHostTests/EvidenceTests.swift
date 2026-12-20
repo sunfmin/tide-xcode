@@ -1555,6 +1555,54 @@ final class MacCanvasInkTests: XCTestCase {
         }
     }
 
+    /// A list's text behind the ground an inset bar draws, clear of the
+    /// bar's own words (a section header under the starter's undo bar, its
+    /// box at the leading edge), is not shown: it is none of the elements,
+    /// as one scrolled off is, so no rule reads its words (read off the bar,
+    /// a QA trial of 0.1.169 measured "Lobsters" 1.74:1). One half behind
+    /// it or less is read on its part shown, its own color, though the
+    /// bar's words stand over the rest.
+    func testTextBehindAnInsetBarsGroundIsNotShown() throws {
+        let grey = Color(white: 0.45)
+        func barred(_ content: some View, foot: Double) -> some View {
+            content.safeAreaInset(edge: .bottom) {
+                let shape = RoundedRectangle(cornerRadius: 8)
+                Text(verbatim: "Deleted").accessibilityIdentifier("bar")
+                    .padding(8).background(.white, in: shape).overlay { shape.strokeBorder(Color(white: 0.88), lineWidth: 1) }
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.top, 8).padding(.bottom, foot + 8)
+                    .background(Color.white.ignoresSafeArea())
+            }
+        }
+        for foot in stride(from: 0.0, to: 48, by: 8) {
+            let drawn = try elements(barred(List(0..<30, id: \.self) { row in
+                Text(verbatim: "Header \(row)").foregroundStyle(grey).frame(maxWidth: .infinity, alignment: .trailing)
+                    .frame(height: 40).accessibilityIdentifier("header-\(row)")
+            }, foot: foot), height: 400)
+            let bar = try XCTUnwrap(drawn.first { $0.id == "bar" }, "\(foot): \(drawn)")
+            let top = bar.frame[1] - 8
+            let headers = drawn.filter { $0.id.hasPrefix("header-") }
+            XCTAssertGreaterThan(headers.count, 3, "\(foot): \(drawn)")
+            XCTAssertFalse(headers.contains { $0.frame[1] + $0.frame[3] / 2 > top }, "\(foot): none mostly behind the ground (\(top)): \(headers)")
+            for header in headers {
+                let ink = try XCTUnwrap(header.foreground.flatMap { UInt32($0.dropFirst(), radix: 16) }, "\(foot): \(header)")
+                XCTAssertEqual(Double(ink & 0xFF), 0.45 * 255, accuracy: 20, "\(foot): its own grey: \(header)")
+            }
+        }
+        let lines = (0..<6).map { "Line \($0) of a note under the bar" }.joined(separator: "\n")
+        let drawn = try elements(barred(ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                Color.clear.frame(height: 300)
+                Text(verbatim: lines).foregroundStyle(grey).accessibilityIdentifier("note")
+                Color.clear.frame(height: 300)
+            }.frame(maxWidth: .infinity, alignment: .leading)
+        }, foot: 0), height: 400)
+        let note = try XCTUnwrap(drawn.first { $0.id == "note" }, "\(drawn)")
+        let top = try XCTUnwrap(drawn.first { $0.id == "bar" }, "\(drawn)").frame[1] - 8
+        XCTAssertTrue(note.frame[1] < top && note.frame[1] + note.frame[3] / 2 < top && note.frame[1] + note.frame[3] > top, "runs under the ground (\(top)): \(note)")
+        let ink = try XCTUnwrap(note.foreground.flatMap { UInt32($0.dropFirst(), radix: 16) }, "\(note)")
+        XCTAssertEqual(Double(ink & 0xFF), 0.45 * 255, accuracy: 20, "read on its part shown: \(note)")
+    }
+
     /// The window tells which words scroll: an icon's button standing over a
     /// scroll view's text carries no color, which would be that text's, and
     /// the text scrolled clear of it keeps its own.

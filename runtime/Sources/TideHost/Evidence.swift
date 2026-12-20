@@ -263,7 +263,7 @@ enum Evidence {
     /// it, on it: their layer runs past it, 2 points on a Mac, and the row
     /// it shows there was read as their ink, an iPhone row at 1.05:1 in a
     /// 2026-12-18 QA trial.
-    private static func ink(_ item: Found, among shown: [Found], pixels: Pixels?, scene: CGRect, bars: [CGRect], faded: [CGRect], parts: [CGRect], grounds: [CGRect], lettering: [CGRect]) -> (text: String, on: String)? {
+    private static func ink(_ item: Found, among shown: [Found], pixels: Pixels?, scene: CGRect, bars: [CGRect], faded: [CGRect], parts: [CGRect], grounds: [CGRect], lettering: [CGRect], clip: CGRect? = nil) -> (text: String, on: String)? {
         let words = texts.contains(item.role) ? item.prompt ?? item.text : (labelled.contains(item.role) ? item.label : nil)
         // Not one partly under a bar, nor one that scrolls under a bar or its
         // fade, wholly or partly, which the bar blurs and veils (a bubble
@@ -275,7 +275,7 @@ enum Evidence {
               !bars.contains(where: { $0.intersects(place) && !$0.insetBy(dx: -1, dy: -1).contains(place) }),
               item.scrolls.isEmpty || !faded.contains(where: { $0.intersects(place) }) else { return nil }
         guard item.role != "progress" || item.indicator != nil else { return nil }
-        let drawn = item.words ?? place
+        let drawn = clip.map { (item.words ?? place).intersection($0) } ?? item.words ?? place
         guard !drawn.isNull, !shown.contains(where: { over in
             texts.union(labelled).contains(over.role) && !over.scrolls.starts(with: item.scrolls) && over.shown(over.frame).intersects(drawn) && !over.shown(over.frame).contains(drawn)
         }) else { return nil }
@@ -393,6 +393,16 @@ enum Evidence {
         return own(drawings.texts.filter { !item.scrolls.isEmpty || $0.scroll.map(drawn.contains) ?? true }.map(\.shown), in: item.shown(item.frame))
     }
 
+    /// Whether `item` shows none of its words: each lies more than half
+    /// behind what does not scroll with it (`Drawings.behind`), as a
+    /// section header under a bar the app insets at a list's foot, on its
+    /// ground. It is no element of the frame, as one scrolled off is none.
+    static func behind(_ item: Found, in drawings: Drawings) -> Bool {
+        guard !item.part, texts.union(labelled).contains(item.role) else { return false }
+        let words = Evidence.words(of: item, in: drawings)
+        return !words.isEmpty && words.allSatisfy { words in drawings.behind.contains { $0.box == words && $0.shown == nil } }
+    }
+
     /// The pictures of `drawings` a control drawn in `frame` stands on and
     /// draws no fill of its own over: none of its own fills (`own`) drawn
     /// after them. What shows there is the picture, none of the control's
@@ -433,7 +443,7 @@ enum Evidence {
     static func elements(_ found: [Found], png: Data, scale: Int, window: CGSize, glass: Glass? = nil, drawings: Drawings = Drawings()) -> [Element] {
         let scene = CGRect(origin: .zero, size: window)
         func seen(_ item: Found) -> CGRect { item.shown(item.frame).intersection(scene) }
-        let shown = pictured(found.filter { !seen($0).isEmpty && $0.frame.width > 0 && $0.frame.height > 0 }, drawings: drawings)
+        let shown = pictured(found.filter { !seen($0).isEmpty && $0.frame.width > 0 && $0.frame.height > 0 && !behind($0, in: drawings) }, drawings: drawings)
         let pixels = Pixels(png, scale: scale)
         let onGlass = glass.flatMap { Pixels($0.drawn, scale: 1) }
         let columns = shown.filter { $0.role == "sidebar" }.map(\.frame) + (glass?.columns ?? [])
@@ -555,8 +565,17 @@ enum Evidence {
             // words lie on is its ground.
             let icons = item.role == "text" && !lettering.isEmpty
                 ? Evidence.own(drawings.shapes + drawings.pictures, in: drawn).filter { icon in !lettering.contains { $0.intersects(icon) } } : []
+            // Its color is read in the part of its words shown, above the
+            // ground of a bar the app insets that hides the rest; the words
+            // there that scroll in nothing are the bar's, none of its own.
+            let behind = lettering.map { words in drawings.behind.first { $0.box == words } }
+            let clear = behind.allSatisfy { $0 == nil } ? lettering : zip(lettering, behind).compactMap { words, behind -> CGRect? in
+                if let behind { return behind.shown }
+                return !item.scrolls.isEmpty && drawings.texts.first { $0.shown == words }?.scroll == nil ? nil : words
+            }
             let ink = covered || unlettered && item.words == nil ? nil
-                : ink(item, among: shown, pixels: pixels, scene: scene, bars: bars, faded: faded, parts: parts + own + icons, grounds: shapes + own, lettering: lettering)
+                : ink(item, among: shown, pixels: pixels, scene: scene, bars: bars, faded: faded, parts: parts + own + icons, grounds: shapes + own,
+                      lettering: clear, clip: clear == lettering ? nil : clear.reduce(CGRect.null) { $0.union($1) })
             // An ellipsis is read only in lines shown whole: past the edge of
             // the window or of a scroll view, the dots over letters cut off
             // are three alike. So are those of what scrolls under a bar or

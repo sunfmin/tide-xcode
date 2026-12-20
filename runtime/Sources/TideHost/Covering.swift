@@ -30,12 +30,22 @@ struct Covering {
         fileprivate var solid = true
     }
 
-    /// A text drawn: its box, and the points of it nothing yet hides.
+    /// A text drawn: its box, the points of it nothing that scrolls with it
+    /// yet hides, and those nothing at all yet hides.
     private struct Words {
         var box: CGRect
         var scrolls: [ObjectIdentifier]
         var points: Int
         var open: [CGPoint]
+        var seen: [CGPoint]
+    }
+
+    /// A text partly hidden by what does not scroll with it (a bar the app
+    /// insets, on its ground): its box, and the box of the points of it
+    /// still shown, nil where more than half are hidden.
+    struct Behind {
+        var box: CGRect
+        var shown: CGRect?
     }
 
     /// The layer whose points every box here is in.
@@ -46,6 +56,15 @@ struct Covering {
 
     /// The boxes of the words hidden by more than half.
     var covered: [CGRect] { words.filter { $0.open.count * 2 < $0.points }.map(\.box) }
+
+    /// The words what does not scroll with them hides any of, none of them
+    /// `covered`.
+    var behind: [Behind] {
+        words.filter { $0.open.count * 2 >= $0.points && $0.seen.count < $0.open.count }.map { words in
+            Behind(box: words.box, shown: words.seen.count * 2 < words.points ? nil
+                   : words.seen.reduce(CGRect.null) { $0.union(CGRect(origin: $1, size: .zero)) }.insetBy(dx: -1, dy: -1).intersection(words.box))
+        }
+    }
 
     /// Where `layer`, held in `place`, stands.
     func place(of layer: CALayer, in place: Place) -> Place {
@@ -63,22 +82,24 @@ struct Covering {
 
     /// Takes `layer`, `shown` of it drawn after every layer before it: words
     /// of its own, or what it hides of theirs. Words that scroll under what
-    /// does not scroll with them (a row under a bar the app insets) are
-    /// hidden by none of it: a scroll shows them.
+    /// does not scroll with them (a row under a bar the app insets) are not
+    /// `covered` by it, as a scroll shows them, but are `behind` it.
     mutating func draw(_ layer: CALayer, shown: CGRect, in place: Place) {
         guard !shown.isEmpty else { return }
         if Drawings.drawsWords(layer) {
             let points = stride(from: shown.minY + 1, to: shown.maxY, by: 2).flatMap { y in
                 stride(from: shown.minX + 1, to: shown.maxX, by: 2).map { CGPoint(x: $0, y: y) }
             }
-            words.append(Words(box: shown, scrolls: place.scrolls, points: points.count, open: points))
+            words.append(Words(box: shown, scrolls: place.scrolls, points: points.count, open: points, seen: points))
             return
         }
         guard place.solid, Drawings.isSwiftUIs(layer), type(of: layer) != CALayer.self || layer.backgroundColor != nil || layer.contents != nil else { return }
-        for index in words.indices.dropFirst(place.from) where place.scrolls.starts(with: words[index].scrolls) {
+        for index in words.indices.dropFirst(place.from) {
             let under = words[index].box.intersection(shown)
             guard !under.isEmpty, let opaque = Covering.opaque(layer, in: layer.convert(under, from: root)) else { continue }
-            words[index].open.removeAll { under.contains($0) && opaque(layer.convert($0, from: root)) }
+            let hidden = { (point: CGPoint) in under.contains(point) && opaque(layer.convert(point, from: root)) }
+            words[index].seen.removeAll(where: hidden)
+            if place.scrolls.starts(with: words[index].scrolls) { words[index].open.removeAll(where: hidden) }
         }
     }
 

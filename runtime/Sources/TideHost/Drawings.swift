@@ -15,6 +15,9 @@ struct Drawings {
     /// Those of `words` more than half of which lies under what SwiftUI
     /// draws opaque after them (`Covering`).
     var covered: [CGRect] = []
+    /// Those of `words` what does not scroll with them hides any of
+    /// (`Covering.behind`): a bar the app insets, on its ground.
+    var behind: [Covering.Behind] = []
     /// Each layer that draws a color or contents of its own and is neither a
     /// picture nor words: a `.borderedProminent` button's bezel on the Mac,
     /// its fill on iOS. A transparent button (`Color.clear`) draws none.
@@ -61,6 +64,7 @@ struct Drawings {
     /// These, then `later`'s, drawn over them.
     func then(_ later: Drawings) -> Drawings {
         Drawings(pictures: pictures + later.pictures, texts: texts + later.texts, covered: covered + later.covered,
+                 behind: behind + later.behind,
                  fills: fills + later.fills.map { Fill(frame: $0.frame, over: $0.over + pictures.count) },
                  shapes: shapes + later.shapes, bezels: bezels + later.bezels)
     }
@@ -153,5 +157,6 @@ extension Drawings {
         }
         walk(root, clip: .infinite, in: Covering.Place())
         self.covered = covering.covered.map(inScene)
+        self.behind = covering.behind.map { Covering.Behind(box: inScene($0.box), shown: $0.shown.map(inScene)) }
     }
 }
