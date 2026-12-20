@@ -376,7 +376,7 @@ test "a sidebar app that deletes the undo bar's tests keeps StarterListTests' he
   )
   // A mark in code, a string or a comment block around it aside, is refused
   // where it stands.
-  let calling = "/* UndoBar */\nlet url = \"https://x\" // UndoBar\n    let bar = UndoBar(sidebar: true)\n"
+  let calling = "/* UndoBar */\nlet url = \"https://x\\\"\" // UndoBar\n    let bar = UndoBar(sidebar: true)\n"
   let found = @project.task_problems(
     flowing(own),
     Some(guide_plan),

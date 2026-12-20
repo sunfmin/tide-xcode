@@ -231,66 +231,50 @@ pub fn task_problems(
 
 ///|
 /// The first line of the Swift `text` whose code holds one of `marks`,
-/// counted from 1, and the mark: its comments are not code, so the
-/// starter's own word that a flow's tests go with it never keeps it.
+/// counted from 1, and the mark. Its comments (`//` to the line's end,
+/// `/* */` blocks) are not code, so the starter's own word that a flow's
+/// tests go with it never keeps it; its string literals are.
 fn first_mark(text : String, marks : Array[String]) -> (Int32, String)? {
-  for i, line in swift_code_lines(text) {
-    for mark in marks {
-      if line.contains(mark) {
-        return Some((i + 1, mark))
-      }
-    }
-  }
-  None
-}
-
-///|
-/// The lines of the Swift `text` with its comments (`//` to the line's end,
-/// `/* */` blocks) left out and its string literals kept.
-fn swift_code_lines(text : String) -> Array[String] {
-  let lines = []
-  let line = StringBuilder()
   let chars = text.to_array()
+  let line = StringBuilder()
+  let mut n = 1
+  let mut i = 0
   let mut block = false
   let mut quoted = false
-  let mut escaped = false
   let mut rest = false
-  let mut skip = false
-  for i, c in chars {
-    let next = if i + 1 < chars.length() { chars[i + 1] } else { ' ' }
-    if skip {
-      skip = false
-    } else if c == '\n' {
-      lines.push(line.to_string())
+  while i <= chars.length() {
+    let c = if i < chars.length() { chars[i] } else { '\n' }
+    let pair = if i + 1 < chars.length() { "\{c}\{chars[i + 1]}" } else { "" }
+    i += 1
+    if c == '\n' {
+      let code = line.to_string()
+      if marks.iter().find_first(m => code.contains(m)) is Some(m) {
+        return Some((n, m))
+      }
       line.reset()
+      n += 1
       rest = false
-      escaped = false
-    } else if rest {
-      ()
     } else if block {
-      if c == '*' && next == '/' {
+      if pair == "*/" {
         block = false
-        skip = true
+        i += 1
       }
     } else if quoted {
       line.write_char(c)
-      if escaped {
-        escaped = false
-      } else if c == '\\' {
-        escaped = true
-      } else if c == '"' {
-        quoted = false
+      if c == '\\' && pair != "\\\n" {
+        i += 1
+      } else {
+        quoted = c != '"'
       }
-    } else if c == '/' && next == '/' {
+    } else if rest || pair == "//" {
       rest = true
-    } else if c == '/' && next == '*' {
+    } else if pair == "/*" {
       block = true
-      skip = true
+      i += 1
     } else {
       quoted = c == '"'
       line.write_char(c)
     }
   }
-  lines.push(line.to_string())
-  lines
+  None
 }
