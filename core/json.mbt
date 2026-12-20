@@ -6,6 +6,7 @@ pub impl ToJson for Request with fn to_json(self) {
   let code = (t : &@help.Table) => Json::string(t.code())
   match self {
     Doctor => { "command": "doctor" }
+    Reviewer => { "command": "reviewer" }
     Guidance(platform~, kind~, how~, group~, topic~, ids~) =>
       {
         "command": "guidance",
@@ -222,6 +223,7 @@ pub impl @json.FromJson for Request with fn from_json(json, path) {
   }
   match (command, verb) {
     ("doctor", _) => Doctor
+    ("reviewer", _) => Reviewer
     ("guidance", _) =>
       Guidance(
         platform=coded(@design.Platform::all(), object.get("platform"), path),
@@ -521,7 +523,12 @@ pub impl ToJson for KeptPlatform with fn to_json(self) {
 /// An answer prints its fields alone, with no tag naming it.
 pub impl ToJson for Answer with fn to_json(self) {
   match self {
-    Doctor(findings~) => { "findings": ToJson::to_json(findings) }
+    Doctor(findings~, reviewer~) =>
+      {
+        "reviewer": optional_json(reviewer),
+        "findings": ToJson::to_json(findings),
+      }
+    Replied(json) => json
     Stopped(url~, requests~) =>
       { "stopped": ToJson::to_json(url), "requests": ToJson::to_json(requests) }
     Live(project~, kept~, platforms~) =>
@@ -788,8 +795,9 @@ fn project_status(steps : FixedArray[@project.Step]) -> String {
 }
 
 ///|
-/// Reads the first variant whose fields fit. `guidance`, `tokens` and
-/// `review request` and `check` answers are read by no command, and are
+/// Reads the first variant whose fields fit. `guidance`, `tokens`,
+/// `reviewer` and `review request` and `check` answers are read by no
+/// command, and are
 /// refused here; a review record reads back whole.
 pub impl @json.FromJson for Answer with fn from_json(json, path) {
   guard json is Object(object) else {
@@ -803,7 +811,10 @@ pub impl @json.FromJson for Answer with fn from_json(json, path) {
     )
   } else if object.get("findings") is Some(findings) &&
     object.get("design_system") is None {
-    Doctor(findings=@json.from_json(findings, path~))
+    Doctor(
+      findings=@json.from_json(findings, path~),
+      reviewer=optional_from(object.get("reviewer"), path),
+    )
   } else if object.get("stopped") is Some(String(url)) &&
     object.get("requests") is Some(Number(requests, ..)) {
     Stopped(url~, requests=requests.to_int())

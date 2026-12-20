@@ -65,8 +65,14 @@ async fn answer(
     Service(Show) => agent_shown()
     Service(Install) => agent_installed()
     Service(Remove) => agent_removed()
-    Doctor =>
+    Reviewer => Replied(put_question())
+    Doctor => {
+      let (reviewer, unreviewed) = match reviewer_in_use() {
+        Ok(reviewer) => (Some(reviewer.name), [])
+        Err(finding) => (None, [@core.Finding::{ finding, fix: reviewer_fix, }])
+      }
       Doctor(
+        reviewer~,
         findings=FixedArray::from_array(
           @design.problems().map(p => {
             let line = ToJson::to_json(p).stringify()
@@ -75,10 +81,11 @@ async fn answer(
               fix: "correct design/apple.jsonl and build again",
             }
           }) +
-          reviewer_findings() +
+          unreviewed +
           console_findings(),
         ),
       )
+    }
     Guidance(platform~, kind~, how~, group~, topic~, ids~) => {
       let catalog = @design.catalog()
       let entries = @design.select(
@@ -306,7 +313,12 @@ fn absolute(request : @core.Request, here : String) -> @core.Request {
         pool~,
         parent~,
       )
-    Doctor | Guidance(..) | Tokens(..) | Review(_) | LiveList | Service(_) =>
-      request
+    Doctor
+    | Reviewer
+    | Guidance(..)
+    | Tokens(..)
+    | Review(_)
+    | LiveList
+    | Service(_) => request
   }
 }

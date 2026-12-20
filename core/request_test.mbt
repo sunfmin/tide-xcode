@@ -22,6 +22,7 @@ test "every request reads back from its JSON" {
     Review(Run(request="-", last=None)),
     Review(Check(change, record=Some("r.json"), explanations=None)),
     Review(Run(request="r.json", last=Some("l.json"))),
+    Reviewer,
     Check(dir="Todo", no_build=false),
     Check(dir="Todo", no_build=true),
     Evidence(dir="Todo", platforms=[]),

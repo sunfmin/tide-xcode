@@ -20,7 +20,7 @@ A critiques file keeps what the owner rejected, commented on or revised, each wi
 
 Any change to the judge is measured with `bench calibrate` (bench/README.md) before and after, on 42 known pairs: 20 trial revisions (a fault, then its fix), 6 starter lists against distinctive apps, 16 WiserUI-Bench web A/B winners (CC BY-NC-SA 4.0, kept in a cache, never committed). UICrit needs RICO's screenshots and DesignPref was not fetched.
 
-2026-12-18, two runs each, Opus as `scripts/qa-reviewer.sh` asks:
+2026-12-18, two runs each, Opus as the QA trials' reviewer asked:
 
 | | orders agreed | right / wrong / tie | wrong warnings, app pairs |
 |---|---|---|---|

@@ -12,7 +12,7 @@ let usage : String =
   #|        `{"skipped": "<version>"}`.
   #|  next  Prints the regressions of each project's latest row against the one before, as the
   #|        idle tasks line reads them: `{"by": "tide-xcode bench", "tasks": [...]}`.
-  #|  calibrate  Asks the reviewer TIDE_XCODE_REVIEWER names each pair of a set whose better capture
+  #|  calibrate  Asks the reviewer in use each pair of a set whose better capture
   #|        is known, in both orders as `review run` does, and answers how often its orders agreed and
   #|        how often it settled right: `{"all": {...}, "by_source": {...}, "pairs": [...]}`, its
   #|        summary appended to the record's calibration.jsonl. Run it before and after a change

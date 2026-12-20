@@ -13,10 +13,13 @@ test "a request is its command under `command`" {
 
 ///|
 test "an answer is its fields alone, and reads back" {
-  let found = @core.Answer::Doctor(findings=[{ finding: "f", fix: "x", }])
+  let found = @core.Answer::Doctor(
+    findings=[{ finding: "f", fix: "x", }],
+    reviewer=Some("r"),
+  )
   assert_eq(
     ToJson::to_json(found).stringify(),
-    "{\"findings\":[{\"finding\":\"f\",\"fix\":\"x\"}]}",
+    "{\"reviewer\":\"r\",\"findings\":[{\"finding\":\"f\",\"fix\":\"x\"}]}",
   )
   assert_eq(round_trip(found), found)
   let refused = @core.Answer::usage("no command `x`")
@@ -30,7 +33,10 @@ test "an answer is its fields alone, and reads back" {
 ///|
 test "a refusal exits with its code, an answer 0" {
   assert_eq(@core.Answer::usage("x").exit_code().get(), 2)
-  assert_eq(@core.Answer::Doctor(findings=[]).exit_code().get(), 0)
+  assert_eq(
+    @core.Answer::Doctor(findings=[], reviewer=None).exit_code().get(),
+    0,
+  )
 }
 
 ///|

@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Every QA trial set the variable to a script of this repository, so none met it.",
+  "source": "docs/adr/0099-the-tool-ships-its-reviewer.md:3",
+  "why": "0099: what the trials did before, and a rejected option's reason"
+}

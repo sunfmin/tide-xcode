@@ -48,7 +48,7 @@ async fn shown(
 
 ///|
 /// `bench calibrate`: the set at `flags["set"]` asked of the reviewer
-/// `TIDE_XCODE_REVIEWER` names, every comparison at once, at most
+/// in use (`reviewer_in_use`), every comparison at once, at most
 /// `@core.reviewer_pool` running; answers the whole set's score, each
 /// source's, and each pair's two answers. One line of it is kept in the
 /// record's `calibration.jsonl`, to compare a change of the judge with the
@@ -56,10 +56,7 @@ async fn shown(
 pub async fn calibrate(flags : Map[String, String]) -> Json {
   let path = flags.get("set").unwrap_or("bench/calibration/known.json")
   let set = read(path, "the calibration set", @review.known_set)
-  guard @env.get_env_var(@core.reviewer_variable) is Some(reviewer) &&
-    reviewer != "" else {
-    raise unavailable("no reviewer: \{@core.reviewer_variable} is not set")
-  }
+  let reviewer = reviewer_or_stop()
   let kept = Map([])
   let asked = []
   for i, k in set {
@@ -91,7 +88,7 @@ pub async fn calibrate(flags : Map[String, String]) -> Json {
   })
   let score : Json = {
     "set": Json::string(path),
-    "reviewer": Json::string(reviewer),
+    "reviewer": Json::string(reviewer.name),
     "instructions": Json::string(
       @review.digest(@review.comparison_instructions),
     ),

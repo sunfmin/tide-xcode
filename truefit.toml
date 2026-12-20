@@ -205,6 +205,24 @@ source = "docs/adr/0008-review-workflow.md:15"
 check = ["test a fresh reviewer's record lets the change pass with warnings explained or corrected and review items carried", "test the author cannot assert the review: an edited or stale or partial record blocks"]
 
 [[promise]]
+name = "reviewer-built-in"
+says = "With `TIDE_XCODE_REVIEWER` unset, it starts a fresh `claude -p`, `codex exec` or `agy -p` per request: of those on `PATH`, the one `stablehand pick` picks, through `stablehand run`; without stablehand, or when it picks none, the first in that order on its own login."
+source = "docs/adr/0099-the-tool-ships-its-reviewer.md:9"
+check = ["test with no reviewer set, doctor names the built-in one's engine: stablehand's pick, else the first found, or the one asked for", "test review run with no reviewer set records the verdict of each engine alone on PATH"]
+
+[[promise]]
+name = "reviewer-writes-in-scratch"
+says = "The agent may read, and write only in a scratch directory that is its working directory, so the project's own agent instructions do not reach it."
+source = "docs/adr/0099-the-tool-ships-its-reviewer.md:13"
+check = ["test the built-in reviewer works in a scratch directory of its own, gone as it ends, green or by TERM", "test codex alone is asked in its own sandbox, and answers"]
+
+[[promise]]
+name = "agy-writes-nothing"
+says = "agy is refused every command and write"
+source = "docs/adr/0099-the-tool-ships-its-reviewer.md:13"
+check = ["test agy is refused every command and write"]
+
+[[promise]]
 name = "pin-before-persist"
 says = "A transient frame becomes durable only on deliberate capture."
 source = "docs/adr/0004-remote.md:11"

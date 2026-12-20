@@ -640,7 +640,7 @@ async test "an unavailable reviewer is refused and the change stays blocked" {
       ["review", "request", ..change("r2", "r2", base="r1")],
     )
     let request_path = save(dir, "request.json", request)
-    let none = { "TIDE_XCODE_REVIEWER": "" }
+    let none = unset(dir)
     let refusals = []
     for env in [none, reviewer("fail"), reviewer("garbage"), reviewer("other")] {
       let (code, json) = tide(
