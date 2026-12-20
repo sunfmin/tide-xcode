@@ -362,6 +362,7 @@ pub(all) enum Kind {
   Form
 }
 pub fn Kind::phrase(Self) -> String
+pub fn Kind::shape(Self) -> String?
 
 #derive(Eq, @debug.Debug)
 pub struct Known {
