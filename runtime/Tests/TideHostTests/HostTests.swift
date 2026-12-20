@@ -1696,7 +1696,7 @@ final class HostTests: XCTestCase {
     }
 
     /// A Slider is as tall as its control size, whatever its frame: the
-    /// height review leaves unjudged on a Mac (`slider_height`).
+    /// height review leaves unjudged on a Mac (`regular_height`).
     func testAMacSliderIsAsTallAsItsControlSizeWhateverItsFrame() {
         Accessibility.enable()
         let canvas = Canvas(Variant("mac", platform: "Mac", width: 300, height: 200), whole: false)
@@ -1708,6 +1708,36 @@ final class HostTests: XCTestCase {
         }))
         for _ in 0..<5 { canvas.turn() }
         XCTAssertEqual(canvas.found().filter { $0.role == "slider" }.map(\.frame.height), [16, 16, 14])
+    }
+
+    /// A `Picker`'s radio button is a `radio`, as tall as its control size
+    /// and no less than the height review leaves unjudged on a Mac at
+    /// `.regular` (`regular_height`), in a grouped Form or not; a segment
+    /// and a `TabView`'s tab, radio buttons to AppKit too, are each a `tab`.
+    func testAMacRadioButtonIsNoTabAndAsTallAsItsControlSize() {
+        Accessibility.enable()
+        func read(_ view: some View) -> [Found] {
+            let canvas = Canvas(Variant("mac", platform: "Mac", width: 500, height: 400), whole: false)
+            defer { canvas.close() }
+            canvas.place(NSHostingView(rootView: view))
+            for _ in 0..<5 { canvas.turn() }
+            return canvas.found().filter { ["radio", "tab"].contains($0.role) }
+        }
+        let picker = Picker("Worn", selection: .constant(1)) { ForEach(0..<4, id: \.self) { Text("A choice of words, number \($0)").tag($0) } }
+        for (stock, mini) in [
+            (read(Form { picker.pickerStyle(.inline) }.formStyle(.grouped)), read(Form { picker.pickerStyle(.inline) }.formStyle(.grouped).controlSize(.mini))),
+            (read(picker.pickerStyle(.radioGroup)), read(picker.pickerStyle(.radioGroup).controlSize(.mini))),
+        ] {
+            XCTAssertEqual((stock + mini).map(\.role), Array(repeating: "radio", count: 8))
+            XCTAssertEqual(stock.map(\.selected), [false, true, false, false])
+            XCTAssertTrue(stock.allSatisfy { (16..<20).contains($0.frame.height) }, "\(stock.map(\.frame))")
+            XCTAssertEqual(mini.map(\.frame.height), [12, 12, 12, 12])
+        }
+        XCTAssertEqual(read(picker.pickerStyle(.segmented)).map(\.role), ["tab", "tab", "tab", "tab"])
+        XCTAssertEqual(read(TabView {
+            Text("Worn today").tabItem { Text("Today") }
+            Text("Worn before").tabItem { Text("Before") }
+        }).map(\.role), ["tab", "tab"])
     }
 
     /// A tinted Slider in a grouped Form is drawn as the Mac layers it,

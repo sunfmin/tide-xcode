@@ -1,0 +1,17 @@
+# 0105 · A Mac's radio button is no tab
+
+Accepted 2026-12-21, Claude for Felix, from the QA trial of 0.1.164, whose stock `Picker`, `.inline` in a Mac's grouped Form, blocked its first review: four `target_size` warnings on a `tab` the app did not have. It extends [ADR 0045](0045-a-macs-slider-is-its-control-size.md).
+
+## Decision
+
+A `Picker`'s radio button has a role of its own, `radio`. AppKit gives a `TabView`'s tab and a segmented control's segment the radio button's role too, and tells them by a subrole: those two stay `tab`.
+
+On macOS a `radio` no shorter than the control size `.regular` draws it has its height not judged, as a slider's. A shorter one warns, and its correction names the control size. Its width is judged as any control's.
+
+## Rejected
+
+Reading it as a `toggle`: that says a switch or a checkbox, set alone, where a radio button is one choice of several. A role for the segment: no rule needs it told from a tab.
+
+## Limits
+
+Measured on macOS 27.2: 16 to 16.8 pt at `.regular` whatever the font, 14 to 14.6 at `.small`, 12 at `.mini`, where a large font makes it 16 and unjudged. A frame around the group or a label changes none of them. Where a click lands was not measured.

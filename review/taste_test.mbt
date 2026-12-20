@@ -1370,6 +1370,42 @@ test "target_size: a slider in a list row of any height is measured by the row's
 }
 
 ///|
+test "target_size: a Mac's radio button as tall as its regular control size is the system's; a mini one warns" {
+  let radios = (heights : Array[Double]) => {
+    heights.mapi((i, h) => {
+      el("radio-\{i}", "radio", [330, 224.0 + i.to_double() * 22.0, 340, h], fields={
+        "label": "Choice \{i}",
+      })
+    })
+  }
+  // As macOS 27.2 draws a Picker's: in a grouped Form, and as a radio group.
+  let stock = radios([16.0, 16.2, 16.5, 16.8])
+  assert_eq(finds("target_size", stock, platform="macOS"), [])
+  // At `.mini`, and the tallest at `.small`.
+  let small = radios([12.0, 14.6])
+  let judged = ["target_size:S/s#radio-0", "target_size:S/s#radio-1"]
+  assert_eq(finds("target_size", small, platform="macOS"), judged)
+  // Its correction is one that clears it: no frame does.
+  let e = evidence("r1", [
+    capture("S", "s", small, platform="macOS", host="macOS"),
+  ])
+  let said = @review.run(e.captures(), e.captures().map(c => c.id()), system())
+    .filter(f => judged.contains(f.finding().key()))
+    .map(f => ToJson::to_json(f.finding()).stringify())
+  assert_eq(said.length(), 2)
+  assert_true(
+    said.iter().all(f => f.contains("draw it at `.controlSize(.regular)`")),
+  )
+  // Its width is judged as any control's.
+  let narrow = el("radio", "radio", [330, 224, 16, 16.5], fields={
+    "label": "Worn",
+  })
+  assert_eq(finds("target_size", [narrow], platform="macOS"), [
+    "target_size:S/s#radio",
+  ])
+}
+
+///|
 test "target_size: a row the window's edge cuts is still its list's, and its slider is measured by it" {
   let screen = [
     section("screen", [0, 0, 393, 852], background="#F2F2F7"),
