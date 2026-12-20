@@ -1,4 +1,4 @@
-# 0103 · A broken word is read in the lines in view
+# 0104 · A broken word is read in the lines in view
 
 Accepted 2026-12-21, Claude for Felix, from the QA trial of 0.1.163 (Neer, iPad and the unfolded iPhone Duo). A grid's cells, too narrow for their names, drew "Us-/tad" and names of a letter a line, and no rule found anything. It extends [ADR 0046](0046-words-that-do-not-fit.md).
 

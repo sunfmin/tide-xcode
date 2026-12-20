@@ -1835,5 +1835,5 @@ check = ["test type_scale: a heading under a screen's figure is its section's, j
 [[promise]]
 name = "a-broken-word-is-read-in-the-lines-in-view"
 says = "The text is broken where its widest word is wider than the box and a line in view, whole but for what hangs under its letters, ends inside a word."
-source = "docs/adr/0103-a-broken-word-is-read-in-the-lines-in-view.md:9"
+source = "docs/adr/0104-a-broken-word-is-read-in-the-lines-in-view.md:9"
 check = ["test EvidenceTests/testANameIsBrokenOnlyInTheLinesInView, MacCanvasInkTests/testANameCutByAScrollViewsFootIsBrokenInTheLinesInView, SimulatorTests/testAGridCellsNameBrokenInTheLinesInViewSaysSoThoughTheWindowsFootCutsIt"]
