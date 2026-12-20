@@ -1,0 +1,16 @@
+{
+  "tree": "4873be44b27415313c27518493dae9b9e382fc53+d1fba762150c532c",
+  "picker": "codex:01a2915d-fc59-7193-b638-ab816ba74cc0:default",
+  "author": "claude-code:a132b7cc-7da6-53f8-841a-702daeee5ccf:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "review/taste.mbt:963:34: replace || with && in taste [m-5e0d4f5477e374da]",
+        "why": "A large text field can still be excluded as a figure, masking the loss of the independent field exemption for smaller text.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 16
+}
