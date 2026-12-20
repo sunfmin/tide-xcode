@@ -764,7 +764,10 @@ public struct ItemDetailScreen: View {
                 #if !os(macOS)
                 // Whole in any locale: the bar's capsule keeps the width
                 // "Edit" takes, and broke "Editar" (gl) after its fifth letter.
+                // Its margin is the word's own: the capsule adds about 5 pt,
+                // and a word wider than the target would touch its ends.
                 .fixedSize()
+                .padding(.horizontal, DesignTokens.Spacing.s)
                 .frame(minWidth: DesignTokens.Controls.minimumTarget, minHeight: DesignTokens.Controls.minimumTarget)
                 .contentShape(Rectangle())
                 #endif
