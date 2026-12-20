@@ -392,15 +392,21 @@ fn figures(tall : Int32) -> Bytes {
 }
 
 ///|
-/// A capture of the readout of a tool of one value.
-fn readout(platform~ : String = "iOS") -> Json {
+/// A capture of the readout of a tool of one value, its host reading its
+/// type as `points`: 17 is the body a label set by `.accessibilityLabel` is
+/// said in, whatever the view draws.
+fn readout(
+  platform~ : String = "iOS",
+  text~ : String = "3:20",
+  points~ : Double = 17.0,
+) -> Json {
   loaded(
     [
       {
         "id": "batch.readout",
         "role": "text",
-        "text": "3:20",
-        "points": 17.0,
+        "text": Json::string(text),
+        "points": Json::number(points),
         "frame": Json::array([0.0, 0.0, 100.0, 80.0].map(n => Json::number(n))),
       },
     ],
@@ -446,6 +452,25 @@ test "reference: a tool of one value's readout off the plan's size, or keeping t
     "Follows: a tool of one value, 84 pt.", "- Departs: the readout is sized 40 pt, as it sits beside the list.",
   ])
   assert_eq(referenced([(readout(), figures(16))], Some(departs)), [])
+}
+
+///|
+test "reference: a readout's size is the points its host read, whatever its digits' height, where its figures can be of them" {
+  let followed = plan(["Follows: a tool of one value: a readout of 64 pt."])
+  let found = (text : String, points : Double, tall : Int32) => {
+    referenced([(readout(text~, points~), figures(tall))], Some(followed))
+  }
+  let off = ["reference:list/list-loaded#readout"]
+  // Neer's, 64 pt: Latin figures 45 pt tall, Arabic-Indic ones 50.
+  assert_eq(found("12:40", 64.0, 90), [])
+  assert_eq(found("١٢:٤٠", 64.0, 100), [])
+  // Drawn at 84 pt, where the plan takes 64: found in both.
+  assert_eq(found("12:40", 84.0, 118), off)
+  assert_eq(found("١٢:٤٠", 84.0, 131), off)
+  // Points its figures cannot be of: read off the figures. A label's 17 pt
+  // over figures of 64 pt type, and 64 pt said of type drawn at 50.
+  assert_eq(found("12:40", 17.0, 90), [])
+  assert_eq(found("12:40", 64.0, 70), off)
 }
 
 ///|
