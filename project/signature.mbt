@@ -238,16 +238,28 @@ fn case_fields(
 ///|
 /// Each member `body` assigns, `<value>.<member> = …` or a compound
 /// assignment (`+=`, `-=`, `*=`, `/=`), in order: the receiver ends in an
-/// identifier, `]` or `)`, so an enum case (`= .loaded(items)`) is none.
+/// identifier, `]` or `)`, so an enum case (`= .loaded(items)`) is none. An
+/// optional member assigned through (`quote?.agreed = …`, `quote!.agreed = …`)
+/// is written too, as is the member after it.
 fn written_members(body : Array[Char]) -> Array[String] {
   places(body, ".", whole=false).filter_map(at => {
     guard at > 0 &&
-      (word(body[at - 1]) || body[at - 1] == ']' || body[at - 1] == ')') else {
+      (
+        word(body[at - 1]) ||
+        body[at - 1] == ']' ||
+        body[at - 1] == ')' ||
+        unwraps(body, at - 1)
+      ) else {
       return None
     }
     let field = ident_at(body, at + 1)
     guard field != "" else { return None }
-    let mut i = skip_space(body, at + 1 + field.length())
+    let mut i = at + 1 + field.length()
+    while unwraps(body, i) {
+      i += 2
+      i += ident_at(body, i).length()
+    }
+    i = skip_space(body, i)
     if i < body.length() &&
       (body[i] == '+' || body[i] == '-' || body[i] == '*' || body[i] == '/') {
       i += 1
@@ -259,4 +271,13 @@ fn written_members(body : Array[Char]) -> Array[String] {
     }
     Some(field)
   })
+}
+
+///|
+/// Whether `text[at]` reaches into an optional, the `?` of `?.` or the `!`
+/// of `!.`.
+fn unwraps(text : Array[Char], at : Int32) -> Bool {
+  at + 1 < text.length() &&
+  (text[at] == '?' || text[at] == '!') &&
+  text[at + 1] == '.'
 }
