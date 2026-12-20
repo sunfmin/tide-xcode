@@ -1716,3 +1716,18 @@ async test "help screens says a tool of one value's empty state is its readout a
   let (_, design, _) = run(["help", "design"])
   assert_true(design.contains("`testTheStackCentresAnEmptyListAsAFailure`"))
 }
+
+///|
+async test "help design says how a Tibetan locale is drawn larger on the Mac, which script_size holds it to" {
+  let (code, out, err) = run(["help", "design"])
+  assert_eq((code, err), (0, ""))
+  for
+    line in [
+      "### Scripts that read small", "macOS has no Dynamic Type: `.dynamicTypeSize` changes no size there",
+      "draw a locale written in such a script 1.3 times the size", "struct ScriptSized: ViewModifier {",
+      "if locale.language.script == .tibetan {", "return content.font(.system(size: ((sizes[style] ?? 13) * 1.3).rounded(), weight: weight))",
+      "The root view ends `.scriptSized()`", "- `script_size`: Warning. On the Mac, text in a script that reads small at the Mac's sizes (Tibetan) drawn at less than 1.3 times",
+    ] {
+    assert_true(out.contains(line), msg=line)
+  }
+}
