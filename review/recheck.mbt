@@ -50,8 +50,9 @@ fn refutes(refuted : Array[Refuted], n : Int32) -> Bool {
 /// contradict: `text` is its JSON as the reviewer reads it.
 pub struct Recheck {
   text : String
-  /// The element each warning asked of names, by its place in the verdict.
-  elements : Map[Int32, Map[String, Json]]
+  /// The words that may refute each warning asked of: its place in the
+  /// verdict, the field of its element, what that holds.
+  held : Array[(Int32, String, String)]
 }
 
 ///|
@@ -68,23 +69,31 @@ pub fn Recheck::new(
   last? : Record,
 ) -> Recheck? {
   let asked = []
-  let elements : Map[Int32, Map[String, Json]] = Map([])
+  let held = []
   for other in Carried::new(verdict, captures, inputs, last).others {
     let (n, finding) = other
     guard finding.severity == Warning &&
       finding.guidance.iter().any(g => spoken_entries.contains(g)) &&
-      named_element(request, finding) is Some(element) &&
-      spoken_fields.iter().any(f => said_in(element, f) is Some(_)) else {
+      named_element(request, finding) is Some(element) else {
       continue
     }
-    let held : Map[String, Json] = Map([])
+    let spoken = spoken_fields.filter_map(f => {
+      match element.get(f) {
+        Some(String(s)) if s != "" => Some((n, f, s))
+        _ => None
+      }
+    })
+    if spoken.is_empty() {
+      continue
+    }
+    held.append(spoken)
+    let is_ : Map[String, Json] = Map([])
     for field in ["role", ..spoken_fields] {
-      held[field] = element.get(field).unwrap_or(Json::null())
+      is_[field] = element.get(field).unwrap_or(Json::null())
     }
     let json = numbered("finding", n, finding)
-    json["is"] = Json::object(held)
+    json["is"] = Json::object(is_)
     asked.push(Json::object(json))
-    elements[n] = element
   }
   guard !asked.is_empty() else { return None }
   let question : Json = {
@@ -93,7 +102,7 @@ pub fn Recheck::new(
     "instructions": Json::string(recheck_instructions),
     "findings": Json::array(asked),
   }
-  Some({ text: question.stringify(), elements, })
+  Some({ text: question.stringify(), held, })
 }
 
 ///|
@@ -121,15 +130,6 @@ fn named_element(request : Json, finding : Judged) -> Map[String, Json]? {
 }
 
 ///|
-/// What `element` holds in `field`, when it holds words there.
-fn said_in(element : Map[String, Json], field : String) -> String? {
-  match element.get(field) {
-    Some(String(s)) if s != "" => Some(s)
-    _ => None
-  }
-}
-
-///|
 /// The reviewer's answer read, each warning with the words that refute it, as
 /// the evidence holds them: refused when it names a warning it was not asked
 /// of, one twice, or a field its element has no words in.
@@ -149,12 +149,10 @@ pub fn Recheck::read(
     let r = @input.Obj::new(r, path, ["finding", "by", "why"])
     let finding = r.whole("finding")
     let by = r.string("by")
-    guard self.elements.get(finding) is Some(element) else {
-      raise @input.BadInput("\{path} names finding \{finding}, none asked of")
-    }
-    guard spoken_fields.contains(by) && said_in(element, by) is Some(holds) else {
+    guard self.held.iter().find_first(h => h.0 == finding && h.1 == by)
+      is Some((_, _, holds)) else {
       raise @input.BadInput(
-        "\{path} refutes finding \{finding} by `\{by}`, where its element has no words",
+        "\{path} refutes finding \{finding} by `\{by}`, where no element asked of has words",
       )
     }
     guard !refutes(answered, finding) else {
