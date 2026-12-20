@@ -145,6 +145,22 @@ final class EvidenceTests: XCTestCase {
         XCTAssertEqual(background([]), "#FFFFFF")
         XCTAssertEqual(background([CGRect(x: 3, y: 0, width: 24, height: 3)]), "#F2F2F7")
         XCTAssertEqual(background([CGRect(x: 0, y: 0, width: 27, height: 3)]), "#FFFFFF", "it reaches the leading side")
+        XCTAssertEqual(background([CGRect(x: 3, y: 0, width: 27, height: 3)]), "#FFFFFF", "it reaches the trailing side")
+    }
+
+    /// A shape in the label of a button whose style draws an opaque bezel is
+    /// no style's fill, whatever its color; the one the button stands on,
+    /// larger than the bezel, is none of its label's.
+    func testAShapeOnAButtonsOpaqueBezelIsNoFillOfItsStyle() throws {
+        let png = try EvidenceTests.png([0x3C3C3C] + Array(repeating: 0xB3124A, count: 8) + [0x3C3C3C], side: 3)
+        let bezel = CGRect(x: 0, y: 0, width: 30, height: 3)
+        let button = Found(id: "dye", role: "button", frame: bezel)
+        func prominent(_ shape: CGRect) -> Bool {
+            Evidence.elements([button], png: png, scale: 1, window: bezel.size,
+                              drawings: Drawings(shapes: [shape], bezels: [.init(frame: bezel, opaque: true)]))[0].prominent
+        }
+        XCTAssertFalse(prominent(CGRect(x: 3, y: 0, width: 24, height: 3)), "a swatch in its label")
+        XCTAssertTrue(prominent(bezel.insetBy(dx: -3, dy: 0)), "the ground it stands on")
     }
 
     /// A row on a sidebar's glass that fills most of itself, a bubble with
@@ -1589,6 +1605,18 @@ final class MacCanvasInkTests: XCTestCase {
     /// tinted, are.
     func testAPlainButtonLabelledByAFilledDrawingIsNotProminent() throws {
         try TrayButtons.check(elements(TrayButtons()), "Mac")
+    }
+
+    /// Nor is one whose drawing is composited, its fill the first of two shapes
+    /// in a layer of their own: a bezel is alone in its.
+    func testAPlainButtonLabelledByACompositedDrawingIsNotProminent() throws {
+        let drawn = try elements(Button {} label: {
+            ZStack {
+                Rectangle().fill(Color(.sRGB, red: 0x8A / 255, green: 0x5A / 255, blue: 0x34 / 255))
+                Rectangle().fill(Color(white: 0.9)).frame(width: 8, height: 8)
+            }.frame(width: 44, height: 44).compositingGroup()
+        }.buttonStyle(.plain).accessibilityLabel(Text(verbatim: "Cell")).accessibilityIdentifier("cell"))
+        XCTAssertEqual(drawn.filter { $0.role == "button" }.map(\.prominent), [false], "\(drawn)")
     }
 
     /// A grouped Form's section holding one filled button shows its own
