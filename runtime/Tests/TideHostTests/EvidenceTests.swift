@@ -213,6 +213,35 @@ final class EvidenceTests: XCTestCase {
         XCTAssertEqual(elements.map(\.truncated), [true], "the evidence says it")
     }
 
+    /// A `Canvas` named for VoiceOver, `.accessibilityLabel` and no trait,
+    /// which iOS reads as static text, is a picture: it draws none of the
+    /// words it says, and is read as an image, with no text and no color
+    /// of words (Bryggja's boat, "Sjúrður, drawn from above", read #000000
+    /// on #1F4F78 at 2.44:1 off the drawing, a QA trial of 0.1.152, iPhone).
+    /// A text drawn over a picture stays a text.
+    func testALabelledCanvasIsAnImageNotText() throws {
+        let frame = CGRect(x: 36, y: 126, width: 321, height: 110.5)
+        let boat = Found(role: "text", label: "A boat", text: "A boat", frame: frame, font: TextFont(name: ".SFUI-Regular", points: 17))
+        let title = CGRect(x: 36, y: 250, width: 120, height: 22)
+        let caption = Found(role: "text", label: "Hull", text: "Hull", frame: CGRect(x: 40, y: 130, width: 40, height: 20))
+        let elements = Evidence.elements([boat, caption], png: Data(), scale: 1, window: CGSize(width: 393, height: 852),
+                                         drawings: Drawings(pictures: [frame], words: [title, caption.frame]))
+        let drawing = try XCTUnwrap(elements.first)
+        XCTAssertEqual(drawing.role, "image", "\(drawing)")
+        XCTAssertEqual(drawing.label, "A boat")
+        XCTAssertNil(drawing.text)
+        XCTAssertNil(drawing.foreground)
+        XCTAssertNil(drawing.points)
+        XCTAssertEqual(elements.last?.role, "text", "words drawn over it")
+        XCTAssertEqual(elements.last?.text, "Hull")
+        // A text that draws its words beside a picture of its own, a
+        // `Label`'s symbol, stays a text.
+        let label = Found(role: "text", label: "Moored", text: "Moored", frame: CGRect(x: 16, y: 300, width: 100, height: 22))
+        let symbol = CGRect(x: 16, y: 300, width: 22, height: 22), words = CGRect(x: 44, y: 300, width: 72, height: 22)
+        XCTAssertEqual(Evidence.elements([label], png: Data(), scale: 1, window: CGSize(width: 393, height: 852),
+                                         drawings: Drawings(pictures: [symbol], words: [words])).map(\.role), ["text"])
+    }
+
     /// A label is broken inside a word where it is drawn, whatever its
     /// frame: the starter's bar Edit, 44 pt wide, says "Editar", 44.2 pt on
     /// one line, which its frame holds within a point; the bar's capsule
@@ -241,6 +270,25 @@ final class EvidenceTests: XCTestCase {
         let titleBox = CGRect(x: 0, y: 60, width: title.size().width.rounded(.up), height: 27)
         XCTAssertFalse(Evidence.drawnBroken([title], in: [CGRect(x: 40, y: 0, width: 50, height: 48), titleBox]))
         XCTAssertTrue(Evidence.drawnBroken([title], in: [CGRect(x: 0, y: 0, width: 40, height: Evidence.wrapped(title, in: 41))]), "No / Ite / ms / Yet")
+    }
+
+    /// A label drawn broken inside a word on lines of a text style, which
+    /// SwiftUI sets further apart than its font's height, is broken: a
+    /// boat's "Fuglur" in footnote semibold, its box 27.3 pt wide and two
+    /// lines of footnote's 18 pt leading tall, 33.7 pt, where CoreText sets
+    /// them in 31 (a 2026-12-20 QA trial, iPhone at large). Three such
+    /// lines are too.
+    func testALabelBrokenOnATextStylesSpacedLinesIsBroken() {
+        let name = NSAttributedString(string: "Fuglur", attributes: [.font: NSFont.systemFont(ofSize: 13, weight: .semibold)])
+        let one = Evidence.lineHeight(13), gap = 18 - one
+        func drawn(_ width: CGFloat) -> (lines: CGFloat, box: CGRect) {
+            let set = Evidence.wrapped(name, in: width + 1), lines = (set / one).rounded()
+            return (lines, CGRect(x: 75, y: 197, width: width, height: set + (lines - 1) * gap))
+        }
+        let (two, three) = (drawn(27.33), drawn(14))
+        XCTAssertEqual([two.lines, three.lines].map { $0 >= 3 }, [false, true], "\(two), \(three)")
+        XCTAssertTrue(Evidence.drawnBroken([name], in: [two.box]), "Fugl / ur")
+        XCTAssertTrue(Evidence.drawnBroken([name], in: [three.box]), "Fu / gl / ur")
     }
 
     /// A label drawn whole on two lines, wrapped between its words, is not

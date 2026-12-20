@@ -1279,6 +1279,12 @@ source = "docs/adr/0053-a-picture-in-a-control.md:11"
 check = ["test EvidenceTests/testAMarkOfShapesOnAPathHasNoTextColor"]
 
 [[promise]]
+name = "a-text-that-draws-a-picture-is-an-image"
+says = "A text that stands on a picture of its own and draws no words there, but another text's, is that picture: an `image`, with no text and no text color."
+source = "docs/adr/0053-a-picture-in-a-control.md:13"
+check = ["test EvidenceTests/testALabelledCanvasIsAnImageNotText, SimulatorTests/testALabelledCanvasIsCapturedAsAnImage"]
+
+[[promise]]
 name = "evidence-draws-the-platforms-named"
 says = "`evidence --platform` draws only the platforms named, and runs no host the others need."
 source = "docs/adr/0042-partial-evidence.md:7"

@@ -743,7 +743,9 @@ fn used(
 /// `%f` for a `Float`; `%@` for a name of any other type. A closure's
 /// parameter (`$0`, or the name it binds) is of the type of the elements
 /// of what it maps over (`n: Int?` in `n.map { … }`, `xs: [Int]` in
-/// `ForEach(xs) { … }`). A name is of the type its declaration in scope at
+/// `ForEach(xs) { … }`). A name an `if let`, `guard let` or `while let` binds
+/// is of its value's unwrapped type (`x = a?.b`, `b: Int?`, an `Int`). A
+/// name is of the type its declaration in scope at
 /// `scope` (a file's text and the literal's place in it) says, or its
 /// value's, before any declaration of the name the sources write (see
 /// `in_scope`). None where the sources do not tell its type: the app may
@@ -763,7 +765,12 @@ fn specifier(
   }
   // `a ?? b` is of `a`'s type; a `??` inside a call's arguments is the
   // call's (`Text(verbatim: a ?? "")`).
-  let v = coalesced(v).trim().trim_end(chars="!?").to_owned()
+  // `a?.b` is read as `a.b`: the binding that unwraps it takes `b`'s type.
+  let v = coalesced(v)
+    .trim()
+    .trim_end(chars="!?")
+    .replace_all(old="?.", new=".")
+    .to_owned()
   if v.has_suffix(".count") || literal(v) == "Int" {
     return Some("%lld")
   }
@@ -821,11 +828,22 @@ fn specifier(
     Some((d, _)) if d.has_prefix(":") => typed(d[1:])
     // A value's type, unless what is taken is its elements'.
     Some((d, k)) => {
-      let e = d.split("\n").next().unwrap_or("").strip_prefix("=")
+      let e = d
+        .split("\n")
+        .next()
+        .unwrap_or("")
+        .strip_prefix("=")
+        .map(e => {
+          if condition(cs, k) is Some(_) {
+            bound_value(e.to_owned())
+          } else {
+            e.to_owned()
+          }
+        })
       return if element {
         None
       } else {
-        e.bind(e => specifier(e.to_owned(), sources, None, (cs, k)))
+        e.bind(e => specifier(e, sources, None, (cs, k)))
       }
     }
     None =>
@@ -842,6 +860,21 @@ fn specifier(
     String::from_array(t.iter().take_while(word).collect())
   }
   kind(t)
+}
+
+///|
+/// The value a condition's `let` binds, from the text after its `=`: up to
+/// where the condition ends (`a.b` of `a.b { … }`, `a.b else { … }`,
+/// `a.b, flag {`).
+fn bound_value(e : String) -> String {
+  up_to(e, (cs, k) => {
+    "{,".contains_char(cs[k]) ||
+    (
+      (k == 0 || !word(cs[k - 1])) &&
+      String::from_array(cs[k:(k + 4).min(cs.length())]) == "else" &&
+      !cs[k + 4:].iter().take(1).any(word)
+    )
+  })
 }
 
 ///|
@@ -862,12 +895,18 @@ fn kind(t : String) -> String? {
 /// The left side of `v`'s first `??` outside brackets and string literals;
 /// all of `v` where it has none.
 fn coalesced(v : String) -> String {
+  up_to(v, (cs, k) => cs[k] == '?' && k + 1 < cs.length() && cs[k + 1] == '?')
+}
+
+///|
+/// `v` up to the first place `k` outside brackets and string literals where
+/// `at(cs, k)` holds, `cs` its characters; all of `v` where none does.
+fn up_to(v : String, at : (Array[Char], Int32) -> Bool) -> String {
   let cs = v.to_array()
-  let n = cs.length()
   let mut depth = 0
   let mut quoted = false
   let mut k = 0
-  while k < n {
+  while k < cs.length() {
     let c = cs[k]
     if quoted && c == '\\' {
       k += 1
@@ -875,12 +914,12 @@ fn coalesced(v : String) -> String {
       quoted = !quoted
     } else if quoted {
       ()
+    } else if depth == 0 && at(cs, k) {
+      return String::from_array(cs[:k])
     } else if c == '(' || c == '[' || c == '{' {
       depth += 1
     } else if c == ')' || c == ']' || c == '}' {
       depth -= 1
-    } else if depth == 0 && c == '?' && k + 1 < n && cs[k + 1] == '?' {
-      return String::from_array(cs[:k])
     }
     k += 1
   }
@@ -995,11 +1034,12 @@ fn in_scope(cs : Array[Char], at : Int32, name : String) -> (String, Int32)? {
       (k == 0 || !word(cs[k - 1])) {
       let ahead = String::from_array(cs[k:(k + 200).min(cs.length())])
       let rest = ahead[ahead.length().min(4):].trim_start(chars=" ")
-      // The code just before it, to tell an `if let` from a `let`.
-      let before = String::from_array(cs[(k - 64).max(0):k]).trim_end()
-      let conditional = [",", " if", " while"]
-        .iter()
-        .any(w => before.has_suffix(w))
+      // An `if let` or `while let` binds in its body only; a `guard let`
+      // in the rest of the block, as a `let` does.
+      let conditional = match condition(cs, k) {
+        Some("guard") | None => false
+        Some(_) => true
+      }
       if (ahead.has_prefix("let ") || ahead.has_prefix("var ")) &&
         rest.has_prefix(name) &&
         !rest.iter().drop(name.length()).take(1).any(word) &&
@@ -1009,6 +1049,18 @@ fn in_scope(cs : Array[Char], at : Int32, name : String) -> (String, Int32)? {
     }
   }
   None
+}
+
+///|
+/// The condition the `let` or `var` at `k` in `cs` binds in, by the code
+/// just before it: `if`, `while`, `guard`, or `,` for one after another
+/// condition; None for a plain declaration.
+fn condition(cs : Array[Char], k : Int32) -> String? {
+  let before = " " +
+    String::from_array(cs[(k - 64).max(0):k]).trim_end().to_owned()
+  [",", "if", "while", "guard"]
+  .iter()
+  .find_first(w => before.has_suffix(if w == "," { w } else { " " + w }))
 }
 
 ///|

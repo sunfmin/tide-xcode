@@ -303,3 +303,41 @@ test "spacing: a button apart from a segmented control keeps the scale, its segm
   ]
   assert_eq(spaced(_ => screen), ["spacing:S/s#saved"])
 }
+
+///|
+/// Bryggja's harbour (v2) on the iPhone Duo's 466x678 display, in the QA
+/// trial of 0.1.152, where `review check` warned 77 `spacing` on its
+/// Duo captures alone: 15 boats, each a button as tall as its
+/// berth (4.2 m, 44.5 pt at the plan's scale here) and as wide as its
+/// length, in rows 19 pt apart down three jetties' berths.
+fn harbour(tall~ : Double = 44.5) -> Array[Map[String, Json]] {
+  let lengths = [9, 6, 7, 8, 5, 10, 6, 5, 9, 7, 6, 8, 7, 5, 9]
+  let boats = lengths.mapi((i, metres) => {
+    let x = 41.5 + (i % 3).to_double() * 109.0
+    let y = 97.0 + (i / 3).to_double() * (tall + 19.0)
+    let wide = metres.to_double() * 103.0 / 9.0
+    el("boat-\{i}", "button", [x, y, wide, tall], fields={
+      "label": Json::string("Boat \{i}"),
+      "points": 13.0,
+      "measured": true,
+      "background": "#2F6FA8",
+    })
+  })
+  [
+    el("container", "container", [0, 62, 466, 616]),
+    el("container-2", "container", [20, 80, 426, 560], fields={
+      "background": "#DCE8EE",
+    }),
+  ] +
+  boats
+}
+
+///|
+test "spacing: a plan's marks of varied widths are a drawing where its scale makes them 44 pt tall; a keypad's keys of one size are judged" {
+  assert_eq(spaced(_ => harbour(), size="466x678"), [])
+  assert_eq(spaced(_ => harbour(tall=44.0), size="951x669"), [])
+  assert_eq(spaced(_ => harbour(tall=46.0)), [])
+  // Twelve keys of one size, 44 pt tall, 12 pt apart each way.
+  let keys = spaced(_ => plot_plan(wide=80, tall=44, across=12, down=12))
+  assert_true(keys.length() > 0)
+}

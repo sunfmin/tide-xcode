@@ -913,7 +913,7 @@ async test "help screens gives an opened item's property row whose value is text
 }
 
 ///|
-async test "help screens gives a log's range a segmented picker at extraLarge, a menu at the accessibility sizes, tinted accent" {
+async test "help screens gives a log's range a segmented picker at extraLarge, a menu at the accessibility sizes, tinted accent, the Mac's segments a neutral tint" {
   let (code, out, err) = run(["help", "screens"])
   assert_eq((code, err), (0, ""))
   let at = out.find("## A log").unwrap()
@@ -923,7 +923,8 @@ async test "help screens gives a log's range a segmented picker at extraLarge, a
     line in [
       ".pickerStyle(.segmented)", ".controlSize(.extraLarge)", "typeSize.isAccessibilitySize",
       ".pickerStyle(.menu)", ".tint(DesignTokens.Colors.accent)", "never the selection's `accent.fill`",
-      "32 pt tall", "smaller than 44 pt on iPadOS", "2.85:1", "accessibility3",
+      "32 pt tall", "smaller than 44 pt on iPadOS", "2.85:1", "accessibility3", ".tint(.secondary)",
+      "#else", "2.10:1", "AD-224", "Log Session", "11.15:1",
     ] {
     assert_true(said.contains(line), msg=line)
   }

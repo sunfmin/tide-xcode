@@ -140,6 +140,42 @@ async test "check is red on each key the sources use that the catalog has no ent
     assert_eq(Array::from_fixed_array(untranslated.map(u => u.missing)), [
       ["%lld days", "A", "B"],
     ])
+    // A `Text` interpolated into a `Text` is `%@` whatever it holds, a `??`
+    // inside its call too, on the path `check --no-build` takes: 0.1.152
+    // named these `%{specifier of …}`.
+    put(
+      "\{project}/Sources/PantryApp/Bloom.swift",
+      (
+        #|import SwiftUI
+        #|
+        #|struct Bloom: View {
+        #|    var count: Int?
+        #|    var lookalike: Item?
+        #|    var boat: Item?
+        #|    var body: some View {
+        #|        Text("Compare with \(Text(verbatim: lookalike?.title ?? ""))", bundle: .module)
+        #|        if let boat {
+        #|            let state = boat
+        #|            Text("From \(Text(verbatim: boat.home ?? ""))", bundle: .module)
+        #|            Text("\(Text(verbatim: boat.title)) from \(Text(verbatim: (state.waiting?.home ?? ""))) is waiting…", bundle: .module)
+        #|        }
+        #|    }
+        #|}
+      ),
+    )
+    guard handle(Check(dir=project, no_build=true)) is Refused(faults~, ..) else {
+      fail("check --no-build passed a catalog without the keys its sources use")
+    }
+    assert_eq(
+      Array::from_fixed_array(faults.map(f => f.message)).filter(m => {
+        m.contains("Bloom.swift")
+      }),
+      [
+        "\"Compare with %@\": no entry in Sources/PantryApp/Localizable.xcstrings, used at Sources/PantryApp/Bloom.swift:8",
+        "\"From %@\": no entry in Sources/PantryApp/Localizable.xcstrings, used at Sources/PantryApp/Bloom.swift:11",
+        "\"%@ from %@ is waiting…\": no entry in Sources/PantryApp/Localizable.xcstrings, used at Sources/PantryApp/Bloom.swift:12",
+      ],
+    )
     @fs.remove(root, recursive=true)
   })
 }

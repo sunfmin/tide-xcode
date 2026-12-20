@@ -10,6 +10,8 @@ A control's text color, and what it is drawn on, are read inside the layers Swif
 
 A control that draws no words of its own there, an image or shapes alone, has no text color: it is unjudged. Amended 2026-12-19, after a trial whose marks of shapes on a plan were errors at 1.33:1, their path on white.
 
+A text that stands on a picture of its own and draws no words there, but another text's, is that picture: an `image`, with no text and no text color. A `Canvas` given an `.accessibilityLabel` and no trait reads as static text on iOS. Amended 2026-12-20, after a trial whose labelled `Canvas` of a boat was an error at 2.44:1, its drawing's black read as words.
+
 ## Rejected
 
 The button's size, as `mac_sizing` tells a tile: a large `.borderedProminent` button is as large, and a quilt's small blocks are smaller. Accessibility: a label reads the same over a picture as over words.

@@ -1,13 +1,24 @@
-#if os(macOS)
-import AppKit
+import QuartzCore
 
-/// The fonts SwiftUI draws a text layer's words in on the Mac, read from
-/// the PDF the layer draws itself into: each run's font as its `Tf` names
-/// it, at the size its `Tf` and `Tm` set (macOS 27.2). Accessibility says a
-/// label set by `.accessibilityLabel` in the system's 13 pt regular,
-/// whatever the control draws, and nothing else of a SwiftUI text layer
-/// names its font.
+/// The fonts SwiftUI draws a text layer's words in, read from the PDF the
+/// layer draws itself into: each run's font as its `Tf` names it, at the
+/// size its `Tf` and `Tm` set (macOS 27.2, iOS 27.2). Accessibility says a
+/// label set by `.accessibilityLabel` in the body's font, the Mac's 13 pt
+/// regular, iOS's 17 pt, whatever the control draws, and nothing else of a
+/// SwiftUI text layer names its font.
 enum DrawnFonts {
+    /// The font a control's label, said in the fonts `said`, is drawn in:
+    /// the least (`TextFont.least`) of `shown`, the fonts of the texts drawn
+    /// in its frame, where one said is none of them, as a label set by
+    /// `.accessibilityLabel` is said (a boat's name drawn in footnote bold
+    /// and said in 17 pt regular, a 2026-12-20 QA trial, iPhone at large).
+    /// Nil where each said font is drawn, or none is.
+    static func drawing(said: [(name: String, points: Double)], shown: [(name: String, points: Double)]) -> (name: String, points: Double)? {
+        let fonts = { (fonts: [(name: String, points: Double)]) in fonts.map { TextFont(name: $0.name, points: $0.points) } }
+        guard let least = TextFont.least(fonts(shown)), fonts(said).contains(where: { !fonts(shown).contains($0) }) else { return nil }
+        return shown.first { TextFont(name: $0.name, points: $0.points) == least }
+    }
+
     /// The fonts of the runs `layer` draws, each as accessibility would
     /// name it (`.SFNS-Semibold`), and its points.
     @MainActor
@@ -92,4 +103,3 @@ enum DrawnFonts {
         }
     }
 }
-#endif
