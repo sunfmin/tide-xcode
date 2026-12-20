@@ -25,8 +25,6 @@ struct Covering {
         /// Whether it and all that holds it are drawn whole: not faded, nor
         /// masked, blended or a material.
         fileprivate var solid = true
-        /// The root's.
-        init() {}
     }
 
     /// A text drawn: its box, and the points of it nothing yet hides.
@@ -87,12 +85,10 @@ struct Covering {
         ) else { return nil }
         context.translateBy(x: -rect.minX, y: -rect.minY)
         layer.render(in: context)
-        guard let data = context.data else { return nil }
-        let alphas = UnsafeBufferPointer(start: data.assumingMemoryBound(to: UInt8.self), count: width * height * 4).enumerated().filter { $0.offset % 4 == 3 }.map(\.element)
         return { point in
             // A bitmap's first row is its top, its context's origin its foot.
             let (x, y) = (Int(point.x - rect.minX), height - 1 - Int(point.y - rect.minY))
-            return x >= 0 && y >= 0 && x < width && y < height && alphas[y * width + x] >= 250
+            return x >= 0 && y >= 0 && x < width && y < height && context.data!.load(fromByteOffset: (y * width + x) * 4 + 3, as: UInt8.self) >= 250
         }
     }
 }

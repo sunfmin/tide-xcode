@@ -33,44 +33,6 @@ struct Drawings {
     private static let pictureLayers: Set<String> = ["RBDrawingLayer", "ImageLayer", "VKMapView"]
     private static let wordLayers: Set<String> = ["CGDrawingLayer"]
 
-    /// The part of each shown in the layer `root`, as `inScene` places a
-    /// rect of its points, but of those under a layer of `covered`.
-    @MainActor
-    init(under root: CALayer, besides covered: [CALayer] = [], inScene: (CGRect) -> CGRect = { $0 }) {
-        var covering = Covering(root: root)
-        func walk(_ layer: CALayer, clip: CGRect, in place: Covering.Place) {
-            guard !layer.isHidden, layer.opacity > 0, !covered.contains(where: { $0 === layer }) else { return }
-            let rect = layer.convert(layer.bounds, to: root)
-            let name = String(describing: type(of: layer)), shown = rect.intersection(clip)
-            let place = covering.place(of: layer, in: place)
-            covering.draw(layer, shown: shown, in: place)
-            if Drawings.pictureLayers.contains(name) {
-                if !shown.isEmpty { pictures.append(inScene(shown)) }
-                return
-            }
-            if Drawings.drawsWords(layer) {
-                if !shown.isEmpty { words.append(inScene(shown)) }
-            } else if Drawings.isPath(layer) {
-                if !shown.isEmpty, !Drawings.isBezel(layer) { shapes.append(inScene(shown)) }
-            } else if layer.contents != nil || layer.backgroundColor != nil, !shown.isEmpty {
-                fills.append(Fill(frame: inScene(shown), over: pictures.count))
-                if Drawings.isShape(layer), !Drawings.isBezel(layer) { shapes.append(inScene(shown)) }
-            }
-            let clip = layer.masksToBounds ? clip.intersection(rect) : clip
-            for sublayer in layer.sublayers ?? [] { walk(sublayer, clip: clip, in: place) }
-        }
-        walk(root, clip: .infinite, in: Covering.Place())
-        self.covered = covering.covered.map(inScene)
-    }
-
-    init(pictures: [CGRect] = [], words: [CGRect] = [], covered: [CGRect] = [], fills: [Fill] = [], shapes: [CGRect] = []) {
-        self.pictures = pictures
-        self.words = words
-        self.covered = covered
-        self.fills = fills
-        self.shapes = shapes
-    }
-
     /// These, then `later`'s, drawn over them.
     func then(_ later: Drawings) -> Drawings {
         Drawings(pictures: pictures + later.pictures, words: words + later.words, covered: covered + later.covered,
@@ -122,5 +84,37 @@ struct Drawings {
             return zip(mine.dropLast(), its.dropLast()).allSatisfy { abs($0 - $1) < 0.001 } && mine.last != its.last
         }
         return [at - 1, at + 1].contains { siblings.indices.contains($0) && doubles(siblings[$0]) }
+    }
+}
+
+extension Drawings {
+    /// The part of each shown in the layer `root`, as `inScene` places a
+    /// rect of its points, but of those under a layer of `covered`.
+    @MainActor
+    init(under root: CALayer, besides covered: [CALayer] = [], inScene: (CGRect) -> CGRect = { $0 }) {
+        var covering = Covering(root: root)
+        func walk(_ layer: CALayer, clip: CGRect, in place: Covering.Place) {
+            guard !layer.isHidden, layer.opacity > 0, !covered.contains(where: { $0 === layer }) else { return }
+            let rect = layer.convert(layer.bounds, to: root)
+            let name = String(describing: type(of: layer)), shown = rect.intersection(clip)
+            let place = covering.place(of: layer, in: place)
+            covering.draw(layer, shown: shown, in: place)
+            if Drawings.pictureLayers.contains(name) {
+                if !shown.isEmpty { pictures.append(inScene(shown)) }
+                return
+            }
+            if Drawings.drawsWords(layer) {
+                if !shown.isEmpty { words.append(inScene(shown)) }
+            } else if Drawings.isPath(layer) {
+                if !shown.isEmpty, !Drawings.isBezel(layer) { shapes.append(inScene(shown)) }
+            } else if layer.contents != nil || layer.backgroundColor != nil, !shown.isEmpty {
+                fills.append(Fill(frame: inScene(shown), over: pictures.count))
+                if Drawings.isShape(layer), !Drawings.isBezel(layer) { shapes.append(inScene(shown)) }
+            }
+            let clip = layer.masksToBounds ? clip.intersection(rect) : clip
+            for sublayer in layer.sublayers ?? [] { walk(sublayer, clip: clip, in: place) }
+        }
+        walk(root, clip: .infinite, in: Covering.Place())
+        self.covered = covering.covered.map(inScene)
     }
 }
