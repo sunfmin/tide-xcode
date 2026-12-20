@@ -1289,6 +1289,51 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual(named.map(\.broken), [true, nil], "\(named)")
     }
 
+    /// A grid's cell too narrow for its name, a `Button` combining the name,
+    /// a smaller grey line and a time, says the name is broken inside a word
+    /// whether iOS hyphenates it ("Us-/tad") or draws a letter a line, and
+    /// whether it is in view whole or cut by the window's foot; one wrapped
+    /// between its words is broken in neither (a 2026-12-20 QA trial of
+    /// 0.1.163, iPad at large). Opt in as the tests above.
+    func testAGridCellsNameBrokenInTheLinesInViewSaysSoThoughTheWindowsFootCutsIt() throws {
+        try optIn()
+        let copy = try IOSHostTests.copyOfTasks()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let screens = copy.appendingPathComponent("Sources/TasksApp/Screens.swift")
+        let text = try String(contentsOf: screens, encoding: .utf8)
+        let start = try XCTUnwrap(text.range(of: "        Form {\n            Text(item.title)")), end = try XCTUnwrap(text.range(of: "/// The app's settings."))
+        let cells = [("hyphenated", "Ustad Bachal’s turban", 30), ("hyphens", "Dupattas for the Hala shop", 36), ("letters", "Almond border, bedspread", 5), ("spaced", "Ustad Bachal’s turban", 75)]
+        func row(_ place: String) -> String {
+            "HStack(alignment: .top, spacing: 8) {\n" + cells.map { id, name, width in
+                """
+                Button {} label: {
+                    HStack(spacing: 16) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(verbatim: "\(name)").font(.body)
+                            Text(verbatim: "Dip 1 of 3").font(.subheadline).foregroundStyle(.secondary)
+                        }.frame(width: \(width), alignment: .leading).fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                        Text(verbatim: "14:45").font(.body.monospacedDigit()).fixedSize()
+                    }
+                    .padding(8).frame(width: 180).contentShape(Rectangle())
+                    .accessibilityElement(children: .combine)
+                }.buttonStyle(.plain).semantic("\(id).\(place)")
+
+                """
+            }.joined() + "}\n"
+        }
+        let body = "        ScrollView {\n VStack(alignment: .leading, spacing: 0) {\n\(row("whole")).frame(height: 1130, alignment: .top)\n\(row("cut")) } }\n        .navigationTitle(item.title)\n    }\n}\n\n"
+        try text.replacingCharacters(in: start.lowerBound..<end.lowerBound, with: body).write(to: screens, atomically: true, encoding: .utf8)
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try leased(copy, scratch)
+        defer { hosts.close() }
+        let variant = Variant("ipad-large", platform: "iPad", width: 1032, height: 1376, textSize: "large")
+        let elements = try Captures.capture(hosts, "detail", store: variant, to: scratch.appendingPathComponent("large.png").path).elements
+        let drawn = elements.filter { $0.role == "button" && $0.id.contains(".") }
+        XCTAssertEqual(drawn.count, 8, "\(elements)")
+        XCTAssertEqual(drawn.filter(\.misfits).map(\.id), ["whole", "cut"].flatMap { place in ["hyphenated", "hyphens", "letters"].map { "\($0).\(place)" } }, "\(drawn)")
+    }
+
     /// On an iPhone at accessibility3 a button whose label is drawn on one
     /// line shorter than its words, "Take Off the S…", says so, prominent,
     /// bordered or plain, as a 2026-12-18 QA trial saw it say nothing; the

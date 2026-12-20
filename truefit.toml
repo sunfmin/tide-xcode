@@ -1855,3 +1855,9 @@ name = "a-heading-under-the-screens-figure-is-judged-in-its-own-place"
 says = "Above and under are read within one split view's column, or the Mac's sheet, by the part of an element the window shows."
 source = "docs/adr/0101-a-heading-under-the-screens-figure-is-its-sections.md:9"
 check = ["test type_scale: a heading under a screen's figure is its section's, judged against what is under it", "test type_scale: a Mac's heading under the screen's figure may be drawn as a section's header is, and a sheet's text is not under it"]
+
+[[promise]]
+name = "a-broken-word-is-read-in-the-lines-in-view"
+says = "The text is broken where its widest word is wider than the box and a line in view, whole but for what hangs under its letters, ends inside a word."
+source = "docs/adr/0104-a-broken-word-is-read-in-the-lines-in-view.md:9"
+check = ["test EvidenceTests/testANameIsBrokenOnlyInTheLinesInView, MacCanvasInkTests/testANameCutByAScrollViewsFootIsBrokenInTheLinesInView, SimulatorTests/testAGridCellsNameBrokenInTheLinesInViewSaysSoThoughTheWindowsFootCutsIt"]

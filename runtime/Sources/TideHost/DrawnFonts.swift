@@ -1,3 +1,4 @@
+import PDFKit
 import QuartzCore
 
 /// The fonts SwiftUI draws a text layer's words in, read from the PDF the
@@ -33,15 +34,7 @@ enum DrawnFonts {
     /// name it (`.SFNS-Semibold`), and its points.
     @MainActor
     static func of(_ layer: CALayer) -> [(name: String, points: Double)] {
-        let data = NSMutableData()
-        var box = layer.bounds
-        guard let consumer = CGDataConsumer(data: data as CFMutableData),
-              let context = CGContext(consumer: consumer, mediaBox: &box, nil) else { return [] }
-        context.beginPDFPage(nil)
-        layer.draw(in: context)
-        context.endPDFPage()
-        context.closePDF()
-        guard let provider = CGDataProvider(data: data as CFData), let page = CGPDFDocument(provider)?.page(at: 1),
+        guard let document = drawing(of: layer), let page = document.documentRef?.page(at: 1),
               let table = CGPDFOperatorTableCreate() else { return [] }
         let scan = Scan(fonts: baseFonts(of: page))
         CGPDFOperatorTableSetCallback(table, "BT") { _, info in Scan.of(info).scale = 1 }
@@ -62,6 +55,34 @@ enum DrawnFonts {
         let scanner = CGPDFScannerCreate(CGPDFContentStreamCreateWithPage(page), table, Unmanaged.passUnretained(scan).toOpaque())
         CGPDFScannerScan(scanner)
         return scan.found
+    }
+
+    /// The lines `layer` draws its words in, top to bottom, each as its PDF
+    /// reads: a word the system hyphenates ends its line in hyphens it is
+    /// not said with ("Us--", "tad"). Arabic and Indic letters, drawn
+    /// joined, do not all read back as they are said (iOS 27.2).
+    @MainActor
+    static func lines(of layer: CALayer) -> [String] {
+        (drawing(of: layer)?.page(at: 0)?.string ?? "").split(whereSeparator: \.isNewline).map(String.init)
+    }
+
+    /// What `layer` draws, as one page, its top the page's top, so its lines
+    /// are read in their order.
+    @MainActor
+    private static func drawing(of layer: CALayer) -> PDFDocument? {
+        let data = NSMutableData()
+        var box = layer.bounds
+        guard let consumer = CGDataConsumer(data: data as CFMutableData),
+              let context = CGContext(consumer: consumer, mediaBox: &box, nil) else { return nil }
+        context.beginPDFPage(nil)
+        if layer.contentsAreFlipped() {
+            context.translateBy(x: 0, y: box.minY + box.maxY)
+            context.scaleBy(x: 1, y: -1)
+        }
+        layer.draw(in: context)
+        context.endPDFPage()
+        context.closePDF()
+        return PDFDocument(data: data as Data)
     }
 
     /// The name accessibility gives the font a PDF names `base`: its subset
