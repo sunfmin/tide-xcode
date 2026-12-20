@@ -1722,6 +1722,25 @@ async test "help screens says a tool of one value's empty state is its readout a
 }
 
 ///|
+async test "help design says where a state's own picture goes, in the starter's ListStatus" {
+  let (code, out, err) = run(["help", "design"])
+  assert_eq((code, err), (0, ""))
+  for
+    line in [
+      "A state's picture of the app's own goes inside `ListStatus`", "in `.loading` over the `ProgressView`, both in one `VStack`",
+      "as the icon of `stateHeading`'s `Label`",
+    ] {
+    assert_true(out.contains(line), msg=line)
+  }
+  // The template has what it names.
+  let screens = @project.template_text("Sources/TideStarterApp/Screens.swift")
+  for
+    name in ["struct ListStatus: View", "ProgressView {", "func stateHeading("] {
+    assert_true(screens.contains(name), msg=name)
+  }
+}
+
+///|
 async test "help design says how a Tibetan locale is drawn larger on the Mac, which script_size holds it to" {
   let (code, out, err) = run(["help", "design"])
   assert_eq((code, err), (0, ""))
