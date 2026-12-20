@@ -235,45 +235,41 @@ pub fn task_problems(
 /// `/* */` blocks) are not code, so the starter's own word that a flow's
 /// tests go with it never keeps it; its string literals are.
 fn first_mark(text : String, marks : Array[String]) -> (Int32, String)? {
-  let chars = text.to_array()
-  let line = StringBuilder()
-  let mut n = 1
-  let mut i = 0
   let mut block = false
   let mut quoted = false
-  let mut rest = false
-  while i <= chars.length() {
-    let c = if i < chars.length() { chars[i] } else { '\n' }
-    let pair = if i + 1 < chars.length() { "\{c}\{chars[i + 1]}" } else { "" }
-    i += 1
-    if c == '\n' {
-      let code = line.to_string()
-      if marks.iter().find_first(m => code.contains(m)) is Some(m) {
-        return Some((n, m))
-      }
-      line.reset()
-      n += 1
-      rest = false
-    } else if block {
-      if pair == "*/" {
-        block = false
-        i += 1
-      }
-    } else if quoted {
-      line.write_char(c)
-      if c == '\\' && pair != "\\\n" {
+  for n, text_line in text.split("\n").to_array() {
+    let chars = text_line.to_array()
+    let line = StringBuilder()
+    let mut i = 0
+    while i < chars.length() {
+      let c = chars[i]
+      let pair = if i + 1 < chars.length() { "\{c}\{chars[i + 1]}" } else { "" }
+      i += 1
+      if block {
+        if pair == "*/" {
+          block = false
+          i += 1
+        }
+      } else if quoted {
+        line.write_char(c)
+        if c == '\\' {
+          i += 1
+        } else {
+          quoted = c != '"'
+        }
+      } else if pair == "//" {
+        break
+      } else if pair == "/*" {
+        block = true
         i += 1
       } else {
-        quoted = c != '"'
+        quoted = c == '"'
+        line.write_char(c)
       }
-    } else if rest || pair == "//" {
-      rest = true
-    } else if pair == "/*" {
-      block = true
-      i += 1
-    } else {
-      quoted = c == '"'
-      line.write_char(c)
+    }
+    let code = line.to_string()
+    if marks.iter().find_first(m => code.contains(m)) is Some(m) {
+      return Some((n + 1, m))
     }
   }
   None
