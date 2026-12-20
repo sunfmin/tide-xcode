@@ -31,17 +31,40 @@ struct Drawings {
     /// Each button style's bezel on the Mac (`isDoubled`); none is read on
     /// iOS.
     var bezels: [Bezel] = []
+    /// Each two of `texts` drawn over each other (`overlap`), the one drawn
+    /// first first: labels an app positions round a
+    /// wheel crowding at a large text size (a QA trial of 0.1.171, iPhone at
+    /// accessibility3). Their words are read (`Words.said`).
+    var overlaps: [Overlap] = []
 
     /// A text drawn: the part of its box in view, the box whole, which the
     /// window's edge or a scroll view's may cut, and the lines it is drawn
     /// in, top to bottom, each as `DrawnFonts.lines` reads it: none where it
     /// is too low for two; and the box of the outermost scroll view it is
     /// in, nil in none.
-    struct Words {
+    struct Words: Equatable {
         var shown: CGRect
         var whole: CGRect
         var lines: [String] = []
         var scroll: CGRect?
+        /// Its words, read only where it is one of `overlaps`.
+        var said: String? = nil
+    }
+
+    /// Two of `texts`, `first` drawn before `second`.
+    struct Overlap: Equatable {
+        var first: Words
+        var second: Words
+    }
+
+    /// Whether `a` and `b` are drawn over each other: the parts shown meet
+    /// by more than a point each way, both scroll with the same view, and
+    /// they are not one box, as one text drawn twice (a shadow) is.
+    static func overlap(_ a: Words, _ b: Words) -> Bool {
+        let met = a.shown.intersection(b.shown)
+        let one = abs(a.shown.minX - b.shown.minX) <= 0.5 && abs(a.shown.minY - b.shown.minY) <= 0.5
+            && abs(a.shown.maxX - b.shown.maxX) <= 0.5 && abs(a.shown.maxY - b.shown.maxY) <= 0.5
+        return !met.isNull && met.width > 1 && met.height > 1 && a.scroll == b.scroll && !one
     }
 
     /// A fill, and how many of `pictures` are drawn before it, under it.
@@ -66,7 +89,8 @@ struct Drawings {
         Drawings(pictures: pictures + later.pictures, texts: texts + later.texts, covered: covered + later.covered,
                  behind: behind + later.behind,
                  fills: fills + later.fills.map { Fill(frame: $0.frame, over: $0.over + pictures.count) },
-                 shapes: shapes + later.shapes, bezels: bezels + later.bezels)
+                 shapes: shapes + later.shapes, bezels: bezels + later.bezels,
+                 overlaps: overlaps + later.overlaps)
     }
 
     /// Whether `layer` is one SwiftUI draws words in.
@@ -128,6 +152,7 @@ extension Drawings {
     @MainActor
     init(under root: CALayer, besides covered: [CALayer] = [], inScene: (CGRect) -> CGRect = { $0 }) {
         var covering = Covering(root: root)
+        var drawn: [CALayer] = []
         func walk(_ layer: CALayer, clip: CGRect, in place: Covering.Place) {
             guard !layer.isHidden, layer.opacity > 0, !covered.contains(where: { $0 === layer }) else { return }
             let rect = layer.convert(layer.bounds, to: root)
@@ -142,6 +167,7 @@ extension Drawings {
                 if !shown.isEmpty {
                     texts.append(Words(shown: inScene(shown), whole: inScene(rect), lines: rect.height < Drawings.twoLines ? [] : DrawnFonts.lines(of: layer),
                                        scroll: place.scroll.map(inScene)))
+                    drawn.append(layer)
                 }
             } else if Drawings.isPath(layer) {
                 if !shown.isEmpty, !Drawings.isBezel(layer) { shapes.append(inScene(shown)) }
@@ -158,5 +184,17 @@ extension Drawings {
         walk(root, clip: .infinite, in: Covering.Place())
         self.covered = covering.covered.map(inScene)
         self.behind = covering.behind.map { Covering.Behind(box: inScene($0.box), shown: $0.shown.map(inScene)) }
+        // Words an opaque drawing hides are `covered`, a fault of their own.
+        let uncovered = texts.indices.filter { !self.covered.contains(texts[$0].shown) }
+        var pairs: [(Int, Int)] = []
+        for (n, first) in uncovered.enumerated() {
+            for second in uncovered[(n + 1)...] where Drawings.overlap(texts[first], texts[second]) {
+                pairs.append((first, second))
+            }
+        }
+        for index in Set(pairs.flatMap { [$0.0, $0.1] }) {
+            texts[index].said = DrawnFonts.lines(of: drawn[index]).joined(separator: " ")
+        }
+        overlaps = pairs.map { Overlap(first: texts[$0.0], second: texts[$0.1]) }
     }
 }

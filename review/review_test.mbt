@@ -335,6 +335,45 @@ test "covered: words more than half under an opaque drawing are a warning, whate
 }
 
 ///|
+test "overlap: positioned labels drawn over each other at accessibility3 are a warning naming both, with no reviewer" {
+  // A wheel's note names, one element joining them, crowd each other; and a
+  // name of its own drawn over another element's.
+  let wheel = button("detail.octave")
+  wheel["overlaps"] = [
+    { "words": "Sa", "over": "Re(k)", "element": "detail.octave" },
+  ]
+  let pa = text("pa", label="Pa")
+  pa["overlaps"] = [{ "words": "Pa", "over": "Ma(t)", "element": "ma" }]
+  let captures = [
+    capture("detail", "walk-ascent", [button("detail.octave"), text("pa")]),
+    capture(
+      "detail",
+      "walk-ascent",
+      [wheel, pa, text("ma", label="Ma(t)")],
+      text_size="accessibility3",
+    ),
+  ]
+  let e = evidence("r1", captures)
+  let warned = @review.run(e.captures(), [], system())
+    .map(f => f.finding())
+    .filter(f => f.key().has_prefix("overlap"))
+  assert_eq(
+    warned.map(f => {
+      guard ToJson::to_json(f.severity()) is String(s) else { ("", "") }
+      (f.key(), s)
+    }),
+    [
+      ("overlap:detail/walk-ascent#detail.octave", "warning"),
+      ("overlap:detail/walk-ascent#pa", "warning"),
+    ],
+  )
+  assert_eq(warned.map(f => f.message()), [
+    "texts are drawn over each other in `detail.octave`: \"Sa\" over \"Re(k)\"",
+    "texts are drawn over each other in `pa`: \"Pa\" over `ma`'s \"Ma(t)\"",
+  ])
+}
+
+///|
 test "target size: 30 pt is a warning on iOS, 24 pt passes on macOS" {
   let small = button("close")
   small["frame"] = [0, 0, 30, 30]
@@ -2040,6 +2079,19 @@ test "contrast: a chart's own text is in no element, and the chart is counted un
     unjudged([capture("S", "s", [hidden])]).filter(u => u.0 == "contrast"),
     [],
   )
+}
+
+///|
+test "the reviewer is told a fix never caps Dynamic Type, which AD-074 makes the next reviewer's warning" {
+  let told = @review.instructions
+  for
+    line in [
+      "A `fix` names no remedy another entry you are given makes a fault", "AD-074 holds that words a person reads grow with the text size",
+      "capping a text's Dynamic Type (`.dynamicTypeSize(...)`, a fixed font size) is never a fix for text a person reads",
+      "moves them apart or grows the layout with the text",
+    ] {
+    assert_true(told.contains(line), msg=line)
+  }
 }
 
 ///|

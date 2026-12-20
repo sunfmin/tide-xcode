@@ -159,6 +159,7 @@ pub(all) struct Element {
   truncated : Bool
   broken : Bool?
   covered : Bool?
+  overlaps : Array[Overlap]?
   hidden : Bool?
   hit : Array[Double]?
   background : String?
@@ -253,6 +254,13 @@ pub(all) struct Outcome {
   session : String
   kept : Bool
   reset : String?
+}
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct Overlap {
+  words : String
+  over : String
+  element : String?
 }
 
 #derive(Eq, Hash, @debug.Debug)

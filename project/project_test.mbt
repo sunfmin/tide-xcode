@@ -1216,6 +1216,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         truncated: false,
         broken: None,
         covered: None,
+        overlaps: None,
         hidden: None,
         hit: None,
         background: None,
@@ -1240,6 +1241,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         truncated: false,
         broken: None,
         covered: None,
+        overlaps: None,
         hidden: None,
         hit: None,
         background: Some("#F2F2F7"),
@@ -1264,6 +1266,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         truncated: true,
         broken: Some(true),
         covered: Some(true),
+        overlaps: Some([{ words: "Add", over: "Name", element: Some("text"), }]),
         hidden: Some(true),
         hit: Some([0, 100, 393, 44]),
         background: None,
@@ -1288,6 +1291,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         truncated: false,
         broken: None,
         covered: None,
+        overlaps: None,
         hidden: None,
         hit: None,
         background: Some("#F2F2F7"),
@@ -1381,6 +1385,11 @@ test "evidence: the hosts' captures manifests read as the evidence `review reque
   // A word broken inside, apart from a cut.
   assert_eq((read[2].broken, read[0].broken), (true, false))
   assert_eq((read[2].covered, read[0].covered), (true, false))
+  // Texts drawn over each other, by their words and the other's element.
+  assert_eq(read[2].overlaps, [
+    { words: "Add", over: "Name", element: Some("text"), },
+  ])
+  assert_eq(read[0].overlaps, [])
   // What a Mac sheet is drawn over is kept, and no rule judges it.
   assert_eq((read[2].hidden, read[0].hidden), (true, false))
   // Each capture's direction is its host's word, none read as left to right.
