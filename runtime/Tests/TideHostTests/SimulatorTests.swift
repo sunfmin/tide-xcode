@@ -498,6 +498,52 @@ final class SimulatorTests: XCTestCase {
         print("duo flow captures: \(out.path)")
     }
 
+    /// A view that scrolls to the opened row as it appears does so beside
+    /// the inspector the same state opens, in every capture: UIKit lays the
+    /// two out together, and a layout the host forced before it took the
+    /// scroll at the window's whole width, where the rows need none. Opt in
+    /// as the tests above.
+    func testARowScrolledToAsItsViewAppearsShowsBesideTheInspectorInEveryCapture() throws {
+        try optIn()
+        let starter = IOSHost.runtimePackage.deletingLastPathComponent().appendingPathComponent("templates/app")
+        let copy = try IOSHostTests.copy(of: starter)
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let screens = copy.appendingPathComponent("Sources/TideStarterApp/Screens.swift")
+        let text = try String(contentsOf: screens, encoding: .utf8)
+        let split = "NavigationSplitView(columnVisibility: $columns) { sidebar } detail: { pane }\n            .navigationSplitViewStyle(.balanced)"
+        XCTAssertTrue(text.contains(split))
+        // Ten rows: 500 pt tall at the window's width, 2000 beside the inspector.
+        try text.replacingOccurrences(of: split, with: """
+        NavigationStack {
+                    GeometryReader { room in
+                        ScrollViewReader { proxy in
+                            ScrollView {
+                                VStack(spacing: 0) {
+                                    ForEach(0..<10) { row in
+                                        Text(verbatim: "Row \\(row)").frame(height: room.size.width > 700 ? 50 : 200).semantic("row-\\(row)")
+                                    }
+                                }
+                            }
+                            .onChange(of: opened?.id, initial: true) { proxy.scrollTo("row-9") }
+                        }
+                    }
+                }
+                .inspector(isPresented: .constant(opened != nil)) { Text(verbatim: "Opened").inspectorColumnWidth(380) }
+        """).write(to: screens, atomically: true, encoding: .utf8)
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try SimulatorHosts { device in
+            try Simulator.leased(device) { simulator in
+                try IOSHost(package: copy, product: "TideStarterScenes", scratch: scratch.appendingPathComponent(device), simulator: simulator)
+            }
+        }
+        defer { hosts.close() }
+        let inner = Variant("iphone-duo-inner-light", platform: "iPhone Duo", width: 951, height: 669)
+        let shown = try (0..<24).map { n in
+            try Captures.capture(hosts, "detail", store: inner, to: scratch.appendingPathComponent("\(n).png").path).elements.contains { $0.id == "row-9" }
+        }
+        XCTAssertEqual(shown, Array(repeating: true, count: 24), "each capture shows the row scrolled to")
+    }
+
     /// The title the bar draws is the `navigation-title`, a heading, on
     /// iPhone Duo as on an iPhone: folded, the starter's list's large title
     /// stands in the bar, as text with no header trait (iOS 27.2), and no

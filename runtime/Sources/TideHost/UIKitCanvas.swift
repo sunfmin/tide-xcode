@@ -90,6 +90,13 @@ final class Canvas {
             }
             return selected(view).map { [$0] } ?? super.preferredFocusEnvironments
         }
+
+        /// Whether the view has been laid out since a drawn one was added.
+        var laidOut = false
+        override func viewDidLayoutSubviews() {
+            super.viewDidLayoutSubviews()
+            laidOut = true
+        }
     }
 
     /// Gives the window's list the focus UIKit would in its own time, when
@@ -211,8 +218,21 @@ final class Canvas {
             container.view.addSubview(drawn.view)
             drawn.didMove(toParent: container)
             controller = drawn
+            container.laidOut = false
         }
         if request.presentation.focus != nil, !window.isKeyWindow { window.makeKey() }
+        // UIKit lays a new view out first, in an update of its own, which
+        // comes with the display's next frame: an inspector the state opens
+        // is in that layout. One forced before it has none, and takes there
+        // the scroll a view asks for as it appears, at the window's whole
+        // width: 8 of 24 captures of an opened item had its row past the edge
+        // of the list the inspector then narrowed (iPhone Duo's inner
+        // display, iOS 27.3), and none since.
+        if new {
+            Still.wait(within: 1, still: 0, busy: { !container.laidOut }, shown: { 0 }) {
+                RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.005))
+            }
+        }
         // A turn of the run loop lets SwiftUI apply the change and run its
         // onAppear and onChange (focus, scroll); then the frame is laid out.
         for _ in 0..<(new ? 2 : 1) {
