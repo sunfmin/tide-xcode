@@ -221,6 +221,7 @@ pub(all) struct DrawnElement {
   truncated : Bool
   broken : Bool
   covered : Bool
+  overlaps : Array[Overlap]
   hidden : Bool
   hit : Array[Double]?
   background : String?
@@ -253,6 +254,7 @@ pub struct Element {
   truncated : Bool
   broken : Bool
   covered : Bool
+  overlaps : Array[Overlap]
   hidden : Bool
   enabled : Bool
   prominent : Bool
@@ -410,6 +412,14 @@ pub fn Outcome::pass(Self) -> Bool
 pub impl @json.ToJson for Outcome
 
 #derive(Eq, @debug.Debug)
+pub(all) struct Overlap {
+  words : String
+  over : String
+  element : String?
+}
+pub impl @json.ToJson for Overlap
+
+#derive(Eq, @debug.Debug)
 pub struct Preference {
   comparison : String
   capture : String
@@ -548,6 +558,7 @@ pub(all) enum Rule {
   Coverage
   Truncated
   Covered
+  Overlapping
   Scaling
   Target
   ImageLabel

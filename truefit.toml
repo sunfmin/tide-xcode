@@ -1950,3 +1950,15 @@ name = "a-scenario-that-drives-a-starters-flow-keeps-it"
 says = "A core task keeps the starter's editor sheet, or its undo bar, when its scenario, of any name, sends in its steps an action that opens or uses it: `.add` or `.edit` the sheet, `.delete` or `.undoDelete` the bar."
 source = "docs/adr/0110-a-scenario-that-drives-a-starters-flow-keeps-it.md:9"
 check = ["test a core task's scenario of the app's own name keeps the starter's editor and undo bar when its steps send their actions"]
+
+[[promise]]
+name = "texts-drawn-over-each-other-overlap"
+says = "Two texts SwiftUI draws whose shown boxes meet by more than a point each way mark an element `overlaps`, each pair once, by both texts' words and the element the other is of. A rule `overlap` warns, so a fix is checked whatever the reviewer of the day sees."
+source = "docs/adr/0111-texts-drawn-over-each-other-overlap.md:7"
+check = ["test overlap: positioned labels drawn over each other at accessibility3 are a warning naming both, with no reviewer", "test MacCanvasInkTests/testTextsDrawnOverEachOtherAreOverlaps"]
+
+[[promise]]
+name = "a-reviewers-fix-never-caps-dynamic-type"
+says = "The reviewer is told a `fix` names no remedy another entry it is given makes a fault: capping Dynamic Type is never the fix for text a person reads (AD-074); labels that crowd are moved apart, or the layout grows with the text."
+source = "docs/adr/0111-texts-drawn-over-each-other-overlap.md:11"
+check = ["test the reviewer is told a fix never caps Dynamic Type, which AD-074 makes the next reviewer's warning"]

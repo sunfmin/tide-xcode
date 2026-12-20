@@ -52,6 +52,9 @@ pub(all) struct Element {
   /// More than half of one of its texts under an opaque drawing; written
   /// only when so.
   covered : Bool?
+  /// Each of its texts drawn over another text; written only when there is
+  /// one.
+  overlaps : Array[Overlap]?
   /// Drawn over by a Mac sheet, half of it or more; written only when so.
   hidden : Bool?
   hit : Array[Double]?
@@ -59,6 +62,17 @@ pub(all) struct Element {
   points : Double?
   weight : String?
   foreground : String?
+}
+
+///|
+/// Two texts drawn over each other (`Overlap`): the words of an element's
+/// own, of the other, and the element the other is of, none where it is no
+/// element's.
+#derive(Eq, Debug, ToJson, FromJson)
+pub(all) struct Overlap {
+  words : String
+  over : String
+  element : String?
 }
 
 ///|

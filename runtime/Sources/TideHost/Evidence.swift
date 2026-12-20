@@ -74,6 +74,12 @@ public struct Element: Codable, Equatable {
     /// (`Drawings.covered`): its color is then read off nothing. Written
     /// only when so.
     public var covered: Bool? = nil
+    /// Each of its texts drawn over another text, its own or another
+    /// element's (`Drawings.overlaps`): labels an app positions round a
+    /// wheel crowding each other at a large text size. A pair is the
+    /// element's whose text is drawn first, or, where that is no element's,
+    /// the other's. Written only when there is one.
+    public var overlaps: [Overlap]? = nil
     /// Drawn over by a Mac sheet, half of it or more: kept, as VoiceOver
     /// still reads it, but none of what the capture shows, so no rule judges
     /// it. Written only when so.
@@ -99,6 +105,15 @@ public struct Element: Codable, Equatable {
     /// (`Pixels.ink`), an empty field's its prompt's; left out where they do
     /// not tell it, as of a button that is a picture.
     public var foreground: String?
+}
+
+/// Two texts drawn over each other: the words of an element's own, and of
+/// the other, and the element the other is of, none where it is no
+/// element's (a text hidden from VoiceOver), or the same element's id.
+public struct Overlap: Codable, Equatable {
+    public var words: String
+    public var over: String
+    public var element: String?
 }
 
 /// The columns a canvas draws over glass the system draws: their frames in
@@ -456,15 +471,15 @@ enum Evidence {
         }
         // A Table's cell holds words, and is none of a control's drawing.
         let parts = shown.filter { $0.part && !planes.contains($0.role) }.map { $0.shown($0.frame) }
-        return shown.map { item in
-            let id: String
-            if let given = item.id {
-                id = given
-            } else {
-                counts[item.role, default: 0] += 1
-                let n = counts[item.role]!
-                id = n == 1 ? item.role : "\(item.role)-\(n)"
-            }
+        let ids = shown.map { item in
+            if let given = item.id { return given }
+            counts[item.role, default: 0] += 1
+            let n = counts[item.role]!
+            return n == 1 ? item.role : "\(item.role)-\(n)"
+        }
+        let overlaps = Evidence.overlaps(shown, ids: ids, in: drawings)
+        return shown.enumerated().map { index, item in
+            let id = ids[index]
             var background: String?
             if planes.contains(item.role) {
                 // A container's own area: what no other container or picture
@@ -632,10 +647,35 @@ enum Evidence {
             return Element(
                 id: id, role: item.role, label: item.label, text: item.text, prompt: item.prompt, value: item.value,
                 frame: points(item.frame),
-                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, multiline: item.multiline, truncated: item.truncated || cut, broken: (item.broken && !unlettered && !oneLined && !renamed) || drawnBroken ? true : nil, covered: covered ? true : nil, hidden: item.hidden ? true : nil, hit: item.hit.map(points), background: background ?? ink?.on,
+                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, multiline: item.multiline, truncated: item.truncated || cut, broken: (item.broken && !unlettered && !oneLined && !renamed) || drawnBroken ? true : nil, covered: covered ? true : nil, overlaps: overlaps[index], hidden: item.hidden ? true : nil, hit: item.hit.map(points), background: background ?? ink?.on,
                 points: item.font.map { ($0.points * 10).rounded() / 10 }, weight: item.font?.weight, foreground: ink?.text
             )
         }
+    }
+
+    /// The texts of `drawings` drawn over each other (`Drawings.overlaps`),
+    /// for each of `shown`, whose ids are `ids`: a text is of the smallest
+    /// text or control that shows it as its own words (`words(of:)`), none
+    /// a Mac sheet hides; a pair is of its first text's, or else of its
+    /// second's.
+    static func overlaps(_ shown: [Found], ids: [String], in drawings: Drawings) -> [Int: [Overlap]] {
+        var found: [Int: [Overlap]] = [:]
+        guard !drawings.overlaps.isEmpty else { return found }
+        let holders = shown.indices.filter { !shown[$0].hidden && !shown[$0].part && texts.union(labelled).contains(shown[$0].role) }
+            .map { (index: $0, lettering: words(of: shown[$0], in: drawings)) }
+        func holder(_ words: Drawings.Words) -> Int? {
+            holders.filter { $0.lettering.contains(words.shown) }.map(\.index)
+                .min { shown[$0].frame.width * shown[$0].frame.height < shown[$1].frame.width * shown[$1].frame.height }
+        }
+        for pair in drawings.overlaps {
+            let (first, second) = (holder(pair.first), holder(pair.second))
+            if let first {
+                found[first, default: []].append(Overlap(words: pair.first.said ?? "", over: pair.second.said ?? "", element: second.map { ids[$0] }))
+            } else if let second {
+                found[second, default: []].append(Overlap(words: pair.second.said ?? "", over: pair.first.said ?? "", element: nil))
+            }
+        }
+        return found
     }
 
     /// The least a fill is read from, in points each way: a separator and

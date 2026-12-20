@@ -795,6 +795,7 @@ final class Canvas {
             all.texts = all.texts.filter { !area.intersects($0.shown) }
             all.covered = all.covered.filter { !area.intersects($0) }
             all.behind = all.behind.filter { !area.intersects($0.box) }
+            all.overlaps = all.overlaps.filter { !area.intersects($0.first.shown) && !area.intersects($0.second.shown) }
             all = all.then(own)
         }
     }

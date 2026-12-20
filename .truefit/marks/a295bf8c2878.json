@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "A text over a shape's or a picture's box: a ring's box holds labels that never touch its stroke.",
+  "source": "docs/adr/0111-texts-drawn-over-each-other-overlap.md:15"
+}

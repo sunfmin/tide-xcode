@@ -1722,6 +1722,30 @@ final class MacCanvasInkTests: XCTestCase {
         try CoveredWords.check(elements(CoveredWords(), height: 600), "Mac")
     }
 
+    /// Labels an app positions round a wheel, drawn over each other, are
+    /// `overlaps` of the element that shows the first, named by their words
+    /// and the other's element; texts beside each other are none (a QA trial
+    /// of 0.1.171 saw a wheel's note names crowd at accessibility3).
+    func testTextsDrawnOverEachOtherAreOverlaps() throws {
+        let drawn = try elements(VStack(spacing: 20) {
+            ZStack {
+                Text(verbatim: "Sa").position(x: 40, y: 20)
+                Text(verbatim: "Re").position(x: 50, y: 24)
+            }
+            .frame(width: 200, height: 60).accessibilityElement(children: .combine).accessibilityIdentifier("wheel")
+            ZStack {
+                Text(verbatim: "Pa").accessibilityIdentifier("pa").position(x: 40, y: 20)
+                Text(verbatim: "Ma").accessibilityIdentifier("ma").position(x: 50, y: 24)
+            }
+            .frame(width: 200, height: 60)
+            HStack { Text(verbatim: "Ga").accessibilityIdentifier("ga"); Text(verbatim: "Dha").accessibilityIdentifier("dha") }
+        }, height: 400)
+        let overlaps = drawn.filter { $0.overlaps != nil }.map { "\($0.id): \($0.overlaps!)" }
+        XCTAssertEqual(drawn.first { $0.id == "wheel" }?.overlaps, [Overlap(words: "Sa", over: "Re", element: "wheel")], "\(overlaps)")
+        XCTAssertEqual(drawn.first { $0.id == "pa" }?.overlaps, [Overlap(words: "Pa", over: "Ma", element: "ma")], "\(overlaps)")
+        XCTAssertEqual(drawn.filter { $0.overlaps != nil }.map(\.id).sorted(), ["pa", "wheel"], "\(overlaps)")
+    }
+
     /// A bar on a ground of its own over a Mac sidebar's list: the glass the
     /// system lays its column on, in layers drawn after it, hides none of it.
     func testWordsInAMacSidebarsBarAreNotCovered() throws {

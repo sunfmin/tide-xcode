@@ -194,6 +194,9 @@ pub fn evidence(
             truncated: e.truncated,
             broken: e.broken.unwrap_or(false),
             covered: e.covered.unwrap_or(false),
+            overlaps: e.overlaps
+            .unwrap_or([])
+            .map(o => { words: o.words, over: o.over, element: o.element, }),
             hidden: e.hidden.unwrap_or(false),
             hit: e.hit,
             background: e.background,
