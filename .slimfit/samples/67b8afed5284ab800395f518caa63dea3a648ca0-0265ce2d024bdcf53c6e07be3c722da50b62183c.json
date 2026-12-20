@@ -1,0 +1,36 @@
+{
+  "tip": "67b8afed5284ab800395f518caa63dea3a648ca0",
+  "from": "0265ce2d024bdcf53c6e07be3c722da50b62183c",
+  "pool": 148,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "service/evidence.mbt:228:38: replace && with || in matrix [m-5caf16036bf400d9]",
+        "outcome": "killed",
+        "at": "228:38"
+      },
+      {
+        "name": "review/taste.mbt:971:33: replace || with && in taste [m-637a0b70f993727c]",
+        "outcome": "killed",
+        "at": "971:33"
+      },
+      {
+        "name": "review/rules.mbt:597:9: replace >= with < in Capture::figure_headed [m-6cce5385da5b161e]",
+        "outcome": "killed",
+        "at": "597:9"
+      }
+    ],
+    "runtime": [
+      {
+        "name": "Sources/TideHost/Drawings.swift:38:100: replace + with - in Drawings.then",
+        "outcome": "unviable",
+        "at": "38:100"
+      },
+      {
+        "name": "Sources/TideHost/Drawings.swift:49:66: replace != with == in Drawings.isShape",
+        "outcome": "killed",
+        "at": "49:66"
+      }
+    ]
+  }
+}
