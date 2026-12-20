@@ -880,6 +880,20 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(elements.filter { $0.id == "turn" }.map(\.misfits), [false], "\(elements)")
     }
 
+    /// A label's run said in a font its control draws keeps it, and one
+    /// said in a font it draws none of is read in the least it draws: a
+    /// row's name said and drawn in 20 pt bold beside a line said in 17 pt
+    /// and drawn in 15 (Tij's, a QA trial of 0.1.156). A label whose every
+    /// said font is drawn, or that draws none, is read as said.
+    func testEachRunOfALabelIsReadInTheFontItIsDrawnIn() {
+        let (bold, said, drawn) = ((".SFUI-Bold", 20.0), (".SFUI-Regular", 17.0), (".SFUI-Regular", 15.0))
+        let fonts = DrawnFonts.drawing(said: [bold, said, nil], shown: [bold, drawn, drawn])
+        XCTAssertEqual(fonts?.map(\.name), [bold.0, drawn.0, drawn.0])
+        XCTAssertEqual(fonts?.map(\.points), [20, 15, 15])
+        XCTAssertNil(DrawnFonts.drawing(said: [bold, drawn], shown: [bold, drawn]))
+        XCTAssertNil(DrawnFonts.drawing(said: [said], shown: []))
+    }
+
     /// A font a PDF names is named as accessibility names it: its subset
     /// tag dropped, its weight axis read as the nearest weight.
     func testADrawnFontIsNamedAsAccessibilityNamesIt() {

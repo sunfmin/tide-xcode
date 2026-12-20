@@ -7,16 +7,26 @@ import QuartzCore
 /// regular, iOS's 17 pt, whatever the control draws, and nothing else of a
 /// SwiftUI text layer names its font.
 enum DrawnFonts {
-    /// The font a control's label, said in the fonts `said`, is drawn in:
-    /// the least (`TextFont.least`) of `shown`, the fonts of the texts drawn
-    /// in its frame, where one said is none of them, as a label set by
-    /// `.accessibilityLabel` is said (a boat's name drawn in footnote bold
-    /// and said in 17 pt regular, a 2026-12-20 QA trial, iPhone at large).
-    /// Nil where each said font is drawn, or none is.
-    static func drawing(said: [(name: String, points: Double)], shown: [(name: String, points: Double)]) -> (name: String, points: Double)? {
-        let fonts = { (fonts: [(name: String, points: Double)]) in fonts.map { TextFont(name: $0.name, points: $0.points) } }
-        guard let least = TextFont.least(fonts(shown)), fonts(said).contains(where: { !fonts(shown).contains($0) }) else { return nil }
-        return shown.first { TextFont(name: $0.name, points: $0.points) == least }
+    /// The font each run of a control's label, said in the fonts `said`
+    /// (nil where a run's is not named), is drawn in, where one said is
+    /// none of `shown`, the fonts of the texts drawn in its frame, as a
+    /// label set by `.accessibilityLabel` is said (a boat's name drawn in
+    /// footnote bold and said in 17 pt regular, a 2026-12-20 QA trial,
+    /// iPhone at large): a run said in a font drawn keeps it, and any other
+    /// is drawn in the least (`TextFont.least`) of `shown`. A row that
+    /// joins a name in title 3 bold and a line whose subheadline is set on
+    /// a `Group` around it, said in 17 pt and drawn in 15, draws its name
+    /// in its own 20 pt bold (Tij's "Wüstho / f chef's / knife", a QA trial
+    /// of 0.1.156, iPad at large). Nil where each said font is drawn, or
+    /// none is.
+    static func drawing(said: [(name: String, points: Double)?], shown: [(name: String, points: Double)]) -> [(name: String, points: Double)]? {
+        let drawn = shown.map { TextFont(name: $0.name, points: $0.points) }
+        func asDrawn(_ font: (name: String, points: Double)) -> (name: String, points: Double)? {
+            drawn.contains(TextFont(name: font.name, points: font.points)) ? font : nil
+        }
+        guard let least = TextFont.least(drawn), let font = shown.first(where: { TextFont(name: $0.name, points: $0.points) == least }),
+              said.contains(where: { $0.map { asDrawn($0) == nil } ?? false }) else { return nil }
+        return said.map { $0.flatMap(asDrawn) ?? font }
     }
 
     /// The fonts of the runs `layer` draws, each as accessibility would

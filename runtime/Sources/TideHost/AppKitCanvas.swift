@@ -122,8 +122,9 @@ enum Accessibility {
     /// the attributed text of a SwiftUI `Text`, or the attributed label of
     /// its control, names them (macOS 27.2). A control's label is said in
     /// the system's 13 pt regular when `.accessibilityLabel` sets it,
-    /// whatever the control draws: where the fonts of the texts `drawn` in
-    /// its frame are not the label's, it is set in the least of those.
+    /// whatever the control draws: where a font of the texts `drawn` in its
+    /// frame is not the label's, each run is set in the one
+    /// `DrawnFonts.drawing` gives it.
     static func typeset(_ element: NSObject, text: String?, drawn: () -> [(name: String, points: Double)] = { [] }) -> (font: TextFont?, words: NSAttributedString?) {
         if let own = (element as? NSCell)?.font ?? (element as? NSTextView)?.font ?? (element as? NSControl)?.font {
             return (TextFont(name: own.fontName, points: own.pointSize), text.flatMap { $0.isEmpty ? nil : NSAttributedString(string: $0, attributes: [.font: own]) })
@@ -136,8 +137,8 @@ enum Accessibility {
             let name = font?["AXFontName"] as? String, size = (font?["AXFontSize"] as? NSNumber)?.doubleValue
             runs.append((range, name.flatMap { name in size.map { (name, $0) } }))
         }
-        if labelled, let font = DrawnFonts.drawing(said: runs.compactMap(\.font), shown: drawn()) {
-            runs = runs.map { ($0.range, font) }
+        if labelled, let fonts = DrawnFonts.drawing(said: runs.map(\.font), shown: drawn()) {
+            runs = zip(runs, fonts).map { ($0.range, $1) }
         }
         let words = NSMutableAttributedString(string: said.string)
         var known = said.length > 0

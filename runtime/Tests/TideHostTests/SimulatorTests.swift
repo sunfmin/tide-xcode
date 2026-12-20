@@ -1232,6 +1232,57 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual(named.map(\.weight), ["semibold", "semibold", "semibold"], "\(named)")
     }
 
+    /// A row's button that combines a name in title 3 bold with a line in
+    /// subheadline is judged in each text's own font: iOS says the line,
+    /// its font set on a `Group` around it, in 17 pt, which it does not
+    /// draw, and its name in the 20 pt bold it draws. The name, too wide
+    /// for the column beside its 120 pt blade, is broken ("Wüstho / f
+    /// chef's / knife", Tij's sidebar row, a QA trial of 0.1.156, iPad at
+    /// large), as it was not when every text was read in the least font
+    /// drawn, 15 pt; the same row as wide as its words is not. Opt in as
+    /// the tests above.
+    func testARowCombiningANameAndASmallerLineIsJudgedInEachTextsFont() throws {
+        try optIn()
+        let copy = try IOSHostTests.copyOfTasks()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let screens = copy.appendingPathComponent("Sources/TasksApp/Screens.swift")
+        let text = try String(contentsOf: screens, encoding: .utf8)
+        let title = "            Text(item.title).font(.title2).accessibilityAddTraits(.isHeader).semantic(TasksID.detailTitle)\n"
+        XCTAssertTrue(text.contains(title))
+        let rows = [("narrow", 248), ("whole", 500)].map { id, width in
+            """
+                        Button {} label: {
+                            HStack(spacing: 16) {
+                                Canvas { context, size in context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.gray)) }
+                                    .frame(width: 120, height: 52)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(verbatim: "Wüsthof chef's knife").font(.title3.weight(.bold))
+                                        .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
+                                    Group { Text("Sharpened \\(41) days ago · every \\(30)") }
+                                        .font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .padding(.horizontal, 17).padding(.vertical, 4)
+                            .contentShape(Rectangle())
+                            .accessibilityElement(children: .combine)
+                        }.buttonStyle(.plain).frame(width: \(width)).semantic("\(id)")
+
+            """
+        }.joined()
+        try text.replacingOccurrences(of: title, with: rows).write(to: screens, atomically: true, encoding: .utf8)
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try leased(copy, scratch)
+        defer { hosts.close() }
+        let variant = Variant("ipad-large", platform: "iPad", width: 1032, height: 1376, textSize: "large")
+        let elements = try Captures.capture(hosts, "detail", store: variant, to: scratch.appendingPathComponent("large.png").path).elements
+        let named = elements.filter { ["narrow", "whole"].contains($0.id) }
+        XCTAssertEqual(named.map(\.id), ["narrow", "whole"], "\(elements)")
+        XCTAssertEqual(named.map(\.role), ["button", "button"], "\(named)")
+        XCTAssertEqual(named.map(\.broken), [true, nil], "\(named)")
+    }
+
     /// On an iPhone at accessibility3 a button whose label is drawn on one
     /// line shorter than its words, "Take Off the S…", says so, prominent,
     /// bordered or plain, as a 2026-12-18 QA trial saw it say nothing; the

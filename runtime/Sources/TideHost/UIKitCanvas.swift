@@ -565,25 +565,24 @@ final class Canvas {
         return walk(root)
     }
 
-    /// A control's attributed `label` in the font it draws: iOS says one
+    /// A control's attributed `label` in the fonts it draws: iOS says one
     /// set by `.accessibilityLabel` in the body's 17 pt regular, whatever
-    /// the control draws (iOS 27.2). Where the fonts of the texts `drawn`
-    /// in its frame are not the label's, each of its runs is named the
-    /// font `DrawnFonts.drawing` gives; a run of no attributes, parting the
-    /// texts it joins (`Evidence.pieces`), stays so.
+    /// the control draws (iOS 27.2), and a text whose font is set on a
+    /// `Group` around it as well. Where a font of the texts `drawn` in its frame is not the
+    /// label's, each of its runs is named the font `DrawnFonts.drawing`
+    /// gives it; a run of no attributes, parting the texts it joins
+    /// (`Evidence.pieces`), stays so.
     private static func relabelled(_ label: NSAttributedString?, drawn: () -> [(name: String, points: Double)]) -> NSAttributedString? {
         guard let label, label.length > 0 else { return label }
         let name = NSAttributedString.Key("UIAccessibilityTokenFontName"), size = NSAttributedString.Key("UIAccessibilityTokenFontSize")
-        var runs: [NSRange] = []
-        var said: [(name: String, points: Double)] = []
+        var runs: [(range: NSRange, font: (name: String, points: Double)?)] = []
         label.enumerateAttributes(in: NSRange(location: 0, length: label.length)) { tokens, range, _ in
             if tokens.isEmpty { return }
-            runs.append(range)
-            if let font = tokens[name] as? String, let points = tokens[size] as? Double { said.append((font, points)) }
+            runs.append((range, (tokens[name] as? String).flatMap { font in (tokens[size] as? Double).map { (font, $0) } }))
         }
-        guard !said.isEmpty, let font = DrawnFonts.drawing(said: said, shown: drawn()) else { return label }
+        guard let fonts = DrawnFonts.drawing(said: runs.map(\.font), shown: drawn()) else { return label }
         let relabelled = NSMutableAttributedString(attributedString: label)
-        for run in runs { relabelled.addAttributes([name: font.name, size: font.points], range: run) }
+        for (run, font) in zip(runs, fonts) { relabelled.addAttributes([name: font.name, size: font.points], range: run.range) }
         return relabelled
     }
 
