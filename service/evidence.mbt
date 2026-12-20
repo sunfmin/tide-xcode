@@ -19,11 +19,7 @@ async fn evidence(
   platforms : FixedArray[@design.Platform],
   tool~ : String,
 ) -> @core.Answer {
-  let left_out : FixedArray[@design.Platform] = if platforms.length() == 0 {
-    []
-  } else {
-    left_out(see(dir).manifest, platforms)
-  }
+  let left_out = left_out(see(dir).manifest, platforms)
   let out = at(
     dir,
     if left_out.length() == 0 {
@@ -41,7 +37,17 @@ async fn evidence(
   if @fs.exists(out) {
     @fs.rename(out, kept)
   }
-  let (answer, failed_hosts) = draw(dir, tool~, out, left_out) catch {
+  let drawing = try {
+    let seen = see(dir)
+    draw(
+      dir,
+      seen,
+      tool~,
+      out,
+      matrix(dir, seen.manifest, left_out~),
+      left_out~,
+    )
+  } catch {
     e => {
       @fs.remove(out, recursive=true, allow_missing=true)
       if !@fs.exists(kept) {
@@ -64,7 +70,7 @@ async fn evidence(
   }
   // The evidence a `review check` passed on is kept whole, as `--base last`.
   let marked = @fs.exists("\{kept}/\{@project.reviewed_mark}")
-  keep_earlier(kept, "\{out}.earlier", failed_hosts, copy=marked)
+  keep_earlier(kept, "\{out}.earlier", drawing.failed_hosts, copy=marked)
   if marked {
     let reviewed = at(dir, @project.reviewed_evidence_dir)
     @fs.remove(reviewed, recursive=true, allow_missing=true)
@@ -72,12 +78,90 @@ async fn evidence(
   } else {
     @fs.remove(kept, recursive=true, allow_missing=true)
   }
-  answer
+  let { path, evidence, failing, steps, .. } = drawing
+  Captured(
+    evidence=path,
+    revision=evidence.revision(),
+    captures=evidence.captures().length(),
+    failing~,
+    beyond=FixedArray::from_array(evidence.beyond()),
+    mapless=FixedArray::from_array(evidence.mapless()),
+    shared=FixedArray::from_array(evidence.shared()),
+    uncovered=FixedArray::from_array(evidence.uncovered()),
+    failed=evidence.failed,
+    left_out~,
+    steps~,
+  )
 }
 
 ///|
-/// The platforms `m` targets that `platforms` does not name. Refused when
-/// `platforms` names one `m` does not target.
+/// `evidence --scenario --variant`: draws `scenarios` in `variants` alone,
+/// each variant as a capture's id writes it and every one where none is
+/// named, of `platforms` alone when any is, into `draft_evidence_dir`, in
+/// place of the last draft; answers what the rules find on it. Its file is
+/// of a kind no review reads. `coverage` asks for the variants left out, so
+/// it is not judged.
+async fn draft(
+  dir : String,
+  platforms : FixedArray[@design.Platform],
+  scenarios : Array[String],
+  variants : Array[String],
+  tool~ : String,
+) -> @core.Answer {
+  let seen = see(dir)
+  let all = matrix(
+    dir,
+    seen.manifest,
+    left_out=left_out(seen.manifest, platforms),
+  )
+  let label = (v : (@project.Display, @hostwire.Variant)) => {
+    @project.evidence_variant(v.0, v.1).label()
+  }
+  let labels = all.map(label)
+  if variants.iter().find_first(v => !labels.contains(v)) is Some(v) {
+    raise Stop(
+      @core.Answer::usage(
+        "`evidence --variant \{v}`: the project is captured in no such variant; it is in \{labels.join(" ")}",
+        command="evidence",
+      ),
+    )
+  }
+  let out = at(dir, @project.draft_evidence_dir)
+  @fs.remove(out, recursive=true, allow_missing=true)
+  let { path, evidence, failing, steps, .. } = draw(
+    dir,
+    seen,
+    tool~,
+    out,
+    all.filter(v => variants.is_empty() || variants.contains(label(v))),
+    scenarios~,
+    kind=@review.draft_kind,
+  )
+  let system = at(dir, @project.design_system_path)
+  let reference = design_plan(system).bind(@review.Reference::read)
+  // None in scope: `coverage` judges the screens of those that are.
+  let findings = @review.run(
+    read_off(evidence).captures(),
+    [],
+    design_system(system),
+    starter=@project.starter_sentences(),
+    reference?,
+  )
+  Drafted(
+    evidence=path,
+    revision=evidence.revision(),
+    captures=evidence.captures().length(),
+    findings=FixedArray::from_array(findings),
+    failing~,
+    uncovered=FixedArray::from_array(evidence.uncovered()),
+    failed=evidence.failed,
+    steps~,
+  )
+}
+
+///|
+/// The platforms `m` targets that `platforms` does not name, none when it
+/// names none. Refused when it names one `m` does not target.
 fn left_out(
   m : @project.Manifest,
   platforms : FixedArray[@design.Platform],
@@ -89,6 +173,9 @@ fn left_out(
         command="evidence",
       ),
     )
+  }
+  if platforms.length() == 0 {
+    return []
   }
   FixedArray::from_iter(m.platforms.iter().filter(p => !platforms.contains(p)))
 }
@@ -129,32 +216,58 @@ async fn keep_earlier(
 
 ///|
 /// Every variant the project at `dir`, of manifest `m`, is captured in by a
-/// host there is here, as its design system requires, with its display.
+/// host there is here, as its design system requires, with its display, but
+/// those of the platforms `left_out`.
 async fn matrix(
   dir : String,
   m : @project.Manifest,
+  left_out~ : FixedArray[@design.Platform] = [],
 ) -> Array[(@project.Display, @hostwire.Variant)] {
   let system = design_system(at(dir, @project.design_system_path))
   @project.evidence_variants(m, system).filter(v => {
-    v.0.platform.unavailable() == ""
+    v.0.platform.unavailable() == "" && !left_out.contains(v.0.platform)
   })
 }
 
 ///|
-/// `evidence`'s drawing into `out`, empty, of every platform but those
-/// `left_out`: its answer and the hosts that captured nothing.
+/// What the hosts drew: the file it is written in, as read back, the
+/// scenarios whose expectations did not hold, the hosts that captured
+/// nothing, and each host run.
+priv struct Drawing {
+  path : String
+  evidence : @review.Evidence
+  failing : FixedArray[String]
+  failed_hosts : Array[String]
+  steps : FixedArray[@core.Ran]
+}
+
+///|
+/// `evidence`'s drawing into `out`, empty, of `variants` alone, on the hosts
+/// of their platforms, and of `scenarios` alone when any is named; its file,
+/// of `kind`, names the platforms `left_out`.
 async fn draw(
   dir : String,
+  seen : Seen,
   tool~ : String,
   out : String,
-  left_out : FixedArray[@design.Platform],
-) -> (@core.Answer, Array[String]) {
-  let seen = see(dir)
+  variants : Array[(@project.Display, @hostwire.Variant)],
+  scenarios~ : Array[String] = [],
+  left_out~ : FixedArray[@design.Platform] = [],
+  kind~ : String = @review.evidence_kind,
+) -> Drawing {
   if behind_seen(dir, seen) is Some(behind) {
     say("evidence: \{behind}")
   }
-  let m = seen.manifest
-  let variants = matrix(dir, m).filter(v => !left_out.contains(v.0.platform))
+  // The project as if it had the platforms drawn alone: a host starts
+  // nothing for another, such as an iPhone simulator for an iPad's variant.
+  let m = {
+    ..seen.manifest,
+    platforms: FixedArray::from_iter(
+      seen.manifest.platforms
+      .iter()
+      .filter(p => variants.iter().any(v => v.0.platform == p)),
+    ),
+  }
   let work = at(dir, @project.check_dir)
   let revision = source_revision(dir)
   let ran : Array[@core.Ran] = []
@@ -165,21 +278,26 @@ async fn draw(
   let mut first : @core.Answer? = None
   for host in m.hosts() {
     let mine = variants.filter(v => v.0.platform.host() == host)
-    if mine.is_empty() {
-      continue
-    }
     let name = host.name()
     let variants_path = "\{out}/\{name}.variants.json"
     put(variants_path, ToJson::to_json(mine.map(v => v.1)).stringify())
     // The host this tide-xcode built (ADR 0019) draws them.
-    let argv = host_command(tool, dir, m, "captures", on=host, extra=[
-      "--variants",
-      variants_path,
-      "--out",
-      "\{out}/\{name}",
-      "--scratch-path",
-      "\{work}/scenes/evidence",
-    ])
+    let argv = host_command(
+      tool,
+      dir,
+      m,
+      "captures",
+      on=host,
+      extra=[
+        "--variants",
+        variants_path,
+        "--out",
+        "\{out}/\{name}",
+        "--scratch-path",
+        "\{work}/scenes/evidence",
+        ..scenarios.iter().flat_map(s => ["--scenario", s].iter()).collect(),
+      ],
+    )
     let log = "\{work}/logs/evidence-\{name}.log"
     let (seconds, code, phases) = told(argv, log, name)
     ran.push({ command: argv.join(" "), seconds, log, phases: Some(phases), })
@@ -250,22 +368,18 @@ async fn draw(
   let written = @review.Evidence::read(json, "the evidence", at=out) catch {
     e => raise Stop(@core.Answer::input(e))
   }
+  if json is Object(file) {
+    file["kind"] = Json::string(kind)
+  }
   let path = "\{out}/evidence.json"
   put(path, json.stringify(indent=2))
-  let answer = @core.Answer::Captured(
-    evidence=path,
-    revision~,
-    captures=written.captures().length(),
-    failing=FixedArray::from_array(failing),
-    beyond=FixedArray::from_array(written.beyond()),
-    mapless=FixedArray::from_array(written.mapless()),
-    shared=FixedArray::from_array(written.shared()),
-    uncovered=FixedArray::from_array(written.uncovered()),
-    failed=written.failed,
-    left_out~,
-    steps=FixedArray::from_array(ran),
-  )
-  (answer, failed_hosts)
+  {
+    path,
+    evidence: written,
+    failing: FixedArray::from_array(failing),
+    failed_hosts,
+    steps: FixedArray::from_array(ran),
+  }
 }
 
 ///|

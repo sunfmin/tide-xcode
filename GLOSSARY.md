@@ -6,7 +6,7 @@
 - A **flow** is an ordered path through screens and states that ends in an observable result.
 - A **core flow** is a product-critical path designated for the owner's approval before integration: a **core task**'s scenario, of the plan.
 - A **prototype** runs production views with replaceable local dependencies.
-- **Integration** connects the reviewed path to real business services or persistence.
+- **Integration** connects the reviewed path to real services or persistence.
 - A **version** is a durable, reviewable capture in Moonlight.
 - A **visual approval** covers a specified rendering. A **flow approval** covers behavior along a specified path.
 - A **guidance entry** is one line of the design catalog: Apple's guidance, or a **taste entry** (kind `taste`: what makes a screen good beyond conformance, with its basis and its source's licence), paraphrased under a stable `AD-` id, with its kind, method, evidence and source.
@@ -28,19 +28,20 @@
 - An **uncovered** variant is one another host owes: named, never drawn by the host at hand.
 - An **uncovered** scenario is one whose drawing ended its host's app: named in the evidence with the crash, none of it drawn from there on.
 - A **failed** platform is one whose host captured nothing at an `evidence` run: named in the evidence with the host's failure, none of it drawn, the others' captures kept, and the last captures its host completed kept apart.
-- **Partial** evidence names each platform `evidence` **left out**: no change passes on it.
+- **Partial** evidence names each platform **left out**: no change passes on it.
+- A **draft** captures named scenarios and variants, to confirm a fix: no review reads it.
 - A **historical** capture is one its platform's own host did not draw, or that names no host: kept, but evidence of nothing.
-- A **session** is one client's run, presentation, variant and window in the host, isolated from every other session.
+- A **session** is one client's run, presentation, variant and window in the host, isolated from every other.
 - A **project** is an app `tide-xcode new` generated: its **manifest** tide-xcode.json declares its name, platforms, locales, editions, version and core flows.
 - An **edition** is one app built from the project, with a bundle identifier and compilation condition of its own.
 - The **ledger** records the digest of each file as tide-xcode last wrote it, and the **skeleton**, the version of what it writes.
 - A **seed** is a file tide-xcode writes once and the project owns from then on. Every other file it writes is tide-xcode's until edited. The design system and the string catalog are **merged** seeds: an upgrade adds a locale the manifest declares and they lack, keeping every edit.
 - A **conflict** is a file edited since tide-xcode wrote it, or written by someone else, that this build would write otherwise. Its text is offered beside it as <path>.tide-new.
-- A **rollback** undoes the last upgrade that wrote anything.
-- A **check** is one command that builds or tests a project on this Mac, on no simulator.
+- A **rollback** undoes the last upgrade that wrote.
+- A **check** is a command that builds or tests a project on this Mac, on no simulator.
 - The **listing** is a project's store text, per edition and locale, as App Store Connect shows it.
 - A **gap** stands between a project and its delivery: **blocking** when App Store Connect would refuse it, **pending** when only the owner or a device can settle it.
-- A **rehearsal** archives each target unsigned and reports what an upload would send, sending nothing.
+- A **rehearsal** archives each target unsigned and reports what an upload would send.
 - A **screenshot** is a scenario its display's own host drew for the store: one edition, locale and display, at a size App Store Connect takes, opaque, with its approximations.
 - The **endpoint** is `tide-xcode webdriver`: the Moonlight WebDriver provider on loopback, which runs one platform's host, over stdio, while a session needs it.
 - A **pool** is whose identifier an iOS host takes (ADR 0034).
@@ -51,4 +52,4 @@
 - A **module** is a capability `add` writes into a project (data, API, consent, accounts, purchases, analytics, support, push): production Swift behind a replaceable dependency, with its **fixtures** for success, cancellation, denial and recovery, and a scenario on each.
 - A **replay** runs every scenario of a project through each host its platforms need and records each one's **semantics**: expectations and failures, screens, the run reached and the elements shown, never pixels.
 - An **owner verdict** is the owner's approve or reopen of one capture's subject or one recorded flow in Moonlight, signed with their passkey. The **owner key** is that passkey's public key, which the manifest pins.
-- A **scratch directory** is a directory of its own in the system's temporary directory a test or a command makes and removes as it ends (`@scratch.with_dir`).
+- A **scratch directory** is a temporary directory a test or a command makes and removes as it ends (`@scratch.with_dir`).

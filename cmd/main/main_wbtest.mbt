@@ -249,6 +249,17 @@ test "each command's arguments are the request they name" {
     Ok(Evidence(dir="d", platforms=[MacOS, IPadOS])),
   )
   assert_eq(asked(["evidence", "d"]), Ok(Evidence(dir="d", platforms=[])))
+  // A scenario or a variant named is a draft; either alone is enough.
+  assert_eq(
+    asked([
+      "evidence", "d", "--scenario", "a", "--scenario", "b", "--variant", "v",
+    ]),
+    Ok(Draft(dir="d", platforms=[], scenarios=["a", "b"], variants=["v"])),
+  )
+  assert_eq(
+    asked(["evidence", "d", "--variant", "v", "--platform", "macOS"]),
+    Ok(Draft(dir="d", platforms=[MacOS], scenarios=[], variants=["v"])),
+  )
   for c in cases {
     assert_eq(asked(c.0), Ok(c.1))
   }

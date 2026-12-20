@@ -27,6 +27,9 @@ test "every request reads back from its JSON" {
     Check(dir="Todo", no_build=true),
     Evidence(dir="Todo", platforms=[]),
     Evidence(dir="Todo", platforms=[MacOS, IPadOS]),
+    Draft(dir="Todo", platforms=[IOS], scenarios=["detail"], variants=[
+      "iOS,393x852,light,en,large",
+    ]),
     Live(dir="Todo", unbind=true),
     LiveOff(dir="Todo"),
     LiveList,

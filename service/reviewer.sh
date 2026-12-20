@@ -1,5 +1,5 @@
 #!/bin/sh
-# tide-xcode's own reviewer (docs/adr/0099-the-tool-ships-its-reviewer.md):
+# tide-xcode's own reviewer (docs/adr/0100-the-tool-ships-its-reviewer.md):
 # one fresh agent per request. It reads one request on stdin, a review's or
 # any JSON holding `instructions`, and prints on stdout only the JSON object
 # those ask for. The binary carries this file and starts it by `sh -c`

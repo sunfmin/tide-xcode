@@ -236,6 +236,57 @@ async test "an error fails deterministically: the same evidence, the same answer
 }
 
 ///|
+async test "review run on a request with a rule's error is blocked, naming it, with no reviewer started" {
+  let exe = binary()
+  @scratch.with_dir("rule-error", async fn(dir) {
+    let evidence = @json.parse(
+      @fs.read_text("\{fixtures}/r2.json").replace_all(
+        old="\"label\": \"Help\"",
+        new="\"label\": null",
+      ),
+    )
+    let args = change("r2", "r2")
+    args[1] = save(dir, "unlabelled.json", evidence)
+    let (_, request) = tide(exe, ["review", "request", ..args])
+    // A reviewer that leaves a mark when it is started.
+    let started = "\{dir}/started"
+    let program = "\{dir}/reviewer"
+    @fs.write_text(program, "#!/bin/sh\ntouch '\{started}'\nexit 1\n")
+    @process.run("chmod", ["+x", program]) |> ignore
+    let (code, json) = tide(
+      exe,
+      ["review", "run", "--request", save(dir, "request.json", request)],
+      env={ "TIDE_XCODE_REVIEWER": program },
+    )
+    assert_eq((code, code_of(json)), (20, "rule_errors"))
+    assert_false(@fs.exists(started))
+    guard field(json, "faults") is Array([fault]) &&
+      field(fault, "message") is String(message) &&
+      field(fault, "fix") is String(fix) else {
+      fail("not one fault: \{json.stringify()}")
+    }
+    // The finding, a capture it fired in, and the draft that confirms its fix.
+    assert_true(
+      message.contains("label:SignIn/empty#help") &&
+      message.contains("SignIn/empty@iOS,390x844,light,en,large"),
+      msg=message,
+    )
+    assert_true(
+      fix.contains(
+        "`tide-xcode evidence <dir> --scenario empty --variant iOS,390x844,light,en,large`",
+      ),
+      msg=fix,
+    )
+    // Saved in the record's place, it is no record, and says why.
+    let (code, json) = tide(
+      exe,
+      ["review", "check", ..args, "--record", save(dir, "review.json", json)],
+    )
+    assert_eq((code, field(json, "reviewer")), (20, "missing"))
+  })
+}
+
+///|
 async test "stale evidence: evidence of another revision is refused" {
   let exe = binary()
   for verb in ["request", "check"] {

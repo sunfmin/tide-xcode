@@ -1,6 +1,6 @@
 {
   "mark": "not",
   "sentence": "`bypassPermissions`, as the trials' script had: every user would run an unattended agent with all permissions, on text the app's author wrote.",
-  "source": "docs/adr/0099-the-tool-ships-its-reviewer.md:19",
-  "why": "0099: what the trials did before, and a rejected option's reason"
+  "source": "docs/adr/0100-the-tool-ships-its-reviewer.md:19",
+  "why": "0100: what the trials did before, and a rejected option's reason"
 }

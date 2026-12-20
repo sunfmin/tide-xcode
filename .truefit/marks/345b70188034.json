@@ -1,5 +1,5 @@
 {
   "mark": "promise",
   "sentence": "The agent may read, and write only in a scratch directory that is its working directory, so the project's own agent instructions do not reach it.",
-  "source": "docs/adr/0099-the-tool-ships-its-reviewer.md:13"
+  "source": "docs/adr/0100-the-tool-ships-its-reviewer.md:13"
 }

@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "Accepted 2026-12-20, Claude for Felix, from the QA trials of 0.1.149 to 0.1.161. Each revision cost one full chain, about 250 s: every scenario in every variant (288 captures, 129 to 137 s), then a fresh reviewer (104 to 153 s). One app spent three chains, about 800 s, on one stamp whose word broke at the large sizes.",
+  "source": "docs/adr/0099-a-fix-is-confirmed-on-a-draft.md:3"
+}

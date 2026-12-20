@@ -7,7 +7,7 @@ import TideScene
 /// prints JSON on stdout; `serve` one reply per command line.
 let usage = """
     usage: tide-host <build|serve|export|captures|draw|screenshots|replay|measure> [--package <dir>] [--product <name>]
-           [--out <path>] [--plan <file>] [--variants <file>] [--define <condition>] [--scratch-path <dir>] [--samples <n>]
+           [--out <path>] [--plan <file>] [--variants <file>] [--scenario <id>] [--define <condition>] [--scratch-path <dir>] [--samples <n>]
            [--platform <macOS|iOS>] [--runtime <mac|simulator>] [--device <udid>[@<ssh host>]] [--host-build <json>]
            [--targets <iOS,iPadOS,macOS>] [--pool <host|live>]
 
@@ -25,7 +25,9 @@ let usage = """
                 drawn here; with --variants <file> (a JSON array of
                 Variant), in those variants in place of the catalog's, each
                 drawn whole as a store screenshot is; with --targets, only
-                the variants of those target platforms, drawn or uncovered.
+                the variants of those target platforms, drawn or uncovered;
+                with --scenario <id>, given again for each, only those
+                scenarios.
                 The macOS host draws in a `draw` of its own, as the iOS
                 host's app does: launched again when it ends or does not
                 answer a command within 60 s, only that session at stake.
@@ -111,6 +113,8 @@ struct Options {
     var samples = 20
     var plan: URL?
     var variants: URL?
+    /// The scenarios `captures` draws alone, when any is named.
+    var scenarios: [String]?
     var arguments: [String] = []
     var platform = HostPlatform.macOS
     var device: Device?
@@ -137,6 +141,7 @@ struct Options {
             case "--revision": revision = value
             case "--plan": plan = URL(fileURLWithPath: value)
             case "--variants": variants = URL(fileURLWithPath: value)
+            case "--scenario": scenarios = (scenarios ?? []) + [value]
             case "--define": self.arguments += ["-Xswiftc", "-D\(value)"]
             case "--scratch-path": self.arguments += ["--scratch-path", value]
             case "--platform":
@@ -277,7 +282,7 @@ func main() {
         case "captures":
             let out = options.out ?? URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("captures")
             let given = try options.variants.map { try JSONDecoder().decode([Variant].self, from: Data(contentsOf: $0)) }
-            emit(try Captures.write(try hosting(), to: out, by: options.hostBuild, variants: given, targets: options.targets), by: options.hostBuild)
+            emit(try Captures.write(try hosting(), to: out, by: options.hostBuild, variants: given, targets: options.targets, scenarios: options.scenarios), by: options.hostBuild)
         case "screenshots":
             guard let plan = options.plan else { fail("screenshots takes --plan <file>") }
             let shots = try JSONDecoder().decode(Screenshots.Plan.self, from: Data(contentsOf: plan))
