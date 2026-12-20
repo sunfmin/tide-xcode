@@ -1,0 +1,42 @@
+{
+  "tree": "ef6fa1bab04f84d7eb9031728cbf1134d7199336+d1fba762150c532c",
+  "picker": "codex:01a29583-02bd-7791-aaec-a341a0ab63ac:default",
+  "author": "claude-code:c8439de1-fccb-545d-9f61-f445e032f3ba:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "project/files.mbt:280:62: replace + with - in untranslated [m-43a32958c9be9116]",
+        "why": "The new inspect test checks untyped entries but never asserts their contribution to the locale's total string count.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "project/strings.mbt:324:21: replace !m.at.contains(at) with false in Strings::untyped [m-eeb0654b1387fd06]",
+        "why": "Every new location assertion covers a single use, so losing subsequent locations for the same form could go unnoticed.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "project/strings.mbt:964:27: replace && with || in seed [m-d6e444415a86f076]",
+        "why": "The tested folds end in trailing closures, leaving a chained expression after reduce free to inherit the seed's type incorrectly.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "project/tasks.mbt:285:21: replace actions.is_empty() with false in task_problems [m-000e24b3d3ece7c4]",
+        "why": "The new refusal assertions cover the editor and undo bar but omit recovery, whose message must offer only the scenario-name route.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ],
+    "runtime": [
+      {
+        "name": "Sources/TideHost/Evidence.swift:574:100: replace == with != in Evidence.elements",
+        "why": "The inset-bar test checks the note's color without independently verifying that overlapping stationary lettering is excluded while unaffected scrolling lettering is retained.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 177
+}
