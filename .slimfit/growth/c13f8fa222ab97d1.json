@@ -1,0 +1,10 @@
+{
+  "tree": "df1273489ab9944d97f454daa1bd07d0ff819041+f967366a7ecc08b3",
+  "lines": 42,
+  "serves": "tide-xcode#620",
+  "considered": "inspect's own plan call in service/project.mbt (reused: behind_seen calls the same @project.plan on the Seen check and evidence already read); @core project_status (keeps no file names, so cannot name what upgrade would write)",
+  "reviewer": "codex:01a292d9-cbb5-7911-940a-52c5a8b36993:default",
+  "author": "claude-code:27ba50cd-a747-5ea5-8059-d5dc274c716b:opus",
+  "cut": "In service/project.mbt, inline behind_project’s sole production call as behind_seen(dir, see(dir)) inside the existing catch and simplify behind_system by matching the stripped prefix directly for empty, root and slash-terminated paths. In service/project_wbtest.mbt, delete the two redundant behind_project assertions, which behind_system already covers.",
+  "answer": "Did all three: behind_project removed and inlined, behind_system's prefix match flattened, the two behind_project assertions deleted."
+}

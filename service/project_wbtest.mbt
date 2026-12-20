@@ -262,7 +262,6 @@ async test "check warns while the project is behind its design system, naming wh
       behind[0].contains("`\{@core.binary} upgrade \{project}`"),
       msg=behind[0],
     )
-    assert_eq(behind_project(project), Some(behind[0]))
     // `review request` finds the project by its `--system`.
     assert_eq(behind_system(system), Some(behind[0]))
     assert_eq(behind_system("\{root}/elsewhere.json"), None)
@@ -274,7 +273,6 @@ async test "check warns while the project is behind its design system, naming wh
       msg=ToJson::to_json(upgraded).stringify(),
     )
     assert_eq(warnings(), [])
-    assert_eq(behind_project(project), None)
     assert_eq(behind_system(system), None)
     @fs.remove(root, recursive=true)
   })
