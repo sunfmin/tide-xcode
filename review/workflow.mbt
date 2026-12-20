@@ -865,21 +865,21 @@ pub fn Record::completed(
   preferences : Array[Preference],
   uncompared : Array[Uncompared],
 ) -> Record {
-  let more = match verdict {
-    Some(v) =>
-      Carried::new(v, Array::from_fixed_array(self.captures), Some(self)).others.map(o => {
-          o.1
-        },
+  let (verdict, findings) = match verdict {
+    None => (self.verdict, self.findings)
+    Some(v) => {
+      let captures = Array::from_fixed_array(self.captures)
+      let more = Carried::new(v, captures, Some(self)).others.map(o => o.1)
+      (
+        Verdict::joined([self.verdict, v]),
+        FixedArray::from_array([..self.findings, ..more]),
       )
-    None => []
+    }
   }
   let r = {
     ..self,
-    verdict: match verdict {
-      Some(v) => Verdict::joined([self.verdict, v])
-      None => self.verdict
-    },
-    findings: FixedArray::from_array([..self.findings, ..more]),
+    verdict,
+    findings,
     preferences: FixedArray::from_array([..self.preferences, ..preferences]),
     uncompared: FixedArray::from_array(uncompared),
     digest: "",

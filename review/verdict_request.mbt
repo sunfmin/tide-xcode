@@ -115,9 +115,11 @@ fn split(
         })
     }
   }
-  if scope.length() <= reviewer_captures &&
-    bytes(holding(scope, None)) <= reviewer_budget {
-    return [holding(kept(scope), None)]
+  if scope.length() <= reviewer_captures {
+    let whole = holding(scope, None)
+    if bytes(whole) <= reviewer_budget {
+      return [if left is None { whole } else { holding(kept(scope), None) }]
+    }
   }
   // What a part holds besides its scope, with room for its `part`.
   let fixed = bytes(holding([], Some((1000, 1000))))
