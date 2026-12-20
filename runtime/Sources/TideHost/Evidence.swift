@@ -705,17 +705,12 @@ enum Evidence {
     /// draws nothing, is passed over.
     static func starts(of lines: [String], in text: String) -> [Int]? {
         func blank(_ scalar: Unicode.Scalar) -> Bool { scalar.properties.isWhitespace || scalar.properties.isDefaultIgnorableCodePoint }
-        var at = 0
-        var said: [(scalar: Unicode.Scalar, at: Int)] = []
-        for scalar in text.unicodeScalars {
-            if !blank(scalar) { said.append((scalar, at)) }
-            at += UTF16.width(scalar)
-        }
+        let scalars = text.unicodeScalars, said = scalars.indices.filter { !blank(scalars[$0]) }
         var (next, starts) = (0, [Int]())
         for line in lines {
-            if next > 0, next < said.count { starts.append(said[next].at) }
+            if next > 0, next < said.count { starts.append(said[next].utf16Offset(in: text)) }
             for scalar in line.unicodeScalars where !blank(scalar) {
-                if next < said.count, said[next].scalar == scalar { next += 1 } else if scalar != "-", scalar != "\u{2010}" { return nil }
+                if next < said.count, scalars[said[next]] == scalar { next += 1 } else if scalar != "-", scalar != "\u{2010}" { return nil }
             }
         }
         return next > 0 && next == said.count ? starts : nil

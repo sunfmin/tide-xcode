@@ -100,11 +100,6 @@ struct Drawings {
 }
 
 extension Drawings {
-    /// Of `words` each in view whole, its lines not read.
-    init(pictures: [CGRect] = [], words: [CGRect], covered: [CGRect] = [], fills: [Fill] = [], shapes: [CGRect] = []) {
-        self.init(pictures: pictures, texts: words.map { Words(shown: $0, whole: $0) }, covered: covered, fills: fills, shapes: shapes)
-    }
-
     /// The height under which a text has one line: two of the smallest text
     /// style, 11 pt, take 26.
     private static let twoLines: CGFloat = 24

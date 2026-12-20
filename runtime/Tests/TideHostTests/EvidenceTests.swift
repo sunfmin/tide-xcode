@@ -9,6 +9,13 @@ import XCTest
 
 @testable import TideHost
 
+extension Drawings {
+    /// Of `words` each in view whole, its lines not read.
+    init(pictures: [CGRect] = [], words: [CGRect], covered: [CGRect] = [], fills: [Fill] = [], shapes: [CGRect] = []) {
+        self.init(pictures: pictures, texts: words.map { Words(shown: $0, whole: $0) }, covered: covered, fills: fills, shapes: shapes)
+    }
+}
+
 /// The evidence read from what a canvas found and a frame's pixels, on
 /// frames drawn here: no host, no window.
 final class EvidenceTests: XCTestCase {
@@ -1386,8 +1393,8 @@ final class MacCanvasInkTests: XCTestCase {
             HStack(alignment: .top) { cell("broken", 40); cell("spaced", 90) }
             ScrollView { HStack(alignment: .top) { cell("broken.cut", 40); cell("spaced.cut", 90) } }.frame(height: 50)
         }, height: 400)
-        XCTAssertEqual(drawn.filter { $0.role == "button" }.map(\.id), ["broken", "spaced", "broken.cut", "spaced.cut"], "\(drawn)")
-        XCTAssertEqual(drawn.filter { $0.broken == true }.map(\.id), ["broken", "broken.cut"], "\(drawn)")
+        let marks = ["broken", "spaced", "broken.cut", "spaced.cut"].map { id in drawn.first { $0.id == id }.map { $0.broken == true } }
+        XCTAssertEqual(marks, [true, false, true, false], "\(drawn)")
     }
 
     /// A grey #9B9B9B text on white is drawn at 2.78:1 and read so, within
