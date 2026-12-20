@@ -209,6 +209,7 @@ test "a locale the template has no words for is written in English, to translate
       strings: strings.length(),
       samples: samples.length(),
       missing: [],
+      untyped: [],
     },
   ])
   assert_eq(
@@ -288,6 +289,7 @@ test "a locale added to the manifest is added to the catalog and design system, 
         "fr",
       ).length(),
       missing: [],
+      untyped: [],
     },
   ])
   let ds = content(next, @project.design_system_path)
@@ -318,7 +320,13 @@ test "a key the written sources use that the project's catalog lacks is untransl
   )
   assert_false(content(next, path).contains("\"Add Item\""))
   assert_eq(untranslated_new(manifest(), next), [
-    { locale: "zh-Hans", strings: 1, samples: 0, missing: ["Add Item"], },
+    {
+      locale: "zh-Hans",
+      strings: 1,
+      samples: 0,
+      missing: ["Add Item"],
+      untyped: [],
+    },
   ])
 }
 

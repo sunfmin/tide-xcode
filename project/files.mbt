@@ -208,14 +208,19 @@ fn string_catalog(m : Manifest, text : String, own~ : String?) -> String {
 #derive(Eq, Debug, ToJson)
 pub(all) struct Untranslated {
   locale : String
-  /// The string catalog's, with each of `missing`.
+  /// The string catalog's, with each of `missing` and `untyped`.
   strings : Int32
   /// The sample's: a locale's falls back to the source language's words.
   samples : Int32
   /// Each key the app's sources use, as the upgrade leaves them, that the
   /// string catalog has no entry for: drawn in the source's words in every
-  /// locale.
+  /// locale. Only keys a build looks up: a string whose key is not read
+  /// is one of `untyped`.
   missing : Array[String]
+  /// Each string the app's sources use, with no entry in the string
+  /// catalog, holding an interpolation whose type the sources do not tell:
+  /// where, and the value whose type its author is to write.
+  untyped : Array[UntypedString]
 }
 
 ///|
@@ -252,9 +257,9 @@ pub fn untranslated(
   }
   let sources = sources.to_array()
   sources.sort_by((a, b) => a.0.compare(b.0))
-  let used = Strings::new(catalog=find(strings_path(m.name)), sources~).missing(
-    Array::from_fixed_array(m.locales),
-  )
+  let read_sources = Strings::new(catalog=find(strings_path(m.name)), sources~)
+  let used = read_sources.missing(Array::from_fixed_array(m.locales))
+  let untyped = read_sources.untyped()
   let (samples_source, samples) = read(xcstrings_path(m.name, "Sample"))
   let left = (entries : Array[Entry], from : String, locale : String) => {
     if locale == from {
@@ -270,10 +275,12 @@ pub fn untranslated(
     let missing = used
       .filter(u => u.locale == locale && u.state == "missing")
       .map(u => u.key)
-    let s = left(strings, source, locale) + missing.length()
+    // As `missing`, lacked in each locale but the source language.
+    let untyped = if locale == source { [] } else { untyped }
+    let s = left(strings, source, locale) + missing.length() + untyped.length()
     let n = left(samples, samples_source, locale)
     if s > 0 || n > 0 {
-      found.push({ locale, strings: s, samples: n, missing, })
+      found.push({ locale, strings: s, samples: n, missing, untyped, })
     }
   }
   found

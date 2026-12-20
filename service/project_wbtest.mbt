@@ -176,6 +176,74 @@ async test "check is red on each key the sources use that the catalog has no ent
         "\"%@ from %@ is waiting…\": no entry in Sources/PantryApp/Localizable.xcstrings, used at Sources/PantryApp/Bloom.swift:12",
       ],
     )
+    // A local summed by `reduce(0)` is an `Int`, and its key the one the
+    // build looks up; one whose type is not told is no key of `missing`,
+    // but named, where it is used, with the type to write (0.1.169 named
+    // `%{specifier of \(total)} lobsters kept`).
+    put(
+      "\{project}/Sources/PantryApp/Log.swift",
+      (
+        #|import SwiftUI
+        #|
+        #|struct Log: View {
+        #|    var items: [Haul]
+        #|    var body: some View {
+        #|        let shown = items
+        #|        let total = shown.reduce(0) { $0 + $1.landed }
+        #|        let hauls = shown.count
+        #|        let before = items.filter { $0.old }.reduce(0) { $0 + $1.landed }
+        #|        let heft = shown.first?.heft
+        #|        Text("\(total) lobsters kept", bundle: .module)
+        #|        Text("In the last 7 days, from \(hauls) hauls. \(before) the week before.", bundle: .module)
+        #|        Text("\(heft) heft", bundle: .module)
+        #|    }
+        #|}
+      ),
+    )
+    guard handle(Inspect(dir=project, verdicts=None, captures=[], approved=[]))
+      is Inspected(untranslated~, ..) else {
+      fail("inspect answered no project")
+    }
+    guard untranslated is [u] else {
+      fail("inspect answered \{untranslated.length()} locales")
+    }
+    assert_true(
+      u.missing.contains("%lld lobsters kept") &&
+      u.missing.contains(
+        "In the last 7 days, from %lld hauls. %lld the week before.",
+      ) &&
+      !u.missing.iter().any(k => k.contains("{specifier")),
+      msg=u.missing.join("\n"),
+    )
+    assert_eq(u.untyped, [
+      {
+        form: "%{specifier of \\(heft)} heft",
+        values: ["heft"],
+        at: ["Sources/PantryApp/Log.swift:13"],
+      },
+    ])
+    guard handle(Check(dir=project, no_build=true)) is Refused(faults~, ..) else {
+      fail("check --no-build passed a catalog without the keys its sources use")
+    }
+    assert_eq(
+      Array::from_fixed_array(faults.map(f => (f.message, f.fix))).filter(m => {
+        m.0.contains("Log.swift")
+      }),
+      [
+        (
+          "\"%lld lobsters kept\": no entry in Sources/PantryApp/Localizable.xcstrings, used at Sources/PantryApp/Log.swift:11",
+          "add the key to Sources/PantryApp/Localizable.xcstrings as written here, translated in each of the manifest's locales, then run `check` again",
+        ),
+        (
+          "\"In the last 7 days, from %lld hauls. %lld the week before.\": no entry in Sources/PantryApp/Localizable.xcstrings, used at Sources/PantryApp/Log.swift:12",
+          "add the key to Sources/PantryApp/Localizable.xcstrings as written here, translated in each of the manifest's locales, then run `check` again",
+        ),
+        (
+          "\"%{specifier of \\(heft)} heft\": no entry in Sources/PantryApp/Localizable.xcstrings, and its key is not read, as the sources do not tell the type of `heft`, used at Sources/PantryApp/Log.swift:13",
+          "write the type of `heft` where it is declared (`let total: Int = …`), or give the interpolation one (`\\(Int(…))`), then add the key `check` names to Sources/PantryApp/Localizable.xcstrings, translated in each of the manifest's locales, and run `check` again",
+        ),
+      ],
+    )
     @fs.remove(root, recursive=true)
   })
 }

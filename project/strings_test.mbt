@@ -333,7 +333,8 @@ test "check: an interpolation of a type the sources do not tell is named as one 
   let strings = @project.Strings::new(catalog=Some(catalog([])), sources=[
     ("Sources/AApp/A.swift", source),
   ])
-  assert_eq(strings.missing(["de"]).map(m => m.key), [
+  assert_eq(strings.missing(["de"]).map(m => m.key), [])
+  assert_eq(strings.untyped().map(u => u.form), [
     "%{specifier of \\($0)} degrees", "%{specifier of \\(total(of: xs))} left",
   ])
   // Its entry under any specifier is the one it may look up.
@@ -419,7 +420,8 @@ test "check: a closure over a dictionary, and a projected value in a closure, ar
   let strings = @project.Strings::new(catalog=Some(catalog([])), sources=[
     ("Sources/AApp/Tally.swift", source),
   ])
-  assert_eq(strings.missing(["de"]).map(m => m.key), [
+  assert_eq(strings.missing(["de"]).map(m => m.key), [])
+  assert_eq(strings.untyped().map(u => u.form), [
     "%{specifier of \\($0)} counted", "%{specifier of \\($flag)} set",
   ])
 }
@@ -438,8 +440,9 @@ test "check: only ForEach's own closure takes its elements: not one after its mo
   let strings = @project.Strings::new(catalog=Some(catalog([])), sources=[
     ("Sources/AApp/Pick.swift", source),
   ])
-  assert_eq(strings.missing(["de"]).map(m => m.key), [
-    "%lf kg", "%{specifier of \\($0)} tasks", "%{specifier of \\($0)} pages",
+  assert_eq(strings.missing(["de"]).map(m => m.key), ["%lf kg"])
+  assert_eq(strings.untyped().map(u => u.form), [
+    "%{specifier of \\($0)} tasks", "%{specifier of \\($0)} pages",
   ])
 }
 
@@ -489,9 +492,10 @@ test "check: a name is of the type its declaration in scope says, not another ty
     ("Sources/AApp/Plan.swift", source),
   ])
   assert_eq(strings.missing(["de"]).map(m => m.key), [
-    "%lld of %lld passed today", "%lld done", "%{specifier of \\(passed)} first",
-    "%{specifier of \\($0)} weighed", "%lld tallied", "%{specifier of \\(passed)} named",
-    "%lld laps",
+    "%lld of %lld passed today", "%lld done", "%lld tallied", "%lld laps",
+  ])
+  assert_eq(strings.untyped().map(u => u.form), [
+    "%{specifier of \\(passed)} first", "%{specifier of \\($0)} weighed", "%{specifier of \\(passed)} named",
   ])
 }
 
@@ -589,8 +593,10 @@ test "check: a let of an integer literal in another file, and arithmetic of Int 
     ("Sources/AApp/Count.swift", screen),
   ])
   assert_eq(strings.missing(["de"]).map(m => m.key), [
-    "%lld of %lld", "Round %lld of %lld", "%lf kg", "%{specifier of \\(item.weight + item.rounds)} mixed",
-    "%{specifier of \\(total(of: item) + 1)} left",
+    "%lld of %lld", "Round %lld of %lld", "%lf kg",
+  ])
+  assert_eq(strings.untyped().map(u => u.form), [
+    "%{specifier of \\(item.weight + item.rounds)} mixed", "%{specifier of \\(total(of: item) + 1)} left",
   ])
 }
 
@@ -609,7 +615,10 @@ test "check: a ( in a literal is its text; only \\( opens an interpolation" {
     ("Sources/AApp/A.swift", source),
   ])
   assert_eq(strings.missing(["de"]).map(m => m.key), [
-    "Olives (kg)", "Oil (%lld pressings)", "%{specifier of \\(f(items.count))} L",
+    "Olives (kg)", "Oil (%lld pressings)",
+  ])
+  assert_eq(strings.untyped().map(u => u.form), [
+    "%{specifier of \\(f(items.count))} L",
   ])
 }
 
@@ -676,8 +685,10 @@ test "check: a call to a function the sources declare is of the type it returns;
     ("Sources/AApp/Hive.swift", source),
   ])
   assert_eq(strings.missing(["de"]).map(m => m.key), [
-    "%@ kg", "Up %@ kg since the evening before", "%{specifier of \\(rounds(of: xs) { $0 })} rounds",
-    "%{specifier of \\(heft(item.kg))} heft", "%@ both",
+    "%@ kg", "Up %@ kg since the evening before", "%@ both",
+  ])
+  assert_eq(strings.untyped().map(u => u.form), [
+    "%{specifier of \\(rounds(of: xs) { $0 })} rounds", "%{specifier of \\(heft(item.kg))} heft",
   ])
 }
 
@@ -763,12 +774,10 @@ test "check: a literal % is doubled in the key of a text holding an interpolatio
     @project.Strings::new(
       catalog=Some(catalog(de.map(k => (k, "translated", k)))),
       sources=[("Sources/AApp/A.swift", source)],
-    )
-    .missing(["de"])
-    .map(m => m.key)
+    ).named()
   }
   let wanted = [
-    "%lld%% done", "100%% of %lld", "%{specifier of \\(share(of: n))}%% left", "100% cotton",
+    "%lld%% done", "100%% of %lld", "100% cotton", "%{specifier of \\(share(of: n))}%% left",
   ]
   assert_eq(keys([]), wanted)
   // Under a single % beside a specifier is an entry no build looks up.
@@ -780,6 +789,13 @@ test "check: a literal % is doubled in the key of a text holding an interpolatio
     keys(["%lld%% done", "100%% of %lld", "%lld%% left", "100% cotton"]),
     [],
   )
+}
+
+///|
+/// The keys the catalog lacks that `self` names: `missing`'s in German,
+/// then `untyped`'s forms.
+fn @project.Strings::named(self : @project.Strings) -> Array[String] {
+  self.missing(["de"]).map(m => m.key) + self.untyped().map(u => u.form)
 }
 
 ///|
@@ -846,4 +862,39 @@ test "check: a parameter, an enum case's value and a tuple's member are declared
       ["%lld days"],
     )
   }
+}
+
+///|
+test "check: a local summed by reduce from an integer seed, counted or the max of integers is an Int; one of a type not told is no key of missing but untyped, where it is used" {
+  let source =
+    #|struct Log: View {
+    #|    let items: [Haul]
+    #|    var body: some View {
+    #|        let shown = items
+    #|        let total = shown.reduce(0) { $0 + $1.landed }
+    #|        let hauls = shown.count
+    #|        let before = items.filter { $0.old }.reduce(0) { $0 + $1.landed }
+    #|        let most = max(total, before)
+    #|        let weight = shown.reduce(into: 0.0) { $0 += $1.kg }
+    #|        Text("\(total) lobsters kept", bundle: .module)
+    #|        Text("In the last 7 days, from \(hauls) hauls. \(before) the week before.", bundle: .module)
+    #|        Text("\(most) at most, \(weight) kg", bundle: .module)
+    #|        let heft = shown.map(\.kg).first
+    #|        Text("\(heft) heft and \(hauls) hauls", bundle: .module)
+    #|    }
+    #|}
+  let strings = @project.Strings::new(catalog=Some(catalog([])), sources=[
+    ("Sources/AApp/Log.swift", source),
+  ])
+  assert_eq(strings.missing(["de"]).map(m => m.key), [
+    "%lld lobsters kept", "In the last 7 days, from %lld hauls. %lld the week before.",
+    "%lld at most, %lf kg",
+  ])
+  assert_eq(strings.untyped(), [
+    {
+      form: "%{specifier of \\(heft)} heft and %lld hauls",
+      values: ["heft"],
+      at: ["Sources/AApp/Log.swift:14"],
+    },
+  ])
 }
