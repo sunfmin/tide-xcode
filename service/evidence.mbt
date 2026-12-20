@@ -426,44 +426,6 @@ async fn told(
 }
 
 ///|
-/// What `doctor` finds of the reviewer `review run` starts: none named, or
-/// a program it cannot start (ADR 0008).
-async fn reviewer_findings() -> Array[@core.Finding] {
-  let fix = "set \{@core.reviewer_variable} to a program that reads a review request on stdin and answers its verdict on stdout, an agent started fresh for each request (`\{@core.binary} help design`); until one is set, `review run` answers `reviewer_unavailable` and every UI change stays blocked"
-  guard @env.get_env_var(@core.reviewer_variable) is Some(reviewer) &&
-    reviewer != "" else {
-    return [
-      { finding: "no reviewer: \{@core.reviewer_variable} is not set", fix, },
-    ]
-  }
-  if startable(reviewer) {
-    return []
-  }
-  [
-    {
-      finding: "the reviewer `\{reviewer}` \{@core.reviewer_variable} names is no program this user can run",
-      fix,
-    },
-  ]
-}
-
-///|
-/// Whether `program` is one `@process.run` starts: a path to an executable,
-/// or a name an executable on `PATH` has.
-async fn startable(program : String) -> Bool {
-  if program.contains("/") {
-    return @fs.can_execute(program)
-  }
-  let path = @env.get_env_var("PATH").unwrap_or("")
-  for dir in path.split(":") {
-    if dir != "" && @fs.can_execute("\{dir}/\{program}") {
-      return true
-    }
-  }
-  false
-}
-
-///|
 /// What `doctor` finds of the console session the iOS host's app is shown
 /// in, as `ioreg` reads it: none of this user on the console, where the app
 /// gets no window and writes nothing until a watchdog ends it. A locked one

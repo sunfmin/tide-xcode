@@ -1,6 +1,7 @@
 // The effect package, the only one: `handle` reads the world, asks the core
 // what to do, and does it; `tide-xcode webdriver`'s server and its host
 // child are here too, and what they serve is the pure webdriver package's.
+// reviewer_script.mbt is reviewer.sh, embedded on a build and never committed.
 import {
   "tide-xcode/approval",
   "tide-xcode/bench",
@@ -36,4 +37,11 @@ import {
 
 options(
   "native-stub": [ "become.c" ],
+  "pre-build": [
+    {
+      "input": "reviewer.sh",
+      "output": "reviewer_script.mbt",
+      "command": ":embed -i $input -o $output --name reviewer_script --text",
+    },
+  ],
 )

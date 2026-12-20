@@ -12,7 +12,7 @@ Deterministic rules on host captures decide Errors and Warnings. A reviewer's ve
 
 ## Reviewer
 
-`review run` starts the program named by `TIDE_XCODE_REVIEWER` with only the request on stdin. It waits for that program, validates its verdict and writes the review record. No command accepts a verdict directly from the author. `review check` blocks a record that answers another request, was edited, leaves part of the scope unexamined or cites an unknown entry or capture. A missing, failed or unresponsive reviewer leaves the change blocked.
+`review run` starts the program named by `TIDE_XCODE_REVIEWER` with only the request on stdin. Unset, it starts the tool's own ([ADR 0102](0102-the-tool-ships-its-reviewer.md)). It waits for that program, validates its verdict and writes the review record. No command accepts a verdict directly from the author. `review check` blocks a record that answers another request, was edited, leaves part of the scope unexamined or cites an unknown entry or capture. A missing, failed or unresponsive reviewer leaves the change blocked.
 
 The reviewer reads the request sized for an agent's context: each capture's elements and the findings on it in a file it reads, the findings counted by rule. Inline, the 176 captures of a trial app on 2026-12-14 made a request of 2.6 MB, which `claude -p` refused as about 1.14M tokens, past its limit of 1M.
 

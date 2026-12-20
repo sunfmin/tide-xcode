@@ -76,7 +76,7 @@ async test "doctor answers its findings, exit 0" {
 }
 
 ///|
-async test "doctor names a reviewer missing or one it cannot start, with the fix" {
+async test "doctor names a reviewer it cannot start, with the fix" {
   let exe = binary()
   let finding = (env : Map[String, String]) => {
     let out = doctor(exe, env)
@@ -88,10 +88,6 @@ async test "doctor names a reviewer missing or one it cannot start, with the fix
     assert_true(fix.contains("TIDE_XCODE_REVIEWER"), msg=fix)
     finding
   }
-  assert_eq(
-    finding({ "TIDE_XCODE_REVIEWER": "" }),
-    "no reviewer: TIDE_XCODE_REVIEWER is not set",
-  )
   assert_true(
     finding({ "TIDE_XCODE_REVIEWER": "/nonexistent/reviewer" }).contains(
       "is no program this user can run",

@@ -7,6 +7,58 @@ pub let binary : String = "tide-xcode"
 pub let reviewer_variable : String = "TIDE_XCODE_REVIEWER"
 
 ///|
+/// The environment variable naming the engine the built-in reviewer starts,
+/// by its `Engine` code.
+pub let engine_variable : String = "TIDE_XCODE_REVIEWER_ENGINE"
+
+///|
+/// The environment variable naming the directory the built-in reviewer keeps
+/// its requests and answers in; service/reviewer.sh reads it.
+pub let reviewer_log_variable : String = "TIDE_XCODE_REVIEWER_LOG"
+
+///|
+/// An agent the built-in reviewer starts, its code the program's name, in
+/// the order they are looked for.
+#derive(Eq, Debug)
+pub(all) enum Engine {
+  Claude
+  Codex
+  Agy
+}
+
+///|
+pub fn Engine::all() -> Array[Engine] {
+  [Claude, Codex, Agy]
+}
+
+///|
+pub impl @help.Table for Engine with fn code(self) {
+  match self {
+    Claude => "claude"
+    Codex => "codex"
+    Agy => "agy"
+  }
+}
+
+///|
+pub impl @help.Table for Engine with fn help(self) {
+  match self {
+    Claude => "Claude Code, `claude -p`, in its sandbox."
+    Codex => "Codex, `codex exec`, in its sandbox."
+    Agy => "Antigravity, `agy -p`, refused every command and write."
+  }
+}
+
+///|
+/// The engine's name in stablehand's books.
+pub fn Engine::in_stablehand(self : Engine) -> String {
+  match self {
+    Claude => "claude-code"
+    _ => @help.Table::code(self)
+  }
+}
+
+///|
 /// The seconds `review run` waits for the reviewer before it counts it
 /// unavailable.
 pub let reviewer_limit : Int32 = 900
@@ -24,6 +76,8 @@ pub let reviewer_pool : Int32 = 16
 pub(all) enum Request {
   /// `tide-xcode doctor`.
   Doctor
+  /// `tide-xcode reviewer`: asks the reviewer the question on stdin.
+  Reviewer
   /// `tide-xcode guidance`: the catalog's entries matching every filter.
   Guidance(
     platform~ : @design.Platform?,
@@ -499,7 +553,7 @@ pub impl @help.Table for Refusal with fn help(self) {
     RuleErrors =>
       "The review request holds errors the rules found, each a fault: no verdict could pass the change, so `review run` started no reviewer. Correct each, confirm it on a draft (`evidence --scenario --variant`), then run `evidence` and the review again."
     ReviewerUnavailable =>
-      "No independent review could be had: the reviewer program is not set, does not start, fails, runs past its limit, or answers no verdict on this request. The change stays blocked; nothing stands in for the review."
+      "No independent review could be had: there is none, or it does not start, fails, runs past its limit, or answers no verdict on this request. The change stays blocked; nothing stands in for the review."
     BadProject =>
       "The manifest, or `new`'s options, declare what a project cannot have, or (`check`) the design plan's core tasks are not the app's own: each fault names one thing and what it may be."
     NotEmpty =>
@@ -613,8 +667,12 @@ pub(all) struct Fault {
 /// enum's payload.
 #derive(Eq, Debug)
 pub(all) enum Answer {
-  /// `doctor`'s answer: each finding with its fix.
-  Doctor(findings~ : FixedArray[Finding])
+  /// `doctor`'s answer: each finding with its fix, and the reviewer
+  /// `review run` starts, none when there is none.
+  Doctor(findings~ : FixedArray[Finding], reviewer~ : String?)
+  /// `reviewer`'s answer: the reviewer's own, its JSON text (`moon prove`
+  /// cannot read a `Json` here).
+  Replied(String)
   /// `guidance`'s answer: the entries matched, of the catalog's total.
   Guidance(entries~ : FixedArray[@design.Entry], total~ : Int32)
   /// `tokens check`'s answer: every finding of the design system, blocked

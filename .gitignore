@@ -12,3 +12,5 @@ acceptance/node_modules/
 # Written by hostbuild's and project's pre-build (scripts/templates.sh).
 /hostbuild/runtime.mbt
 /project/template.mbt
+# Written by service's pre-build from service/reviewer.sh.
+/service/reviewer_script.mbt

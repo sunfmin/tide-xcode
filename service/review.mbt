@@ -127,13 +127,7 @@ async fn mark_reviewed(evidence : String) -> Unit {
 ///|
 /// The refusal of a review no reviewer gave.
 fn unavailable(why : String) -> Stop {
-  Stop(
-    @core.Answer::refuse(
-      ReviewerUnavailable,
-      why,
-      "set \{@core.reviewer_variable} to a program that reads a review request on stdin and answers its verdict on stdout, started fresh for each request; until one answers, the change stays blocked",
-    ),
-  )
+  Stop(@core.Answer::refuse(ReviewerUnavailable, why, reviewer_fix))
 }
 
 ///|
@@ -149,36 +143,37 @@ async fn say(line : String) -> Unit {
 /// `input`, and answers what it printed on stdout and on stderr: refused as
 /// unavailable when it fails, overruns or prints no UTF-8.
 async fn ask(
-  reviewer : String,
+  reviewer : Reviewer,
   text : String,
   input~ : String,
 ) -> (String, String) {
   @fs.write_text(input, text)
   let ran = @async.with_timeout_opt(@core.reviewer_limit * 1000, () => {
     @process.run(
-      reviewer,
-      [],
+      reviewer.program,
+      reviewer.args,
       stdin=FromFile(input),
       stdout=Collect,
       stderr=Collect,
       accepted_exit_code=_ => true,
     )
   }) catch {
-    e => raise unavailable("the reviewer `\{reviewer}` did not start: \{e}")
+    e =>
+      raise unavailable("the reviewer `\{reviewer.name}` did not start: \{e}")
   }
   guard ran is Some(ran) else {
     raise unavailable(
-      "the reviewer `\{reviewer}` answered nothing within \{@core.reviewer_limit} s",
+      "the reviewer `\{reviewer.name}` answered nothing within \{@core.reviewer_limit} s",
     )
   }
   let err = ran.stderr_text() catch { _ => "" }
   if ran.exit_code != 0 {
     raise unavailable(
-      "the reviewer `\{reviewer}` exited \{ran.exit_code}: \{err.trim()}",
+      "the reviewer `\{reviewer.name}` exited \{ran.exit_code}: \{err.trim()}",
     )
   }
   let out = ran.stdout_text() catch {
-    _ => raise unavailable("the reviewer `\{reviewer}` answered no UTF-8")
+    _ => raise unavailable("the reviewer `\{reviewer.name}` answered no UTF-8")
   }
   (out, err)
 }
@@ -210,7 +205,7 @@ let said_limit : Int32 = 400
 /// leaves the question unanswered, said on stderr, and what else the
 /// reviewer answered stands.
 async fn[T] ask_twice(
-  reviewer : String,
+  reviewer : Reviewer,
   text : String,
   input~ : String,
   question~ : String,
@@ -241,7 +236,7 @@ async fn[T] ask_twice(
 /// `at_once` running, each answered said on stderr with how many are left
 /// and about how long they take: one answered no preference twice is none.
 async fn compare_each(
-  reviewer : String,
+  reviewer : Reviewer,
   asked : Array[@review.Comparison],
   dir~ : String,
   at_once~ : Int32,
@@ -275,7 +270,7 @@ async fn compare_each(
 /// each comparison's answer, in `asked`'s order, and those still
 /// unanswered, named on stderr.
 async fn compare_all(
-  reviewer : String,
+  reviewer : Reviewer,
   asked : Array[@review.Comparison],
   dir~ : String,
   at_once~ : Int32,
@@ -351,10 +346,7 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
   if @core.Answer::rule_errors(request) is Some(refused) {
     raise Stop(refused)
   }
-  guard @env.get_env_var(@core.reviewer_variable) is Some(reviewer) &&
-    reviewer != "" else {
-    raise unavailable("no reviewer: \{@core.reviewer_variable} is not set")
-  }
+  let reviewer = reviewer_or_stop()
   if last is Some(last) && last.lacks(request, digest) is Some(lacked) {
     say(
       "review run: the last record answers this request, its verdict whole: asking only the \{lacked.length()} comparisons it lacks, at most \{@core.reviewer_pool} at once",
@@ -396,12 +388,12 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
       let answer = @review.Verdict::read(@input.parse(out, "the verdict")) catch {
         e =>
           raise unavailable(
-            "the reviewer `\{reviewer}` answered no verdict: \{e.message()}; \{said(out, err)}",
+            "the reviewer `\{reviewer.name}` answered no verdict: \{e.message()}; \{said(out, err)}",
           )
       }
       if answer.request() != digest {
         raise unavailable(
-          "the reviewer `\{reviewer}` answered request \{answer.request()}, not \{digest}",
+          "the reviewer `\{reviewer.name}` answered request \{answer.request()}, not \{digest}",
         )
       }
       answer
@@ -448,7 +440,7 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
     @review.Record::new(
       digest,
       revision,
-      reviewer,
+      reviewer.name,
       verdict.val.unwrap(),
       preferences~,
       captures~,

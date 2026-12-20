@@ -1,0 +1,10 @@
+{
+  "tree": "f4628e4c3bc9a097ea4b26beb1df2dfdd9d4d083+0d462c8a0bf0d121",
+  "lines": 156,
+  "serves": "tide-xcode#629",
+  "considered": "qa-reviewer.sh, moved rather than rewritten; reviewer_findings and the two guards on TIDE_XCODE_REVIEWER, folded into reviewer_in_use; catalog.sh, not copied: moon's own :embed carries the script",
+  "reviewer": "codex:01a29383-67f0-7801-9324-b92195e60e83:default",
+  "author": "claude-code:dff09a79-0017-5532-a7eb-b8dcd4d3f747:opus",
+  "cut": "In service/reviewer.mbt pass engine.in_stablehand() as the optional second script argument and in service/reviewer.sh use it directly, deleting the duplicate Claude name mapping and case. In core/core.mbt simplify Engine::in_stablehand to special-case Claude and reuse @help.Table::code for the others. In service/reviewer.sh fold the sed fence removal into the existing awk filter.",
+  "answer": "All three made."
+}

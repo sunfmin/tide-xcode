@@ -1,0 +1,60 @@
+#!/bin/sh
+# tide-xcode's own reviewer (docs/adr/0102-the-tool-ships-its-reviewer.md):
+# one fresh agent per request. It reads one request on stdin, a review's or
+# any JSON holding `instructions`, and prints on stdout only the JSON object
+# those ask for. The binary carries this file and starts it by `sh -c`
+# (service/reviewer.mbt), which picks the engine:
+#
+#   reviewer.sh <claude | codex | agy> [<its name in stablehand>]
+#
+# With that name, the engine starts through `stablehand run`, on an
+# account that has room: a default login at its weekly limit refuses every
+# request while another account could answer.
+#
+# The agent works in a scratch directory, its working directory and TMPDIR,
+# gone as this ends: no project's instructions reach it, and the files it
+# makes on its way (montages of the captures, scripts) stay in it. It reads
+# the captures and writes nowhere else: claude and codex by their sandboxes;
+# agy by rules that refuse it every command and write, as its `--sandbox`
+# let a command write in $HOME (2026-12-20). `--bare` keeps stablehand from
+# adding the host's own flags, which may lift these.
+#
+# $TIDE_XCODE_REVIEWER_LOG, when set, is a directory that keeps each request
+# (`<stamp>.json`), answer (`.out`) and what the engine said (`.err`).
+set -eu
+engine=$1
+run=${2:+stablehand run --bare --engine $2}
+scratch=$(mktemp -d)
+trap 'rm -rf "$scratch"' EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+log=${TIDE_XCODE_REVIEWER_LOG:-$scratch}
+mkdir -p "$log"
+log=$(cd "$log" && pwd)
+stamp=$(date +%H%M%S)-$$
+request=$log/$stamp.json
+cat > "$request"
+cd "$scratch"
+export TMPDIR="$scratch"
+prompt="You are an independent UI reviewer. The file $request holds one review request (JSON) from tide-xcode. Read it, follow its \"instructions\" field exactly, look at every capture image (PNG path) it names that you must judge, and answer with ONLY the single JSON object the instructions ask for: no prose, no code fences. Write every file you make on the way (a montage, a script, notes) only under $scratch, never elsewhere in /tmp: it is removed as you end."
+ask() {
+    case $engine in
+    claude)
+        $run claude -p "$prompt" --allowedTools Read --permission-mode dontAsk \
+            --settings '{"sandbox":{"enabled":true,"autoAllowBashIfSandboxed":true,"allowUnsandboxedCommands":false}}'
+        ;;
+    codex) $run codex exec --ephemeral --skip-git-repo-check --sandbox workspace-write "$prompt" ;;
+    agy)
+        $run agy -p "$prompt" --sandbox \
+            --settings '{"toolPermission":"request-review","permissions":{"allow":["read_file(*)"],"deny":["command(*)","write_file(*)"]}}'
+        ;;
+    esac
+}
+# What it prints that is no JSON (a usage limit, an auth error, prose before
+# the object) goes to stderr, where `review run` quotes it, never dropped.
+ask </dev/null 2>"$log/$stamp.err" |
+    awk '/^```/ { next } /^[[:space:]]*\{/ { p = 1 } p { print; next } NF { print > "/dev/stderr" }' > "$log/$stamp.out"
+# codex tells its whole session on stderr, its error last.
+tail -n 5 "$log/$stamp.err" >&2
+cat "$log/$stamp.out"
