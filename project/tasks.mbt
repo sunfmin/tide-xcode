@@ -236,29 +236,35 @@ pub fn task_problems(
     )
   }
   // The starter's flows an app keeps only when a core task names one of
-  // their scenarios: what each is, its scenarios, the marks its screens,
-  // reducer cases and tests leave in a source, and its semantic IDs, each
-  // with the starter's value (ADR 0093). `editTitle` is known by what the
-  // starter's case does, as an app edits titles of its own. The list's
-  // states are none: every app needs them.
+  // their scenarios, or one of its own whose steps send an action that
+  // opens or uses the flow: what each is, its scenarios, those actions, the
+  // marks its screens, reducer cases and tests leave in a source, and its
+  // semantic IDs, each with the starter's value (ADR 0093). `editTitle` is
+  // known by what the starter's case does, as an app edits titles of its
+  // own. The list's states are none: every app needs them.
   let prunable = [
     (
       "editor sheet",
       ["new-item", "add-item", "edit-item"],
+      ["add", "edit"],
       ["ItemEditorScreen", "state.editor?.title"],
       [("StarterID.titleField", "editor.title-field")],
     ),
     (
       "undo bar",
       ["delete-item"],
+      ["delete", "undoDelete"],
       ["UndoBar", "DeletionUndo", "undoDelete"],
       [("StarterID.undo", "items.undo")],
     ),
-    ("recovery from a failed load", ["recovered"], [], []),
+    ("recovery from a failed load", ["recovered"], [], [], []),
   ]
+  let texts = sources.map(f => f.1.to_array())
+  let sent = named.map(s => sent_actions(texts, s))
   for flow in prunable {
-    let (what, scenarios, marks, ids) = flow
-    if scenarios.iter().any(s => named.contains(s)) {
+    let (what, scenarios, actions, marks, ids) = flow
+    if scenarios.iter().any(s => named.contains(s)) ||
+      sent.iter().any(a => a.iter().any(a => actions.contains(a))) {
       continue
     }
     // An ID the app declares with a value of its own is the app's.
@@ -276,8 +282,14 @@ pub fn task_problems(
     }
     if !left.is_empty() {
       let flows = scenarios.map(s => "`\{s}`").join(", ")
+      let keep = if actions.is_empty() {
+        "its scenario in a core task"
+      } else {
+        let sends = actions.map(a => "`.send(.\{a}…)`").join(" or ")
+        "in a core task its scenario, or one of any name whose steps send \{sends}"
+      }
       found.push(
-        "the starter's \{what} (\{flows}) is still in \{left.join(", ")}, while no core task names it: delete its scenarios, screens, reducer cases and tests, and build the app's own tasks in its place; keep it only by naming its scenario in a core task. These are found by name: a thing of the app's own that only shares one may be renamed",
+        "the starter's \{what} (\{flows}) is still in \{left.join(", ")}, while no core task names it: delete its scenarios, screens, reducer cases and tests, and build the app's own tasks in its place; keep it only by naming \{keep}. These are found by name: a thing of the app's own that only shares one may be renamed",
       )
     }
   }
