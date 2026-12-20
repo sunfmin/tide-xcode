@@ -8,6 +8,8 @@ Taste is a scenario's, and its variants share it. Of each screen, state and plat
 
 A capture's brief in the verdict request keeps its id, `image`, `beyond` and `mapless`. The rest of it moves to its detail file, where its elements already are. A verdict request still past `reviewer_budget` is split, in scope order, into parts that each fit. Each part holds its share of `scope`, every other field whole, and a `part` field. Each part goes to its own reviewer, and `review run` joins their verdicts into the record's one. Only part 1 answers what the plan asks of the app.
 
+Amended 2026-12-21 by [ADR 0103](0103-a-first-review-of-hundreds-of-captures-finishes.md): a part is also held to a number of captures.
+
 ## Evidence
 
 Kistu r2 to r3, measured on the kept evidence with a stand-in reviewer:

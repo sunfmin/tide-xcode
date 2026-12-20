@@ -894,6 +894,43 @@ test "no record, a stale one, an altered one, an incomplete or invalid verdict: 
 }
 
 ///|
+test "a verdict's unknown fields, its own or a finding's, are kept as notes, never refused" {
+  let e = evidence("r1", covered("S", "s", [button("submit")]))
+  let r = @review.request(e, None, system(), @design.catalog())
+  let ids = r.scope().ids()
+  guard judged(r, "review") is Object(finding) else { fail("no finding") }
+  finding["confidence"] = 0.5
+  let answered = @review.Verdict::read({
+    "kind": "tide-xcode.verdict",
+    "version": 1,
+    "request": Json::string(r.digest()),
+    "examined": [Json::string(ids[0])],
+    "findings": [Json::object(finding)],
+    "note": "INCOMPLETE REVIEW",
+  })
+  assert_eq(Array::from_fixed_array(answered.notes), [
+    "note: INCOMPLETE REVIEW", "findings[0].confidence: 0.5",
+  ])
+  // The record keeps them, its seal too, read back; the review is judged by
+  // what `examined` lists, its finding kept and each capture left named.
+  let record = @review.Record::new(
+    r.digest(),
+    r.revision(),
+    "reviewer",
+    answered,
+  )
+  let again = @review.Record::read(ToJson::to_json(record))
+  assert_eq(again, record)
+  assert_true(again.intact())
+  assert_eq(again.findings.length(), 1)
+  let o = outcome(r, Some(again))
+  assert_eq(o.get("reviewer"), Some("incomplete"))
+  for id in ids[1:] {
+    assert_true(Json::object(o).stringify().contains(id), msg=id)
+  }
+}
+
+///|
 test "with nothing changed since the base, no review is needed" {
   let e = evidence("r1", covered("S", "s", [button("submit")]))
   let again = evidence("r2", covered("S", "s", [button("submit")]))

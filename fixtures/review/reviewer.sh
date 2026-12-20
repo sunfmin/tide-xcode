@@ -4,7 +4,8 @@
 # request's instructions ask. REVIEWER_MODE picks the answer: `review` (the
 # default) examines every capture and raises one review item; `warning`
 # raises a warning instead; `elsewhere` raises that warning on no element;
-# `partial` examines the first capture alone;
+# `partial` examines the first capture alone, and `noted` says so in a
+# field of its own, `note`;
 # `other` answers another request; `garbage` answers no JSON; `fail` exits 3.
 # A verdict request whose capture's detail file is missing exits 4.
 # A comparison it answers with the capture shown first, whatever the order:
@@ -55,6 +56,7 @@ captures=$(printf '%s' "$request" | grep -o '"capture":"[^"]*"' | sed 's/"captur
 first=$(printf '%s\n' "$captures" | sed -n 1p)
 examined=$(printf '%s\n' "$captures" | paste -s -d, -)
 mode=${REVIEWER_MODE:-review}
+note=
 severity=review
 element='"submit"'
 case $mode in
@@ -62,8 +64,9 @@ case $mode in
     garbage) echo "I looked at it and it is fine."; exit 0 ;;
     other) digest=fnv1a64:0000000000000000 ;;
     partial) examined=$first ;;
+    noted) examined=$first note=',"note":"I opened one capture."' ;;
     warning) severity=warning ;;
     elsewhere) severity=warning element=null ;;
 esac
-printf '{"kind":"tide-xcode.verdict","version":1,"request":"%s","examined":[%s],"findings":[{"severity":"%s","guidance":["AD-006"],"capture":%s,"element":%s,"finding":"Sign in and Forgot password? compete for attention.","fix":"Set Forgot password? in the secondary text style.","evidence":"Both are 17 pt or larger on the same background."}]}\n' \
-    "$digest" "$examined" "$severity" "$first" "$element"
+printf '{"kind":"tide-xcode.verdict","version":1,"request":"%s","examined":[%s],"findings":[{"severity":"%s","guidance":["AD-006"],"capture":%s,"element":%s,"finding":"Sign in and Forgot password? compete for attention.","fix":"Set Forgot password? in the secondary text style.","evidence":"Both are 17 pt or larger on the same background."}]%s}\n' \
+    "$digest" "$examined" "$severity" "$first" "$element" "$note"

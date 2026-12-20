@@ -640,7 +640,7 @@ test "a comparison is told what the change was asked: the contrast it corrected 
 }
 
 ///|
-test "lacks: a record whose verdict examined only some captures of scope is reviewed anew, never completed" {
+test "lacks: a record whose verdict examined only some captures of scope is asked those left out, and completed with them" {
   let r = changed()
   let ids = r.scope().ids()
   assert_true(ids.length() > 2)
@@ -659,9 +659,34 @@ test "lacks: a record whose verdict examined only some captures of scope is revi
   guard partial(ids).lacks(json, r.digest()) is Some(lacked) else {
     fail("a whole verdict lacks its comparisons")
   }
-  assert_eq(lacked.length(), r.comparisons().length())
-  // Its verdict on two of them: none, though each examined one is in scope.
-  assert_true(partial([ids[0], ids[1]]).lacks(json, r.digest()) is None)
+  assert_eq(lacked.captures, [])
+  assert_eq(lacked.comparisons.length(), r.comparisons().length())
+  // Its verdict on two of them: the others, in scope order.
+  let short = partial([ids[0], ids[1]])
+  guard short.lacks(json, r.digest()) is Some(lacked) else {
+    fail("a short verdict lacks captures")
+  }
+  assert_eq(lacked.captures, ids[2:].to_owned())
+  // Completed by a verdict on those, it lacks no capture, and holds the
+  // findings of both, one fault the two name once.
+  let first = judged(r, "review")
+  let other = judged(r, "warning", guidance="AD-019", capture=ids[2])
+  let base = @review.Record::new(
+    r.digest(),
+    r.revision(),
+    "reviewer",
+    verdict(r, [first], examined=ids[:2].to_owned()),
+    captures~,
+  )
+  let done = base.completed(
+    Some(verdict(r, [first, other], examined=ids[2:].to_owned())),
+    [],
+    [],
+  )
+  assert_true(done.intact())
+  assert_eq(done.unexamined(), [])
+  assert_eq(done.findings.length(), 2)
+  assert_eq(done.verdict.findings.length(), 3)
   // Of another request: none.
   assert_true(partial(ids).lacks(json, "another") is None)
 }

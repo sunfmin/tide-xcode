@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "The trial's 416 captures, no variable set, 2026-12-21: 13 parts, 103 s, every capture examined.",
+  "source": "docs/adr/0103-a-first-review-of-hundreds-of-captures-finishes.md:19",
+  "why": "history, a measurement, and a limit of the decision, no promise of the system's"
+}

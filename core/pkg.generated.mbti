@@ -47,7 +47,7 @@ pub(all) enum Answer {
   Tokens(findings~ : FixedArray[@design.Finding], blocked~ : Bool)
   Swift(swift~ : String)
   Asked(@review.Request)
-  Recorded(@review.Record)
+  Recorded(@review.Record, blocked~ : Bool)
   Checked(@review.Outcome, blocked~ : Bool)
   Upgraded(dry_run~ : Bool, steps~ : FixedArray[@project.Step], checks~ : FixedArray[String], app_version~ : String, build~ : Int32, replay~ : Replay?, untranslated~ : FixedArray[@project.Untranslated], git~ : Git?, blocked~ : Bool)
   Inspected(manifest~ : @project.Manifest, skeleton~ : Int32?, steps~ : FixedArray[@project.Step], checks~ : FixedArray[String], untranslated~ : FixedArray[@project.Untranslated], integration~ : FixedArray[Integration])
@@ -80,6 +80,7 @@ pub fn Answer::measured(@json.Json, Array[String]) -> Self
 pub fn Answer::module_document(Array[String]) -> Self
 pub fn Answer::module_fault(String, String) -> Self?
 pub fn Answer::ready(Array[@project.Signing], Array[@project.Gap]) -> Self
+pub fn Answer::recorded(@review.Record) -> Self
 pub fn Answer::refuse(Refusal, String, String) -> Self
 pub fn Answer::rehearsed(Array[@project.Gap], Array[Archive], Array[String], Array[@project.Screenshot]) -> Self
 pub fn Answer::rule_errors(@json.Json) -> Self?
