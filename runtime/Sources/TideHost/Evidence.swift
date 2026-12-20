@@ -387,6 +387,23 @@ enum Evidence {
         }.map(\.element)
     }
 
+    /// `found` as each draws: a text that stands on a picture of its own and
+    /// draws none of the words of `drawings`, but those of another text over
+    /// it, is that picture, named for VoiceOver, an `image` with no text and
+    /// no font. A `Canvas` given an `.accessibilityLabel` and no trait reads
+    /// as static text on iOS (27.2): its drawing's darkest pixels read as
+    /// words it never draws (Bryggja's boat, #000000 on #1F4F78, a QA trial
+    /// of 0.1.152).
+    static func pictured(_ found: [Found], drawings: Drawings) -> [Found] {
+        found.map { item in
+            let drawn = item.shown(item.frame)
+            guard item.role == "text", !own(drawings.pictures, in: drawn).isEmpty else { return item }
+            let others = found.filter { $0.role == "text" && $0.frame != item.frame }.map { $0.shown($0.frame) }
+            guard own(drawings.words, in: drawn).allSatisfy({ words in others.contains { !own([words], in: $0).isEmpty } }) else { return item }
+            return Found(id: item.id, role: "image", label: item.label, frame: item.frame, hidden: item.hidden, scrolls: item.scrolls, port: item.port)
+        }
+    }
+
     /// The elements of a frame: each found one shown in the window and in
     /// its scroll views, named,
     /// its prominence and background read from `png`, drawn at `scale`. One
@@ -398,7 +415,7 @@ enum Evidence {
     static func elements(_ found: [Found], png: Data, scale: Int, window: CGSize, glass: Glass? = nil, drawings: Drawings = Drawings()) -> [Element] {
         let scene = CGRect(origin: .zero, size: window)
         func seen(_ item: Found) -> CGRect { item.shown(item.frame).intersection(scene) }
-        let shown = found.filter { !seen($0).isEmpty && $0.frame.width > 0 && $0.frame.height > 0 }
+        let shown = pictured(found.filter { !seen($0).isEmpty && $0.frame.width > 0 && $0.frame.height > 0 }, drawings: drawings)
         let pixels = Pixels(png, scale: scale)
         let onGlass = glass.flatMap { Pixels($0.drawn, scale: 1) }
         let columns = shown.filter { $0.role == "sidebar" }.map(\.frame) + (glass?.columns ?? [])
