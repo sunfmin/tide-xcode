@@ -819,10 +819,8 @@ fn specifier(
   }
   // A fold (`xs.reduce(0) { $0 + $1.kg }`, `xs.reduce(into: 0.0) { … }`):
   // its seed's type, which Swift gives its result.
-  match seed(v) {
-    Some(s) if literal(s) == "Double" => return Some("%lf")
-    Some(s) => return specifier(s, sources, bound, scope)
-    None => ()
+  if seed(v) is Some(s) {
+    return agreed([s], sources, bound, scope)
   }
   // A call (`weight(item.kg)`): the type its function returns; a `Text`
   // (`Text(verbatim: x)`) is `%@`, whatever it holds.
@@ -966,23 +964,26 @@ fn seed(v : String) -> String? {
     (rest.has_prefix("{") && (rest.has_suffix("}") || !rest.contains("}"))) else {
     return None
   }
-  let first = up_to(String::from_array(cs[open + 1:close]), (a, k) => {
-    a[k] == ','
-  })
-  let first = first.trim()
-  let first = first.strip_prefix("into:").unwrap_or(first).trim().to_owned()
-  guard first != "" else { return None }
-  Some(first)
+  guard split(String::from_array(cs[open + 1:close])) is [first, ..] else {
+    return None
+  }
+  Some(first.strip_prefix("into:").unwrap_or(first).trim().to_owned())
 }
 
 ///|
-/// The arguments of the call `v` (see `called`), each trimmed, at no
-/// deeper bracket's commas.
+/// The arguments of the call `v` (see `called`), each trimmed.
 fn arguments(v : String) -> Array[String] {
   let cs = v.to_array()
   guard cs.search('(') is Some(open) else { return [] }
+  split(String::from_array(cs[open + 1:cs.length() - 1]))
+}
+
+///|
+/// `args`, a call's arguments, split at their commas outside brackets and
+/// string literals, each trimmed.
+fn split(args : String) -> Array[String] {
   let found = []
-  let mut rest = String::from_array(cs[open + 1:cs.length() - 1])
+  let mut rest = args
   while rest.trim() != "" {
     let a = up_to(rest, (a, k) => a[k] == ',')
     found.push(a.trim().to_owned())

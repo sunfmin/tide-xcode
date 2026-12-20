@@ -1,0 +1,10 @@
+{
+  "tree": "46d150c63c4c201b0c54bf7c7078fa63f614d9b1+379de0d986b9b744",
+  "lines": 95,
+  "serves": "tide-xcode#671",
+  "considered": "specifier's arithmetic operand agreement (extracted to agreed and reused for max/min/abs and the reduce seed), up_to/closing/called (reused for seed and arguments), MissingString (extending it with untold values was weighed against a separate UntypedString, which keeps missing to keys a build looks up)",
+  "reviewer": "codex:01a29568-e22a-78f1-ba10-239376610cca:default",
+  "author": "claude-code:e79532c8-94ba-5d5a-ac8f-38b0828e5978:opus",
+  "cut": "project/strings.mbt: reuse agreed([s], sources, bound, scope) for reduce seeds, eliminating the separate Double case, and share the depth-aware comma splitting between seed and arguments. service/check.mbt: compare s.locale directly with found[0].locale inside filter, which never runs on an empty array, and compute the quoted values once for both message and fix.",
+  "answer": "Made every cut: the seed goes through agreed, seed and arguments share split, lacking compares found[0].locale and quotes the values once."
+}

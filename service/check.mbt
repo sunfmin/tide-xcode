@@ -194,22 +194,19 @@ fn lacking(
   catalog : String,
 ) -> @core.Answer? {
   // A key with no entry is missing alike in every locale: named once.
-  let first_locale = match found {
-    [{ locale, .. }, ..] => Some(locale)
-    [] => None
-  }
   let faults : Array[@core.Fault] = found
-    .filter(s => s.state == "missing" && Some(s.locale) == first_locale)
+    .filter(s => s.state == "missing" && s.locale == found[0].locale)
     .map(s => {
       code: BuildFailed,
       message: "\"\{s.key}\": no entry in \{catalog}, used at \{s.at.join(", ")}",
       fix: "add the key to \{catalog} as written here, translated in each of the manifest's locales, then run `check` again",
     })
   for u in untyped {
+    let values = u.values.map(v => "`\{v}`").join(", ")
     faults.push({
       code: BuildFailed,
-      message: "\"\{u.form}\": no entry in \{catalog}, and its key is not read, as the sources do not tell the type of \{u.values.map(v => "`\{v}`").join(", ")}, used at \{u.at.join(", ")}",
-      fix: "write the type of \{u.values.map(v => "`\{v}`").join(", ")} where it is declared (`let total: Int = …`), or give the interpolation one (`\\(Int(…))`), then add the key `check` names to \{catalog}, translated in each of the manifest's locales, and run `check` again",
+      message: "\"\{u.form}\": no entry in \{catalog}, and its key is not read, as the sources do not tell the type of \{values}, used at \{u.at.join(", ")}",
+      fix: "write the type of \{values} where it is declared (`let total: Int = …`), or give the interpolation one (`\\(Int(…))`), then add the key `check` names to \{catalog}, translated in each of the manifest's locales, and run `check` again",
     })
   }
   guard faults is [first, ..] else { None }
