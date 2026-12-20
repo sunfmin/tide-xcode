@@ -50,24 +50,69 @@ fn own_brief(plan : String) -> Bool {
 }
 
 ///|
-/// Each scenario id the Swift `sources` declare, `Scenario("<id>", …)`, in
-/// order, each once; `MyScenario(` is another call.
+/// Each scenario id the Swift `sources` declare, in order, each once: the
+/// literal first argument of a call `Scenario("<id>", …)`, or of a call of a
+/// function the sources declare to return a `Scenario` (`func made(…) ->
+/// Scenario<App>`); `MyScenario(` is another call.
 pub fn declared_scenarios(sources : Array[(String, String)]) -> Array[String] {
+  let makers = ["Scenario"]
+  for source in sources {
+    for maker in scenario_makers(source.1) {
+      if !makers.contains(maker) {
+        makers.push(maker)
+      }
+    }
+  }
   let found = []
   for source in sources {
-    let pieces = source.1.split("Scenario(").map(p => p.to_owned()).collect()
-    for i in 1..<pieces.length() {
-      let before = pieces[i - 1].rev_iter().next().unwrap_or(' ')
-      let after = pieces[i].trim_start(chars=" \n\t").split("\"").collect()
-      if after.length() >= 3 &&
-        after[0] == "" &&
-        !(before.is_ascii_alphabetic() ||
-        before.is_ascii_digit() ||
-        before == '_') {
-        let id = after[1].to_owned()
-        if id != "" && !id.contains("\n") && !found.contains(id) {
+    for maker in makers {
+      for id in literal_first_arguments(source.1, maker) {
+        if !found.contains(id) {
           found.push(id)
         }
+      }
+    }
+  }
+  found
+}
+
+///|
+/// The functions the Swift `text` declares to return a `Scenario`, by name.
+fn scenario_makers(text : String) -> Array[String] {
+  let found = []
+  let pieces = text.split("func ").map(p => p.to_owned()).collect()
+  for i in 1..<pieces.length() {
+    let piece = pieces[i]
+    let name = piece
+      .iter()
+      .take_while(c => c.is_ascii_alphabetic() || c.is_ascii_digit() || c == '_')
+      .collect()
+    let head = piece.split("{").next().unwrap_or(piece[:])
+    let returns = head.split("->").collect()
+    if name.length() > 0 &&
+      returns.length() >= 2 &&
+      returns[returns.length() - 1].trim(chars=" \n\t").has_prefix("Scenario") {
+      found.push(String::from_array(name))
+    }
+  }
+  found
+}
+
+///|
+/// The literal first argument of each call `<callee>("<arg>"` in the Swift
+/// `text`, in order; a name that only ends in `callee` is another call.
+fn literal_first_arguments(text : String, callee : String) -> Array[String] {
+  let found = []
+  let pieces = text.split("\{callee}(").map(p => p.to_owned()).collect()
+  for i in 1..<pieces.length() {
+    let before = pieces[i - 1].rev_iter().next().unwrap_or(' ')
+    let after = pieces[i].trim_start(chars=" \n\t").split("\"").collect()
+    if after.length() >= 3 &&
+      after[0] == "" &&
+      !(before.is_ascii_alphabetic() || before.is_ascii_digit() || before == '_') {
+      let id = after[1].to_owned()
+      if id != "" && !id.contains("\n") {
+        found.push(id)
       }
     }
   }
@@ -139,7 +184,7 @@ pub fn task_problems(
     }
     if !declared.contains(s) {
       found.push(
-        "the core task \"\{task}\" names the scenario `\{s}`, which no source declares: add `Scenario(\"\{s}\", …)` to the app's scenarios, or name one it has",
+        "the core task \"\{task}\" names the scenario `\{s}`, which no source declares, as the literal first argument of `Scenario(…)` or of a function that returns a `Scenario`: add `Scenario(\"\{s}\", …)` to the app's scenarios, or name one it has",
       )
     }
     named.push(s)
