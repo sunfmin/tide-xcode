@@ -532,7 +532,7 @@ enum Evidence {
             // starter's bar Edit, its 44 pt frame holding "Editar", drawn
             // "Edita" over "r" in the width "Edit" took, a 2026-12-19 QA
             // trial, iPhone at large, gl).
-            let drawnBroken = !renamed && Evidence.drawnBroken(item.drawnTexts, in: judged)
+            let drawnBroken = !renamed && Evidence.drawnBroken(item.drawnTexts, in: drawings.texts.filter { judged.contains($0.shown) })
             // A text's icon is none of its words: a `Label`'s, a shape or a
             // picture in its frame clear of every box its words are drawn
             // in, which the Mac's text frame takes in (an orange dot read as
@@ -644,10 +644,15 @@ enum Evidence {
                 drawsThem ? (said ? [words] : texts) : [])
     }
 
-    /// Whether one of `texts` is drawn broken inside a word in one of
-    /// `lettering`, the boxes words are drawn in: a box as tall as the text
-    /// wrapped in its width, two lines or more, narrower than its widest
-    /// word. A box of other drawing (a symbol over a title) is no such box,
+    /// Whether one of `texts` is seen broken inside a word in one of
+    /// `lettering`, the boxes words are drawn in: in a box narrower than its
+    /// widest word, on a line in view. A box whose lines read as one of the
+    /// texts (`starts(of:in:)`) is that text's, judged in them, whatever the
+    /// system hyphenates ("Us-/tad").
+    ///
+    /// Any other is judged by its height: as tall as the text wrapped in
+    /// its width, two lines or more. A box of other drawing (a symbol over
+    /// a title) is no such box,
     /// nor is one of words drawn in another font than said: a label said by
     /// an `.accessibilityLabel` `Text`, in the body's font, and drawn in a
     /// smaller one, its lines shorter than said, more than an eighth of a
@@ -659,32 +664,87 @@ enum Evidence {
     /// well as broken words do (dutar's "نۇرمۇھەممەدنىڭ دۇتارى", 113 pt
     /// wide at 17 pt, in its 27 days' box, 107 by 46 pt, a 2026-12-20 QA
     /// trial, iPad at large, ug).
-    static func drawnBroken(_ texts: [NSAttributedString], in lettering: [CGRect]) -> Bool {
-        func broken(_ text: NSAttributedString, in box: CGRect) -> Bool {
-            let one = line(text).height, set = wrapped(text, in: box.width + 1)
+    static func drawnBroken(_ texts: [NSAttributedString], in lettering: [Drawings.Words]) -> Bool {
+        func broken(_ text: NSAttributedString, in box: Drawings.Words) -> Bool {
+            let one = line(text).height, (width, height) = (box.whole.width, box.whole.height), set = wrapped(text, in: width + 1)
             // SwiftUI sets a text style's lines further apart than its
             // font's height, footnote's 13 pt every 18: each past the first
             // may take a fifth of a line more.
             let spaced = ((set / one).rounded() - 1) * one / 5
-            return box.height >= 1.5 * one && box.width + 1 < widestWord(text) && box.height > set - one / 8 && box.height < set + spaced + one / 8
+            return height >= 1.5 * one && width + 1 < widestWord(text) && height > set - one / 8 && height < set + spaced + one / 8
+                && breaksInView(text.string, at: starts(of: text, in: width + 1), in: box)
         }
-        let stacked = lettering.sorted { $0.midY < $1.midY }
-        if texts.count > 1, stacked.count == texts.count, zip(stacked, stacked.dropFirst()).allSatisfy({ $0.midY + 1 < $1.midY }) {
+        var (texts, unread) = (texts, [Drawings.Words]())
+        for box in lettering {
+            let read = texts.indices.lazy.compactMap { index in starts(of: box.lines, in: texts[index].string).map { (index, $0) } }.first
+            guard let (index, starts) = read else { unread.append(box); continue }
+            let text = texts.remove(at: index)
+            if box.whole.width + 1 < widestWord(text), breaksInView(text.string, at: starts, in: box) { return true }
+        }
+        let stacked = unread.sorted { $0.whole.midY < $1.whole.midY }
+        if texts.count > 1, stacked.count == texts.count, zip(stacked, stacked.dropFirst()).allSatisfy({ $0.whole.midY + 1 < $1.whole.midY }) {
             return zip(texts, stacked).contains { broken($0, in: $1) }
         }
-        return texts.contains { text in lettering.contains { broken(text, in: $0) } }
+        return texts.contains { text in unread.contains { broken(text, in: $0) } }
+    }
+
+    /// Whether `text`, whose lines after the first begin at `starts`, ends a
+    /// line inside a word in the part of `box` in view. A line is in view
+    /// but for a fifth of it, what hangs under its letters.
+    private static func breaksInView(_ text: String, at starts: [Int], in box: Drawings.Words) -> Bool {
+        let words = Set(unbroken(text).map(\.location)), pitch = box.whole.height / CGFloat(starts.count + 1)
+        return starts.enumerated().contains { index, start in
+            let top = box.whole.minY + CGFloat(index) * pitch
+            return !words.contains(start) && top >= box.shown.minY - pitch / 5 && top + pitch <= box.shown.maxY + pitch / 5
+        }
+    }
+
+    /// Where in `text` each of `lines` but the first begins, in UTF-16
+    /// units: nil where they are not its words, all of them, in order. A
+    /// hyphen it does not hold is the system's; a blank, or a mark that
+    /// draws nothing, is passed over.
+    static func starts(of lines: [String], in text: String) -> [Int]? {
+        func blank(_ scalar: Unicode.Scalar) -> Bool { scalar.properties.isWhitespace || scalar.properties.isDefaultIgnorableCodePoint }
+        var at = 0
+        var said: [(scalar: Unicode.Scalar, at: Int)] = []
+        for scalar in text.unicodeScalars {
+            if !blank(scalar) { said.append((scalar, at)) }
+            at += UTF16.width(scalar)
+        }
+        var (next, starts) = (0, [Int]())
+        for line in lines {
+            if next > 0, next < said.count { starts.append(said[next].at) }
+            for scalar in line.unicodeScalars where !blank(scalar) {
+                if next < said.count, said[next].scalar == scalar { next += 1 } else if scalar != "-", scalar != "\u{2010}" { return nil }
+            }
+        }
+        return next > 0 && next == said.count ? starts : nil
+    }
+
+    /// Where each line of `text` but the first begins, set in its `.font`s
+    /// and wrapped in `width`, in UTF-16 units.
+    private static func starts(of text: NSAttributedString, in width: CGFloat) -> [Int] {
+        let path = CGPath(rect: CGRect(x: 0, y: 0, width: width, height: 100_000), transform: nil)
+        let frame = CTFramesetterCreateFrame(CTFramesetterCreateWithAttributedString(text), CFRange(), path, nil)
+        return (CTFrameGetLines(frame) as? [CTLine] ?? []).dropFirst().map { CTLineGetStringRange($0).location }
+    }
+
+    /// The pieces of `text` no line may break inside: a word, a Chinese
+    /// character, a hyphenated word's halves.
+    private static func unbroken(_ text: String) -> [NSRange] {
+        var found: [NSRange] = []
+        let pieces = CFStringTokenizerCreate(nil, text as CFString, CFRange(location: 0, length: text.utf16.count), kCFStringTokenizerUnitLineBreak, nil)
+        while !CFStringTokenizerAdvanceToNextToken(pieces).isEmpty {
+            let range = CFStringTokenizerGetCurrentTokenRange(pieces)
+            found.append(NSRange(location: range.location, length: range.length))
+        }
+        return found
     }
 
     /// The width the widest piece of `text` no line may break inside needs,
     /// set in its `.font`s (`breaksAWord`'s pieces).
     static func widestWord(_ text: NSAttributedString) -> CGFloat {
-        var widest: CGFloat = 0
-        let pieces = CFStringTokenizerCreate(nil, text.string as CFString, CFRange(location: 0, length: text.length), kCFStringTokenizerUnitLineBreak, nil)
-        while !CFStringTokenizerAdvanceToNextToken(pieces).isEmpty {
-            let range = CFStringTokenizerGetCurrentTokenRange(pieces)
-            widest = max(widest, line(text.attributedSubstring(from: NSRange(location: range.location, length: range.length))).width)
-        }
-        return widest
+        unbroken(text.string).map { line(text.attributedSubstring(from: $0)).width }.max() ?? 0
     }
 
     /// Whether a control of `size` may draw the `texts` its label joins: set

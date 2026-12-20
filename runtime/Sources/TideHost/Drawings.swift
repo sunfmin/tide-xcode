@@ -9,7 +9,9 @@ struct Drawings {
     /// Each `Canvas`, each image, a symbol among them, and each live map.
     var pictures: [CGRect] = []
     /// Each text, all its lines one.
-    var words: [CGRect] = []
+    var texts: [Words] = []
+    /// The part shown of each of `texts`.
+    var words: [CGRect] { texts.map(\.shown) }
     /// Those of `words` more than half of which lies under what SwiftUI
     /// draws opaque after them (`Covering`).
     var covered: [CGRect] = []
@@ -24,6 +26,16 @@ struct Drawings {
     /// a layer of the same kind (`isBezel`).
     var shapes: [CGRect] = []
 
+    /// A text drawn: the part of its box in view, the box whole, which the
+    /// window's edge or a scroll view's may cut, and the lines it is drawn
+    /// in, top to bottom, each as `DrawnFonts.lines` reads it: none where it
+    /// is too low for two.
+    struct Words {
+        var shown: CGRect
+        var whole: CGRect
+        var lines: [String] = []
+    }
+
     /// A fill, and how many of `pictures` are drawn before it, under it.
     struct Fill {
         var frame: CGRect
@@ -35,7 +47,7 @@ struct Drawings {
 
     /// These, then `later`'s, drawn over them.
     func then(_ later: Drawings) -> Drawings {
-        Drawings(pictures: pictures + later.pictures, words: words + later.words, covered: covered + later.covered,
+        Drawings(pictures: pictures + later.pictures, texts: texts + later.texts, covered: covered + later.covered,
                  fills: fills + later.fills.map { Fill(frame: $0.frame, over: $0.over + pictures.count) },
                  shapes: shapes + later.shapes)
     }
@@ -88,6 +100,15 @@ struct Drawings {
 }
 
 extension Drawings {
+    /// Of `words` each in view whole, its lines not read.
+    init(pictures: [CGRect] = [], words: [CGRect], covered: [CGRect] = [], fills: [Fill] = [], shapes: [CGRect] = []) {
+        self.init(pictures: pictures, texts: words.map { Words(shown: $0, whole: $0) }, covered: covered, fills: fills, shapes: shapes)
+    }
+
+    /// The height under which a text has one line: two of the smallest text
+    /// style, 11 pt, take 26.
+    private static let twoLines: CGFloat = 24
+
     /// The part of each shown in the layer `root`, as `inScene` places a
     /// rect of its points, but of those under a layer of `covered`.
     @MainActor
@@ -104,7 +125,9 @@ extension Drawings {
                 return
             }
             if Drawings.drawsWords(layer) {
-                if !shown.isEmpty { words.append(inScene(shown)) }
+                if !shown.isEmpty {
+                    texts.append(Words(shown: inScene(shown), whole: inScene(rect), lines: rect.height < Drawings.twoLines ? [] : DrawnFonts.lines(of: layer)))
+                }
             } else if Drawings.isPath(layer) {
                 if !shown.isEmpty, !Drawings.isBezel(layer) { shapes.append(inScene(shown)) }
             } else if layer.contents != nil || layer.backgroundColor != nil, !shown.isEmpty {

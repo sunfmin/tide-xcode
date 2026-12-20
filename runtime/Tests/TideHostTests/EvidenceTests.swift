@@ -268,8 +268,8 @@ final class EvidenceTests: XCTestCase {
         // tray) is no box of the title's words.
         let title = NSAttributedString(string: "No Items Yet", attributes: [.font: NSFont.systemFont(ofSize: 22)])
         let titleBox = CGRect(x: 0, y: 60, width: title.size().width.rounded(.up), height: 27)
-        XCTAssertFalse(Evidence.drawnBroken([title], in: [CGRect(x: 40, y: 0, width: 50, height: 48), titleBox]))
-        XCTAssertTrue(Evidence.drawnBroken([title], in: [CGRect(x: 0, y: 0, width: 40, height: Evidence.wrapped(title, in: 41))]), "No / Ite / ms / Yet")
+        XCTAssertFalse(Evidence.drawnBroken([title], in: Drawings(words: [CGRect(x: 40, y: 0, width: 50, height: 48), titleBox]).texts))
+        XCTAssertTrue(Evidence.drawnBroken([title], in: Drawings(words: [CGRect(x: 0, y: 0, width: 40, height: Evidence.wrapped(title, in: 41))]).texts), "No / Ite / ms / Yet")
     }
 
     /// A label drawn broken inside a word on lines of a text style, which
@@ -287,8 +287,54 @@ final class EvidenceTests: XCTestCase {
         }
         let (two, three) = (drawn(27.33), drawn(14))
         XCTAssertEqual([two.lines, three.lines].map { $0 >= 3 }, [false, true], "\(two), \(three)")
-        XCTAssertTrue(Evidence.drawnBroken([name], in: [two.box]), "Fugl / ur")
-        XCTAssertTrue(Evidence.drawnBroken([name], in: [three.box]), "Fu / gl / ur")
+        XCTAssertTrue(Evidence.drawnBroken([name], in: Drawings(words: [two.box]).texts), "Fugl / ur")
+        XCTAssertTrue(Evidence.drawnBroken([name], in: Drawings(words: [three.box]).texts), "Fu / gl / ur")
+    }
+
+    /// A name is broken where a line in view ends inside a word, whatever
+    /// the system hyphenates and wherever the window's foot cuts it: the
+    /// boxes and the lines iOS 27.2 draws a grid cell's texts in at large,
+    /// "Us-/tad" in 29.5 pt, "Du-/pat-/tas" in 36, a letter a line in 5 (a
+    /// 2026-12-20 QA trial). One wrapped between its words is not, nor one
+    /// whose broken word is past the foot, nor by the grey line under it.
+    func testANameIsBrokenOnlyInTheLinesInView() {
+        func text(_ said: String, _ points: CGFloat = 17) -> NSAttributedString { NSAttributedString(string: said, attributes: [.font: NSFont.systemFont(ofSize: points)]) }
+        let grey = text("Dip 1 of 3", 15), time = text("14:45")
+        func broken(_ name: String, _ lines: [String], _ size: CGSize, shown: CGFloat, from top: CGFloat = 0) -> Bool {
+            let whole = CGRect(x: 152, y: 1276, width: size.width, height: size.height)
+            let box = Drawings.Words(shown: CGRect(x: 152, y: 1276 + top, width: size.width, height: shown), whole: whole, lines: lines)
+            return Evidence.drawnBroken([text(name), grey, time], in: [box] + Drawings(words: [CGRect(x: 270, y: 1371, width: 46, height: 5)]).texts)
+        }
+        let turban = "Ustad Bachal’s turban", hyphenated = ["Us--", "tad", "Bac", "hal’", "s", "tur--", "ban"]
+        for shown in [152.5, 100, 40, 22] { XCTAssertTrue(broken(turban, hyphenated, CGSize(width: 29.5, height: 152.5), shown: shown), "\(shown) pt of it") }
+        XCTAssertFalse(broken(turban, hyphenated, CGSize(width: 29.5, height: 152.5), shown: 10), "half a line")
+        XCTAssertFalse(broken(turban, hyphenated, CGSize(width: 29.5, height: 152.5), shown: 22, from: 130.5), "its last line alone")
+        let dupattas = "Dupattas for the Hala shop", lines = ["Du--", "pat--", "tas", "for", "the", "Hala", "sho", "p"]
+        for shown in [174.5, 100] { XCTAssertTrue(broken(dupattas, lines, CGSize(width: 36, height: 174.5), shown: shown)) }
+        let border = "Almond border, bedspread"
+        for shown in [482.5, 100] { XCTAssertTrue(broken(border, border.filter { $0 != " " }.map(String.init), CGSize(width: 5, height: 482.5), shown: shown)) }
+        for shown in [64.5, 30] { XCTAssertFalse(broken(turban, ["Ustad", "Bachal’s", "turban"], CGSize(width: 68, height: 64.5), shown: shown)) }
+        let past = ["for", "the", "Us--", "tad"]
+        XCTAssertTrue(broken("for the Ustad", past, CGSize(width: 29.5, height: 86.5), shown: 86.5))
+        XCTAssertFalse(broken("for the Ustad", past, CGSize(width: 29.5, height: 86.5), shown: 50), "broken past the foot alone")
+        // Lines that do not read back as the words, as Arabic's do not, are
+        // judged by the box's whole height, in the lines CoreText sets.
+        let name = "نۇرمۇھەممەدنىڭ دۇتارى", narrow = Evidence.widestWord(text(name)).rounded(.down) - 10, height = Evidence.wrapped(text(name), in: narrow + 1)
+        for shown in [height, 30] { XCTAssertTrue(broken(name, ["ٮ&ﯘرﻣﯘﮬە", "ﯔ"], CGSize(width: narrow, height: height), shown: shown)) }
+        XCTAssertFalse(broken(name, [], CGSize(width: narrow, height: height), shown: 8))
+    }
+
+    /// The lines of a drawing, matched to the words said: a blank or a mark
+    /// that draws nothing is passed over, and a hyphen the words lack is
+    /// the system's; other words, or not all of them, match none.
+    func testTheLinesDrawnAreFoundInTheWordsSaid() {
+        XCTAssertEqual(Evidence.starts(of: ["Ring-", "necked", "Über--", "raschung"], in: "Ring-necked Über\u{AD}raschung"), [5, 12, 17])
+        XCTAssertEqual(Evidence.starts(of: ["ผ้า", "คลุ ม"], in: "ผ้าคลุม"), [3])
+        XCTAssertEqual(Evidence.starts(of: ["Edit"], in: "Edit"), [])
+        XCTAssertNil(Evidence.starts(of: ["Take Off", "the S…"], in: "Take Off the Stove"))
+        XCTAssertNil(Evidence.starts(of: ["Take Off"], in: "Take Off the Stove"))
+        XCTAssertNil(Evidence.starts(of: ["Dip 1", "of 3"], in: "14:45"))
+        XCTAssertNil(Evidence.starts(of: [], in: ""))
     }
 
     /// A label drawn whole on two lines, wrapped between its words, is not
@@ -312,7 +358,7 @@ final class EvidenceTests: XCTestCase {
         let element = Evidence.elements(found, png: Data(), scale: 1, window: CGSize(width: 393, height: 852), drawings: Drawings(words: [symbol, titleBox]))[0]
         XCTAssertNil(element.broken, "Перавярнуць / пісанку")
         // Drawn in the font it says, in that narrower box, it is broken.
-        XCTAssertTrue(Evidence.drawnBroken([words], in: [CGRect(x: 79, y: 632, width: widestLine, height: Evidence.wrapped(words, in: widestLine + 1))]))
+        XCTAssertTrue(Evidence.drawnBroken([words], in: Drawings(words: [CGRect(x: 79, y: 632, width: widestLine, height: Evidence.wrapped(words, in: widestLine + 1))]).texts))
     }
 
     /// A row's words are judged only where no element that does not scroll
@@ -1323,7 +1369,25 @@ final class MacCanvasInkTests: XCTestCase {
         let grey = NSAttributedString(string: "27 كۈن بۇرۇن تار ئالماشتۇرۇلغان", attributes: [.font: NSFont.systemFont(ofSize: 15)])
         let narrow = Evidence.widestWord(name).rounded(.down) - 10
         let greyBox = CGRect(x: 38, y: 99, width: 107, height: 46)
-        XCTAssertTrue(Evidence.drawnBroken([name, grey], in: [CGRect(x: 21, y: 40, width: narrow, height: Evidence.wrapped(name, in: narrow + 1)), greyBox]))
+        XCTAssertTrue(Evidence.drawnBroken([name, grey], in: Drawings(words: [CGRect(x: 21, y: 40, width: narrow, height: Evidence.wrapped(name, in: narrow + 1)), greyBox]).texts))
+    }
+
+    /// A button's name drawn a few letters a line is broken in view whole
+    /// and cut by a scroll view's foot, its lines read off what SwiftUI
+    /// draws; one wrapped between its words is not.
+    func testANameCutByAScrollViewsFootIsBrokenInTheLinesInView() throws {
+        func cell(_ id: String, _ width: CGFloat) -> some View {
+            Button {} label: {
+                Text(verbatim: "Almond border, bedspread").font(.system(size: 17)).frame(width: width, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }.buttonStyle(.plain).accessibilityIdentifier(id)
+        }
+        let drawn = try elements(VStack(spacing: 0) {
+            HStack(alignment: .top) { cell("broken", 40); cell("spaced", 90) }
+            ScrollView { HStack(alignment: .top) { cell("broken.cut", 40); cell("spaced.cut", 90) } }.frame(height: 50)
+        }, height: 400)
+        XCTAssertEqual(drawn.filter { $0.role == "button" }.map(\.id), ["broken", "spaced", "broken.cut", "spaced.cut"], "\(drawn)")
+        XCTAssertEqual(drawn.filter { $0.broken == true }.map(\.id), ["broken", "broken.cut"], "\(drawn)")
     }
 
     /// A grey #9B9B9B text on white is drawn at 2.78:1 and read so, within
