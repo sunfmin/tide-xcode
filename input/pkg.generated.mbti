@@ -33,6 +33,7 @@ pub fn Obj::stamped(@json.Json, String, String, Int32, Array[String]) -> Self ra
 pub fn Obj::string(Self, String) -> String raise InputError
 pub fn Obj::string_or_none(Self, String) -> String? raise InputError
 pub fn Obj::strings(Self, String) -> Array[String] raise InputError
+pub fn Obj::whole(Self, String) -> Int32 raise InputError
 
 // Type aliases
 

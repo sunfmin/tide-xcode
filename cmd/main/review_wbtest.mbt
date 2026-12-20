@@ -568,6 +568,49 @@ async test "review run: a review asked in parts asks which of their findings are
 }
 
 ///|
+async test "review run: a warning on a label the evidence contradicts is let go, the record saying why; a true one, or one left unanswered, blocks" {
+  let exe = binary()
+  @scratch.with_dir("recheck", async fn(dir) {
+    let (_, request) = tide(exe, ["review", "request", ..change("r2", "r2")])
+    let path = save(dir, "request.json", request)
+    let warned = async fn(env : Map[String, String]) -> (Json, Array[String]) {
+      let (_, record) = tide(exe, ["review", "run", "--request", path], env~)
+      let saved = save(dir, "record.json", record)
+      let (_, json) = tide(
+        exe,
+        ["review", "check", ..change("r2", "r2"), "--record", saved],
+      )
+      assert_eq(field(json, "reviewer"), "done")
+      (
+        record,
+        keys(field(json, "warnings")).filter(k => k.has_prefix("reviewer:")),
+      )
+    }
+    let env = reviewer("misread")
+    let (record, open) = warned(env)
+    assert_eq(open, [])
+    assert_eq(field(record, "refuted"), [
+      {
+        "finding": 0,
+        "by": "label",
+        "holds": "Help",
+        "why": "The label names the button.",
+      },
+    ])
+    // The verdict stays as answered.
+    assert_eq(keys(field(field(record, "verdict"), "findings")), [
+      "reviewer:AD-082:SignIn/empty#help",
+    ])
+    let (record, open) = warned(reviewer("unlabelled"))
+    assert_eq(open, ["reviewer:AD-082:SignIn/empty#submit"])
+    assert_eq(field(record, "refuted"), Json::null())
+    env["REVIEWER_BAD"] = "tide-xcode.recheck"
+    let (_, open) = warned(env)
+    assert_eq(open, ["reviewer:AD-082:SignIn/empty#help"])
+  })
+}
+
+///|
 async test "the author cannot assert the review: an edited or stale or partial record blocks" {
   let exe = binary()
   @scratch.with_dir("forged", async fn(dir) {

@@ -418,7 +418,8 @@ async fn examine(
 /// since (`Record::stands`). The verdict's reviewer is told nothing
 /// of them; once it has answered, one more is asked which of its findings
 /// restate them, and of a verdict in parts, another which of the rest
-/// restate each other.
+/// restate each other; before both, which of its warnings their elements'
+/// own words contradict, of a completed record's new ones too.
 async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
   let last = match last {
     Some(path) =>
@@ -490,6 +491,7 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
     let verdict : Ref[@review.Verdict?] = { val: None, }
     let mut restated = []
     let mut joined = []
+    let mut refuted = []
     let mut compared : (Array[@review.Preference?], Array[@review.Uncompared]) = (
       [],
       [],
@@ -507,6 +509,23 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
             at_once=judging,
           )
           verdict.val = Some(answer)
+          if @review.Recheck::new(answer, request, captures~, inputs~, last?)
+            is Some(question) {
+            say("review run: asking whether the evidence contradicts a warning")
+            refuted = ask_twice(
+              reviewer,
+              question.text,
+              input="\{dir}/recheck.json",
+              question="the recheck question",
+              answer="rechecked list",
+              json => question.read(json),
+            ).unwrap_or([])
+            for r in refuted {
+              say(
+                "review run: let go the warning \{answer.findings[r.finding].key()}, as its element's \{r.by} is «\{r.holds}»: \{r.why}",
+              )
+            }
+          }
           if lacked is Some(_) {
             return
           }
@@ -533,6 +552,7 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
               inputs~,
               last?,
               restated~,
+              refuted~,
             )
             is Some(question) {
             say("review run: asking which findings of its parts are one fault")
@@ -550,7 +570,7 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
     let (answers, uncompared) = compared
     let preferences = answers.filter_map(p => p)
     if lacked is Some(_) && last is Some(last) {
-      return last.completed(verdict.val, preferences, uncompared)
+      return last.completed(verdict.val, preferences, uncompared, refuted~)
     }
     let orders = @review.agreement(answers)
     say(
@@ -566,6 +586,7 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
       last?,
       restated~,
       joined~,
+      refuted~,
       uncompared~,
       inputs~,
     )

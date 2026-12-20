@@ -143,6 +143,16 @@ pub fn Obj::number_or_none(
 }
 
 ///|
+/// The field `key`, a whole number.
+pub fn Obj::whole(self : Obj, key : String) -> Int32 raise InputError {
+  let n = self.number(key)
+  guard n.to_int().to_double() == n else {
+    raise BadInput("\{self.at(key)} is no whole number")
+  }
+  n.to_int()
+}
+
+///|
 /// The field `key`, a boolean, `default` when absent or `null`.
 pub fn Obj::flag(
   self : Obj,

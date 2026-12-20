@@ -427,6 +427,13 @@ pub struct Recalled {
 }
 pub impl @json.ToJson for Recalled
 
+pub struct Recheck {
+  text : String
+  held : Array[(Int32, String, String)]
+}
+pub fn Recheck::new(Verdict, @json.Json, captures~ : Array[(String, String)], inputs~ : Array[(String, String)], last? : Record) -> Self?
+pub fn Recheck::read(Self, @json.Json) -> Array[Refuted] raise @input.InputError
+
 #derive(Eq, @debug.Debug)
 pub struct Record {
   request : String
@@ -436,16 +443,17 @@ pub struct Record {
   verdict : Verdict
   findings : FixedArray[Judged]
   restated : FixedArray[Restated]
+  refuted : FixedArray[Refuted]
   preferences : FixedArray[Preference]
   notes : FixedArray[Judged]
   uncompared : FixedArray[Uncompared]
   inputs : FixedArray[(String, String)]
   digest : String
 }
-pub fn Record::completed(Self, Verdict?, Array[Preference], Array[Uncompared]) -> Self
+pub fn Record::completed(Self, Verdict?, Array[Preference], Array[Uncompared], refuted? : Array[Refuted]) -> Self
 pub fn Record::intact(Self) -> Bool
 pub fn Record::lacks(Self, @json.Json, String) -> Lacked?
-pub fn Record::new(String, String, String, Verdict, preferences? : Array[Preference], captures? : Array[(String, String)], last? : Self, restated? : Array[Restated], joined? : Array[Restated], uncompared? : Array[Uncompared], inputs? : Array[(String, String)]) -> Self
+pub fn Record::new(String, String, String, Verdict, preferences? : Array[Preference], captures? : Array[(String, String)], last? : Self, restated? : Array[Restated], joined? : Array[Restated], refuted? : Array[Refuted], uncompared? : Array[Uncompared], inputs? : Array[(String, String)]) -> Self
 pub fn Record::read(@json.Json) -> Self raise @input.InputError
 pub fn Record::unexamined(Self) -> Array[String]
 pub impl @json.ToJson for Record
@@ -464,6 +472,14 @@ pub struct Reference {
   readout : Double?
 }
 pub fn Reference::read(String) -> Self?
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct Refuted {
+  finding : Int32
+  by : String
+  holds : String
+  why : String
+}
 
 #derive(Eq, @debug.Debug)
 pub struct Request {
@@ -505,7 +521,7 @@ pub struct Restatement {
   text : String
   candidates : Array[(Int32, Array[Int32])]
 }
-pub fn Restatement::between(Verdict, captures~ : Array[(String, String)], inputs~ : Array[(String, String)], last? : Record, restated? : Array[Restated]) -> Self?
+pub fn Restatement::between(Verdict, captures~ : Array[(String, String)], inputs~ : Array[(String, String)], last? : Record, restated? : Array[Restated], refuted? : Array[Refuted]) -> Self?
 pub fn Restatement::new(Verdict, captures~ : Array[(String, String)], inputs~ : Array[(String, String)], last~ : Record) -> Self?
 pub fn Restatement::read(Self, @json.Json) -> Array[Restated] raise @input.InputError
 

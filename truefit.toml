@@ -1831,6 +1831,25 @@ source = "docs/adr/0107-a-fault-is-joined-whatever-its-parts-weighed-it.md:11"
 check = ["test each part of a verdict request names every state the whole evidence holds, and its reviewer is told to ask for none of them"]
 
 [[promise]]
+name = "a-warning-the-evidence-contradicts-is-let-go"
+says = "One it names is left out of the record's `findings`."
+source = "docs/adr/0108-a-warning-the-evidence-contradicts-is-let-go.md:9"
+check = ["test review run: a warning on a label the evidence contradicts is let go, the record saying why; a true one, or one left unanswered, blocks", "test a warning on an element's label or value is asked of beside what the evidence holds there, and one that refutes is let go, saying by what"]
+
+[[promise]]
+name = "a-refuted-warning-is-kept-with-what-refutes-it"
+says = "The record's `refuted` names each, with the field that contradicts it, what the evidence holds there, copied by the tool and not by the reviewer, and why."
+source = "docs/adr/0108-a-warning-the-evidence-contradicts-is-let-go.md:11"
+check = ["test review run: a warning on a label the evidence contradicts is let go, the record saying why; a true one, or one left unanswered, blocks", "test a warning on an element's label or value is asked of beside what the evidence holds there, and one that refutes is let go, saying by what"]
+
+[[promise]]
+name = "an-unanswered-recheck-lets-nothing-go"
+says = "With no answer that reads, asked twice, every warning stands."
+source = "docs/adr/0108-a-warning-the-evidence-contradicts-is-let-go.md:13"
+check = ["test review run: a warning on a label the evidence contradicts is let go, the record saying why; a true one, or one left unanswered, blocks"]
+why = "the question is asked once the verdict is whole and before the record is made, the second time only after the first has answered, in one task: nothing runs beside it that touches its answer"
+
+[[promise]]
 name = "mac-host-veils-what-scrolls-under-the-toolbar"
 says = "The capture blurs each pocket's part of the picture by the radius its backdrop's filter names, lays the window's ground over it as much as the pocket replays it, then draws the title bar and toolbar over that."
 source = "docs/adr/0024-mac-host-linked-with-its-sdk.md:13"

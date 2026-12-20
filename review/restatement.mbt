@@ -155,7 +155,7 @@ fn asking(
 ///|
 /// The question to ask of `verdict`, joined of the parts several reviewers
 /// answered: each of its findings that the record will list as its own
-/// (none standing in `last`, none `restated` names), with the earlier ones
+/// (none standing in `last`, none `restated` or `refuted` names), with the earlier ones
 /// on the same screen, in any state, whatever severity each was given: two
 /// parts may weigh one fault differently, and the entry is then the
 /// highest's (`Seen`). One of its own key is a candidate too,
@@ -168,10 +168,12 @@ pub fn Restatement::between(
   inputs~ : Array[(String, String)],
   last? : Record,
   restated~ : Array[Restated] = [],
+  refuted~ : Array[Refuted] = [],
 ) -> Restatement? {
-  let own = Carried::new(verdict, captures, inputs, last).others.filter(o => {
-    !restated.iter().any(r => r.finding == o.0)
-  })
+  let own = Carried::new(verdict, captures, inputs, last, refuted~).others.filter(o => {
+      !restated.iter().any(r => r.finding == o.0)
+    },
+  )
   let asked = []
   let mut apart = false
   for k, o in own {
@@ -233,12 +235,5 @@ pub fn Restatement::read(
 /// One pair at `path`.
 fn restated(json : Json, path : String) -> Restated raise @input.InputError {
   let o = @input.Obj::new(json, path, ["finding", "standing"])
-  let place = fn(key : String) -> Int32 raise @input.InputError {
-    let n = o.number(key)
-    guard n.to_int().to_double() == n else {
-      raise @input.BadInput("\{o.at(key)} is no whole number")
-    }
-    n.to_int()
-  }
-  { finding: place("finding"), standing: place("standing"), }
+  { finding: o.whole("finding"), standing: o.whole("standing"), }
 }
