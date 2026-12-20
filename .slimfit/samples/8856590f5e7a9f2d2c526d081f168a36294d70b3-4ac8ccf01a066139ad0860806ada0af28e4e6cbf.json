@@ -1,0 +1,34 @@
+{
+  "tip": "8856590f5e7a9f2d2c526d081f168a36294d70b3",
+  "from": "4ac8ccf01a066139ad0860806ada0af28e4e6cbf",
+  "pool": 95,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "project/tasks.mbt:260:17: replace pair == \"//\" with true in first_mark [m-3532a01144117544]",
+        "outcome": "killed",
+        "at": "260:17"
+      },
+      {
+        "name": "review/script.mbt:38:8: replace e.text is Some(t) && !e.hidden && e.points is Some(p) && keep(t) with true in Capture::text_size_of [m-6c6d482362210344]",
+        "outcome": "unviable",
+        "at": "38:8"
+      },
+      {
+        "name": "project/tasks.mbt:244:13: replace < with > in first_mark [m-edc63d88905b3608]",
+        "outcome": "killed",
+        "at": "244:13"
+      },
+      {
+        "name": "project/tasks.mbt:218:10: replace first_mark(f.1, marks) is Some((line, mark)) with false in task_problems [m-79e011a2d9ea6679]",
+        "outcome": "unviable",
+        "at": "218:10"
+      },
+      {
+        "name": "project/strings.mbt:878:15: replace c == '(' || c == '[' || c == '{' with false in coalesced [m-1e9e6e8876c5ba2e]",
+        "outcome": "killed",
+        "at": "878:15"
+      }
+    ]
+  }
+}
