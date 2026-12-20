@@ -401,11 +401,14 @@ fn followed(
       }
       found
     }
-    if !followed.departs(["things"]) && most(i => i.things) is Some((r, n)) {
+    if !followed.departs(["things"]) &&
+      most(i => i.things.length()) is Some((r, n)) &&
+      r.ink is Some(ink) {
+      let stand = ink.things.map(t => "\{pt(t.0)} to \{pt(t.1)}").join(", ")
       gather.add(
         Referenced.finding(
           "\{place}#row-things",
-          "a row carries \{n} things (`\{r.id}`), where a row of \{kind.phrase()} carries \{row_carries_most} at most (\{screens})",
+          "a row carries \{n} things (`\{r.id}`, at \{stand} pt from the window's left edge), where a row of \{kind.phrase()} carries \{row_carries_most} at most (\{screens})",
           "drop what the row need not carry (a chevron, a second picture), or name the departure in the plan's `## Reference`: a `Departs:` line saying how many things its row carries and why",
         ),
         c.id(),

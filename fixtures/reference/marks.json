@@ -8,7 +8,8 @@
 {"mark": "true", "why": "shamba's iPad: three plots of 300 pt fill y 154 to 845, the 531 pt under them bare, where a plan of a place takes the window; the plan departs from the plots' positions alone (tide-xcode#421)"}
 ],
 "marks": [
-["grybai", "reference:list/list-loaded#row-things", "a row carries 4 things (`container-3`), where a row of a reference carries 3 at most (`tide-xcode help screens`, a reference)", 0],
+["grybai", "reference:list/list-loaded#row-things", "a row carries 4 things (`container-3`, at 38 to 60, 80 to 175.5, 277 to 328.5, 347.5 to 354.5 pt from the window's left edge), where a row of a reference carries 3 at most (`tide-xcode help screens`, a reference)", 0],
+["grybai", "reference:list/list-loaded#row-things", "a row carries 4 things (`container-3`, at 38 to 60, 80.5 to 175.5, 277 to 328.5, 347.5 to 354.5 pt from the window's left edge), where a row of a reference carries 3 at most (`tide-xcode help screens`, a reference)", 0],
 ["grybai", "reference:list/list-loaded#row-lines", "a row holds 5 lines of text (`container-7`), where a row of a reference holds 3 at most (`tide-xcode help screens`, a reference)", 1],
 ["grybai", "reference:list/list-loaded#row-lines", "a row holds 5 lines of text (`container-8`), where a row of a reference holds 3 at most (`tide-xcode help screens`, a reference)", 1],
 ["kiselo", "reference:list/list-loaded#readout-wide", "the readout `batch.readout` keeps the iPhone's size in the 880x560 window of macOS: its figures 63.5 pt tall, the iPhone's 62.5, where a tool of one value's readout grows with the window's height and the Mac's window opens about its size (`tide-xcode help screens`, a tool of one value)", 2],
