@@ -570,6 +570,25 @@ test "check: catalog keys that differ only in case or punctuation name one strin
 }
 
 ///|
+test "check: sample catalog keys that differ only in case name one string symbol, each set named" {
+  let strings = @project.Strings::new(
+    catalog=Some(catalog([])),
+    samples=catalog([
+      ("S r G", "", ""),
+      ("S R G", "", ""),
+      ("CO", "", ""),
+      ("Co", "", ""),
+    ]),
+    sources=[],
+  )
+  assert_eq(strings.same_symbol(), [])
+  assert_eq(strings.sample_same_symbol(), [
+    [("S r G", []), ("S R G", [])],
+    [("CO", []), ("Co", [])],
+  ])
+}
+
+///|
 test "check: a let of an integer literal in another file, and arithmetic of Int operands, are Ints" {
   let model =
     #|public let n = 108
