@@ -56,6 +56,16 @@ pub(all) enum Request {
   /// host its platforms need, and writes the evidence `review request` reads;
   /// of `platforms` alone when any is named.
   Evidence(dir~ : String, platforms~ : FixedArray[@design.Platform])
+  /// `tide-xcode evidence <dir> --scenario <scenario>… --variant <variant>…`:
+  /// captures those scenarios in those variants alone, every one where none
+  /// is named, of `platforms` alone when any is, as a draft no review
+  /// takes, and answers what the rules find on it.
+  Draft(
+    dir~ : String,
+    platforms~ : FixedArray[@design.Platform],
+    scenarios~ : FixedArray[String],
+    variants~ : FixedArray[String],
+  )
   /// `tide-xcode measure <dir>`: times the ADR 0002 budget on the project's
   /// scenes, `samples` of each warm measure.
   Measure(dir~ : String, samples~ : Int32)
@@ -360,6 +370,8 @@ pub(all) enum Refusal {
   StaleEvidence
   /// The design system has errors: no screen is reviewed on it.
   DesignSystem
+  /// The review request holds errors the rules found: no reviewer is asked.
+  RuleErrors
   /// The reviewer could not be started or answered no verdict.
   ReviewerUnavailable
   /// A manifest, or `new`'s options, declare what a project cannot have.
@@ -412,6 +424,7 @@ pub fn Refusal::all() -> Array[Refusal] {
     UnknownField,
     StaleEvidence,
     DesignSystem,
+    RuleErrors,
     ReviewerUnavailable,
     BadProject,
     NotEmpty,
@@ -443,6 +456,7 @@ pub impl @help.Table for Refusal with fn code(self) {
     UnknownField => "unknown_field"
     StaleEvidence => "stale_evidence"
     DesignSystem => "design_system"
+    RuleErrors => "rule_errors"
     ReviewerUnavailable => "reviewer_unavailable"
     BadProject => "bad_project"
     NotEmpty => "not_empty"
@@ -482,6 +496,8 @@ pub impl @help.Table for Refusal with fn help(self) {
       "The evidence was captured at another revision than `--revision`: capture the screens again at the change's revision."
     DesignSystem =>
       "The design system has errors, each a fault: correct them with `tokens check` before any screen is reviewed or the Swift written."
+    RuleErrors =>
+      "The review request holds errors the rules found, each a fault: no verdict could pass the change, so `review run` started no reviewer. Correct each, confirm it on a draft (`evidence --scenario --variant`), then run `evidence` and the review again."
     ReviewerUnavailable =>
       "No independent review could be had: the reviewer program is not set, does not start, fails, runs past its limit, or answers no verdict on this request. The change stays blocked; nothing stands in for the review."
     BadProject =>
@@ -681,6 +697,20 @@ pub(all) enum Answer {
     left_out~ : FixedArray[@design.Platform],
     steps~ : FixedArray[Ran],
   )
+  /// `evidence`'s answer of a draft: where it wrote it, the revision it is
+  /// of, how many captures it holds, what the rules find on them, the
+  /// scenarios whose expectations did not hold, those a host did not draw,
+  /// the platforms whose host drew nothing, and each host run.
+  Drafted(
+    evidence~ : String,
+    revision~ : String,
+    captures~ : Int32,
+    findings~ : FixedArray[@review.Found],
+    failing~ : FixedArray[String],
+    uncovered~ : FixedArray[@review.Uncovered],
+    failed~ : FixedArray[@review.Failed],
+    steps~ : FixedArray[Ran],
+  )
   /// `measure`'s answer: the host's report, its JSON text (`moon prove`
   /// cannot read a `Json` here), and each budget it found not met; blocked
   /// when one is not. Made by `Answer::measured`.
@@ -789,6 +819,8 @@ pub fn Refusal::exit_code(
     UnknownField => ExitCode::new(7)
     StaleEvidence => ExitCode::new(8)
     DesignSystem => ExitCode::new(9)
+    // The change is blocked, as `review check` would find it.
+    RuleErrors => blocked_exit()
     ReviewerUnavailable => ExitCode::new(10)
     BadProject => ExitCode::new(11)
     NotEmpty => ExitCode::new(12)
@@ -940,6 +972,32 @@ pub fn Answer::design_system(errors : Array[@design.Finding]) -> Answer {
 
   Refused(
     error="the design system has \{errors.length()} error(s): correct them before reviewing screens or writing Swift",
+    faults=FixedArray::from_array(faults),
+  )
+}
+
+///|
+/// The refusal of a review of a request whose rules found `errors`: one
+/// fault for each, its fix naming the draft that confirms it, of the first
+/// capture it fired in.
+pub fn Answer::rule_errors(errors : Array[@review.RuleError]) -> Answer {
+  let faults = errors.map(e => {
+    let (fired, confirm) = match e.first {
+      Some(c) =>
+        (
+          ", in \{e.captures} capture(s), `\{c.id}` the first",
+          "; confirm it with `\{binary} evidence <dir> --scenario \{c.state} --variant \{c.variant}`",
+        )
+      None => ("", "")
+    }
+    {
+      code: RuleErrors,
+      message: "\{e.key}: \{e.message}\{fired}",
+      fix: "\{e.fix}\{confirm}",
+    }
+  })
+  Refused(
+    error="the change is blocked: the review request holds \{errors.length()} error(s) the rules found, so no reviewer was started",
     faults=FixedArray::from_array(faults),
   )
 }

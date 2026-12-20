@@ -120,6 +120,14 @@ async fn answer(
     Upgrade(dir~, verb=Rollback) => rollback(dir)
     Check(dir~, no_build~) => check(dir, no_build~)
     Evidence(dir~, platforms~) => evidence(dir, platforms, tool=provider)
+    Draft(dir~, platforms~, scenarios~, variants~) =>
+      draft(
+        dir,
+        platforms,
+        Array::from_fixed_array(scenarios),
+        Array::from_fixed_array(variants),
+        tool=provider,
+      )
     Measure(dir~, samples~) => measure(dir, samples, tool=provider)
     Host(dir~, verb~, args~) =>
       hosted(dir, verb, Array::from_fixed_array(args), tool=provider)
@@ -278,6 +286,8 @@ fn absolute(request : @core.Request, here : String) -> @core.Request {
     Upgrade(dir~, verb~) => Upgrade(dir=resolve(dir), verb~)
     Check(dir~, no_build~) => Check(dir=resolve(dir), no_build~)
     Evidence(dir~, platforms~) => Evidence(dir=resolve(dir), platforms~)
+    Draft(dir~, platforms~, scenarios~, variants~) =>
+      Draft(dir=resolve(dir), platforms~, scenarios~, variants~)
     Measure(dir~, samples~) => Measure(dir=resolve(dir), samples~)
     Host(dir~, verb~, args~) => Host(dir=resolve(dir), verb~, args~)
     Version(dir~, bump~, to~, dry_run~, replay~) =>

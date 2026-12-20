@@ -277,6 +277,122 @@ async test "evidence of the Mac alone runs no iOS host, leaves the whole evidenc
 }
 
 ///|
+async test "a draft draws only the scenario and variant named, answers the rules' findings on it, and none once fixed" {
+  @scratch.with_dir("evidence-draft", async fn(root) {
+    let (dir, phone, mac) = todo(root)
+    let draw = async fn(truncated : Bool) {
+      let element = {
+        ..mac.captures[0].elements.unwrap()[0],
+        frame: [10, 10, 80, 44],
+        truncated,
+      }
+      let ios = {
+        ..mac,
+        host: "iOS",
+        captures: [
+          {
+            ..mac.captures[0],
+            host: "iOS",
+            platform: "iPhone",
+            variant: phone.id,
+            elements: Some([element]),
+          },
+        ],
+      }
+      @fs.write_text(
+        "\{root}/iOS.json",
+        ToJson::to_json(ios).stringify(),
+        create_mode=CreateOrTruncate,
+      )
+    }
+    @fs.write_text("\{root}/macOS.json", ToJson::to_json(mac).stringify())
+    draw(true)
+    let host = "\{root}/host"
+    @fs.write_text(
+      host,
+      "#!/bin/sh\necho \"$@\" >> '\{root}/ran'\nwhile [ $# -gt 0 ]; do case \"$1\" in --out) out=$2;; --variants) variants=$2;; --platform) on=$2;; esac; shift; done\ncp \"$variants\" '\{root}/variants'\nmkdir -p \"$out\"\ncp \"\{root}/$on.json\" \"$out/manifest.json\"\n",
+    )
+    @process.run("chmod", ["+x", host]) |> ignore
+    stand_in(host)
+    defer stand_down()
+    handle(Evidence(dir~, platforms=[])) |> ignore
+    let out = at(dir, @project.evidence_dir)
+    let whole = snapshot(out)
+    @fs.write_text("\{root}/ran", "", create_mode=CreateOrTruncate)
+    let appearance = if phone.dark { "dark" } else { "light" }
+    let label = "iOS,\{phone.width.to_int()}x\{phone.height.to_int()},\{appearance},\{phone.locale},\{phone.text_size}"
+    let draft = async fn(variant : String) {
+      ToJson::to_json(
+        handle(
+          Draft(dir~, platforms=[], scenarios=["list-loaded"], variants=[
+            variant,
+          ]),
+        ),
+      )
+    }
+    let first = draft(label)
+    guard first is Object(a) &&
+      a.get("evidence") is Some(String(path)) &&
+      a.get("captures") is Some(Number(1.0, ..)) &&
+      a.get("findings")
+      is Some(
+        [
+          {
+            "key": "truncated:list/list-loaded#add",
+            "captures": [String(id)],
+            ..
+          },
+        ],
+      ) else {
+      fail("no truncated finding alone: \{first.stringify()}")
+    }
+    assert_eq(id, "list/list-loaded@\{label}")
+    // One host ran, for the one scenario, the one variant and its platform.
+    let ran = @fs.read_text("\{root}/ran")
+    assert_eq(ran.split("\n").count(), 2)
+    assert_true(
+      ran.contains("--scenario list-loaded") && ran.contains("--targets iOS "),
+      msg=ran,
+    )
+    assert_eq(
+      @json.parse(@fs.read_text("\{root}/variants")),
+      ToJson::to_json([phone]),
+    )
+    // Apart from the whole evidence, and nothing a review takes.
+    assert_eq(path, at(dir, ".build/tide/evidence.draft/evidence.json"))
+    assert_eq(snapshot(out), whole)
+    let asked = handle(
+      Review(
+        Ask({
+          evidence: path,
+          base: None,
+          system: at(dir, @project.design_system_path),
+          revision: mac.revision,
+          critiques: None,
+        }),
+      ),
+    )
+    guard asked is Refused(error~, faults~) else { fail("a draft is reviewed") }
+    assert_eq(faults[0].code, UnknownKind)
+    assert_true(error.contains("tide-xcode.evidence-draft"), msg=error)
+    // Fixed, it answers no finding.
+    draw(false)
+    guard draft(label) is Object(a) && a.get("findings") is Some([]) else {
+      fail("a finding is left")
+    }
+    // A variant the project is not captured in is refused, before any host.
+    @fs.write_text("\{root}/ran", "", create_mode=CreateOrTruncate)
+    let other = draft("iOS,1x1,light,en,large").stringify()
+    assert_true(
+      other.contains("usage") && other.contains("iOS,1x1,light,en,large"),
+      msg=other,
+    )
+    assert_eq(@fs.read_text("\{root}/ran"), "")
+    @fs.remove(root, recursive=true)
+  })
+}
+
+///|
 /// Every file under `dir`, each with its bytes, in order.
 async fn snapshot(dir : String) -> Array[(String, Bytes)] {
   let files = []

@@ -35,6 +35,8 @@ pub let critiques_kind : String
 
 pub fn digest(String) -> String
 
+pub let draft_kind : String
+
 pub fn drawn(String, Array[Drawn], uncovered? : Array[Uncovered], failing? : Array[Failing], failed? : Array[Failed], left_out? : FixedArray[@design.Platform]) -> @json.Json
 
 pub let duo_column_rule : String
@@ -90,6 +92,8 @@ pub let restatement_instructions : String
 pub let restatement_kind : String
 
 pub let reviewer_budget : Int32
+
+pub fn rule_errors(@json.Json) -> Array[RuleError] raise @input.InputError
 
 pub fn run(Array[Capture], Array[String], @tokens.DesignSystem, starter? : Array[String], reference? : Reference) -> Array[Found]
 
@@ -301,6 +305,13 @@ pub(all) struct Failing {
   state : String
   host : String
   why : String
+}
+
+#derive(Eq, @debug.Debug)
+pub struct Fired {
+  id : String
+  state : String
+  variant : String
 }
 
 #derive(Eq, @debug.Debug)
@@ -544,6 +555,15 @@ pub fn Rule::severity(Self) -> @design.Severity
 pub impl @help.Table for Rule
 
 #derive(Eq, @debug.Debug)
+pub struct RuleError {
+  key : String
+  message : String
+  fix : String
+  captures : Int32
+  first : Fired?
+}
+
+#derive(Eq, @debug.Debug)
 pub struct Scope {
   added : FixedArray[String]
   changed : FixedArray[String]
@@ -617,6 +637,7 @@ pub(all) struct Variant {
   locale : String
   text_size : String
 }
+pub fn Variant::label(Self) -> String
 pub impl @json.ToJson for Variant
 
 #derive(Eq, @debug.Debug)

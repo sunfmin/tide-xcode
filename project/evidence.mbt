@@ -9,6 +9,11 @@ pub let evidence_dir : String = ".build/tide/evidence"
 pub let partial_evidence_dir : String = ".build/tide/evidence.partial"
 
 ///|
+/// Where `evidence --scenario` or `--variant` writes a draft, laid out as
+/// `evidence_dir` is: replaced by the next.
+pub let draft_evidence_dir : String = ".build/tide/evidence.draft"
+
+///|
 /// Where `evidence` keeps the last whole evidence a `review check` passed
 /// on, laid out as `evidence_dir` is, when it draws the next: the base
 /// `review --base last` reads.
@@ -65,6 +70,25 @@ pub fn evidence_variants(
 }
 
 ///|
+/// The variant `v`, drawn on `display`, as the evidence names it.
+pub fn evidence_variant(
+  display : Display,
+  v : @hostwire.Variant,
+) -> @review.Variant {
+  {
+    platform: display.platform,
+    size: "\{v.width.to_int()}x\{v.height.to_int()}",
+    appearance: if v.dark {
+      "dark"
+    } else {
+      "light"
+    },
+    locale: v.locale,
+    text_size: v.text_size,
+  }
+}
+
+///|
 /// The evidence of `revision`, `{"kind": "tide-xcode.evidence", …}` as
 /// `review request` reads it, from the manifests the hosts' `captures`
 /// wrote in `variants`: each capture's screen, its scenario as the state,
@@ -115,17 +139,7 @@ pub fn evidence(
       drawn.push({
         screen: c.screen,
         state: c.scenario,
-        variant: {
-          platform: display.platform,
-          size: "\{v.width.to_int()}x\{v.height.to_int()}",
-          appearance: if v.dark {
-            "dark"
-          } else {
-            "light"
-          },
-          locale: v.locale,
-          text_size: v.text_size,
-        },
+        variant: evidence_variant(display, v),
         right_to_left: c.right_to_left.unwrap_or(false),
         host: c.host,
         sha256: c.sha256,

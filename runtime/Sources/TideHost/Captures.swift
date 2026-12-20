@@ -31,7 +31,8 @@ public enum Captures {
     /// captured and closed. With `targets`, the target platforms the
     /// project declares (`iOS`, `iPadOS`, `macOS`), a variant of any other
     /// is neither drawn nor owed: a project without iPadOS gets no iPad
-    /// capture. A scenario whose drawing ends the host's app costs only
+    /// capture. With `scenarios`, only those are drawn, one the prototype
+    /// does not declare refused. A scenario whose drawing ends the host's app costs only
     /// itself: it is named in `crashed`, the app launched again, and the
     /// rest drawn. A session the host does not answer, or that another
     /// process ended, is drawn once more in the host launched anew; failing
@@ -41,8 +42,16 @@ public enum Captures {
     /// tide-xcode keeps it in the run's log.
     @MainActor
     public static func write(_ host: any Hosting, to out: URL, by hostBuild: HostBuild? = nil, variants given: [Variant]? = nil,
-                             targets: Set<String>? = nil, log: (String) -> Void = Captures.stderr) throws -> Manifest {
-        let catalog = host.catalog
+                             targets: Set<String>? = nil, scenarios named: [String]? = nil, log: (String) -> Void = Captures.stderr) throws -> Manifest {
+        var catalog = host.catalog
+        if let named {
+            let declared = catalog.scenarios.map(\.id)
+            let unknown = named.filter { !declared.contains($0) }
+            guard unknown.isEmpty else {
+                throw HostError.refused("no scenario \(unknown.map { "`\($0)`" }.joined(separator: ", ")): \(catalog.prototype) declares \(declared.joined(separator: ", "))")
+            }
+            catalog.scenarios.removeAll { !named.contains($0.id) }
+        }
         let listed = host.handle(HostCommand(.catalog))
         let declared = { (device: String) -> Bool in
             guard let targets, let target = Variant.devices[device]?.target else { return true }

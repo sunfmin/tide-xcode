@@ -1051,6 +1051,74 @@ pub fn Request::read(
 }
 
 ///|
+/// An error the rules found, read back from a review request: how many
+/// captures it fired in and the first of scope, none when it names a screen
+/// and state alone, as `coverage` does.
+#derive(Eq, Debug)
+pub struct RuleError {
+  key : String
+  message : String
+  fix : String
+  captures : Int32
+  first : Fired?
+}
+
+///|
+/// A capture of a request's scope, by what `evidence` draws it alone with.
+#derive(Eq, Debug)
+pub struct Fired {
+  id : String
+  state : String
+  variant : String
+}
+
+///|
+/// The errors the rules found in the request `json`, which `Request::read`
+/// took: with any, no verdict passes the change.
+pub fn rule_errors(json : Json) -> Array[RuleError] raise @input.InputError {
+  guard json is Object(request) &&
+    request.get("findings") is Some(Array(findings)) &&
+    request.get("scope") is Some(Array(scope)) else {
+    return []
+  }
+  let errors = []
+  for i, f in findings {
+    let f = @input.Obj::new(f, "the review request's findings[\{i}]", [
+      "key", "rule", "severity", "at", "message", "fix", "guidance", "captures",
+    ])
+    if f.string("severity") != @help.Table::code(@design.Error) {
+      continue
+    }
+    let captures = f.strings("captures")
+    let first = scope
+      .iter()
+      .filter_map(c => {
+        guard c
+          is {
+            "capture": String(id),
+            "screen": String(screen),
+            "state": String(state),
+            ..
+          } &&
+          captures.contains(id) &&
+          id.strip_prefix("\{screen}/\{state}@") is Some(variant) else {
+          return None
+        }
+        Some({ id, state, variant: variant.to_owned(), })
+      })
+      .next()
+    errors.push({
+      key: f.string("key"),
+      message: f.string("message"),
+      fix: f.string("fix"),
+      captures: captures.length(),
+      first,
+    })
+  }
+  errors
+}
+
+///|
 /// One recorded reason a warning may stay.
 #derive(Eq, Debug)
 pub struct Explanation {
