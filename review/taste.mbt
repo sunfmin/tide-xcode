@@ -38,6 +38,13 @@ let field_share : Double = 0.8
 let regular_least : Double = 640.0
 
 ///|
+/// The most room under a thread's docked reply to the window's foot, in
+/// points: 8 on a Mac, 28 on an iPad, 42 on an iPhone over its home
+/// indicator; a list's add field with its button beside it ends 95 or more
+/// above (the QA trials' captures, 2026-12-21).
+let docked_most : Double = 60.0
+
+///|
 /// The most characters a line of text holds and still reads well.
 let line_most : Double = 80.0
 
@@ -340,6 +347,43 @@ fn Capture::modal(self : Capture, fields : Array[Element]) -> Bool {
     !shown.any(e => e.role == "sidebar" || e.role == "back") ||
     self.elements.iter().any(e => e.hidden)
   )
+}
+
+///|
+/// Whether `fields` (the `text_field`s outside the bars) are one thread's
+/// docked reply, which takes the next turn and edits nothing: one field,
+/// whole, at the window's foot, every text of its column starting above it
+/// (a turn may run on behind it), and one button, its send, level with it.
+fn Capture::docked_reply(self : Capture, fields : Array[Element]) -> Bool {
+  guard fields is [field] &&
+    field.box() is Some(f) &&
+    window(self.variant) is Some(wb) &&
+    f.within({ ..wb, y: wb.h - docked_most - f.h, h: docked_most + f.h, }) else {
+    return false
+  }
+  // By width alone: what is scrolled past a column's foot is still its own.
+  let others = self
+    .columns()
+    .filter(p => !held(field, [p]))
+    .filter_map(p => p.box())
+  let column = self.elements
+    .iter()
+    .filter(e => {
+      !e.hidden &&
+      e.box() is Some(b) &&
+      !others.iter().any(o => b.x >= o.x - 0.5 && b.x + b.w <= o.x + o.w + 0.5)
+    })
+    .collect()
+  let level = column.filter(e => {
+    e.role == "button" &&
+    !e.part &&
+    e.box() is Some(b) &&
+    b.y < f.y + f.h &&
+    b.y + b.h > f.y &&
+    (b.x >= f.x + f.w - 0.5 || b.x + b.w <= f.x + 0.5)
+  })
+  level.length() == 1 &&
+  column.iter().all(e => e.role != "text" || (e.box() is Some(b) && b.y < f.y))
 }
 
 ///|
@@ -685,11 +729,11 @@ fn taste(c : Capture, gather : Gather, tool~ : Bool) -> Unit {
   // Mac's, an iPad's or an unfolded iPhone Duo's inspector, is the item opened, whose edits apply as
   // they are made: it asks for none, and a prominent button in its bar is a
   // Save it does not need. A sheet over that window is centred, out of its
-  // inspector.
+  // inspector. A thread's docked reply takes the next turn: no form.
   let fields = shown.filter(e => {
     e.role == "text_field" && !held(e, toolbars) && !held(e, sidebars)
   })
-  let form = !fields.is_empty()
+  let form = !fields.is_empty() && !c.docked_reply(fields)
   let columns = c.columns()
   let modal = c.modal(fields)
   if form && modal && !buttons.is_empty() && prominent.is_empty() {
