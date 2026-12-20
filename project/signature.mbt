@@ -197,7 +197,9 @@ fn sent_actions(sources : Array[Array[Char]], id : String) -> Array[String] {
 
 ///|
 /// The state's fields the reducer's case of each of `actions` reads or
-/// changes, each once: each `state.<field>` up to the next case. A field it only reads widens
+/// changes, each once: each `state.<field>` up to the next case, then each
+/// member it assigns on a copy (`items[index].days = 0`, `days`), which a
+/// view's trigger names as `item.days`. A field it only reads widens
 /// what a trigger may name, so it costs a warning, never makes one.
 fn case_fields(
   sources : Array[Array[Char]],
@@ -219,8 +221,10 @@ fn case_fields(
         })
         let end = ends.fold(init=rest.length(), Int32::min)
         let body = rest[:end].to_owned()
-        for s in places(body, "state.", whole=false) {
-          let field = ident_at(body, s + 6)
+        let read = places(body, "state.", whole=false).map(s => {
+          ident_at(body, s + 6)
+        })
+        for field in read + written_members(body) {
           if field != "" && !found.contains(field) {
             found.push(field)
           }
@@ -229,4 +233,30 @@ fn case_fields(
     }
   }
   found
+}
+
+///|
+/// Each member `body` assigns, `<value>.<member> = …` or a compound
+/// assignment (`+=`, `-=`, `*=`, `/=`), in order: the receiver ends in an
+/// identifier, `]` or `)`, so an enum case (`= .loaded(items)`) is none.
+fn written_members(body : Array[Char]) -> Array[String] {
+  places(body, ".", whole=false).filter_map(at => {
+    guard at > 0 &&
+      (word(body[at - 1]) || body[at - 1] == ']' || body[at - 1] == ')') else {
+      return None
+    }
+    let field = ident_at(body, at + 1)
+    guard field != "" else { return None }
+    let mut i = skip_space(body, at + 1 + field.length())
+    if i < body.length() &&
+      (body[i] == '+' || body[i] == '-' || body[i] == '*' || body[i] == '/') {
+      i += 1
+    }
+    guard i < body.length() &&
+      body[i] == '=' &&
+      (i + 1 >= body.length() || body[i + 1] != '=') else {
+      return None
+    }
+    Some(field)
+  })
 }
