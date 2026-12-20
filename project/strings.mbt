@@ -738,7 +738,8 @@ fn used(
 /// "…"`); `%@` for a `format:`; `%lld` for an integer literal, a `.count` or
 /// a name `sources` declare an `Int` (or a `let` of an integer literal);
 /// a call of a function `sources` declare, the type it returns (a `Text`,
-/// `Text(verbatim: x)`, `%@`);
+/// `Text(verbatim: x)`, `%@`); a call of an `Int`'s, `Double`'s, `Float`'s,
+/// `CGFloat`'s or `String`'s initializer, that type (`Int(x * 100)`, `%lld`);
 /// arithmetic its operands'; `%lf` for a `Double` or `CGFloat`,
 /// `%f` for a `Float`; `%@` for a name of any other type. A closure's
 /// parameter (`$0`, or the name it binds) is of the type of the elements
@@ -776,8 +777,12 @@ fn specifier(
   }
   // A call (`weight(item.kg)`): the type its function returns; a `Text`
   // (`Text(verbatim: x)`) is `%@`, whatever it holds.
+  // A number's or a `String`'s initializer (`Int(x * 100)`) is of its
+  // type, whatever its arguments.
   match called(v) {
     Some("Text") => return Some("%@")
+    Some(name) if name == "String" || kind(name) is Some("%lld" | "%lf" | "%f") =>
+      return kind(name)
     Some(name) => return returned(name, sources).bind(kind)
     None => ()
   }
