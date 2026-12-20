@@ -500,11 +500,11 @@ final class EvidenceTests: XCTestCase {
         let name = "Ilyas", turn = "Wonderful. Is the red still as deep as the sample you showed me?"
         let label = "\(name), \(turn)"
         let needs = NSAttributedString(string: turn, attributes: [.font: font]).size().width
-        func read(_ drawn: String, named: Bool = true, broken: Bool = false, mac: Bool = false) throws -> Element {
+        func read(_ drawn: String, named: Bool = true, nameBelow: Bool = false, broken: Bool = false, mac: Bool = false) throws -> Element {
             let nameText = NSAttributedString(string: name, attributes: [.font: NSFont.boldSystemFont(ofSize: 30)])
             let turnText = NSAttributedString(string: drawn, attributes: [.font: font, .foregroundColor: NSColor.gray])
-            let nameAt = CGRect(x: 20, y: 10, width: nameText.size().width, height: nameText.size().height)
-            let turnAt = CGRect(x: 20, y: 50, width: turnText.size().width, height: turnText.size().height)
+            let turnAt = CGRect(x: 20, y: nameBelow ? 10 : 50, width: turnText.size().width, height: turnText.size().height)
+            let nameAt = CGRect(x: 20, y: nameBelow ? turnAt.maxY + 4 : 10, width: nameText.size().width, height: nameText.size().height)
             let texts = named ? [(nameText, nameAt), (turnText, turnAt)] : [(turnText, turnAt)]
             let frame = CGRect(x: 10, y: 5, width: 480, height: 140)
             let row = Found(id: "item-6", role: "button", label: label, frame: frame, broken: broken, needs: mac ? nil : needs, rowOfLines: mac)
@@ -517,6 +517,7 @@ final class EvidenceTests: XCTestCase {
             XCTAssertTrue(try read("Wonderful. Is the red still…", mac: mac).truncated, "its one line, mac \(mac)")
             XCTAssertTrue(try read("Wonderful. Is the red s…\nas deep as the sample", mac: mac).truncated, "a line above its last, mac \(mac)")
             XCTAssertTrue(try read(held, named: false, mac: mac).truncated, "alone, a bubble's turn, mac \(mac)")
+            XCTAssertTrue(try read(held, nameBelow: true, mac: mac).truncated, "over its sibling, no line limit holds it, mac \(mac)")
             let brokenName = try read(held, broken: true, mac: mac)
             XCTAssertEqual([brokenName.truncated, brokenName.broken], [false, true], "its name broken, mac \(mac)")
         }

@@ -1,0 +1,36 @@
+{
+  "tree": "00f3a94d7817b99951e99ab825c84673f2a352d2+d1fba762150c532c",
+  "picker": "codex:01a290de-0a57-7833-ada3-71fae1b35d30:default",
+  "author": "claude-code:43d2f87a-3a6d-5a2b-8de7-b8eb757e89fa:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "review/evidence.mbt:796:6: replace self.broken with false in DrawnElement::to_json [m-2bcb0ebb24e2fb89]",
+        "why": "The review test supplies broken directly, so dropping it during evidence serialization may silently lose real findings.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "project/evidence.mbt:178:40: replace false with true in evidence [m-43a6e3fd534d2e85]",
+        "why": "All updated host fixtures omit broken, but their assertions may miss an absent flag becoming a spurious broken-word finding.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ],
+    "runtime": [
+      {
+        "name": "Sources/TideHost/Evidence.swift:533:65: replace && with || in Evidence.endsCut",
+        "why": "A sibling beside or below the text could incorrectly exempt its final ellipsis, while the new tests cover only a sibling above or none.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:1007:96: replace == with != in Pixels.ellipsisOnALine",
+        "why": "A bottom-clipped rectangle may discard complete lines and retain the clipped line, a distinction the new fully visible previews do not exercise.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 43
+}

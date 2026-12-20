@@ -1,0 +1,36 @@
+{
+  "tip": "00f3a94d7817b99951e99ab825c84673f2a352d2",
+  "from": "66665189bf4d27118b8e6e977d1b280ba10a3f05",
+  "pool": 22,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "review/rules.mbt:1052:10: replace e.broken with false in run [m-4b66cca675f29487]",
+        "outcome": "killed",
+        "at": "1052:10"
+      },
+      {
+        "name": "review/rules.mbt:1052:10: replace e.broken with true in run [m-6dd3f0300c83b3a2]",
+        "outcome": "killed",
+        "at": "1052:10"
+      }
+    ],
+    "runtime": [
+      {
+        "name": "Sources/TideHost/Evidence.swift:533:57: replace != with == in Evidence.endsCut",
+        "outcome": "killed",
+        "at": "533:57"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:533:76: replace < with > in Evidence.endsCut",
+        "outcome": "killed",
+        "at": "533:76"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:1004:113: replace * with / in Pixels.ellipsisOnALine",
+        "outcome": "killed",
+        "at": "1004:113"
+      }
+    ]
+  }
+}
