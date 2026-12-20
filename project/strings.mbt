@@ -612,14 +612,9 @@ fn used(
   let at = (k : Int32, s : String) => starts(cs, k, s)
   // Passes over what opens with `open` to the `close` after it.
   let skip = (open : String, close : String) => {
-    i += open.length()
-    while i < n && !at(i, close) {
-      if cs[i] == '\n' {
-        line += 1
-      }
-      i += 1
-    }
-    i += close.length()
+    let end = past(cs, i + open.length(), close)
+    line += cs[i:end.min(n)].iter().filter(c => c == '\n').count()
+    i = end
   }
   while i < n {
     let c = cs[i]
@@ -1132,14 +1127,7 @@ fn labels_argument(before : StringView) -> Bool {
   }
   let head = before[:open]
   // Past a generic clause, and an `init?`'s mark.
-  let callee = match head.trim_end().strip_suffix(">") {
-    Some(clause) =>
-      match opening(clause, "<", ">") {
-        Some(k) => clause[:k]
-        None => head
-      }
-    None => head
-  }
+  let callee = bracketed(head.trim_end(), "<", ">")
   let (name, prior) = last_name(callee.trim_end(chars=" \n\t?!"))
   if ends_in_word(prior, "func") || name == "init" || name == "subscript" {
     return false
@@ -1151,16 +1139,7 @@ fn labels_argument(before : StringView) -> Bool {
   // `case a, b(x: Int), c(days: Int)`: back over the cases before it.
   let mut prior = prior
   while prior.strip_suffix(",") is Some(list) {
-    let list = list.trim_end()
-    let item = match list.strip_suffix(")") {
-      Some(values) =>
-        match opening(values, "(", ")") {
-          Some(k) => values[:k]
-          None => list
-        }
-      None => list
-    }
-    let (name, rest) = last_name(item)
+    let (name, rest) = last_name(bracketed(list.trim_end(), "(", ")"))
     guard name != "" else { break }
     prior = rest
   }
@@ -1185,6 +1164,20 @@ fn opening(before : StringView, opens : String, closes : String) -> Int32? {
     }
   }
   None
+}
+
+///|
+/// `code` before the bracket, `open` closed by `close`, it ends in; all of
+/// it where it ends in none.
+fn bracketed(code : StringView, open : String, close : String) -> StringView {
+  match code.strip_suffix(close) {
+    Some(inner) =>
+      match opening(inner, open, close) {
+        Some(k) => inner[:k]
+        None => code
+      }
+    None => code
+  }
 }
 
 ///|
