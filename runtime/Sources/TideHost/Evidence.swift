@@ -385,6 +385,14 @@ enum Evidence {
         }
     }
 
+    /// The words of `drawings` `item` shows as its own (`own`): for one that
+    /// scrolls in nothing, a bar's control, none of what scrolls under it,
+    /// in a scroll view it does not hold.
+    static func words(of item: Found, in drawings: Drawings) -> [CGRect] {
+        let drawn = item.frame.insetBy(dx: -1, dy: -1)
+        return own(drawings.texts.filter { !item.scrolls.isEmpty || $0.scroll.map(drawn.contains) ?? true }.map(\.shown), in: item.shown(item.frame))
+    }
+
     /// The pictures of `drawings` a control drawn in `frame` stands on and
     /// draws no fill of its own over: none of its own fills (`own`) drawn
     /// after them. What shows there is the picture, none of the control's
@@ -409,7 +417,7 @@ enum Evidence {
             let drawn = item.shown(item.frame)
             guard item.role == "text", !own(drawings.pictures, in: drawn).isEmpty else { return item }
             let others = found.filter { $0.role == "text" && $0.frame != item.frame }.map { $0.shown($0.frame) }
-            guard own(drawings.words, in: drawn).allSatisfy({ words in others.contains { !own([words], in: $0).isEmpty } }) else { return item }
+            guard words(of: item, in: drawings).allSatisfy({ words in others.contains { !own([words], in: $0).isEmpty } }) else { return item }
             return Found(id: item.id, role: "image", label: item.label, frame: item.frame, hidden: item.hidden, scrolls: item.scrolls, port: item.port)
         }
     }
@@ -486,7 +494,7 @@ enum Evidence {
             }
             // A progress may have the window's frame, round other elements'
             // words: theirs are none of its.
-            let lettering = Evidence.own(drawings.words, in: drawn).filter { words in
+            let lettering = Evidence.words(of: item, in: drawings).filter { words in
                 item.role != "progress" || !shown.contains { other in
                     texts.union(labelled).contains(other.role) && other.frame != item.frame && item.frame.contains(other.frame) && !Evidence.own([words], in: other.shown(other.frame)).isEmpty
                 }

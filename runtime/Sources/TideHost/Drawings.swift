@@ -29,11 +29,13 @@ struct Drawings {
     /// A text drawn: the part of its box in view, the box whole, which the
     /// window's edge or a scroll view's may cut, and the lines it is drawn
     /// in, top to bottom, each as `DrawnFonts.lines` reads it: none where it
-    /// is too low for two.
+    /// is too low for two; and the box of the outermost scroll view it is
+    /// in, nil in none.
     struct Words {
         var shown: CGRect
         var whole: CGRect
         var lines: [String] = []
+        var scroll: CGRect?
     }
 
     /// A fill, and how many of `pictures` are drawn before it, under it.
@@ -121,7 +123,8 @@ extension Drawings {
             }
             if Drawings.drawsWords(layer) {
                 if !shown.isEmpty {
-                    texts.append(Words(shown: inScene(shown), whole: inScene(rect), lines: rect.height < Drawings.twoLines ? [] : DrawnFonts.lines(of: layer)))
+                    texts.append(Words(shown: inScene(shown), whole: inScene(rect), lines: rect.height < Drawings.twoLines ? [] : DrawnFonts.lines(of: layer),
+                                       scroll: place.scroll.map(inScene)))
                 }
             } else if Drawings.isPath(layer) {
                 if !shown.isEmpty, !Drawings.isBezel(layer) { shapes.append(inScene(shown)) }

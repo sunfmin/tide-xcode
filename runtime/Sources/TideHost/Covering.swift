@@ -19,6 +19,8 @@ struct Covering {
     struct Place {
         /// The scroll views it is in, the outermost first.
         fileprivate var scrolls: [ObjectIdentifier] = []
+        /// The box of the outermost of those, in the root's points.
+        fileprivate(set) var scroll: CGRect?
         /// The words drawn before its presentation: a sheet stands over the
         /// screen that presents it by design, and hides none of it here.
         fileprivate var from = 0
@@ -48,7 +50,10 @@ struct Covering {
     /// Where `layer`, held in `place`, stands.
     func place(of layer: CALayer, in place: Place) -> Place {
         var own = place
-        if let scroll = layer.delegate as? ScrollView { own.scrolls.append(ObjectIdentifier(scroll)) }
+        if let scroll = layer.delegate as? ScrollView {
+            own.scrolls.append(ObjectIdentifier(scroll))
+            own.scroll = own.scroll ?? layer.convert(layer.bounds, to: root)
+        }
         if layer.delegate.map({ String(describing: type(of: $0)) }) == "UITransitionView" { own.from = words.count }
         let name = String(describing: type(of: layer))
         if layer.opacity < 0.99 || layer.mask != nil || layer.compositingFilter != nil || layer.filters?.isEmpty == false

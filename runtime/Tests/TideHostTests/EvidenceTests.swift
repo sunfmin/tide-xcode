@@ -611,6 +611,38 @@ final class EvidenceTests: XCTestCase {
         XCTAssertTrue(try truncated(at: 5, scrolls: false), "in no scroll view")
     }
 
+    /// A bar's control is read only by the words it draws, never by those
+    /// of what scrolls under the bar: Gwong's icon-only `yard.dark-only`
+    /// over a cell's blurred caption read cut, and 2.15:1 in dark (a QA
+    /// trial of 0.1.165, iPhone at large). Its own word broken there still
+    /// is, as the starter's Edit ("Edita/r"), and a control round the scroll
+    /// view keeps the words that scroll in it.
+    func testABarsControlIsNotReadByTheWordsScrolledUnderIt() throws {
+        let frame = CGRect(x: 269, y: 62, width: 44, height: 44), list = CGRect(x: 0, y: 0, width: 393, height: 852)
+        let font = NSFont.systemFont(ofSize: 17)
+        func read(_ label: String, draws own: CGRect? = nil, over scrolled: (drawn: String, font: NSFont, scroll: CGRect)) throws -> Element {
+            let misfit = Evidence.misfit(role: "button", NSAttributedString(string: label, attributes: [.font: font]), prompt: false, in: frame.size)
+            let text = NSAttributedString(string: scrolled.drawn, attributes: [.font: scrolled.font, .foregroundColor: NSColor.gray])
+            let under = CGRect(origin: CGPoint(x: 272, y: 74), size: text.size())
+            let found = [
+                Found(role: "toolbar", frame: CGRect(x: 0, y: 62, width: 393, height: 54)),
+                Found(id: "yard.dark-only", role: "button", label: label, frame: frame, needs: misfit.needs,
+                      drawnTexts: [NSAttributedString(string: label, attributes: [.font: font])]),
+            ]
+            let texts = [Drawings.Words(shown: under, whole: under, scroll: scrolled.scroll)] + (own.map { [Drawings.Words(shown: $0, whole: $0)] } ?? [])
+            return try XCTUnwrap(Evidence.elements(found, png: EvidenceTests.png(drawing: [(text, under)], on: nil), scale: 2,
+                                                   window: CGSize(width: 500, height: 200), drawings: Drawings(texts: texts)).last)
+        }
+        let caption = ("dar…", NSFont.systemFont(ofSize: 12), list)
+        let icon = try read("Show Signs with Dark Tubes", over: caption)
+        XCTAssertFalse(icon.truncated, "\(icon)")
+        XCTAssertNil(icon.foreground, "\(icon)")
+        let edit = NSAttributedString(string: "Editar", attributes: [.font: font])
+        let word = CGRect(x: 274, y: 64, width: 40, height: Evidence.wrapped(edit, in: 41))
+        XCTAssertEqual(try read("Editar", draws: word, over: caption).broken, true, "its own word, broken")
+        XCTAssertTrue(try read("Show Signs with Dark Tubes", over: ("dar…", caption.1, frame)).truncated, "words that scroll inside it")
+    }
+
     /// A mark of shapes on a plan draws no words, where the canvas tells
     /// where words are: it has no text color, never two of the ground it
     /// stands on. Parikrama's Main Gate (tide-xcode 0.1.117, iOS at
@@ -1505,6 +1537,24 @@ final class MacCanvasInkTests: XCTestCase {
             XCTAssertGreaterThan(above.count, 1, "\(foot)")
             for row in above { XCTAssertGreaterThan(contrast(row), 10, "\(foot): \(row)") }
         }
+    }
+
+    /// The window tells which words scroll: an icon's button standing over a
+    /// scroll view's text carries no color, which would be that text's, and
+    /// the text scrolled clear of it keeps its own.
+    func testAnIconsButtonOverAScrollViewIsNotReadByItsText() throws {
+        let drawn = try elements(ScrollView {
+            VStack(spacing: 60) {
+                ForEach(0..<9) { Text(verbatim: "Dim").foregroundStyle(Color(white: 0.6)).accessibilityIdentifier("cell-\($0)") }
+            }.frame(maxWidth: .infinity)
+        }.overlay(alignment: .top) {
+            Button {} label: { Image(systemName: "plus").frame(width: 44, height: 44).contentShape(.rect) }
+                .buttonStyle(.plain).accessibilityLabel(Text(verbatim: "Add")).accessibilityIdentifier("add")
+        }, height: 400)
+        let add = try XCTUnwrap(drawn.first { $0.id == "add" }), under = try XCTUnwrap(drawn.first { $0.id == "cell-0" })
+        XCTAssertTrue(CGRect(x: add.frame[0], y: add.frame[1], width: add.frame[2], height: add.frame[3]).contains(CGPoint(x: under.frame[0] + 1, y: under.frame[1] + under.frame[3] / 2)), "\(drawn)")
+        XCTAssertNil(add.foreground, "\(add)")
+        XCTAssertNotNil(drawn.first { $0.id == "cell-2" }?.foreground, "\(drawn)")
     }
 
     /// A Form under a drawing, scrolled to its end: none of the rows
