@@ -1789,3 +1789,9 @@ name = "no-reviewer-is-asked-past-a-rules-error"
 says = "`review run` starts no reviewer while its request holds an error a rule found."
 source = "docs/adr/0099-a-fix-is-confirmed-on-a-draft.md:11"
 check = ["test review run on a request with a rule's error is blocked, naming it, with no reviewer started"]
+
+[[promise]]
+name = "a-draft-starts-only-its-platforms-hosts"
+says = "Only the hosts and simulators of the platforms named start."
+source = "docs/adr/0099-a-fix-is-confirmed-on-a-draft.md:7"
+check = ["test a draft draws only the scenario and variant named, answers the rules' findings on it, and none once fixed"]
