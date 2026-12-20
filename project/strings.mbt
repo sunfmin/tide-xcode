@@ -96,7 +96,8 @@ fn Entry::words(self : Entry, locale : String) -> String? {
 pub(all) struct MissingString {
   locale : String
   /// The key as the catalog writes it: its entry's, else the source's
-  /// literal with each interpolation its format specifier.
+  /// literal with each interpolation its format specifier, and each literal
+  /// `%` beside one doubled.
   key : String
   /// `missing`: the catalog has no entry for it; `untranslated`: none in
   /// this locale; else the catalog's state for it (`needs_review`, `new`).
@@ -108,8 +109,8 @@ pub(all) struct MissingString {
 ///|
 /// One key a source uses: as the source writes it, the catalog's form of
 /// it (each interpolation its format specifier, or `%{specifier of \(…)}`
-/// where the sources do not tell its type), the shape of the keys it may look up,
-/// where.
+/// where the sources do not tell its type, and each literal `%` beside one
+/// `%%`), the shape of the keys it may look up, where.
 priv struct Use {
   key : String
   form : String
@@ -646,13 +647,16 @@ fn used(
       // Where the interpolation being read starts, its value's expression.
       let mut value = i
       let mut depth = 0
+      // Whether the literal holds an interpolation.
+      let mut formatted = false
       // A character of the literal: the key's, and the form's outside an
-      // interpolation.
+      // interpolation, a `%` there doubled, as a format writes it.
       let write = (ch : Char) => {
         key.write_char(ch)
         if depth == 0 {
-          form.write_char(ch)
-          shaped.write_char(ch)
+          let said = if ch == '%' { "%%" } else { ch.to_string() }
+          form.write_string(said)
+          shaped.write_string(said)
         }
       }
       i += 1
@@ -665,6 +669,7 @@ fn used(
                 value = i + 2
               }
               depth += 1
+              formatted = true
               key.write_string("\\(")
             }
             'u' => {
@@ -714,7 +719,8 @@ fn used(
       if closed && (first || keyed(cs, start, calls) || otherwise(start)) {
         found.push({
           key: key.to_string(),
-          form: form.to_string(),
+          // With no interpolation the key is no format: its `%` is single.
+          form: (if formatted { form } else { key }).to_string(),
           shape: catalog_shape(shaped.to_string()),
           path,
           line,
