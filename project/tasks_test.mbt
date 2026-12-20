@@ -322,7 +322,12 @@ test "an app of its own subject keeps none of the starter's flows its core tasks
     found[1].contains("Tests/GuideAppTests/StarterListTests.swift"),
     msg=found[1],
   )
-  assert_true(found[2].contains("`recovered`"), msg=found[2])
+  assert_true(
+    found[2].contains("`recovered`") &&
+    found[2].contains("keep it only by naming its scenario in a core task.") &&
+    !found[2].contains("whose steps send"),
+    msg=found[2],
+  )
   // A flow a core task names stays, its machinery with it.
   let adding = guide_plan.replace(
     old="- Tell it from its look-alikes: `look-alikes`",
