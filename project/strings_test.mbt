@@ -682,6 +682,27 @@ test "check: a call to a function the sources declare is of the type it returns;
 }
 
 ///|
+test "check: a number's or a `String`'s initializer is of its type, whatever its arguments" {
+  let source =
+    #|struct Cup: View {
+    #|    let steeped: Double
+    #|    let tea: Tea?
+    #|    var body: some View {
+    #|        Text("The cup, \(Int(steeped * 100))% steeped", bundle: .module)
+    #|        Text("At \(Int(Double(tea?.celsius ?? 0) * 1.8 + 32)) °F", bundle: .module)
+    #|        Text("\(Double(mystery(x))) left", bundle: .module)
+    #|        Text("Named \(String(describing: mystery))", bundle: .module)
+    #|    }
+    #|}
+  let strings = @project.Strings::new(catalog=Some(catalog([])), sources=[
+    ("Sources/AApp/Cup.swift", source),
+  ])
+  assert_eq(strings.missing(["de"]).map(m => m.key), [
+    "The cup, %lld% steeped", "At %lld °F", "%lf left", "Named %@",
+  ])
+}
+
+///|
 test "check: a `??` is found past a string's brackets and escaped quotes, and past a call's arguments" {
   let source =
     #|struct Bloom: View {
