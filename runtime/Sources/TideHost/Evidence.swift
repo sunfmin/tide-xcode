@@ -619,8 +619,12 @@ enum Evidence {
     /// trial, iPad at large, ug).
     static func drawnBroken(_ texts: [NSAttributedString], in lettering: [CGRect]) -> Bool {
         func broken(_ text: NSAttributedString, in box: CGRect) -> Bool {
-            let one = line(text).height
-            return box.height >= 1.5 * one && box.width + 1 < widestWord(text) && abs(wrapped(text, in: box.width + 1) - box.height) < one / 8
+            let one = line(text).height, set = wrapped(text, in: box.width + 1)
+            // SwiftUI sets a text style's lines further apart than its
+            // font's height, footnote's 13 pt every 18: each past the first
+            // may take a fifth of a line more.
+            let spaced = ((set / one).rounded() - 1) * one / 5
+            return box.height >= 1.5 * one && box.width + 1 < widestWord(text) && box.height > set - one / 8 && box.height < set + spaced + one / 8
         }
         let stacked = lettering.sorted { $0.midY < $1.midY }
         if texts.count > 1, stacked.count == texts.count, zip(stacked, stacked.dropFirst()).allSatisfy({ $0.midY + 1 < $1.midY }) {

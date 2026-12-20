@@ -136,10 +136,7 @@ enum Accessibility {
             let name = font?["AXFontName"] as? String, size = (font?["AXFontSize"] as? NSNumber)?.doubleValue
             runs.append((range, name.flatMap { name in size.map { (name, $0) } }))
         }
-        let shown = labelled ? drawn() : []
-        let fonts = { (fonts: [(name: String, points: Double)]) in fonts.map { TextFont(name: $0.name, points: $0.points) } }
-        if let least = TextFont.least(fonts(shown)), let font = shown.first(where: { TextFont(name: $0.name, points: $0.points) == least }),
-           fonts(runs.compactMap(\.font)).contains(where: { !fonts(shown).contains($0) }) {
+        if labelled, let font = DrawnFonts.drawing(said: runs.compactMap(\.font), shown: drawn()) {
             runs = runs.map { ($0.range, font) }
         }
         let words = NSMutableAttributedString(string: said.string)
