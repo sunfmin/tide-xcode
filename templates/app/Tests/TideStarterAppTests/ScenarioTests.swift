@@ -213,7 +213,45 @@ final class ScenarioTests: XCTestCase, ReadsTheSample {
     /// Where the list screen in that state draws anything at 300 × 400.
     @MainActor
     static func stateInk(_ list: ListPhase) throws -> CGRect {
-        try XCTUnwrap(ink(ItemListScreen(list: list) { _ in }, width: 300, height: 400), "\(list) draws nothing")
+        let screen = ItemListScreen(list: list) { _ in }
+        let drawn = try ink(screen, width: 300, height: 400)
+        let why = try drawn == nil ? unfit(screen) : ""
+        return try XCTUnwrap(drawn, "\(list) \(why)")
+    }
+
+    /// A state too tall for 300 × 400 is said to be, with how much shorter
+    /// the picture over its words is to be: that much shorter, it fits.
+    @MainActor
+    func testAStateTooTallSaysHowMuchShorterItsPictureIsToBe() throws {
+        func state(_ picture: CGFloat) -> some View {
+            ContentUnavailableView {
+                Label { Text(verbatim: "Heading") } icon: { Color.green.frame(width: 100, height: picture) }
+            } description: { Text(verbatim: "One\nTwo\nThree") } actions: { Button("Again") {}.buttonStyle(.borderedProminent) }
+        }
+        let said = try Self.unfit(state(240))
+        let over = try XCTUnwrap(said.firstMatch(of: #/at least (\d+) pt shorter/#).flatMap { Double($0.1) }, said)
+        XCTAssertTrue(said.contains("does not fit 300 × 400"), said)
+        XCTAssertNotNil(try Self.ink(state(240 - over), width: 300, height: 400), said)
+        XCTAssertNotNil(try Self.ink(state(Self.tallestPicture), width: 300, height: 400))
+        XCTAssertNil(try Self.ink(state(250 - over), width: 300, height: 400), said)
+        XCTAssertEqual(try Self.unfit(EmptyView()), "draws nothing")
+    }
+
+    /// The tallest picture that fits at 300 × 400 over a heading of one line,
+    /// a sentence of three and a button, in points.
+    static let tallestPicture: CGFloat = 210
+
+    /// Why `state` draws nothing at 300 × 400. One that does not fit scrolls,
+    /// and `ImageRenderer` draws no `ScrollView`'s content: it is drawn
+    /// taller, 10 points at a time, until it fits.
+    @MainActor
+    static func unfit(_ state: some View) throws -> String {
+        guard try ink(state, width: 300, height: 1200) != nil, let needs = try stride(from: CGFloat(410), through: 1200, by: 10).first(where: {
+            try ink(state, width: 300, height: $0) != nil
+        }) else { return "draws nothing" }
+        return "does not fit 300 × 400, where it scrolls: it needs \(Int(needs)) pt of height. Make the picture over its words "
+            + "at least \(Int(needs) - 400) pt shorter, or its words fewer: \(Int(tallestPicture)) pt fits over a one-line heading, a three-line sentence and a button "
+            + "(`tide-xcode help design`)"
     }
 
     /// A loading message of more than one line, as a translation is, keeps

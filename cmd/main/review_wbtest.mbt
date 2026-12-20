@@ -1840,10 +1840,16 @@ async test "help design says where a state's own picture goes, in the starter's 
   for
     line in [
       "A state's picture of the app's own goes inside `ListStatus`", "in `.loading` over the `ProgressView`, both in one `VStack`",
-      "as the icon of `stateHeading`'s `Label`",
+      "as the icon of `stateHeading`'s `Label`", "That picture is 210 pt tall at most",
+      "`ViewThatFits(in: .vertical)` around the whole `ContentUnavailableView`",
     ] {
     assert_true(out.contains(line), msg=line)
   }
+  // The height is the one the starter's test measures.
+  let tests = @project.template_text(
+    "Tests/TideStarterAppTests/ScenarioTests.swift",
+  )
+  assert_true(tests.contains("static let tallestPicture: CGFloat = 210\n"))
   // The template has what it names.
   let screens = @project.template_text("Sources/TideStarterApp/Screens.swift")
   for
