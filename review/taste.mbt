@@ -958,21 +958,17 @@ fn taste(c : Capture, gather : Gather, tool~ : Bool) -> Unit {
   // section's field is what its header labels: what is typed there is the
   // person's, not the section's hierarchy; its figure is the section's
   // hero, which the header labels too.
-  let largest = (rows : Box?) => {
+  let largest = (rows : Array[Element]?) => {
     let mut best : (Element, Double)? = None
-    for e in shown {
+    for e in rows.unwrap_or(shown) {
       guard !e.heading &&
         e.text is Some(_) &&
         e.points is Some(p) &&
         !(hero is Some((h, _)) && h.id == e.id) else {
         continue
       }
-      if rows is Some(within) &&
-        (
-          e.role == "text_field" ||
-          !(e.box() is Some(b) && b.within(within)) ||
-          (figure is Some(least) && p >= least)
-        ) {
+      if rows is Some(_) &&
+        (e.role == "text_field" || (figure is Some(least) && p >= least)) {
         continue
       }
       if best is None || best.unwrap().1 < p {
@@ -981,20 +977,26 @@ fn taste(c : Capture, gather : Gather, tool~ : Bool) -> Unit {
     }
     best
   }
-  for e in shown {
-    guard e.heading && !chrome(e) && e.points is Some(p) else { continue }
-    // A Mac's grouped Form's or List's section header, as macOS draws it.
-    let mac = match c.form_headed(e, shown) {
+  let content = shown.filter(e => !chrome(e))
+  for e in content {
+    guard e.heading && e.points is Some(p) else { continue }
+    // The section of a Mac's grouped Form or List, or of an iOS one.
+    let section = match c.form_headed(e, shown) {
       Some(form) => Some(form)
-      None => c.list_headed(e)
+      None =>
+        match c.list_headed(e) {
+          Some(list) => Some(list)
+          None => c.headed_by(e).map(h => c.headed_rows(h))
+        }
     }
-    let rows = match mac {
-      Some(_) => mac
-      None => c.headed_by(e).map(h => c.headed_rows(h))
+    let rows = match section {
+      Some(within) =>
+        Some(shown.filter(r => r.box() is Some(b) && b.within(within)))
+      None => c.figure_headed(e, content)
     }
     guard largest(rows) is Some((l, lp)) else { continue }
-    // As macOS draws such a header, it heads rows of the body's size.
-    let drawn = mac is Some(_) && p >= form_header && lp <= mac_body
+    // As macOS draws a section's header, it heads rows of the body's size.
+    let drawn = mac && rows is Some(_) && p >= form_header && lp <= mac_body
     if p < lp && !drawn {
       add(
         TypeScale,

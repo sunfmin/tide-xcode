@@ -44,6 +44,7 @@ fn finds(
   size~ : String = "390x844",
   right_to_left~ : Bool = false,
   plan? : String,
+  below? : Double,
 ) -> Array[String] raise {
   let host = if platform == "macOS" { "macOS" } else { "iOS" }
   found(
@@ -57,6 +58,7 @@ fn finds(
         appearance~,
         size~,
         right_to_left~,
+        below?,
       ),
     ],
     plan?,
@@ -2357,4 +2359,97 @@ test "type_scale: a section's header over a figure in its own rows, at title 3 o
   assert_eq(finds("type_scale", ios), [])
   count["points"] = 17.0
   assert_eq(finds("type_scale", ios), ["type_scale:S/s#name"])
+}
+
+///|
+test "type_scale: a heading under a screen's figure is its section's, judged against what is under it" {
+  // Potz's log on the unfolded iPhone Duo (iOS 27.2, 951x669): the figure,
+  // its drawing, "Evenings" over a grid of rows, and the evening opened in
+  // the inspector beside them.
+  let heading = (e : Map[String, Json]) => {
+    e["heading"] = true
+    e
+  }
+  let evenings = heading(
+    line("text", "Evenings", [24, 494.5, 62, 18], points=15.0),
+  )
+  let figure = line(
+    "well.water",
+    "2.81 m of water",
+    [16, 98, 206.5, 33.5],
+    points=28.0,
+    weight="bold",
+  )
+  let row = line("row", "Sunday, August 16", [16, 528.5, 230, 18], points=15.0)
+  let next = line(
+    "next",
+    "Saturday, August 15",
+    [16, 620, 230, 18],
+    points=15.0,
+  )
+  let inspector = el("inspector", "container", [507, 0, 444, 669])
+  // The evening's note runs past the window's foot, and its column's.
+  let note = line("note", "Aubergines and peppers.", [527, 637.5, 320, 94.5])
+  let log = [
+    figure,
+    el("drawing", "image", [16, 172, 475, 298.5]),
+    evenings,
+    row,
+    next,
+    inspector,
+    note,
+  ]
+  let scale = (elements : Array[Map[String, Json]]) => {
+    finds("type_scale", elements, size="951x669")
+  }
+  assert_eq(scale(log), [])
+  // A row under it, drawn larger, is still judged; one under the next
+  // heading is that heading's.
+  next["points"] = 17.0
+  assert_eq(scale(log), ["type_scale:S/s#text"])
+  let dry = heading(line("dry", "Dry", [24, 580, 60, 20.5], points=17.0))
+  assert_eq(scale([..log, dry]), [])
+  next["points"] = 15.0
+  // Over nothing of its own, or under no figure in its own column, it is
+  // the screen's heading.
+  let bare = log.filter(e => {
+    e.get("id") != Some("row") && e.get("id") != Some("next")
+  })
+  assert_eq(scale(bare), ["type_scale:S/s#text"])
+  // Its rows start below what the capture shows, as at accessibility3.
+  assert_eq(finds("type_scale", bare, size="951x669", below=9570.0), [])
+  figure["frame"] = [547, 98, 206.5, 33.5]
+  assert_eq(scale(log), ["type_scale:S/s#text"])
+  // The screen's own heading, the first text of its content, smaller than
+  // the body under it.
+  let body = line("body", "Enough for 36 evenings", [16, 130, 228.5, 20.5])
+  let first = heading(line("first", "Well", [16, 98, 62, 18], points=15.0))
+  assert_eq(scale([first, body]), ["type_scale:S/s#first"])
+}
+
+///|
+test "type_scale: a Mac's heading under the screen's figure may be drawn as a section's header is, and a sheet's text is not under it" {
+  // Potz's log on the Mac (macOS 27.3, 960x680), the tape's sheet over it.
+  let header = line("text", "Evenings", [24, 490, 48, 14], points=11.0)
+  header["heading"] = true
+  let row = line("row", "Sunday, August 16", [16, 520, 120, 16], points=13.0)
+  let log = [
+    line("well.water", "2.81 m of water", [16, 68, 162, 26], points=22.0),
+    header,
+    row,
+  ]
+  let scale = (elements : Array[Map[String, Json]]) => {
+    finds("type_scale", elements, platform="macOS", size="960x680")
+  }
+  assert_eq(scale(log), [])
+  // The sheet's words, larger than the heading, are the sheet's.
+  let over = [
+    ..log,
+    el("toolbar", "toolbar", [0, 0, 960, 52]),
+    el("sheet", "container", [245, 52, 470, 605]),
+    line("sheet.water", "Draw the tape", [275, 530, 174, 18], points=14.0),
+  ]
+  assert_eq(scale(over), [])
+  row["points"] = 14.0
+  assert_eq(scale(log), ["type_scale:S/s#text"])
 }

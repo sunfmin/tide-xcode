@@ -8,7 +8,7 @@ priv struct Reviewer {
 }
 
 ///|
-/// The reviewer in use, the one home of the choice (ADR 0100): the program
+/// The reviewer in use, the one home of the choice (ADR 0102): the program
 /// `TIDE_XCODE_REVIEWER` names, else the built-in one on an engine on PATH;
 /// or why there is none.
 async fn reviewer_in_use() -> Result[Reviewer, String] {

@@ -12,6 +12,8 @@ pub(all) enum Rule {
   Coverage
   /// Text cut off.
   Truncated
+  /// Words an opaque drawing of the app's covers.
+  Covered
   /// Text the same size at the default and an accessibility text size.
   Scaling
   /// A control smaller than the platform's minimum target.
@@ -72,6 +74,7 @@ pub fn Rule::all() -> Array[Rule] {
     Localized,
     Coverage,
     Truncated,
+    Covered,
     Scaling,
     Target,
     ImageLabel,
@@ -118,6 +121,7 @@ fn Rule::guidance(self : Rule) -> FixedArray[String] {
     Localized => ["AD-097", "AD-122"]
     Coverage => ["AD-024", "AD-074", "AD-122"]
     Truncated => ["AD-074", "AD-124"]
+    Covered => ["AD-013", "AD-187"]
     Scaling => ["AD-074", "AD-121"]
     Target => ["AD-068", "AD-069", "AD-070", "AD-175"]
     ImageLabel => ["AD-083", "AD-084"]
@@ -153,6 +157,7 @@ pub impl @help.Table for Rule with fn code(self) {
     Localized => "localized"
     Coverage => "coverage"
     Truncated => "truncated"
+    Covered => "covered"
     Scaling => "text_scaling"
     Target => "target_size"
     ImageLabel => "image_label"
@@ -193,6 +198,8 @@ pub impl @help.Table for Rule with fn help(self) {
       "Error. A screen and state in scope lacking a capture in `light` or `dark`, in one of the design system's locales, or at one of its text sizes on iOS and iPadOS, macOS having no Dynamic Type (AD-024, AD-074, AD-122)."
     Truncated =>
       "Warning. An element the host marks `truncated` (cut) or `broken` (a word broken inside): its words do not fit the width it is drawn in. On iOS and iPadOS six things are looked at: the value a menu `Picker` draws, cut with an ellipsis (`Ev…hs`); a `text` of one line whose words are wider than its frame and which draws an ellipsis (`Κατασκευασ…`, a `LabeledContent`'s label beside its value); a `text`, or any of the texts a `button`'s, a `link`'s or a `toggle`'s label joins (a grid cell's name and its cadence, each judged in the cell's width), broken inside a word (`La/st/do/ne`, `ಮೆಣಸಿನಕಾ/ಯಿ`), in the font it draws where `.accessibilityLabel` names the control, in its frame's width or in the narrower one it is drawn in on several lines (a bar's `Editar`, its 44 pt frame wide enough, drawn `Edita/r` in its capsule), as one wrapped between its words is not, nor a stock control's or a symbol's, nor a label a control says and does not draw (an icon-only button's); and a `text_field` of a vertical axis held to one line its value is wider than, which draws no mark; a bar's title, large or inline, drawn with an ellipsis (`December 20…`); and an empty field's one-line `prompt` drawn with one, whichever its axis. A title or a prompt iOS tightens or shrinks until it is whole is not marked. No other cut is marked (the last of several lines, a text alone in its Form row, a typed value in a `TextField` of one line, which scrolls, a control's label cut short on one line), nor one in a `Stepper`'s label, whose texts iOS gives no element: they are only in its halves' `label`, so a word broken there is in no evidence. On macOS, where a `List` row sets each of its texts to one line but one given `.lineLimit(nil)`, two are: a `text` of one line whose words are wider than its frame and which draws an ellipsis; and the one element a row is, a `button` whose label combines its texts (`.accessibilityElement(children: .combine)`), where a line it draws ends in an ellipsis its `label` does not hold (`Replace soon, 2,650 of 3,000 km, spa…`), read in each text it draws. No ellipsis is read in a text or a row the edge of the window or of a scroll view cuts. On either platform a text a row draws on several lines under another of its texts (a thread's last turn in two grey lines under its name, `.lineLimit(2)`) is held there by its line limit, as `help screens` draws it: the ellipsis on its last line is not marked; one on its one line, or on a line above its last, is, and so is one in a text alone in its element (a bubble's turn). A word broken inside is a finding apart from a cut, keyed by the element and `:broken` (`truncated:list/list-loaded#item-6:broken`): an explanation of a row's cut never clears its name broken, nor one of its broken name a cut. Look at the image for the rest (AD-074, AD-124)."
+    Covered =>
+      "Warning. An element the host marks `covered`: more than half of its words, or of one of the texts its label joins, lies under what SwiftUI draws opaque after them (a filled shape, a color, a gradient, an image, the part of a `Canvas` it fills), as a loading message under a picture in an `.overlay`. A text that runs out of its own tile and under the next is marked on the one it lies under. The host reads each drawing's own opacity, so words beside or on a picture, under a translucent one, or half covered or less are not marked, nor are those of a row scrolled under a bar that stays, or of a screen under a sheet. A covered element's color is not read, so `contrast` counts it under `unjudged`. Not seen, and left to the image: words under glass, a material, or a drawing that is faded, masked, blended or filtered, words under a view of AppKit's or UIKit's, and words those draw themselves (a bar's title, a field's) (AD-013, AD-187)."
     Scaling =>
       "Warning. Text whose `points` are the same at `large` and at an accessibility size, the variant otherwise the same (AD-074, AD-121)."
     Target =>
@@ -220,7 +227,7 @@ pub impl @help.Table for Rule with fn help(self) {
     Spacing =>
       "Warning, taste. The gaps and edges the app sets between its own elements, judged as a stack's spacing sets them. Under a Mac sheet only what the sheet holds is judged: the window's text it hides or leaves beside it is judged in the captures without it. Its elements are those the system does not place: no `container` (a List's or Form's section or header, a scroll view, a column), no stock control's `part` (a Stepper's half, a Table's cell, a scroll bar), nothing in a bar or the sidebar, no row or section header as wide as a stock section (in an inspector at regular width, an iPad's or the unfolded iPhone Duo's, a grouped Form's section on its glass, a `container` the host reads no `background` of), no label or control in a row of a Mac `.formStyle(.columns)` Form (two rows or more, each a control its label names, \{form_column_gap} pt after it), none a sibling (in the same innermost container) partly covers, no mark of a drawing (as `mac_sizing` reads one: a plan's paths between its beds are at its scale, as are its marks of varied widths \{ios_target} pt tall at one display's scale, where a keypad's keys, all of one size, are judged). Each, with its nearest sibling below and its nearest after it on its row: a gap wider than a \{seam} pt seam and up to the scale's largest step, off the design system's `spacing`, warns when it is a constant: the same gap, within half a point, as between another pair in the capture, and within \{steady_within} pt in every variant of the screen that shows both, as what a `Spacer()` or a scroll position leaves is not. So does a leading edge \{edge_least} to \{edge_most} pt off the one stacked within that step above it, where neither is centred on the other nor shares its trailing edge, and the offset holds in every variant (AD-151, AD-183)."
     TypeScale =>
-      "Warning, taste. More than \{sizes_most} distinct sizes among a capture's text, whatever their weights, or a `heading` smaller than other text; on iOS and iPadOS the header of a `List`'s or `Form`'s section (text in a `container` read as a `heading`) is its section's heading, not the screen's, and is compared with that section's rows alone, a `text_field` among them not, as the header labels it; on macOS so is the `heading` over a grouped `Form`'s section, which macOS draws at \{form_header} pt over rows at \{mac_body} in an inspector, and a `List`'s section header (text in the stock cell, a `container` that is a `part`, macOS lays out for it), drawn at \{form_header} pt too and compared with its section's rows alone, not with an inspector's or an undo bar's text beside them: either at that size or larger is not judged against rows no larger than \{mac_body} pt. On every platform, a section's header is not judged against a figure in its own rows, text no heading at title 3 or larger (\{section_figure_least(false).unwrap_or(0.0)} pt on iOS, \{section_figure_least(true).unwrap_or(0.0)} pt on macOS), the section's hero as Health's and Fitness's summaries draw it. Where the design plan's `## Reference` follows `a tool of one value`, its readout (a capture's largest text that is no heading, at \{readout_range.0} pt or larger) is not compared with a heading: `tide-xcode help screens` draws it as the screen's hero, larger than the name heading it (AD-151, AD-144)."
+      "Warning, taste. More than \{sizes_most} distinct sizes among a capture's text, whatever their weights, or a `heading` smaller than other text; on iOS and iPadOS the header of a `List`'s or `Form`'s section (text in a `container` read as a `heading`) is its section's heading, not the screen's, and is compared with that section's rows alone, a `text_field` among them not, as the header labels it; on macOS so is the `heading` over a grouped `Form`'s section, which macOS draws at \{form_header} pt over rows at \{mac_body} in an inspector, and a `List`'s section header (text in the stock cell, a `container` that is a `part`, macOS lays out for it), drawn at \{form_header} pt too and compared with its section's rows alone, not with an inspector's or an undo bar's text beside them: either at that size or larger is not judged against rows no larger than \{mac_body} pt. On every platform, a section's header is not judged against a figure in its own rows, text no heading at title 3 or larger (\{section_figure_least(false).unwrap_or(0.0)} pt on iOS, \{section_figure_least(true).unwrap_or(0.0)} pt on macOS), the section's hero as Health's and Fitness's summaries draw it. A `heading` of the app's own with such a figure above it and content under it (in the capture or `beyond` its foot), outside the bars, in one column or sheet (`Evenings` over a grid of rows, under a log's leading figure), is a section's too: it is compared with what is under it alone, up to the next heading, never with the text above it, and on macOS as a section's header is. The screen's own heading, with no figure above it, is still compared with all its text. Where the design plan's `## Reference` follows `a tool of one value`, its readout (a capture's largest text that is no heading, at \{readout_range.0} pt or larger) is not compared with a heading: `tide-xcode help screens` draws it as the screen's hero, larger than the name heading it (AD-151, AD-144)."
     ScriptSize =>
       "Warning. On the Mac, text in a script that reads small at the Mac's sizes (\{small_scripts.map(s => s.0).join(", ")}) drawn at less than \{script_scale} times, short of it by more than \{script_within * 100.0}%, the size of the same screen's text in a locale that writes none of it, each the median size of the visible texts whose size the host told, in captures of the same state and variant but the locale (AD-072, AD-073, AD-027). Its letters' core is as tall as a Latin x-height at the same size, but it stacks its vowel signs and subjoined letters into it, each small: the iPhone's 17 pt body reads well, the Mac's 13 pt does not, and macOS has no Dynamic Type to make it larger. A locale with no capture of the other locale's to compare is not judged. Draw the locale's text larger as `ScriptSized` does (Scripts that read small)."
     Sample =>
@@ -551,6 +558,57 @@ fn Capture::headed_rows(self : Capture, header : Box) -> Box {
     rows = rows.union(next)
   }
   rows
+}
+
+///|
+/// The elements under `e`, a heading with a figure of the screen's above it
+/// (text no heading at title 3 or larger), which heads them and not the
+/// screen: those of `among`, the capture's content, from its foot to the
+/// next heading, in its own place (a split view's column, the Mac's sheet).
+/// None where no figure stands above it, or nothing under it, in the capture
+/// or scrolled below it: the screen's heading.
+fn Capture::figure_headed(
+  self : Capture,
+  e : Element,
+  among : Array[Element],
+) -> Array[Element]? {
+  guard e.box() is Some(b) &&
+    section_figure_least(self.variant.platform is MacOS) is Some(least) else {
+    return None
+  }
+  let places = self.columns()
+  if self.sheet() is Some(sheet) {
+    places.push(sheet)
+  }
+  // What scrolls past the window's foot is in the place that shows its head.
+  let win = window(self.variant)
+  let shows = (p : Element, o : Element) => {
+    o.box() is Some(ob) && p.box() is Some(pb) && ob.shown(win).within(pb)
+  }
+  let beside = among.filter(o => {
+    places.iter().all(p => shows(p, o) == shows(p, e))
+  })
+  let figured = beside
+    .iter()
+    .any(o => {
+      !o.heading &&
+      o.role == "text" &&
+      o.points is Some(p) &&
+      p >= least &&
+      o.box() is Some(f) &&
+      f.y + f.h <= b.y + 0.5
+    })
+  let below = beside.filter(o => {
+    !grouping(o.role) && !o.part && o.box() is Some(r) && r.y >= b.y + b.h - 0.5
+  })
+  // The first heading below ends what this one heads.
+  let heads = below.iter().filter(o => o.heading).filter_map(o => o.y).collect()
+  let under = below.filter(o => {
+    !o.heading && o.y is Some(y) && heads.iter().all(h => y < h)
+  })
+  let cut = below.is_empty() && self.beyond is Some(more) && more.below > 0.0
+  guard figured && (cut || !under.is_empty()) else { return None }
+  Some(under)
 }
 
 ///|
@@ -1062,6 +1120,16 @@ pub fn run(
             "\{at}:broken",
             "`\{e.id}` does not fit its width: a word of it is broken inside",
             "give it the width it needs at large text sizes (in a Form row, its name over its control), or explain why it may stay",
+          ),
+          id,
+        )
+      }
+      if e.covered {
+        gather.add(
+          Covered.finding(
+            at,
+            "words are hidden in `\{e.id}`: something opaque is drawn over more than half of a text there",
+            "lay the two out one beside the other (a `VStack`, not an `.overlay` or an offset), give a text that runs out of the view above the height it needs, or explain why the words may be covered",
           ),
           id,
         )

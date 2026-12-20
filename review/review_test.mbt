@@ -61,6 +61,7 @@ fn capture(
   digest~ : String = "d1",
   size~ : String = "390x844",
   right_to_left~ : Bool = false,
+  below? : Double,
 ) -> Json {
   let o : Map[String, Json] = {
     "host": Json::string(host),
@@ -78,6 +79,9 @@ fn capture(
   }
   if right_to_left {
     o["right_to_left"] = true
+  }
+  if below is Some(below) {
+    o["beyond"] = { "above": 0, "below": Json::number(below) }
   }
   Json::object(o)
 }
@@ -306,6 +310,27 @@ test "truncated: a word broken inside is keyed apart from a cut of the same elem
       ("truncated:S/s#item-7", "warning"),
       ("truncated:S/s#item-7:broken", "warning"),
     ],
+  )
+}
+
+///|
+test "covered: words more than half under an opaque drawing are a warning, whatever else they pass" {
+  // A loading message its picture is drawn over, its host telling no color.
+  let loading = text("garden.loading", label="Loading your garden…")
+  loading["role"] = "progress"
+  loading["covered"] = true
+  loading.remove("foreground")
+  let captures = [capture("S", "s", [loading, text("title")])]
+  assert_eq(found(captures).filter(f => !f.0.has_prefix("coverage")), [
+    ("covered:S/s#garden.loading", "warning"),
+  ])
+  // Under a sheet, no rule judges it.
+  loading["hidden"] = true
+  assert_eq(
+    found([capture("S", "s", [loading])]).filter(f => {
+      !f.0.has_prefix("coverage")
+    }),
+    [],
   )
 }
 

@@ -1,0 +1,10 @@
+{
+  "tree": "f5d0bd295d11b4b6e6867e6e45bfac58788f7509+a03ca49f53cb38e6",
+  "lines": 99,
+  "serves": "tide-xcode#628",
+  "considered": "Evidence.hiding (boxes under a Mac sheet: element frames, not words, and no opacity), Drawings.Fill.over (order against pictures alone, boxes not opacity), Pixels (a covered word and one never drawn look the same in the frame); reused Drawings' walk, drawsWords and own, and folded three copies of the SwiftUI layer test into isSwiftUIs",
+  "reviewer": "codex:01a2936d-c4b6-7913-b662-7468f2a1219d:default",
+  "author": "claude-code:0c589669-b177-542c-902c-eb032b25a419:opus",
+  "cut": "runtime/Sources/TideHost/Drawings.swift: move init(under:besides:inScene:) into an extension and delete the explicit memberwise initializer, letting Swift synthesize it from the existing property defaults. runtime/Sources/TideHost/Covering.swift: delete Place.init(), which Swift already supplies, and have opaque capture the bitmap context and read its alpha bytes directly instead of enumerating, filtering and copying them into a separate array.",
+  "answer": "made all three cuts"
+}

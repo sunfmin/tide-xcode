@@ -216,6 +216,7 @@ pub(all) struct DrawnElement {
   multiline : Bool
   truncated : Bool
   broken : Bool
+  covered : Bool
   hidden : Bool
   hit : Array[Double]?
   background : String?
@@ -247,6 +248,7 @@ pub struct Element {
   hit : Box?
   truncated : Bool
   broken : Bool
+  covered : Bool
   hidden : Bool
   enabled : Bool
   prominent : Bool
@@ -516,6 +518,7 @@ pub(all) enum Rule {
   Localized
   Coverage
   Truncated
+  Covered
   Scaling
   Target
   ImageLabel

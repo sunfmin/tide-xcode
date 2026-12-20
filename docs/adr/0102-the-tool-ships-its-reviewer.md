@@ -1,4 +1,4 @@
-# 0100 · The tool ships its reviewer
+# 0102 · The tool ships its reviewer
 
 Accepted 2026-12-20, Claude for Felix, from his issue on 0.1.161 and his addition of agy to it. With `TIDE_XCODE_REVIEWER` unset, `review run` refused: a first user had to write a program that starts an agent before any change could pass. Every QA trial set the variable to a script of this repository, so none met it.
 

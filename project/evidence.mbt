@@ -190,6 +190,7 @@ pub fn evidence(
             multiline: e.multiline,
             truncated: e.truncated,
             broken: e.broken.unwrap_or(false),
+            covered: e.covered.unwrap_or(false),
             hidden: e.hidden.unwrap_or(false),
             hit: e.hit,
             background: e.background,

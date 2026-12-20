@@ -1,0 +1,15 @@
+# 0101 · A heading under the screen's figure is its section's
+
+Accepted 2026-12-20, Claude for Felix, from the QA trial of 0.1.162 (Potz, a well's log). `type_scale` raised 8 warnings on one heading, "Evenings", over a grid of rows under the log's leading figure, which `help screens` asks for. The fix it named could not be followed: a section's heading larger than the figure would outrank it.
+
+## Decision
+
+A heading the app lays out itself, with a figure above it (text no heading, title 3 or larger) and content under it, heads a section. `type_scale` compares it with what is under it, up to the next heading, by the rules of a stock section's header ([ADR 0035](0035-form-rows-as-drawn.md)).
+
+Above and under are read within one split view's column, or the Mac's sheet, by the part of an element the window shows. Content the capture cuts off counts, as `beyond` tells of it: at the largest text a heading may stand last in the window.
+
+A heading with no figure above it, or nothing under it, is the screen's, compared with all its text.
+
+## Rejected
+
+Leaving every figure out of the comparison: a screen's title smaller than a text under it would no longer warn.
