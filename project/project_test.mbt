@@ -1207,6 +1207,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         multiline: false,
         truncated: false,
         broken: None,
+        covered: None,
         hidden: None,
         hit: None,
         background: None,
@@ -1230,6 +1231,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         multiline: false,
         truncated: false,
         broken: None,
+        covered: None,
         hidden: None,
         hit: None,
         background: Some("#F2F2F7"),
@@ -1253,6 +1255,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         multiline: true,
         truncated: true,
         broken: Some(true),
+        covered: Some(true),
         hidden: Some(true),
         hit: Some([0, 100, 393, 44]),
         background: None,
@@ -1276,6 +1279,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         multiline: false,
         truncated: false,
         broken: None,
+        covered: None,
         hidden: None,
         hit: None,
         background: Some("#F2F2F7"),
@@ -1368,6 +1372,7 @@ test "evidence: the hosts' captures manifests read as the evidence `review reque
   assert_eq((read[2].truncated, read[0].truncated), (true, false))
   // A word broken inside, apart from a cut.
   assert_eq((read[2].broken, read[0].broken), (true, false))
+  assert_eq((read[2].covered, read[0].covered), (true, false))
   // What a Mac sheet is drawn over is kept, and no rule judges it.
   assert_eq((read[2].hidden, read[0].hidden), (true, false))
   // Each capture's direction is its host's word, none read as left to right.

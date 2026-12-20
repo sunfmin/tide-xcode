@@ -63,6 +63,9 @@ pub struct Element {
   /// A text of it broken inside a word ("La/st/do/ne"), a fault of its own
   /// beside a cut (`truncated`); `false` where its host does not read it.
   broken : Bool
+  /// More than half of one of its texts is under an opaque drawing of the
+  /// app's; `false` where its host does not read it.
+  covered : Bool
   hidden : Bool
   enabled : Bool
   /// Drawn as the screen's prominent action (`.borderedProminent`, the
@@ -418,8 +421,8 @@ fn element(json : Json, path : String) -> Element raise @input.InputError {
   let o = @input.Obj::new(json, path, [
     "id", "role", "text", "label", "prompt", "value", "localized", "passed_over",
     "verbatim", "points", "weight", "foreground", "background", "frame", "truncated",
-    "broken", "hidden", "enabled", "prominent", "heading", "selected", "part", "multiline",
-    "hit", "measured",
+    "broken", "covered", "hidden", "enabled", "prominent", "heading", "selected",
+    "part", "multiline", "hit", "measured",
   ])
   let role = o.string("role")
   guard roles.iter().any(r => r == role) else {
@@ -450,6 +453,7 @@ fn element(json : Json, path : String) -> Element raise @input.InputError {
     hit: box_or_none(o, "hit"),
     truncated: o.flag("truncated", false),
     broken: o.flag("broken", false),
+    covered: o.flag("covered", false),
     hidden: o.flag("hidden", false),
     enabled: o.flag("enabled", true),
     prominent: o.flag("prominent", false),
@@ -646,6 +650,7 @@ pub impl ToJson for Element with fn to_json(self) {
     },
     "truncated": Json::boolean(self.truncated),
     "broken": Json::boolean(self.broken),
+    "covered": Json::boolean(self.covered),
     "hidden": Json::boolean(self.hidden),
     "enabled": Json::boolean(self.enabled),
     "prominent": Json::boolean(self.prominent),
@@ -737,6 +742,8 @@ pub(all) struct DrawnElement {
   truncated : Bool
   /// Broken inside a word, as `Element.broken`.
   broken : Bool
+  /// Its words drawn over, as `Element.covered`.
+  covered : Bool
   /// Drawn over by a Mac sheet, as `Element.hidden`.
   hidden : Bool
   /// Where a click acts on it, as `Element.hit`, framed as `frame` is.
@@ -753,7 +760,8 @@ pub(all) struct DrawnElement {
 ///|
 /// The element as the evidence writes it; what the host left out is left
 /// out, `localized` but when it is `false`, and `selected`, `part`,
-/// `multiline`, `truncated`, `broken` and `hidden` but when they are `true`.
+/// `multiline`, `truncated`, `broken`, `covered` and `hidden` but when they
+/// are `true`.
 fn DrawnElement::to_json(self : DrawnElement) -> Json {
   let o : Map[String, Json] = {
     "id": Json::string(self.id),
@@ -795,6 +803,9 @@ fn DrawnElement::to_json(self : DrawnElement) -> Json {
   }
   if self.broken {
     o["broken"] = Json::boolean(true)
+  }
+  if self.covered {
+    o["covered"] = Json::boolean(true)
   }
   if self.hidden {
     o["hidden"] = Json::boolean(true)

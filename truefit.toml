@@ -1777,3 +1777,15 @@ name = "a-broken-word-is-keyed-apart-from-a-cut"
 says = "The rule stays one, `truncated`, and keys a broken word by the element and `:broken` (`truncated:list/list-loaded#item-6:broken`), so an explanation of an element's cut never clears a word broken in it, nor the reverse."
 source = "docs/adr/0097-a-rows-line-limit-is-no-cut-and-a-broken-word-is-keyed-apart.md:11"
 check = ["test truncated: a word broken inside is keyed apart from a cut of the same element", "test EvidenceTests/testARowsSecondaryLineHeldByItsLineLimitIsNotCut, HostTests/testAMacRowsTurnHeldToTwoLinesIsNotTruncated"]
+
+[[promise]]
+name = "words-under-an-opaque-drawing-are-covered"
+says = "A text, or a text a control's label joins, more than half of which lies under what SwiftUI draws opaque after it marks its element `covered`. A rule of that name warns, and the element's color is not read."
+source = "docs/adr/0099-words-under-an-opaque-drawing-are-covered.md:7"
+check = ["test covered: words more than half under an opaque drawing are a warning, whatever else they pass", "test MacCanvasInkTests/testWordsAnOpaqueDrawingHidesAreCovered, SimulatorTests/testWordsAnOpaqueDrawingHidesAreCovered"]
+
+[[promise]]
+name = "a-progress-is-read-where-its-words-are-drawn"
+says = "A `progress`'s message is placed and read where its words are drawn, never in its frame"
+source = "docs/adr/0099-words-under-an-opaque-drawing-are-covered.md:13"
+check = ["test MacCanvasInkTests/testAMacLoadingMessageFillingTheWindowIsReadUnderItsToolbar"]

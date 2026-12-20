@@ -157,6 +157,7 @@ pub(all) struct Element {
   multiline : Bool
   truncated : Bool
   broken : Bool?
+  covered : Bool?
   hidden : Bool?
   hit : Array[Double]?
   background : String?

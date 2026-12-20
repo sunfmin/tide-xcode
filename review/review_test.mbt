@@ -310,6 +310,27 @@ test "truncated: a word broken inside is keyed apart from a cut of the same elem
 }
 
 ///|
+test "covered: words more than half under an opaque drawing are a warning, whatever else they pass" {
+  // A loading message its picture is drawn over, its host telling no color.
+  let loading = text("garden.loading", label="Loading your garden…")
+  loading["role"] = "progress"
+  loading["covered"] = true
+  loading.remove("foreground")
+  let captures = [capture("S", "s", [loading, text("title")])]
+  assert_eq(found(captures).filter(f => !f.0.has_prefix("coverage")), [
+    ("covered:S/s#garden.loading", "warning"),
+  ])
+  // Under a sheet, no rule judges it.
+  loading["hidden"] = true
+  assert_eq(
+    found([capture("S", "s", [loading])]).filter(f => {
+      !f.0.has_prefix("coverage")
+    }),
+    [],
+  )
+}
+
+///|
 test "target size: 30 pt is a warning on iOS, 24 pt passes on macOS" {
   let small = button("close")
   small["frame"] = [0, 0, 30, 30]
