@@ -794,6 +794,7 @@ final class Canvas {
             let area = inScene(window.convertToScreen(content.convert(content.bounds, to: nil)))
             all.texts = all.texts.filter { !area.intersects($0.shown) }
             all.covered = all.covered.filter { !area.intersects($0) }
+            all.behind = all.behind.filter { !area.intersects($0.box) }
             all = all.then(own)
         }
     }
