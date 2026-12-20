@@ -320,26 +320,21 @@ async fn draw(
         ..scenarios.iter().flat_map(s => ["--scenario", s].iter()).collect(),
       ],
     )
-    asked.push((display, argv))
+    asked.push(async fn() -> Run {
+      let log = "\{work}/logs/evidence-\{display.id}.log"
+      let (seconds, code, phases) = told(argv, log, display.id)
+      let ran : @core.Ran = {
+        command: argv.join(" "),
+        seconds,
+        log,
+        phases: Some(phases),
+      }
+      { display, argv, code, ran, }
+    })
   }
   // All at once, each on a lease of its own that it waits for holding none
   // (ADR 0109).
-  let runs = @async.all(
-    asked.map(a => {
-      () => {
-        let (display, argv) = a
-        let log = "\{work}/logs/evidence-\{display.id}.log"
-        let (seconds, code, phases) = told(argv, log, display.id)
-        let ran : @core.Ran = {
-          command: argv.join(" "),
-          seconds,
-          log,
-          phases: Some(phases),
-        }
-        { display, argv, code, ran, }
-      }
-    }),
-  )
+  let runs = @async.all(asked)
   for host in m.hosts() {
     let mine = runs.filter(r => r.display.platform.host() == host)
     let name = host.name()

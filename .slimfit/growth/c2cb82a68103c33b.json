@@ -1,0 +1,10 @@
+{
+  "tree": "d23572f181b124582907aa7abd0c5aeea10a9dfa+0f9cd0aa77befac2",
+  "lines": 68,
+  "serves": "tide-xcode#661",
+  "considered": "the per-host loop of evidence's draw, kept for each host's outcome; the iOS host's own drawing of one device class after another, which keeps one lease a run; CapturesManifest, joined rather than read per display",
+  "reviewer": "codex:01a294f7-4c0e-74a3-a6fa-6d3aa8f03835:default",
+  "author": "claude-code:cc29fbfb-2047-567e-95aa-dbef5ed49405:opus",
+  "cut": "In service/evidence.mbt, push the per-display async closures directly into asked and pass it to @async.all, eliminating the intermediate (display, argv) tuples and mapping. In hostwire/wire.mbt, use crashes.map_values to join each scenario’s reasons directly into crashed, deleting the second map and conversion loop.",
+  "answer": "Both cuts made: the closures are pushed into asked and passed to @async.all, and crashes.map joins the reasons in place."
+}

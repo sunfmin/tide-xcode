@@ -408,16 +408,12 @@ pub fn CapturesManifest::joined(
       add(crashes, scenario, why)
     }
   }
-  let crashed : Map[String, String] = Map([])
-  for scenario, said in crashes {
-    crashed[scenario] = said.join("; ")
-  }
   {
     ..runs[0],
     captures: runs.iter().flat_map(r => r.captures.iter()).collect(),
     uncovered: runs.iter().flat_map(r => r.uncovered.iter()).collect(),
     failing,
-    crashed: Some(crashed),
+    crashed: Some(crashes.map((_, said) => said.join("; "))),
   }
 }
 
