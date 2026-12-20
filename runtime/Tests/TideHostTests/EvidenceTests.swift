@@ -1430,6 +1430,7 @@ final class MacCanvasInkTests: XCTestCase {
             let above = rows.filter { $0.frame[1] >= 0 && $0.frame[1] + $0.frame[3] < bar.frame[1] - 16 }
             XCTAssertFalse(behind.isEmpty, "\(foot): \(drawn)")
             for row in behind { XCTAssertNil(row.foreground, "\(foot): \(row)") }
+            XCTAssertFalse(rows.contains { $0.covered == true }, "\(foot): a row scrolls out from under the bar: \(rows)")
             XCTAssertGreaterThan(above.count, 1, "\(foot)")
             for row in above { XCTAssertGreaterThan(contrast(row), 10, "\(foot): \(row)") }
         }
@@ -1480,6 +1481,48 @@ final class MacCanvasInkTests: XCTestCase {
     func testABubbleInARowsButtonIsNoneOfItsWords() throws {
         for dark in [false, true] {
             try BubbleButtons.check(elements(BubbleButtons(), dark: dark, height: 600), dark ? "Mac dark" : "Mac light")
+        }
+    }
+
+    /// Words an opaque drawing hides more than half of are `covered`; none
+    /// beside, on, over, or under a translucent or a smaller one is.
+    func testWordsAnOpaqueDrawingHidesAreCovered() throws {
+        try CoveredWords.check(elements(CoveredWords(), height: 600), "Mac")
+    }
+
+    /// A bar on a ground of its own over a Mac sidebar's list: the glass the
+    /// system lays its column on, in layers drawn after it, hides none of it.
+    func testWordsInAMacSidebarsBarAreNotCovered() throws {
+        let drawn = try elements(NavigationSplitView {
+            VStack(spacing: 0) {
+                Text(verbatim: "Order Closed").accessibilityIdentifier("bar").padding(8).background(.white, in: RoundedRectangle(cornerRadius: 8))
+                List(0..<4, id: \.self) { Text(verbatim: "Row \($0)") }
+            }.toolbar { Button("Add") {} }
+        } detail: { Text(verbatim: "Pane") })
+        XCTAssertTrue(drawn.contains { $0.id == "bar" }, "\(drawn)")
+        XCTAssertEqual(drawn.filter { $0.covered == true }.map(\.id), [])
+    }
+
+    /// A loading state that fills a Mac window on a ground of its own, its
+    /// frame the window's, under the toolbar, has its message read where it
+    /// is drawn: alone, and with a picture over it, whose colors are none of
+    /// the message's (a 2026-12-20 QA trial read neither).
+    func testAMacLoadingMessageFillingTheWindowIsReadUnderItsToolbar() throws {
+        let (grey, ground) = (Color(.sRGB, red: 0.3, green: 0.3, blue: 0.3), Color(.sRGB, red: 1, green: 1, blue: 1))
+        for picture in [false, true] {
+            let drawn = try elements(NavigationStack {
+                ProgressView { Text(verbatim: "Loading your garden…").foregroundStyle(grey) }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity).background(ground).accessibilityIdentifier("loading")
+                    .overlay { if picture { Rectangle().fill(.black).frame(width: 144, height: 72).offset(y: -100) } }
+                    .navigationTitle("Garden").toolbar { Button("Add") {} }
+            }, height: 600)
+            let bar = try XCTUnwrap(drawn.first { $0.role == "toolbar" }, "\(drawn)").frame
+            let loading = try XCTUnwrap(drawn.first { $0.role == "progress" }, "\(drawn)")
+            XCTAssertLessThan(loading.frame[1], bar[1] + bar[3], "its frame runs under the toolbar")
+            XCTAssertEqual(loading.background, "#FFFFFF", "\(loading)")
+            let ink = try XCTUnwrap(loading.foreground.flatMap { UInt32($0.dropFirst(), radix: 16) }, "\(loading)")
+            XCTAssertEqual(Double(ink & 0xFF), 0.3 * 255, accuracy: 10, "\(loading)")
+            XCTAssertNil(loading.covered)
         }
     }
 

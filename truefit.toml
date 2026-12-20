@@ -1779,6 +1779,18 @@ source = "docs/adr/0097-a-rows-line-limit-is-no-cut-and-a-broken-word-is-keyed-a
 check = ["test truncated: a word broken inside is keyed apart from a cut of the same element", "test EvidenceTests/testARowsSecondaryLineHeldByItsLineLimitIsNotCut, HostTests/testAMacRowsTurnHeldToTwoLinesIsNotTruncated"]
 
 [[promise]]
+name = "words-under-an-opaque-drawing-are-covered"
+says = "A text, or a text a control's label joins, more than half of which lies under what SwiftUI draws opaque after it marks its element `covered`. A rule of that name warns, and the element's color is not read."
+source = "docs/adr/0100-words-under-an-opaque-drawing-are-covered.md:7"
+check = ["test covered: words more than half under an opaque drawing are a warning, whatever else they pass", "test MacCanvasInkTests/testWordsAnOpaqueDrawingHidesAreCovered, SimulatorTests/testWordsAnOpaqueDrawingHidesAreCovered"]
+
+[[promise]]
+name = "a-progress-is-read-where-its-words-are-drawn"
+says = "A `progress`'s message is placed and read where its words are drawn, never in its frame"
+source = "docs/adr/0100-words-under-an-opaque-drawing-are-covered.md:13"
+check = ["test MacCanvasInkTests/testAMacLoadingMessageFillingTheWindowIsReadUnderItsToolbar"]
+
+[[promise]]
 name = "a-draft-draws-what-is-named-and-no-review-takes-it"
 says = "`evidence --scenario --variant` draws those scenarios in those variants alone, and answers what the rules find on them."
 source = "docs/adr/0099-a-fix-is-confirmed-on-a-draft.md:7"

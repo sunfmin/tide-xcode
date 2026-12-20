@@ -10,6 +10,9 @@ struct Drawings {
     var pictures: [CGRect] = []
     /// Each text, all its lines one.
     var words: [CGRect] = []
+    /// Those of `words` more than half of which lies under what SwiftUI
+    /// draws opaque after them (`Covering`).
+    var covered: [CGRect] = []
     /// Each layer that draws a color or contents of its own and is neither a
     /// picture nor words: a `.borderedProminent` button's bezel on the Mac,
     /// its fill on iOS. A transparent button (`Color.clear`) draws none.
@@ -30,14 +33,72 @@ struct Drawings {
     private static let pictureLayers: Set<String> = ["RBDrawingLayer", "ImageLayer", "VKMapView"]
     private static let wordLayers: Set<String> = ["CGDrawingLayer"]
 
+    /// These, then `later`'s, drawn over them.
+    func then(_ later: Drawings) -> Drawings {
+        Drawings(pictures: pictures + later.pictures, words: words + later.words, covered: covered + later.covered,
+                 fills: fills + later.fills.map { Fill(frame: $0.frame, over: $0.over + pictures.count) },
+                 shapes: shapes + later.shapes)
+    }
+
+    /// Whether `layer` is one SwiftUI draws words in.
+    static func drawsWords(_ layer: CALayer) -> Bool { wordLayers.contains(String(describing: type(of: layer))) }
+
+    /// Whether `layer` is a fill of SwiftUI's own: a plain `CALayer` it
+    /// colors, none of AppKit's or UIKit's views.
+    private static func isShape(_ layer: CALayer) -> Bool {
+        type(of: layer) == CALayer.self && layer.backgroundColor != nil && isSwiftUIs(layer)
+    }
+
+    /// Whether `layer` is a path SwiftUI fills or strokes, a `Shape` of the
+    /// app's own (a jar's outline, a chart's mark), which it draws in a
+    /// layer of its own kind holding a `CAShapeLayer`, with neither a
+    /// background color nor contents (macOS 27.2): a 2026-12-19 QA trial
+    /// read the fullest of a season's jars, each filled with the accent to
+    /// its litres, as prominent actions.
+    private static func isPath(_ layer: CALayer) -> Bool {
+        String(describing: type(of: layer)) == "ColorShapeLayer" && isSwiftUIs(layer)
+    }
+
+    /// Whether SwiftUI draws `layer` itself, for a view of the app's.
+    static func isSwiftUIs(_ layer: CALayer) -> Bool {
+        layer.delegate.map { String(describing: type(of: $0)) } == "_SwiftUILayerDelegate"
+    }
+
+    /// Whether the fill `layer` is the bezel of a button style
+    /// (`.borderedProminent`, the default action), as SwiftUI draws it
+    /// (macOS 27.2, iOS 27.2) and draws no shape of a label: on the Mac
+    /// doubled by a layer of its frame in its color, more translucent, next
+    /// to it; on iOS the one layer inside a clear one of its frame.
+    private static func isBezel(_ layer: CALayer) -> Bool {
+        guard let parent = layer.superlayer, let siblings = parent.sublayers,
+              let at = siblings.firstIndex(where: { $0 === layer }) else { return false }
+        if siblings.count == 1, parent.backgroundColor == nil, parent.contents == nil,
+           parent.bounds.size == layer.frame.size, layer.frame.origin == .zero,
+           isSwiftUIs(parent) {
+            return true
+        }
+        func doubles(_ other: CALayer) -> Bool {
+            guard isShape(other), other.frame == layer.frame,
+                  let mine = layer.backgroundColor?.components, let its = other.backgroundColor?.components,
+                  mine.count == its.count, mine.count >= 2 else { return false }
+            return zip(mine.dropLast(), its.dropLast()).allSatisfy { abs($0 - $1) < 0.001 } && mine.last != its.last
+        }
+        return [at - 1, at + 1].contains { siblings.indices.contains($0) && doubles(siblings[$0]) }
+    }
+}
+
+extension Drawings {
     /// The part of each shown in the layer `root`, as `inScene` places a
     /// rect of its points, but of those under a layer of `covered`.
     @MainActor
     init(under root: CALayer, besides covered: [CALayer] = [], inScene: (CGRect) -> CGRect = { $0 }) {
-        func walk(_ layer: CALayer, clip: CGRect) {
+        var covering = Covering(root: root)
+        func walk(_ layer: CALayer, clip: CGRect, in place: Covering.Place) {
             guard !layer.isHidden, layer.opacity > 0, !covered.contains(where: { $0 === layer }) else { return }
             let rect = layer.convert(layer.bounds, to: root)
             let name = String(describing: type(of: layer)), shown = rect.intersection(clip)
+            let place = covering.place(of: layer, in: place)
+            covering.draw(layer, shown: shown, in: place)
             if Drawings.pictureLayers.contains(name) {
                 if !shown.isEmpty { pictures.append(inScene(shown)) }
                 return
@@ -51,65 +112,9 @@ struct Drawings {
                 if Drawings.isShape(layer), !Drawings.isBezel(layer) { shapes.append(inScene(shown)) }
             }
             let clip = layer.masksToBounds ? clip.intersection(rect) : clip
-            for sublayer in layer.sublayers ?? [] { walk(sublayer, clip: clip) }
+            for sublayer in layer.sublayers ?? [] { walk(sublayer, clip: clip, in: place) }
         }
-        walk(root, clip: .infinite)
-    }
-
-    init(pictures: [CGRect] = [], words: [CGRect] = [], fills: [Fill] = [], shapes: [CGRect] = []) {
-        self.pictures = pictures
-        self.words = words
-        self.fills = fills
-        self.shapes = shapes
-    }
-
-    /// These, then `later`'s, drawn over them.
-    func then(_ later: Drawings) -> Drawings {
-        Drawings(pictures: pictures + later.pictures, words: words + later.words,
-                 fills: fills + later.fills.map { Fill(frame: $0.frame, over: $0.over + pictures.count) },
-                 shapes: shapes + later.shapes)
-    }
-
-    /// Whether `layer` is one SwiftUI draws words in.
-    static func drawsWords(_ layer: CALayer) -> Bool { wordLayers.contains(String(describing: type(of: layer))) }
-
-    /// Whether `layer` is a fill of SwiftUI's own: a plain `CALayer` it
-    /// colors, none of AppKit's or UIKit's views.
-    private static func isShape(_ layer: CALayer) -> Bool {
-        type(of: layer) == CALayer.self && layer.backgroundColor != nil
-            && layer.delegate.map { String(describing: type(of: $0)) } == "_SwiftUILayerDelegate"
-    }
-
-    /// Whether `layer` is a path SwiftUI fills or strokes, a `Shape` of the
-    /// app's own (a jar's outline, a chart's mark), which it draws in a
-    /// layer of its own kind holding a `CAShapeLayer`, with neither a
-    /// background color nor contents (macOS 27.2): a 2026-12-19 QA trial
-    /// read the fullest of a season's jars, each filled with the accent to
-    /// its litres, as prominent actions.
-    private static func isPath(_ layer: CALayer) -> Bool {
-        String(describing: type(of: layer)) == "ColorShapeLayer"
-            && layer.delegate.map { String(describing: type(of: $0)) } == "_SwiftUILayerDelegate"
-    }
-
-    /// Whether the fill `layer` is the bezel of a button style
-    /// (`.borderedProminent`, the default action), as SwiftUI draws it
-    /// (macOS 27.2, iOS 27.2) and draws no shape of a label: on the Mac
-    /// doubled by a layer of its frame in its color, more translucent, next
-    /// to it; on iOS the one layer inside a clear one of its frame.
-    private static func isBezel(_ layer: CALayer) -> Bool {
-        guard let parent = layer.superlayer, let siblings = parent.sublayers,
-              let at = siblings.firstIndex(where: { $0 === layer }) else { return false }
-        if siblings.count == 1, parent.backgroundColor == nil, parent.contents == nil,
-           parent.bounds.size == layer.frame.size, layer.frame.origin == .zero,
-           parent.delegate.map({ String(describing: type(of: $0)) }) == "_SwiftUILayerDelegate" {
-            return true
-        }
-        func doubles(_ other: CALayer) -> Bool {
-            guard isShape(other), other.frame == layer.frame,
-                  let mine = layer.backgroundColor?.components, let its = other.backgroundColor?.components,
-                  mine.count == its.count, mine.count >= 2 else { return false }
-            return zip(mine.dropLast(), its.dropLast()).allSatisfy { abs($0 - $1) < 0.001 } && mine.last != its.last
-        }
-        return [at - 1, at + 1].contains { siblings.indices.contains($0) && doubles(siblings[$0]) }
+        walk(root, clip: .infinite, in: Covering.Place())
+        self.covered = covering.covered.map(inScene)
     }
 }

@@ -945,6 +945,12 @@ final class SimulatorTests: XCTestCase {
         try capture("BubbleButtons()", declared: BubbleButtons.source, BubbleButtons.check)
     }
 
+    /// Words an opaque drawing hides more than half of are `covered` on
+    /// iPhone and iPad, as on the Mac. Opt in as the tests above.
+    func testWordsAnOpaqueDrawingHidesAreCovered() throws {
+        try capture("CoveredWords()", declared: CoveredWords.source, CoveredWords.check)
+    }
+
     /// Has `check` judge a light iPhone's and iPad's capture of `view`,
     /// which the source `declared` declares, in an item's detail.
     private func capture(_ view: String, declared: String, _ check: ([Element], String, StaticString, UInt) throws -> Void) throws {

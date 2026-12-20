@@ -68,6 +68,11 @@ public struct Element: Codable, Equatable {
     /// word ("La/st/do/ne"): a fault of its own beside a cut, as a row's
     /// name broken under its preview cut is. Written only when so.
     public var broken: Bool? = nil
+    /// More than half of its words, or of one of the texts its label joins,
+    /// drawn under something opaque SwiftUI draws after them
+    /// (`Drawings.covered`): its color is then read off nothing. Written
+    /// only when so.
+    public var covered: Bool? = nil
     /// Drawn over by a Mac sheet, half of it or more: kept, as VoiceOver
     /// still reads it, but none of what the capture shows, so no rule judges
     /// it. Written only when so.
@@ -242,7 +247,9 @@ enum Evidence {
     /// frame's pixels: nil for one that shows no words, or not all of them,
     /// past the edge of the window or of a scroll view, or under one of `bars`, one that draws them
     /// nowhere (`Found.words`), or a `progress` whose drawing nothing tells
-    /// from its words; nor for one scrolled under words of `shown` that do
+    /// from its words, one whose `lettering` the canvas tells read and
+    /// placed there alone, as its frame may be the window's, under the bar
+    /// and round other drawings; nor for one scrolled under words of `shown` that do
     /// not scroll with it, a bar's the app insets, as the pixels are theirs;
     /// a control all round it is its ground (a card a strip scrolls in).
     /// What is drawn in `parts`, a control's own parts and pictures, is none
@@ -261,11 +268,13 @@ enum Evidence {
         // fade, wholly or partly, which the bar blurs and veils (a bubble
         // under an iPhone's status bar read 1.09:1, a 2026-12-19 QA trial):
         // the bar's own words, which scroll in nothing, are read.
-        guard let pixels, let words, !words.isEmpty, !item.part, scene.intersection(item.port).insetBy(dx: -1, dy: -1).contains(item.frame),
-              !bars.contains(where: { $0.intersects(item.frame) && !$0.insetBy(dx: -1, dy: -1).contains(item.frame) }),
-              item.scrolls.isEmpty || !faded.contains(where: { $0.intersects(item.frame) }) else { return nil }
+        let message = item.role == "progress" && !lettering.isEmpty
+        let place = message ? lettering.reduce(CGRect.null) { $0.union($1) } : item.frame
+        guard let pixels, let words, !words.isEmpty, !item.part, scene.intersection(item.port).insetBy(dx: -1, dy: -1).contains(place),
+              !bars.contains(where: { $0.intersects(place) && !$0.insetBy(dx: -1, dy: -1).contains(place) }),
+              item.scrolls.isEmpty || !faded.contains(where: { $0.intersects(place) }) else { return nil }
         guard item.role != "progress" || item.indicator != nil else { return nil }
-        let drawn = item.words ?? item.frame
+        let drawn = item.words ?? place
         guard !drawn.isNull, !shown.contains(where: { over in
             texts.union(labelled).contains(over.role) && !over.scrolls.starts(with: item.scrolls) && over.shown(over.frame).intersects(drawn) && !over.shown(over.frame).contains(drawn)
         }) else { return nil }
@@ -279,7 +288,7 @@ enum Evidence {
                 let outlined = ground.map { !$0.contains(words) } ?? false
                 return pixels.ink(in: rect, excluding: beside, label: true, outlined: outlined) ?? pixels.faint(in: rect, excluding: beside)
             }
-            : [pixels.ink(in: drawn, excluding: others, label: label)].compactMap { $0 }
+            : (message ? lettering : [drawn]).compactMap { pixels.ink(in: $0, excluding: others, label: label) }
         return inks.min { $0.contrast < $1.contrast }.map { ($0.text, $0.on) }
     }
 
@@ -474,7 +483,14 @@ enum Evidence {
             if !prominent, !item.selected, item.role == "button", let share = pixels?.saturatedShare(in: drawn, outside: own + bare(drawings, in: drawn) + shapes) {
                 prominent = share >= Pixels.filledShare
             }
-            let lettering = Evidence.own(drawings.words, in: drawn)
+            // A progress may have the window's frame, round other elements'
+            // words: theirs are none of its.
+            let lettering = Evidence.own(drawings.words, in: drawn).filter { words in
+                item.role != "progress" || !shown.contains { other in
+                    texts.union(labelled).contains(other.role) && other.frame != item.frame && item.frame.contains(other.frame) && !Evidence.own([words], in: other.shown(other.frame)).isEmpty
+                }
+            }
+            let covered = !item.hidden && !item.part && texts.union(labelled).contains(item.role) && lettering.contains(where: drawings.covered.contains)
             // Its words are judged broken or cut only where nothing that
             // does not scroll with it stands over it: a text or a control of
             // a bar the screen insets over a list, on its ground, the largest
@@ -489,7 +505,7 @@ enum Evidence {
             }.map { over in
                 drawings.shapes.filter { $0.contains(over.frame) && !$0.contains(drawn) }.max { $0.width * $0.height < $1.width * $1.height } ?? over.shown(over.frame)
             }
-            let judged = lettering.filter { words in !overlays.contains { $0.intersects(words) } }
+            let judged = lettering.filter { words in !drawings.covered.contains(words) && !overlays.contains { $0.intersects(words) } }
             // Where the canvas tells where words are drawn, a control that
             // draws none of its own (a colour swatch named "Amber", a mark of
             // shapes on a plan) only says its label: it is broken inside no
@@ -524,7 +540,7 @@ enum Evidence {
             // words lie on is its ground.
             let icons = item.role == "text" && !lettering.isEmpty
                 ? Evidence.own(drawings.shapes + drawings.pictures, in: drawn).filter { icon in !lettering.contains { $0.intersects(icon) } } : []
-            let ink = unlettered && item.words == nil ? nil
+            let ink = covered || unlettered && item.words == nil ? nil
                 : ink(item, among: shown, pixels: pixels, scene: scene, bars: bars, faded: faded, parts: parts + own + icons, grounds: shapes + own, lettering: lettering)
             // An ellipsis is read only in lines shown whole: past the edge of
             // the window or of a scroll view, the dots over letters cut off
@@ -582,7 +598,7 @@ enum Evidence {
             return Element(
                 id: id, role: item.role, label: item.label, text: item.text, prompt: item.prompt, value: item.value,
                 frame: points(item.frame),
-                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, multiline: item.multiline, truncated: item.truncated || cut, broken: (item.broken && !unlettered && !oneLined && !renamed) || drawnBroken ? true : nil, hidden: item.hidden ? true : nil, hit: item.hit.map(points), background: background ?? ink?.on,
+                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, multiline: item.multiline, truncated: item.truncated || cut, broken: (item.broken && !unlettered && !oneLined && !renamed) || drawnBroken ? true : nil, covered: covered ? true : nil, hidden: item.hidden ? true : nil, hit: item.hit.map(points), background: background ?? ink?.on,
                 points: item.font.map { ($0.points * 10).rounded() / 10 }, weight: item.font?.weight, foreground: ink?.text
             )
         }

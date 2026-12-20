@@ -63,6 +63,7 @@ async fn todo(
         multiline: false,
         truncated: false,
         broken: None,
+        covered: None,
         hidden: None,
         hit: None,
         background: None,

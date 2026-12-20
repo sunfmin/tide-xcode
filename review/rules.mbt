@@ -12,6 +12,8 @@ pub(all) enum Rule {
   Coverage
   /// Text cut off.
   Truncated
+  /// Words an opaque drawing of the app's covers.
+  Covered
   /// Text the same size at the default and an accessibility text size.
   Scaling
   /// A control smaller than the platform's minimum target.
@@ -72,6 +74,7 @@ pub fn Rule::all() -> Array[Rule] {
     Localized,
     Coverage,
     Truncated,
+    Covered,
     Scaling,
     Target,
     ImageLabel,
@@ -118,6 +121,7 @@ fn Rule::guidance(self : Rule) -> FixedArray[String] {
     Localized => ["AD-097", "AD-122"]
     Coverage => ["AD-024", "AD-074", "AD-122"]
     Truncated => ["AD-074", "AD-124"]
+    Covered => ["AD-013", "AD-187"]
     Scaling => ["AD-074", "AD-121"]
     Target => ["AD-068", "AD-069", "AD-070", "AD-175"]
     ImageLabel => ["AD-083", "AD-084"]
@@ -153,6 +157,7 @@ pub impl @help.Table for Rule with fn code(self) {
     Localized => "localized"
     Coverage => "coverage"
     Truncated => "truncated"
+    Covered => "covered"
     Scaling => "text_scaling"
     Target => "target_size"
     ImageLabel => "image_label"
@@ -193,6 +198,8 @@ pub impl @help.Table for Rule with fn help(self) {
       "Error. A screen and state in scope lacking a capture in `light` or `dark`, in one of the design system's locales, or at one of its text sizes on iOS and iPadOS, macOS having no Dynamic Type (AD-024, AD-074, AD-122)."
     Truncated =>
       "Warning. An element the host marks `truncated` (cut) or `broken` (a word broken inside): its words do not fit the width it is drawn in. On iOS and iPadOS six things are looked at: the value a menu `Picker` draws, cut with an ellipsis (`Ev…hs`); a `text` of one line whose words are wider than its frame and which draws an ellipsis (`Κατασκευασ…`, a `LabeledContent`'s label beside its value); a `text`, or any of the texts a `button`'s, a `link`'s or a `toggle`'s label joins (a grid cell's name and its cadence, each judged in the cell's width), broken inside a word (`La/st/do/ne`, `ಮೆಣಸಿನಕಾ/ಯಿ`), in the font it draws where `.accessibilityLabel` names the control, in its frame's width or in the narrower one it is drawn in on several lines (a bar's `Editar`, its 44 pt frame wide enough, drawn `Edita/r` in its capsule), as one wrapped between its words is not, nor a stock control's or a symbol's, nor a label a control says and does not draw (an icon-only button's); and a `text_field` of a vertical axis held to one line its value is wider than, which draws no mark; a bar's title, large or inline, drawn with an ellipsis (`December 20…`); and an empty field's one-line `prompt` drawn with one, whichever its axis. A title or a prompt iOS tightens or shrinks until it is whole is not marked. No other cut is marked (the last of several lines, a text alone in its Form row, a typed value in a `TextField` of one line, which scrolls, a control's label cut short on one line), nor one in a `Stepper`'s label, whose texts iOS gives no element: they are only in its halves' `label`, so a word broken there is in no evidence. On macOS, where a `List` row sets each of its texts to one line but one given `.lineLimit(nil)`, two are: a `text` of one line whose words are wider than its frame and which draws an ellipsis; and the one element a row is, a `button` whose label combines its texts (`.accessibilityElement(children: .combine)`), where a line it draws ends in an ellipsis its `label` does not hold (`Replace soon, 2,650 of 3,000 km, spa…`), read in each text it draws. No ellipsis is read in a text or a row the edge of the window or of a scroll view cuts. On either platform a text a row draws on several lines under another of its texts (a thread's last turn in two grey lines under its name, `.lineLimit(2)`) is held there by its line limit, as `help screens` draws it: the ellipsis on its last line is not marked; one on its one line, or on a line above its last, is, and so is one in a text alone in its element (a bubble's turn). A word broken inside is a finding apart from a cut, keyed by the element and `:broken` (`truncated:list/list-loaded#item-6:broken`): an explanation of a row's cut never clears its name broken, nor one of its broken name a cut. Look at the image for the rest (AD-074, AD-124)."
+    Covered =>
+      "Warning. An element the host marks `covered`: more than half of its words, or of one of the texts its label joins, lies under what SwiftUI draws opaque after them (a filled shape, a color, a gradient, an image, the part of a `Canvas` it fills), as a loading message under a picture in an `.overlay`. A text that runs out of its own tile and under the next is marked on the one it lies under. The host reads each drawing's own opacity, so words beside or on a picture, under a translucent one, or half covered or less are not marked, nor are those of a row scrolled under a bar that stays, or of a screen under a sheet. A covered element's color is not read, so `contrast` counts it under `unjudged`. Not seen, and left to the image: words under glass, a material, or a drawing that is faded, masked, blended or filtered, words under a view of AppKit's or UIKit's, and words those draw themselves (a bar's title, a field's) (AD-013, AD-187)."
     Scaling =>
       "Warning. Text whose `points` are the same at `large` and at an accessibility size, the variant otherwise the same (AD-074, AD-121)."
     Target =>
@@ -1062,6 +1069,16 @@ pub fn run(
             "\{at}:broken",
             "`\{e.id}` does not fit its width: a word of it is broken inside",
             "give it the width it needs at large text sizes (in a Form row, its name over its control), or explain why it may stay",
+          ),
+          id,
+        )
+      }
+      if e.covered {
+        gather.add(
+          Covered.finding(
+            at,
+            "words are hidden in `\{e.id}`: something opaque is drawn over more than half of a text there",
+            "lay the two out one beside the other (a `VStack`, not an `.overlay` or an offset), give a text that runs out of the view above the height it needs, or explain why the words may be covered",
           ),
           id,
         )
