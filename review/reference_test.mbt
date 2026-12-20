@@ -252,6 +252,74 @@ test "reference: a drawing of several marks counts one thing, and a row the wind
 }
 
 ///|
+/// The message of the `row-things` finding on two rows of a list in a
+/// window 100 points wide (200 pixels), `drawn` the ink of the first; none
+/// where it raises none.
+fn things_said(drawn : Array[(Int32, Int32, Int32, Int32)]) -> String? raise {
+  let list = loaded(
+    rows([
+      ("row-1", [0.0, 0.0, 100.0, 40.0]),
+      ("row-2", [0.0, 40.0, 100.0, 40.0]),
+    ]),
+  )
+  let e = evidence("r1", [list])
+  let bitmap = picture((255, 255, 255), drawn.map(d => (d, (40, 40, 40))))
+  @review.run(
+    e.read_off(e.pictured().map(c => c.read_off(bitmap))).captures(),
+    [],
+    system(),
+    reference?=@review.Reference::read(plan(["Follows: a log."])),
+  )
+  .map(f => f.finding())
+  .iter()
+  .find_first(f => f.key() == "reference:list/list-loaded#row-things")
+  .map(f => f.message())
+}
+
+///|
+test "reference: a value whose last figure is a narrow 1 in a full figure's width counts one thing with its unit" {
+  // Potz's `2.81 m` at 17 pt: figures 12 pt tall, the 1 drawn 4 wide, the m
+  // 9.5 tall on the same line 9 pt after it; a name before, a chevron after.
+  let name = (4, 28, 40, 24)
+  let eight = (76, 28, 18, 24)
+  let one = (100, 28, 8, 24)
+  let chevron = (178, 28, 14, 24)
+  assert_eq(things_said([name, eight, one, (125, 33, 24, 19), chevron]), None)
+  // A unit whose foot hangs under the line, as a g's.
+  assert_eq(things_said([name, eight, one, (125, 33, 16, 26), chevron]), None)
+  // Type twice as large: the 1 and its unit 18 pt apart.
+  assert_eq(
+    things_said([
+      (4, 16, 20, 48),
+      (60, 16, 16, 48),
+      (111, 26, 40, 38),
+      (184, 28, 14, 24),
+    ]),
+    None,
+  )
+}
+
+///|
+test "reference: a symbol, a title, a value and a chevron are four things, the message saying where each stands" {
+  // The symbol, taller than the title's letters above and below, stands 11.5
+  // pt before it, as near as a large 1 to its unit.
+  let symbol = (4, 24, 32, 32)
+  let title = (58, 28, 22, 24)
+  let one = (110, 28, 8, 24)
+  let unit = (135, 33, 24, 19)
+  let chevron = (186, 28, 8, 24)
+  guard things_said([symbol, title, one, unit, chevron]) is Some(said) else {
+    fail("no row-things")
+  }
+  assert_true(
+    said.has_prefix(
+      "a row carries 4 things (`row-1`, at 2 to 18, 29 to 40, 55 to 79.5, 93 to 97 pt from the window's left edge), where a row of a log carries 3 at most",
+    ),
+    msg=said,
+  )
+}
+
+///|
 test "reference: a row alone, or a container not stacked on another, is no row" {
   let lone = loaded(rows([("card", [0.0, 0.0, 100.0, 40.0])]))
   assert_eq(
