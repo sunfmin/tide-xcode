@@ -1591,6 +1591,41 @@ final class MacCanvasInkTests: XCTestCase {
         try TrayButtons.check(elements(TrayButtons()), "Mac")
     }
 
+    /// A grouped Form's section holding one filled button shows its own
+    /// fill, the system's grey or one the app gives it, never the button's;
+    /// the button on either is prominent, a `.bordered` one not.
+    func testAFormsFilledButtonIsProminentAndNoneOfItsSectionsFill() throws {
+        let accent = Color(.sRGB, red: 0xB3 / 255, green: 0x12 / 255, blue: 0x4A / 255)
+        let teal = Color(.sRGB, red: 0x1F / 255, green: 0x7A / 255, blue: 0x8C / 255)
+        func read(_ button: some View, on row: Color?, dark: Bool) throws -> (section: String?, prominent: Bool) {
+            let drawn = try elements(Form {
+                // macOS draws no `.listRowBackground` in a grouped Form: an
+                // app fills a section by what the row holds, run out over its
+                // 10 pt insets.
+                Section { button.accessibilityIdentifier("relight").padding(10).background(row ?? .clear).padding(-10) }
+            }.formStyle(.grouped), dark: dark)
+            let one = try XCTUnwrap(drawn.first { $0.id == "relight" }, "\(drawn)")
+            let frame = CGRect(x: one.frame[0], y: one.frame[1], width: one.frame[2], height: one.frame[3])
+            let section = drawn.filter { $0.role == "container" && CGRect(x: $0.frame[0], y: $0.frame[1], width: $0.frame[2], height: $0.frame[3]).contains(frame) }.min { $0.frame[3] < $1.frame[3] }
+            return (try XCTUnwrap(section, "\(drawn)").background, one.prominent)
+        }
+        let label = Text(verbatim: "Relight").frame(maxWidth: .infinity)
+        for dark in [false, true] {
+            for (row, own) in [(nil, dark ? "#252525" : "#F7F7F7"), (teal, "#1F7A8C")] {
+                for size in [ControlSize.regular, .large] {
+                    let at = "\(size), dark \(dark), on \(own)"
+                    let button = Button {} label: { label }.controlSize(size).tint(accent)
+                    let filled = try read(button.buttonStyle(.borderedProminent), on: row, dark: dark)
+                    XCTAssertEqual(filled.section, own, at)
+                    XCTAssertTrue(filled.prominent, at)
+                    let bordered = try read(Button {} label: { label }.controlSize(size).buttonStyle(.bordered), on: row, dark: dark)
+                    XCTAssertEqual(bordered.section, own, "bordered, \(at)")
+                    XCTAssertFalse(bordered.prominent, "bordered, \(at)")
+                }
+            }
+        }
+    }
+
     /// A button's words over a bar of shapes are as faint as they are drawn,
     /// whichever covers more, as words alone and words in a fill are.
     func testWordsOverABarOfShapesAreReadAsTheyAreDrawn() throws {

@@ -326,7 +326,8 @@ pub fn DesignSystem::minimum_target(
 ///|
 /// The color token drawn as `color` on `platform` in `appearance`, if any: a
 /// system color as the platform resolves it, a translucent value drawn over
-/// `background`, or the window's base when it is unknown.
+/// `background`, or the window's base when it is unknown. A frame's pixels
+/// round a color by one level in a channel, so one that near is the token.
 pub fn DesignSystem::token_of(
   self : DesignSystem,
   color : Rgb,
@@ -336,7 +337,10 @@ pub fn DesignSystem::token_of(
 ) -> String? {
   for token in self.colors {
     if token.value(appearance) is Some(value) &&
-      drawn(color, value.resolve(platform, appearance), appearance, background) {
+      value
+      .resolve(platform, appearance)
+      .over(background.unwrap_or(base(appearance)))
+      .near(color) {
       return Some(token.name)
     }
   }

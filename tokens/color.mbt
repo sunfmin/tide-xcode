@@ -9,6 +9,13 @@ pub struct Rgb {
 }
 
 ///|
+/// Whether `self` and `other` are at most one level apart in each channel.
+fn Rgb::near(self : Rgb, other : Rgb) -> Bool {
+  let close = (a : Int32, b : Int32) => a - b <= 1 && b - a <= 1
+  close(self.r, other.r) && close(self.g, other.g) && close(self.b, other.b)
+}
+
+///|
 /// The value of one hex digit, or -1.
 fn hex_digit(c : Char) -> Int32 {
   if c >= '0' && c <= '9' {

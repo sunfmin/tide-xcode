@@ -25,6 +25,9 @@ struct Drawings {
     /// level. None is a button style's bezel, which SwiftUI draws in
     /// a layer of the same kind (`isBezel`).
     var shapes: [CGRect] = []
+    /// Each button style's bezel on the Mac (`isDoubled`); none is read on
+    /// iOS.
+    var bezels: [Bezel] = []
 
     /// A text drawn: the part of its box in view, the box whole, which the
     /// window's edge or a scroll view's may cut, and the lines it is drawn
@@ -44,6 +47,14 @@ struct Drawings {
         var over: Int
     }
 
+    /// A button style's bezel, and whether it hides what it stands on: a
+    /// `.borderedProminent` one's color is opaque or three quarters so, a
+    /// `.bordered` one's a twentieth (macOS 27.2).
+    struct Bezel {
+        var frame: CGRect
+        var opaque: Bool
+    }
+
     private static let pictureLayers: Set<String> = ["RBDrawingLayer", "ImageLayer", "VKMapView"]
     private static let wordLayers: Set<String> = ["CGDrawingLayer"]
 
@@ -51,7 +62,7 @@ struct Drawings {
     func then(_ later: Drawings) -> Drawings {
         Drawings(pictures: pictures + later.pictures, texts: texts + later.texts, covered: covered + later.covered,
                  fills: fills + later.fills.map { Fill(frame: $0.frame, over: $0.over + pictures.count) },
-                 shapes: shapes + later.shapes)
+                 shapes: shapes + later.shapes, bezels: bezels + later.bezels)
     }
 
     /// Whether `layer` is one SwiftUI draws words in.
@@ -81,16 +92,18 @@ struct Drawings {
     /// Whether the fill `layer` is the bezel of a button style
     /// (`.borderedProminent`, the default action), as SwiftUI draws it
     /// (macOS 27.2, iOS 27.2) and draws no shape of a label: on the Mac
-    /// doubled by a layer of its frame in its color, more translucent, next
-    /// to it; on iOS the one layer inside a clear one of its frame.
+    /// doubled (`isDoubled`); on iOS the one layer inside a clear one of its
+    /// frame.
     private static func isBezel(_ layer: CALayer) -> Bool {
-        guard let parent = layer.superlayer, let siblings = parent.sublayers,
-              let at = siblings.firstIndex(where: { $0 === layer }) else { return false }
-        if siblings.count == 1, parent.backgroundColor == nil, parent.contents == nil,
-           parent.bounds.size == layer.frame.size, layer.frame.origin == .zero,
-           isSwiftUIs(parent) {
-            return true
-        }
+        guard let parent = layer.superlayer else { return false }
+        return isDoubled(layer) || parent.sublayers?.count == 1 && parent.backgroundColor == nil && parent.contents == nil
+            && parent.bounds.size == layer.frame.size && layer.frame.origin == .zero && isSwiftUIs(parent)
+    }
+
+    /// Whether a layer of the frame and the color of `layer`, more or less
+    /// translucent, is next to it, as SwiftUI draws a Mac's bezel.
+    private static func isDoubled(_ layer: CALayer) -> Bool {
+        guard let siblings = layer.superlayer?.sublayers, let at = siblings.firstIndex(where: { $0 === layer }) else { return false }
         func doubles(_ other: CALayer) -> Bool {
             guard isShape(other), other.frame == layer.frame,
                   let mine = layer.backgroundColor?.components, let its = other.backgroundColor?.components,
@@ -130,7 +143,10 @@ extension Drawings {
                 if !shown.isEmpty, !Drawings.isBezel(layer) { shapes.append(inScene(shown)) }
             } else if layer.contents != nil || layer.backgroundColor != nil, !shown.isEmpty {
                 fills.append(Fill(frame: inScene(shown), over: pictures.count))
-                if Drawings.isShape(layer), !Drawings.isBezel(layer) { shapes.append(inScene(shown)) }
+                if Drawings.isShape(layer) {
+                    if Drawings.isDoubled(layer) { bezels.append(Bezel(frame: inScene(shown), opaque: (layer.backgroundColor?.alpha ?? 0) >= 0.5)) }
+                    if !Drawings.isBezel(layer) { shapes.append(inScene(shown)) }
+                }
             }
             let clip = layer.masksToBounds ? clip.intersection(rect) : clip
             for sublayer in layer.sublayers ?? [] { walk(sublayer, clip: clip, in: place) }
