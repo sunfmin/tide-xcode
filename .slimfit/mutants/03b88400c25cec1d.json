@@ -1,0 +1,22 @@
+{
+  "tree": "847e88d5b02082200a21930f0efdee4935c66df3+d1fba762150c532c",
+  "picker": "codex:01a292e8-1bb5-7060-bc6b-bf643fee7477:default",
+  "author": "claude-code:9b867391-a05f-5e8c-8591-3e4c7201cd45:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "service/evidence.mbt:153:6: replace behind_seen(dir, seen) is Some(behind) with false in draw [m-58ec7f027f11096e]",
+        "why": "The new test never exercises evidence, so suppressing its pre-draw stderr warning could go unnoticed.",
+        "outcome": "unviable",
+        "first_outcome": "unviable"
+      },
+      {
+        "name": "service/service.mbt:138:10: replace behind_system(change.system) is Some(behind) with false in answer [m-51c6d37ce58a52fa]",
+        "why": "The test calls behind_system directly and could miss review request silently dropping its stderr warning.",
+        "outcome": "unviable",
+        "first_outcome": "unviable"
+      }
+    ]
+  },
+  "added_lines": 46
+}
