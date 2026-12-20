@@ -730,7 +730,7 @@ final class Canvas {
                     selected: acted && Accessibility.selected(element), part: control != nil || Canvas.ofTable(element),
                     multiline: mapped == "text_field" && Canvas.multiline(element),
                     // Broken inside a word, as on iOS (`Evidence.misfit`).
-                    truncated: misfit.broken,
+                    broken: misfit.broken,
                     // The sidebar sets each text of a row to one line. Of a
                     // label joining texts of several fonts (a question, its
                     // year and its wrapped answer, combined), which line

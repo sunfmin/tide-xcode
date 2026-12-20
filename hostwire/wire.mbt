@@ -47,6 +47,8 @@ pub(all) struct Element {
   part : Bool
   multiline : Bool
   truncated : Bool
+  /// Broken inside a word, apart from a cut; written only when so.
+  broken : Bool?
   /// Drawn over by a Mac sheet, half of it or more; written only when so.
   hidden : Bool?
   hit : Array[Double]?

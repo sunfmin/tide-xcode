@@ -1765,3 +1765,9 @@ name = "a-failing-scenario-blocks-review-check"
 says = "`evidence` writes it into the evidence file, `\"failing\": [{\"state\", \"host\", \"why\"}]`, `why` the host's reasons from its captures manifest joined by `; `; the review request carries it, and `review check` is blocked while any is, naming each in `blocking` with its host and reasons, as it does an uncovered scenario (ADR 0021)."
 source = "docs/adr/0094-a-failing-scenario-blocks-review-check.md:7"
 check = ["test a scenario whose capture does not show what it expects is failing: the evidence names it with the host's reason, and the check is blocked", "test evidence: the hosts' captures manifests read as the evidence `review request` reads"]
+
+[[promise]]
+name = "a-broken-word-is-keyed-apart-from-a-cut"
+says = "The rule stays one, `truncated`, and keys a broken word by the element and `:broken` (`truncated:list/list-loaded#item-6:broken`), so an explanation of an element's cut never clears a word broken in it, nor the reverse."
+source = "docs/adr/0097-a-rows-line-limit-is-no-cut-and-a-broken-word-is-keyed-apart.md:9"
+check = ["test truncated: a word broken inside is keyed apart from a cut of the same element", "test EvidenceTests/testARowsSecondaryLineHeldByItsLineLimitIsNotCut, HostTests/testAMacRowsTurnHeldToTwoLinesIsNotTruncated"]

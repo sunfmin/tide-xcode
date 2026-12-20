@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "The evidence marks a word broken inside apart from a cut: `broken`, beside `truncated`. The rule stays one, `truncated`, and keys a broken word by the element and `:broken` (`truncated:list/list-loaded#item-6:broken`), so an explanation of an element's cut never clears a word broken in it, nor the reverse.",
+  "source": "docs/adr/0097-a-rows-line-limit-is-no-cut-and-a-broken-word-is-keyed-apart.md:9"
+}

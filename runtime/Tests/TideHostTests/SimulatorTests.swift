@@ -1125,7 +1125,7 @@ final class SimulatorTests: XCTestCase {
         func cut(_ textSize: String) throws -> [String] {
             let variant = Variant("iphone-\(textSize)", platform: "iPhone", width: 402, height: 874, textSize: textSize)
             let elements = try Captures.capture(hosts, "detail", store: variant, to: scratch.appendingPathComponent("\(textSize).png").path).elements
-            return elements.filter(\.truncated).map(\.id)
+            return elements.filter(\.misfits).map(\.id)
         }
         XCTAssertEqual(try cut("accessibility3"), ["repeats", "last"])
         XCTAssertEqual(try cut("large"), [])
@@ -1184,7 +1184,7 @@ final class SimulatorTests: XCTestCase {
             let elements = try Captures.capture(hosts, "detail", store: variant, to: scratch.appendingPathComponent("\(textSize).png").path).elements
             let cells = elements.filter { ["kn", "en", "check", "trash"].contains($0.id) }
             XCTAssertEqual(cells.map(\.role), ["button", "button", "toggle", "button"], "\(textSize): \(elements)")
-            return cells.filter(\.truncated).map(\.id)
+            return cells.filter(\.misfits).map(\.id)
         }
         XCTAssertEqual(try broken("accessibility3"), ["kn"])
         XCTAssertEqual(try broken("large"), [])
@@ -1220,7 +1220,7 @@ final class SimulatorTests: XCTestCase {
             let elements = try Captures.capture(hosts, "detail", store: variant, to: scratch.appendingPathComponent("\(textSize).png").path).elements
             let buttons = elements.filter { ["prominent", "bordered", "plain", "wrapped", "more"].contains($0.id) }
             XCTAssertEqual(buttons.map(\.role), Array(repeating: "button", count: 5), "\(textSize): \(elements)")
-            return buttons.filter(\.truncated).map(\.id)
+            return buttons.filter(\.misfits).map(\.id)
         }
         XCTAssertEqual(try cut("accessibility3"), ["prominent", "bordered", "plain"])
         XCTAssertEqual(try cut("large"), [])
@@ -1258,7 +1258,7 @@ final class SimulatorTests: XCTestCase {
             let variant = Variant("\(scenario)-\(textSize)-\(Int(width))", platform: "iPhone", width: width, height: 874, textSize: textSize)
             let elements = try Captures.capture(hosts, scenario, store: variant, to: scratch.appendingPathComponent("\(variant.id).png").path).elements
             XCTAssertTrue(elements.contains { $0.id == "navigation-title" }, "\(variant.id): \(elements)")
-            return Set(elements.filter(\.truncated).map(\.id))
+            return Set(elements.filter(\.misfits).map(\.id))
         }
         XCTAssertEqual(try cut("detail", "large", 402), [])
         XCTAssertEqual(try cut("detail", "large", 320), ["line", "tall"])
@@ -1320,7 +1320,7 @@ final class SimulatorTests: XCTestCase {
         let variant = Variant("ipad", platform: "iPad", width: 1032, height: 1376, textSize: "accessibility3")
         let elements = try Captures.capture(hosts, "detail", store: variant, to: scratch.appendingPathComponent("cut.png").path).elements
         XCTAssertTrue(elements.contains { $0.id == "numeral" }, "the last of them is captured: \(elements)")
-        XCTAssertEqual(elements.filter(\.truncated).map(\.id), ["cut", "middle", "line"], "\(elements)")
+        XCTAssertEqual(elements.filter(\.misfits).map(\.id), ["cut", "middle", "line"], "\(elements)")
     }
 
     /// A Form taller than an iPhone's screen at accessibility3 says what its
@@ -1388,7 +1388,7 @@ final class SimulatorTests: XCTestCase {
         XCTAssertFalse(top.elements.contains { $0.id == "repeats" }, "\(top.elements)")
         XCTAssertEqual(rest.below, 0, "\(rest)")
         XCTAssertGreaterThan(rest.above, 100)
-        XCTAssertEqual(end.elements.filter(\.truncated).map(\.id), ["repeats"], "\(end.elements)")
+        XCTAssertEqual(end.elements.filter(\.misfits).map(\.id), ["repeats"], "\(end.elements)")
         XCTAssertEqual(Captures.failing(hosts.catalog, [end]), [:])
         let notes = try XCTUnwrap(end.elements.first { $0.id == "notes" }).frame
         XCTAssertLessThan(notes[1] + notes[3], 874, "its elements are read where its frame draws them")
@@ -2087,12 +2087,12 @@ final class SimulatorTests: XCTestCase {
             let top = try said(drawn("detail")), end = try drawn("detail-end")
             XCTAssertEqual(top.map(\.id), ["detail.title"], textSize)
             XCTAssertEqual(said(end).map(\.id), [], "\(textSize): \(end)")
-            XCTAssertEqual(end.filter(\.truncated).map(\.id), [], textSize)
+            XCTAssertEqual(end.filter(\.misfits).map(\.id), [], textSize)
             let editor = try drawn("new-item")
             let heading = try XCTUnwrap(editor.first { $0.id == "editor.title" }, "\(textSize): \(editor)")
             XCTAssertEqual(heading.text, "New Pysanka for Grandmother", textSize)
-            XCTAssertFalse(heading.truncated, textSize)
-            XCTAssertEqual(editor.filter(\.truncated).map(\.id), [], textSize)
+            XCTAssertFalse(heading.misfits, textSize)
+            XCTAssertEqual(editor.filter(\.misfits).map(\.id), [], textSize)
             // Scrolled by hand, down and back: the bar never names it.
             var open = HostCommand(.open, session: "hand", scenario: "detail", finished: true)
             open.store = phone
