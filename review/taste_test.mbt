@@ -174,6 +174,65 @@ test "repeated_text: a Mac window's title may name its sidebar's selected row; a
 }
 
 ///|
+test "repeated_text: the values of a Mac Form's labelled rows may be equal; an unlabelled row's, one row's two or the window's title may not" {
+  let judge = (elements, right_to_left) => {
+    finds(
+      "repeated_text",
+      elements,
+      platform="macOS",
+      size="1080x660",
+      right_to_left~,
+    )
+  }
+  let row = (id, y) => section(id, [730, y, 340, 37], background="#F8F8F8")
+  // A sign's tubes in an inspector, as macOS 27.2 draws three
+  // `LabeledContent` rows, the last cut by the window's foot.
+  let rows = [
+    section("section", [730, 557, 340, 110], background="#F8F8F8"),
+    row("row", 557),
+    row("row-2", 594),
+    row("row-3", 631),
+  ]
+  let bat = line("bat", "Bat", [740, 567, 21, 16])
+  let first = line("first", "Burning", [1013, 567, 47, 16])
+  let letters = line("letters", "Characters", [740, 641, 67, 16])
+  let last = line("last", "Burning", [1013, 641, 47, 16])
+  let form = [
+    ..rows,
+    bat,
+    first,
+    line("coin", "Coin", [740, 604, 28, 16]),
+    line("second", "Dark", [1031, 604, 29, 16]),
+    letters,
+    last,
+  ]
+  assert_eq(judge(form, false), [])
+  let judged = ["repeated_text:S/s#first"]
+  // A row with no label of its own, or with its words on another line.
+  assert_eq(judge([..rows, bat, first, last], false), judged)
+  let under = line("under", "Characters", [740, 658, 67, 8])
+  assert_eq(judge([..rows, bat, first, under, last], false), judged)
+  // One row's value said twice, and rows of no Form.
+  let twice = line("twice", "Burning", [950, 567, 47, 16])
+  assert_eq(judge([..rows, bat, twice, first], false), [
+    "repeated_text:S/s#twice",
+  ])
+  assert_eq(judge([bat, first, letters, last], false), judged)
+  // The window's title, over one value and over two.
+  let title = line("navigation-title", "Burning", [22, 0, 938, 52])
+  assert_eq(judge([..rows, bat, first, title], false), judged)
+  assert_eq(judge([..form, title], false), judged)
+  // Right to left, the label is on the right.
+  let mirrored = form.map(e => {
+    guard e["frame"] is [Number(x, ..), y, Number(w, ..), h] else { return e }
+    let m = e.copy()
+    m["frame"] = [Json::number(1080.0 - x - w), y, Json::number(w), h]
+    m
+  })
+  assert_eq(judge(mirrored, true), [])
+}
+
+///|
 test "primary_action: a form with none prominent, too many, or one disabled at rest trips it" {
   let name = el("name", "text_field", [16, 120, 358, 44], fields={
     "label": "Name",

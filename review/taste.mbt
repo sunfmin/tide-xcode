@@ -649,7 +649,12 @@ fn taste(c : Capture, gather : Gather, tool~ : Bool) -> Unit {
     } else {
       s.2
     }
-    if repeats.length() > 1 {
+    // The values of a Mac Form's rows, each under its own label, are a fact
+    // each: two settings both `On`.
+    let rows = repeats.filter_map(e => c.labelled_row(e))
+    let facts = rows.length() == repeats.length() &&
+      @hashset.HashSet(rows).length() == rows.length()
+    if repeats.length() > 1 && !facts {
       add(
         Repeated,
         c.at(repeats[0].id),
