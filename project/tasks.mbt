@@ -191,28 +191,38 @@ pub fn task_problems(
     )
   }
   // The starter's flows an app keeps only when a core task names one of
-  // their scenarios: what each is, its scenarios, and the marks its
-  // screens, reducer cases and tests leave in a source (ADR 0093). The
-  // list's states are none: every app needs them.
+  // their scenarios: what each is, its scenarios, the marks its screens,
+  // reducer cases and tests leave in a source, and its semantic IDs, each
+  // with the starter's value (ADR 0093). `editTitle` is known by what the
+  // starter's case does, as an app edits titles of its own. The list's
+  // states are none: every app needs them.
   let prunable = [
     (
       "editor sheet",
       ["new-item", "add-item", "edit-item"],
-      ["ItemEditorScreen", "StarterID.titleField", "editTitle"],
+      ["ItemEditorScreen", "state.editor?.title"],
+      [("StarterID.titleField", "editor.title-field")],
     ),
     (
       "undo bar",
       ["delete-item"],
-      ["UndoBar", "DeletionUndo", "StarterID.undo", "undoDelete"],
+      ["UndoBar", "DeletionUndo", "undoDelete"],
+      [("StarterID.undo", "items.undo")],
     ),
-    ("recovery from a failed load", ["recovered"], []),
+    ("recovery from a failed load", ["recovered"], [], []),
   ]
   for flow in prunable {
-    let (what, scenarios, marks) = flow
+    let (what, scenarios, marks, ids) = flow
     if scenarios.iter().any(s => named.contains(s)) {
       continue
     }
-    let marks = marks + scenarios.map(s => "\"\{s}\"")
+    // An ID the app declares with a value of its own is the app's.
+    let ids = ids
+      .filter(id => {
+        sources.any(f => first_mark(f.1, ["\"\{id.1}\""]) is Some(_))
+      })
+      .map(id => id.0)
+    let marks = marks + ids + scenarios.map(s => "\"\{s}\"")
     let left = []
     for f in sources + tests {
       if first_mark(f.1, marks) is Some((line, mark)) {
@@ -222,7 +232,7 @@ pub fn task_problems(
     if !left.is_empty() {
       let flows = scenarios.map(s => "`\{s}`").join(", ")
       found.push(
-        "the starter's \{what} (\{flows}) is still in \{left.join(", ")}, while no core task names it: delete its scenarios, screens, reducer cases and tests, and build the app's own tasks in its place; keep it only by naming its scenario in a core task",
+        "the starter's \{what} (\{flows}) is still in \{left.join(", ")}, while no core task names it: delete its scenarios, screens, reducer cases and tests, and build the app's own tasks in its place; keep it only by naming its scenario in a core task. These are found by name: a thing of the app's own that only shares one may be renamed",
       )
     }
   }

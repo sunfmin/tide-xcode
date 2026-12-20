@@ -1786,9 +1786,15 @@ check = ["test an app of its own subject keeps none of the starter's flows its c
 
 [[promise]]
 name = "the-starters-unnamed-flows-name-their-files"
-says = "The fault names every such file."
+says = "The fault names every such file, and says an app's own thing that only shares a name may be renamed."
 source = "docs/adr/0093-the-starters-flows-no-task-names-are-deleted.md:9"
-check = ["test an app of its own subject keeps none of the starter's flows its core tasks do not name: the editor, the undo bar, the recovery", "test check refuses an app of its own Brief that keeps the starter's tasks and scenarios, before building anything"]
+check = ["test the starter's undo bar and editor kept are refused, by their IDs and cases too, the message saying what is the app's own may be renamed", "test an app of its own subject keeps none of the starter's flows its core tasks do not name: the editor, the undo bar, the recovery", "test check refuses an app of its own Brief that keeps the starter's tasks and scenarios, before building anything"]
+
+[[promise]]
+name = "an-apps-own-undo-is-not-the-starters"
+says = "An ID is a mark only while the sources hold the starter's value of it (`\"items.undo\"`): an app's own Undo is not the starter's."
+source = "docs/adr/0093-the-starters-flows-no-task-names-are-deleted.md:9"
+check = ["test an app's own undo and editTitle pass once the starter's bar and editor are gone", "test the starter's undo bar and editor kept are refused, by their IDs and cases too, the message saying what is the app's own may be renamed"]
 
 [[promise]]
 name = "the-list-states-stay"

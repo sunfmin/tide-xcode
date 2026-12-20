@@ -408,3 +408,66 @@ test "a mark in a string literal past its `//` is code, refused where it stands"
     msg=found.join("\n"),
   )
 }
+
+///|
+/// What `task_problems` finds in a guide that deleted the starter's flows,
+/// with `files` beside its scenarios.
+fn guide_problems(files : Array[(String, String)]) -> Array[String] {
+  let own = ["season", "identify", "look-alikes"]
+  @project.task_problems(
+    flowing(own),
+    Some(guide_plan),
+    guide_sources(own) + files,
+  )
+}
+
+///|
+test "an app's own undo and editTitle pass once the starter's bar and editor are gone" {
+  let model =
+    #|public enum AppAction { case retie(id: String), editTitle(id: String, text: String) }
+    #|        case .editTitle(id: let id, text: let text):
+    #|            state.rename(id, text)
+    #|        SemanticItem(StarterID.undo, role: "button", label: "Undo")
+    #|        SemanticItem(StarterID.titleField, role: "field", label: "Title")
+    #|public enum StarterID {
+    #|    public static let undo = "detail.undo" // once "items.undo"
+    #|    public static let titleField = "detail.title-field"
+    #|}
+  let screens =
+    #|        Button { send(.retie(id: id)) } label: { Text("Undo") }.semantic(StarterID.undo)
+    #|        TextField("Title", text: title { .editTitle(id: id, text: $0) }).focusable(StarterID.titleField)
+  assert_eq(
+    guide_problems([
+      ("Sources/GuideApp/Model.swift", model),
+      ("Sources/GuideApp/Screens.swift", screens),
+    ]),
+    [],
+  )
+}
+
+///|
+test "the starter's undo bar and editor kept are refused, by their IDs and cases too, the message saying what is the app's own may be renamed" {
+  let found = guide_problems([
+    starter_file("Sources/TideStarterApp/Model.swift"),
+    ("Sources/GuideApp/Bar.swift", ".semantic(StarterID.undo)\n"),
+    ("Sources/GuideApp/Sheet.swift", ".focusable(StarterID.titleField)\n"),
+  ])
+  assert_eq(found.length(), 2, msg=found.join("\n"))
+  let expected = [
+    [
+      "(`state.editor?.title`)", "`Sources/GuideApp/Sheet.swift:1` (`StarterID.titleField`)",
+    ],
+    ["(`undoDelete`)", "`Sources/GuideApp/Bar.swift:1` (`StarterID.undo`)"],
+  ]
+  for i, marks in expected {
+    for mark in marks {
+      assert_true(found[i].contains(mark), msg=found[i])
+    }
+    assert_true(
+      found[i].contains(
+        "a thing of the app's own that only shares one may be renamed",
+      ),
+      msg=found[i],
+    )
+  }
+}
