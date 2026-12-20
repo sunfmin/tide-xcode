@@ -209,7 +209,7 @@ fn lacking(
     faults.push({
       code: BuildFailed,
       message: "\"\{u.form}\": no entry in \{catalog}, and its key is not read, as the sources do not tell the type of \{u.values.map(v => "`\{v}`").join(", ")}, used at \{u.at.join(", ")}",
-      fix: "\{u.fix()}, then add the key `check` names to \{catalog}, translated in each of the manifest's locales, and run `check` again",
+      fix: "write the type of \{u.values.map(v => "`\{v}`").join(", ")} where it is declared (`let total: Int = …`), or give the interpolation one (`\\(Int(…))`), then add the key `check` names to \{catalog}, translated in each of the manifest's locales, and run `check` again",
     })
   }
   guard faults is [first, ..] else { None }

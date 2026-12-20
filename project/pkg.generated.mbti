@@ -433,7 +433,6 @@ pub(all) struct UntypedString {
   values : Array[String]
   at : Array[String]
 }
-pub fn UntypedString::fix(Self) -> String
 
 #derive(Eq, @debug.Debug)
 pub(all) enum Weight {

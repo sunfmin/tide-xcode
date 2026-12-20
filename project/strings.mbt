@@ -123,14 +123,6 @@ pub(all) struct UntypedString {
 }
 
 ///|
-/// What `untyped` asks of its author: the type written where each value is
-/// declared.
-pub fn UntypedString::fix(self : UntypedString) -> String {
-  let named = self.values.map(v => "`\{v}`").join(", ")
-  "write the type of \{named} where it is declared (`let total: Int = …`), or give the interpolation one (`\\(Int(…))`)"
-}
-
-///|
 /// One key a source uses: as the source writes it, the catalog's form of
 /// it (each interpolation its format specifier, or `%{specifier of \(…)}`
 /// where the sources do not tell its type, and each literal `%` beside one
@@ -840,28 +832,8 @@ fn specifier(
     Some("Text") => return Some("%@")
     // `max(a, b)`, `min(…)`, `abs(…)`: their arguments' one type, a number
     // literal taking it as Swift does.
-    Some("max" | "min" | "abs") => {
-      let mut kind = None
-      let mut fraction = false
-      for a in arguments(v) {
-        match literal(a) {
-          "Int" => ()
-          "Double" => fraction = true
-          _ => {
-            let k = specifier(a, sources, bound, scope)
-            guard k is Some(_) && (kind is None || kind == k) else {
-              return None
-            }
-            kind = k
-          }
-        }
-      }
-      return match kind {
-        None => Some(if fraction { "%lf" } else { "%lld" })
-        Some("%lld") if fraction => None
-        k => k
-      }
-    }
+    Some("max" | "min" | "abs") =>
+      return agreed(arguments(v), sources, bound, scope)
     Some(name) if name == "String" || kind(name) is Some("%lld" | "%lf" | "%f") =>
       return kind(name)
     Some(name) => return returned(name, sources).bind(kind)
@@ -878,24 +850,7 @@ fn specifier(
     .filter(p => p != "")
     .collect()
   if parts.length() > 1 {
-    let mut kind = None
-    let mut fraction = false
-    for p in parts {
-      match literal(p) {
-        "Int" => ()
-        "Double" => fraction = true
-        _ => {
-          let k = specifier(p.to_owned(), sources, bound, scope)
-          guard k is Some(_) && (kind is None || kind == k) else { return None }
-          kind = k
-        }
-      }
-    }
-    return match kind {
-      None => Some(if fraction { "%lf" } else { "%lld" })
-      Some("%lld") if fraction => None
-      k => k
-    }
+    return agreed(parts.map(p => p.to_owned()), sources, bound, scope)
   }
   let parameter = v.has_prefix("$") &&
     v.length() > 1 &&
@@ -949,6 +904,36 @@ fn specifier(
 }
 
 ///|
+/// The one specifier of `values` (arithmetic's operands, `max`'s
+/// arguments), a number literal taking it as Swift does; none where one is
+/// not told or two disagree.
+fn agreed(
+  values : Array[String],
+  sources : Array[(String, String)],
+  bound : (String, String)?,
+  scope : (Array[Char], Int32),
+) -> String? {
+  let mut kind = None
+  let mut fraction = false
+  for p in values {
+    match literal(p) {
+      "Int" => ()
+      "Double" => fraction = true
+      _ => {
+        let k = specifier(p, sources, bound, scope)
+        guard k is Some(_) && (kind is None || kind == k) else { return None }
+        kind = k
+      }
+    }
+  }
+  match kind {
+    None => Some(if fraction { "%lf" } else { "%lld" })
+    Some("%lld") if fraction => None
+    k => k
+  }
+}
+
+///|
 /// The seed of the fold `v` is, where it is one: a `reduce` its last call,
 /// at no bracket's depth, followed by nothing or its trailing closure
 /// (`xs.filter { … }.reduce(0) { $0 + $1 }` the seed `0`, `reduce(0, +)`
@@ -976,18 +961,10 @@ fn seed(v : String) -> String? {
   let close = closing(cs, open)
   guard close < cs.length() else { return None }
   let rest = String::from_array(cs[close + 1:]).trim().to_owned()
-  guard rest == "" || rest.has_prefix("{") else { return None }
-  if rest != "" {
-    let r = rest.to_array()
-    let mut d = 0
-    for k in 0..<r.length() {
-      if r[k] == '{' {
-        d += 1
-      } else if r[k] == '}' {
-        d -= 1
-        guard d > 0 || k == r.length() - 1 else { return None }
-      }
-    }
+  // Its trailing closure, whole or cut at the line's end.
+  guard rest == "" ||
+    (rest.has_prefix("{") && (rest.has_suffix("}") || !rest.contains("}"))) else {
+    return None
   }
   let first = up_to(String::from_array(cs[open + 1:close]), (a, k) => {
     a[k] == ','
