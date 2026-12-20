@@ -444,6 +444,38 @@ final class EvidenceTests: XCTestCase {
         XCTAssertEqual(Evidence.elements(found, png: png, scale: 2, window: CGSize(width: 500, height: 200), drawings: Drawings(words: [frame])).map(\.truncated), [true])
     }
 
+    /// Three dots alike, 6 pixels square, on one level and evenly apart, are
+    /// an ellipsis; so are two and the third cut by a clip, the line's last
+    /// glyph, half as wide, its last column inked its height (a timer's
+    /// "3:.." and half a dot). Not one of the dots on another level, nor
+    /// the third further than the dots' spacing, nor a third cut short of
+    /// it that is a pixel narrower than a dot.
+    func testDotsAlikeOnOneLevelEvenlyApartOrTheLastCutByAClipAreAnEllipsis() throws {
+        /// Black rects, each `(x, y, width)` 6 pixels tall, on a white 60 by
+        /// 30 frame at scale 1, read for an ellipsis.
+        func ellipsis(_ marks: [(x: Int, y: Int, width: Int)]) throws -> Bool {
+            let context = try XCTUnwrap(CGContext(
+                data: nil, width: 60, height: 30, bitsPerComponent: 8, bytesPerRow: 0,
+                space: try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB)), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ))
+            context.setFillColor(red: 1, green: 1, blue: 1, alpha: 1)
+            context.fill(CGRect(x: 0, y: 0, width: 60, height: 30))
+            context.setFillColor(red: 0, green: 0, blue: 0, alpha: 1)
+            for mark in marks { context.fill(CGRect(x: mark.x, y: mark.y, width: mark.width, height: 6)) }
+            let data = NSMutableData()
+            let destination = try XCTUnwrap(CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil))
+            CGImageDestinationAddImage(destination, try XCTUnwrap(context.makeImage()), nil)
+            XCTAssertTrue(CGImageDestinationFinalize(destination))
+            let pixels = try XCTUnwrap(TideHost.Pixels(data as Data, scale: 1))
+            return pixels.ellipsis(in: CGRect(x: 0, y: 0, width: 60, height: 30))
+        }
+        XCTAssertTrue(try ellipsis([(10, 12, 6), (20, 12, 6), (30, 12, 6)]))
+        XCTAssertFalse(try ellipsis([(10, 12, 6), (20, 12, 6), (30, 20, 6)]), "the last on another level")
+        XCTAssertFalse(try ellipsis([(10, 12, 6), (20, 12, 6), (34, 12, 6)]), "the last further apart")
+        XCTAssertTrue(try ellipsis([(10, 12, 6), (20, 12, 6), (30, 12, 3)]), "the last cut by a clip")
+        XCTAssertFalse(try ellipsis([(10, 12, 6), (20, 12, 6), (32, 12, 5)]), "the last a pixel narrower than a dot, as far as a cut one may be")
+    }
+
     /// A text is cut when its words are wider than the one line it has and
     /// what it draws holds an ellipsis: "Κατασκευασ…". The same words
     /// whole, wrapped between words, or wider only as they are said and not
