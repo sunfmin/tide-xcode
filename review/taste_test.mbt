@@ -425,6 +425,85 @@ test "an iPad's inspector with no sidebar trips no rule; the app's own fill in i
 }
 
 ///|
+test "primary_action: a thread's docked reply is no form, on iPad, iPhone and Mac; an editor's one field still asks for its confirmation" {
+  let plain = (id : String, frame : Array[Double]) => {
+    el(id, "button", frame, fields={ "label": Json::string(id) })
+  }
+  let shut = (id : String, frame : Array[Double]) => {
+    let b = plain(id, frame)
+    b["enabled"] = false
+    b
+  }
+  // One thread whose drawing opens on a tap, as the hosts captured it in the
+  // QA trial of 0.1.167: its last turn runs on behind the Mac's pill, and the
+  // Mac's inspector, closed, cannot be hidden.
+  let ipad = [
+    el("window", "container", [0, 0, 1032, 1376]),
+    plain("border-rain", [0, 966, 1032, 139]),
+    line("turn", "Then we weave it.", [256, 1268, 391, 34]),
+    el("talk.reply", "text_field", [272, 1304, 456, 44]),
+    plain("talk.send", [732, 1304, 44, 44]),
+    el("navigation-bar", "toolbar", [0, 32, 1032, 54]),
+  ]
+  let on_ipad = (elements : Array[Map[String, Json]]) => {
+    finds("primary_action", elements, platform="iPadOS", size="1032x1376")
+  }
+  assert_eq(on_ipad(ipad), [])
+  let mac = [
+    el("window", "container", [0, 0, 1080, 740]),
+    plain("border-rain", [0, 640, 1080, 148]),
+    line("turn", "Hello Haile", [387, 687, 413, 48]),
+    el("talk.reply", "text_field", [296, 704, 464, 20]),
+    plain("talk.send", [764, 696, 36, 36]),
+    el("toolbar", "toolbar", [0, 0, 1080, 52]),
+    shut("hide-inspector", [1040, 14, 28, 24]),
+  ]
+  let on_mac = (elements : Array[Map[String, Json]]) => {
+    finds("primary_action", elements, platform="macOS", size="1080x740")
+  }
+  assert_eq(on_mac(mac), [])
+  let turn = line("turn", "Hello Haile", [16, 700, 280, 34])
+  let reply = el("reply", "text_field", [16, 758, 310, 44])
+  let send = plain("send", [330, 758, 44, 44])
+  assert_eq(finds("primary_action", [turn, reply, send]), [])
+  // The inspector beside the thread is a column of its own, its last text
+  // scrolled past the window's foot and a button level with the reply.
+  assert_eq(
+    on_ipad([
+      line("turn", "Then we weave it.", [36, 1127, 414, 145]),
+      el("talk.reply", "text_field", [52, 1296, 456, 52]),
+      plain("talk.send", [512, 1300, 44, 44]),
+      el("inspector", "container", [592, 0, 440, 1376]),
+      plain("border.agree", [608, 1290, 342, 50]),
+      line("width", "Width, 4 fingers", [608, 1352, 408, 43]),
+    ]),
+    [],
+  )
+  // An editor: its field at the head, its Save plain in the bar or beside
+  // it; a field at the foot with a text under it, no send, or two buttons.
+  let asked = ["primary_action:S/s"]
+  let bar = el("navigation-bar", "toolbar", [0, 60, 390, 54])
+  let name = el("name", "text_field", [16, 130, 310, 44])
+  let save = plain("save", [330, 65, 44, 44])
+  assert_eq(finds("primary_action", [bar, save, name]), asked)
+  let add = plain("add", [330, 130, 44, 44])
+  assert_eq(finds("primary_action", [bar, name, add]), asked)
+  let hint = line("hint", "As on its label", [16, 806, 200, 16])
+  assert_eq(finds("primary_action", [turn, reply, send, hint]), asked)
+  let cancel = plain("cancel", [16, 65, 60, 44])
+  assert_eq(finds("primary_action", [bar, cancel, turn, reply]), asked)
+  let clear = plain("clear", [282, 758, 44, 44])
+  reply["frame"] = [16, 758, 262, 44]
+  assert_eq(finds("primary_action", [turn, reply, clear, send]), asked)
+  // A list's add row scrolled past the foot, as Kanji Deck's, is not docked.
+  let draft = el("draft", "text_field", [96, 829, 261, 48])
+  let plus = plain("plus", [36, 827, 52, 52])
+  assert_eq(finds("primary_action", [turn, draft, plus]), asked)
+  // Two fields are no reply, the last one docked or not.
+  assert_eq(finds("primary_action", [name, turn, reply, send]), asked)
+}
+
+///|
 test "primary_action: a list's plain create button and its rows ask for no prominent action" {
   // A list: its create button a plain `+` in the bar, its
   // rows buttons; the native pattern, as Reminders and Notes draw it.
