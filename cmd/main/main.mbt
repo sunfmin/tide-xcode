@@ -113,7 +113,7 @@ let design_topic : @help.Topic = @help.Topic::new(
     #|            // A bar of its own for the item's Close and trash on the iPhone and iPad.
     #|            if let item = opened { NavigationStack { ItemDetailScreen(item: item, closes: true, send: send) } }
     #|        }
-    #|        .inspectorColumnWidth(min: 320, ideal: typeSize.isAccessibilitySize ? 440 : 360, max: 480)
+    #|        .inspectorColumnWidth(min: Self.inspectorLeast, ideal: typeSize.isAccessibilitySize ? 440 : 360, max: 480)
     #|    }
     #|    #if os(macOS)
     #|    // The Mac's Close: the inspector's button in the window's toolbar, and Escape.
@@ -143,7 +143,7 @@ let design_topic : @help.Topic = @help.Topic::new(
     #|}
     #|```
     #|
-    #|`AppRoot.least`, the starter's sidebar beside its pane, becomes the least the content needs whole beside no inspector (a grid's fewest columns, a chart's least width), and the starter's least-size test holds the window to it. The list screen's title is the Mac window's: under `wide` it is the one set inside the stack, so with `beside` the list screen takes the opened item's, as the split view's pane does, `.navigationTitle(title)` in place of its `Text("Items")`, and the starter's title test holds it to that. That title is the opened item's one title on the Mac: the inspector reading it heads it with none of its own, as the starter's detail does, and `repeated_text` warns on one that says it again (ADR 0090):
+    #|`AppRoot.least`, the starter's sidebar beside its pane, becomes the least the content needs whole (a grid's fewest columns, a chart's least width, a readout's) plus the inspector's `min` beside it, as the window's least holds the open inspector too: `static let inspectorLeast: CGFloat = 320`, the `min` above, and `static let least = CGSize(width: <the content's least width> + inspectorLeast, height: <its least height>)`. The content's least alone leaves an opened item's inspector to take its width from the content: 360 of a 560 pt window leave a 420 pt readout 240, cut. So `window` in the design system is no narrower than `least` either, a window that opens small (a tool of one value's, `tide-xcode help screens`) included, or its item opens in a sheet, and `least` is the content's alone. The starter's least-size test holds the window to `least`, and `window` to no less: it cannot tell a `least` that leaves the inspector out, as the window has one least size, the whole's, and the content's own least is the app's alone to know, so `least` is written as that sum of the two, never as one number. The list screen's title is the Mac window's: under `wide` it is the one set inside the stack, so with `beside` the list screen takes the opened item's, as the split view's pane does, `.navigationTitle(title)` in place of its `Text("Items")`, and the starter's title test holds it to that. That title is the opened item's one title on the Mac: the inspector reading it heads it with none of its own, as the starter's detail does, and `repeated_text` warns on one that says it again (ADR 0090):
     #|
     #|```swift
     #|// The bar's title; on the Mac the window's: under `wide`, the opened item's.
