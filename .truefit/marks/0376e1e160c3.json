@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "macOS has no Dynamic Type, so `.dynamicTypeSize` draws no size larger there (measured: a Tibetan body line is 16 pt at every size).",
+  "source": "docs/adr/0098-a-script-that-reads-small-is-drawn-larger-on-the-mac.md:7"
+}
