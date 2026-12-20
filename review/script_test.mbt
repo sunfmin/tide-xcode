@@ -79,3 +79,38 @@ test "script_size: Tibetan drawn 1.3 times larger on the Mac, as help design say
   // No capture of Latin text to hold it to: not judged.
   assert_eq(script_size(13.0, english=false), [])
 }
+
+///|
+test "script_size: the median of a capture's sizes, not its largest, is the size it draws" {
+  // Tibetan at 12, 13 and 20 pt draws 13 pt, short of 1.3 times English's 13.
+  let bo : Array[Map[String, Json]] = [12.0, 13.0, 20.0].mapi((i, p) => {
+    "id": Json::string("text-\{i}"),
+    "role": "text",
+    "text": Json::string(tibetan),
+    "points": Json::number(p),
+  })
+  let host = "macOS"
+  let e = evidence("r1", [
+    capture(
+      "list",
+      "detail",
+      flower("Latin Name", 13.0),
+      platform=host,
+      host~,
+      size="880x560",
+    ),
+    capture(
+      "list",
+      "detail",
+      bo,
+      locale="bo",
+      platform=host,
+      host~,
+      size="880x560",
+    ),
+  ])
+  let found = @review.run(e.captures(), [], system()).filter(f => {
+    f.finding().key().has_prefix("script_size:")
+  })
+  assert_eq(found.length(), 1)
+}

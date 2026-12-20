@@ -390,3 +390,21 @@ test "a sidebar app that deletes the undo bar's tests keeps StarterListTests' he
   )
   assert_false(found[0].contains("StarterListTests"), msg=found[0])
 }
+
+///|
+test "a mark in a string literal past its `//` is code, refused where it stands" {
+  let own = ["season", "identify", "look-alikes"]
+  let link = "let help = \"https://x/UndoBar\"\n"
+  let found = @project.task_problems(
+    flowing(own),
+    Some(guide_plan),
+    guide_sources(own),
+    tests=[("Sources/GuideApp/Link.swift", link)],
+  )
+  assert_true(
+    found
+    .iter()
+    .any(f => f.contains("`Sources/GuideApp/Link.swift:1` (`UndoBar`)")),
+    msg=found.join("\n"),
+  )
+}
