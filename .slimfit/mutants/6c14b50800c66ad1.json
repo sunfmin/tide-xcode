@@ -1,0 +1,40 @@
+{
+  "tree": "e3352cc2fcea4df9379dcc7573c4ea62d85b731c+d1fba762150c532c",
+  "picker": "codex:01a29231-dae2-7b10-9003-613bd803b161:default",
+  "author": "claude-code:af67ccbf-fd17-5da8-aa0e-7b3278657fab:opus",
+  "picks": {
+    "runtime": [
+      {
+        "name": "Sources/TideHost/Evidence.swift:1082:21: replace && with || in Pixels.isDot",
+        "why": "A glyph with matching vertical bounds but excessive width could pass as a dot without either timer fixture exposing it.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:1094:148: replace + with - in Pixels.clippedDot",
+        "why": "The half-dot fixture may still pass a tighter lower-edge tolerance that rejects valid clips reaching the baseline.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:1095:48: replace - with + in Pixels.clippedDot",
+        "why": "Relaxing the width cutoff could admit a nearly full-width glyph as a clipped dot while preserving the tested half-dot case.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:1096:65: replace - with + in Pixels.clippedDot",
+        "why": "Sampling beyond the cut edge probes whether the fixture actually depends on ink in the final column.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:1100:51: replace && with || in Pixels.ellipsis",
+        "why": "Three unevenly spaced dots could trigger truncation even though the timer fixtures never exercise that false positive.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 19
+}

@@ -1,0 +1,34 @@
+{
+  "tip": "e3352cc2fcea4df9379dcc7573c4ea62d85b731c",
+  "from": "5657a98610e612fe274393ae8b9945d61660d3ca",
+  "pool": 27,
+  "drawn": {
+    "runtime": [
+      {
+        "name": "Sources/TideHost/Evidence.swift:1100:92: replace + with - in Pixels.ellipsis",
+        "outcome": "killed",
+        "at": "1100:92"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:1100:127: replace + with - in Pixels.ellipsis",
+        "outcome": "killed",
+        "at": "1100:127"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:1094:25: replace == with != in Pixels.clippedDot",
+        "outcome": "killed",
+        "at": "1094:25"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:1099:67: replace <= with >= in Pixels.ellipsis",
+        "outcome": "killed",
+        "at": "1099:67"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:1100:105: replace <= with >= in Pixels.ellipsis",
+        "outcome": "killed",
+        "at": "1100:105"
+      }
+    ]
+  }
+}
