@@ -245,3 +245,51 @@ test "a field assigned on a call's result counts, one only read at the source's 
     msg=found[0],
   )
 }
+
+///|
+test "a field the signature's case changes by a mutating method counts" {
+  let plan = gauge_plan.replace(
+    old="from `list-loaded`: `range-year`",
+    new="from `detail`: `restring`",
+  )
+  let sources = (change, extra) => {
+    restring_sources(extra).map(f => {
+      (f.0, f.1.replace(old="items[index].days = 0", new=change))
+    })
+  }
+  for
+    change in [
+      "items[index].dark.remove(tube)", "items[index].dark.insert(tube)", "items[index].dark.append(tube)",
+      "items[index].dark.removeAll()", "items[index].dark.removeAll { $0 == tube }",
+      "items[index].dark.toggle()", "items[index].dark.formUnion(tubes)", "items[index].dark\n                .remove(tube)",
+      "items[index].dark?.remove(tube)", "items[index].dark[row].insert(tube)", "items[index].dark[row, default: []].append(tube)",
+    ] {
+    let both = "\n        .sensoryFeedback(.success, trigger: item.dark)" +
+      "\n        .animation(.snappy, value: item.dark)"
+    assert_eq(
+      @project.signature_warnings(plan, sources(change, both)),
+      [],
+      msg=change,
+    )
+    // With neither, it is still warned, and the field is named, its method not.
+    let none = @project.signature_warnings(plan, sources(change, ""))
+    assert_eq(none.length(), 1, msg=change)
+    assert_true(
+      none[0].contains("reads `items`, `list`, `dark`, and no view"),
+      msg=none[0],
+    )
+  }
+  // A method that only reads the field changes nothing, nor does a member
+  // named as a mutating method and not called.
+  for
+    change in [
+      "let lit = items[index].dark.contains(tube)", "let lit = items[index].dark?.union(tubes)",
+      "let lit = items[index].dark[row]", "let undo = items[index].dark.remove",
+    ] {
+    let none = @project.signature_warnings(plan, sources(change, ""))
+    assert_true(
+      none[0].contains("reads `items`, `list`, and no view"),
+      msg=none[0],
+    )
+  }
+}
