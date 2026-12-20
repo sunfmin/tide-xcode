@@ -711,6 +711,37 @@ final class HostTests: XCTestCase {
         }
     }
 
+    /// A one-line text in a List row whose words are wider than its frame,
+    /// drawn with an ellipsis, is `truncated`, though the row clips the
+    /// ellipsis's last dot: a timer's readout, `Text("3:00")` at 96 pt
+    /// rounded semibold held to one line under a 200 pt cup in a 200 pt
+    /// wide inset List clipped 17 pt short of its edge, as the trial's
+    /// scroller clipped it, drawn "3:.." and half a dot (a 2026-12-20
+    /// QA trial of 0.1.155, the starter's `wide` inspector). The same
+    /// readout in a List wide enough is not.
+    func testAMacListRowsOneLineTextCutWithAnEllipsisIsTruncated() throws {
+        Accessibility.enable()
+        let canvas = Canvas(Variant("mac", platform: "Mac", width: 600, height: 400), whole: false)
+        defer { canvas.close() }
+        canvas.place(NSHostingView(rootView: HStack(spacing: 0) {
+            ForEach([("readout", 200.0), ("whole", 400.0)], id: \.0) { id, width in
+                List {
+                    VStack(spacing: 8) {
+                        Circle().fill(.gray.opacity(0.2)).frame(width: 200, height: 200)
+                        Text(verbatim: "3:00").font(.system(size: 96, weight: .semibold, design: .rounded)).lineLimit(1).accessibilityIdentifier(id)
+                    }.frame(maxWidth: .infinity)
+                }.listStyle(.inset).frame(width: width).mask(alignment: .leading) { Rectangle().frame(width: width - 17) }
+            }
+        }.frame(width: 600, height: 400)))
+        for _ in 0..<5 { canvas.turn() }
+        let found = canvas.found()
+        let png = try canvas.png(opaque: true).png
+        let elements = Evidence.elements(found, png: png, scale: 2, window: CGSize(width: 600, height: 400), drawings: canvas.drawings)
+        let readouts = elements.filter { ["readout", "whole"].contains($0.id) }
+        XCTAssertEqual(readouts.map(\.id), ["readout", "whole"], "\(found)")
+        XCTAssertEqual(readouts.map(\.truncated), [true, false], "\(found.filter { ["readout", "whole"].contains($0.id ?? "") }) \(canvas.drawings.words)")
+    }
+
     /// A Mac sidebar row of a thread, its name over the last turn held to
     /// two lines (`.lineLimit(2)`, Xalca's, a QA trial of 0.1.147), its
     /// texts combined in its button: the turn's ellipsis on its last line

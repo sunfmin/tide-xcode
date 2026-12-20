@@ -1060,7 +1060,7 @@ struct Pixels {
     /// middles, each weighted by its ink up to halfway to the next glyph: a
     /// small text's dots are smoothed unevenly, their darkest columns 4 and
     /// 6 pixels apart where their middles are within one (macOS 27.2, a
-    /// caption at 2x).
+    /// caption at 2x). The last dot may be cut by a clip (`clippedDot`).
     private static func ellipsis(_ drawn: Contrasts, rows: Range<Int>) -> Bool {
         func contrast(_ x: Int, _ y: Int) -> Double { drawn.contrast[y * drawn.columns + x] }
         let half = (rows.flatMap { y in (0..<drawn.columns).map { contrast($0, y) } }.max() ?? 1).squareRoot()
@@ -1077,12 +1077,27 @@ struct Pixels {
                 let ink = weights.reduce(0) { $0 + $1.1 }
                 return ink > 0 ? weights.reduce(0) { $0 + Double($1.0) * $1.1 } / ink : Double(glyphs[i].xs.lowerBound)
             }
+            func isDot(_ glyph: (xs: Range<Int>, ys: [Range<Int>]), _ dot: Range<Int>) -> Bool {
+                glyph.ys.count == 1 && alike(glyph.ys[0].lowerBound, dot.lowerBound) && alike(glyph.ys[0].upperBound, dot.upperBound)
+                    && abs(glyph.xs.count - dot.count) <= 2
+            }
+            // The last dot cut where the text's drawing is clipped, short of
+            // its frame (a row's content wider than its List, the clip by
+            // the scroller): the line's last glyph, starting where the
+            // dots' spacing puts it, within the dots' height, narrower, and
+            // ending in a straight edge, its last column inked half the
+            // dot's height or more, where a whole dot's edge is a sliver
+            // (a timer's "3:00" at 96 pt drawn "3:.." and half a dot, a QA
+            // trial of 0.1.155, macOS at large, beside the `wide` inspector).
+            func clippedDot(_ i: Int, _ dot: Range<Int>) -> Bool {
+                let cut = glyphs[i]
+                guard i == glyphs.count - 1, cut.ys.count == 1, cut.ys[0].lowerBound + 1 >= dot.lowerBound, cut.ys[0].upperBound <= dot.upperBound + 1,
+                      cut.xs.count < dot.count - 2, abs(cut.xs.lowerBound - 2 * glyphs[i - 1].xs.lowerBound + glyphs[i - 2].xs.lowerBound) <= 2 else { return false }
+                return rows.filter { contrast(cut.xs.upperBound - 1, $0) > least }.count * 2 >= dot.count
+            }
             return glyphs.indices.dropLast(2).contains { i in
-                guard let dot = glyphs[i].ys.first, dot.count * 4 <= rows.count else { return false }
-                return glyphs[i...i + 2].allSatisfy {
-                    $0.ys.count == 1 && alike($0.ys[0].lowerBound, dot.lowerBound) && alike($0.ys[0].upperBound, dot.upperBound)
-                        && abs($0.xs.count - dot.count) <= 2
-                } && abs(middle(i + 2) - 2 * middle(i + 1) + middle(i)) <= 1
+                guard let dot = glyphs[i].ys.first, dot.count * 4 <= rows.count, isDot(glyphs[i], dot), isDot(glyphs[i + 1], dot) else { return false }
+                return (isDot(glyphs[i + 2], dot) && abs(middle(i + 2) - 2 * middle(i + 1) + middle(i)) <= 1) || clippedDot(i + 2, dot)
             }
         }
     }
