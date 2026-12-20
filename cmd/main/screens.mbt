@@ -26,7 +26,7 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|
     #|Entries in time, newest first: nights slept, sets swum, a diary. On the iPhone one figure leads, the latest or the period's, in title 2 to title (22 to 28 pt) bold with tabular digits; under it at most one chart, the screen's width and 150 to 250 pt tall, with no grid lines and its range as a segmented control right under it; then the entries as rows of their day and their value, trailing and tabular, on a 44 to 52 pt pitch (CARROT Weather's days on 49; Acorns, Coinbase). Colour is for meaning alone: up or down, the selected range.
     #|
-    #|The range is SwiftUI's `Picker`, segmented at `.controlSize(.extraLarge)` on iOS and iPadOS, and a menu at the accessibility sizes, tinted `accent`:
+    #|The range is SwiftUI's `Picker`, segmented at `.controlSize(.extraLarge)` on iOS and iPadOS and tinted `.secondary` on the Mac, and a menu at the accessibility sizes, tinted `accent`:
     #|
     #|```swift
     #|@Environment(\.dynamicTypeSize) private var typeSize
@@ -40,11 +40,13 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|    picker.pickerStyle(.segmented)
     #|        #if os(iOS)
     #|        .controlSize(.extraLarge)
+    #|        #else
+    #|        .tint(.secondary)
     #|        #endif
     #|}
     #|```
     #|
-    #|Why each: the system's segmented control is 32 pt tall, and `review check` warns its segments `target_size`, "smaller than 44 pt on iPadOS", on every capture holding the log, at both text sizes (18 warnings, QA trial of 0.1.128); `.extraLarge` makes them 44 pt. At accessibility3 the segments keep their small text while every other text doubles, so the range becomes the hardest text to read on the screen (AD-074); the menu's label grows with the rest. Left to the List, the menu takes the selection's tint, `accent.fill`, 2.85:1 on a dark row, a `contrast` error: it is tinted `accent`, never the selection's `accent.fill`.
+    #|Why each: the system's segmented control is 32 pt tall, and `review check` warns its segments `target_size`, "smaller than 44 pt on iPadOS", on every capture holding the log, at both text sizes (18 warnings, QA trial of 0.1.128); `.extraLarge` makes them 44 pt. At accessibility3 the segments keep their small text while every other text doubles, so the range becomes the hardest text to read on the screen (AD-074); the menu's label grows with the rest. Left to the List, the menu takes the selection's tint, `accent.fill`, 2.85:1 on a dark row, a `contrast` error: it is tinted `accent`, never the selection's `accent.fill`. The Mac draws the selected segment filled with the tint under white words, and under `AppRoot`'s `.tint(DesignTokens.Colors.accent)` that fill is the accent's dark value, made to read as text on a dark ground and so too pale under white: the starter's `#64B0FF` about 2.3:1, a plum's `#E69DC2` 2.10:1, a `contrast` error on every dark Mac capture holding the log (QA trial of 0.1.153), which no pair of the design system covers, so `tokens check` passes it. Tinted `accent.fill` it passes, but the reviewer finds the solid segment the most saturated thing on the page, outweighing Log Session, the one primary action (AD-224). Tinted `.secondary` the Mac draws it grey, whatever the accent: white on `#5F5F5F` in light, 6.39:1, near-black on `#BFBFBF` in dark, 11.15:1, and no `contrast` error under the starter's accent or the plum (macOS 27.2 host); the page keeps one tinted control.
     #|
     #|The chart's axis labels are each a `Text` given the format, never the format given to `AxisValueLabel`:
     #|
