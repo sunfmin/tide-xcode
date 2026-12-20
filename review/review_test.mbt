@@ -61,6 +61,7 @@ fn capture(
   digest~ : String = "d1",
   size~ : String = "390x844",
   right_to_left~ : Bool = false,
+  below? : Double,
 ) -> Json {
   let o : Map[String, Json] = {
     "host": Json::string(host),
@@ -78,6 +79,9 @@ fn capture(
   }
   if right_to_left {
     o["right_to_left"] = true
+  }
+  if below is Some(below) {
+    o["beyond"] = { "above": 0, "below": Json::number(below) }
   }
   Json::object(o)
 }

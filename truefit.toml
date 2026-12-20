@@ -1795,3 +1795,9 @@ name = "a-draft-starts-only-its-platforms-hosts"
 says = "Only the hosts and simulators of the platforms named start."
 source = "docs/adr/0099-a-fix-is-confirmed-on-a-draft.md:7"
 check = ["test a draft draws only the scenario and variant named, answers the rules' findings on it, and none once fixed"]
+
+[[promise]]
+name = "a-heading-under-the-screens-figure-is-judged-in-its-own-place"
+says = "Above and under are read within one split view's column, or the Mac's sheet, by the part of an element the window shows."
+source = "docs/adr/0101-a-heading-under-the-screens-figure-is-its-sections.md:9"
+check = ["test type_scale: a heading under a screen's figure is its section's, judged against what is under it", "test type_scale: a Mac's heading under the screen's figure may be drawn as a section's header is, and a sheet's text is not under it"]
