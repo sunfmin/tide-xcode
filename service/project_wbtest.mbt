@@ -222,6 +222,8 @@ async test "check is red on each key the sources use that the catalog has no ent
         at: ["Sources/PantryApp/Log.swift:13"],
       },
     ])
+    // Its count takes in each untyped string, as each missing one.
+    assert_eq(u.strings, 41)
     guard handle(Check(dir=project, no_build=true)) is Refused(faults~, ..) else {
       fail("check --no-build passed a catalog without the keys its sources use")
     }

@@ -881,6 +881,9 @@ test "check: a local summed by reduce from an integer seed, counted or the max o
     #|        Text("\(most) at most, \(weight) kg", bundle: .module)
     #|        let heft = shown.map(\.kg).first
     #|        Text("\(heft) heft and \(hauls) hauls", bundle: .module)
+    #|        let tally = shown.reduce(0, +).formatted()
+    #|        Text("\(heft) heft and \(hauls) hauls", bundle: .module); Text("\(heft) heft and \(hauls) hauls", bundle: .module)
+    #|        Text("\(tally) tallied", bundle: .module)
     #|    }
     #|}
   let strings = @project.Strings::new(catalog=Some(catalog([])), sources=[
@@ -894,7 +897,13 @@ test "check: a local summed by reduce from an integer seed, counted or the max o
     {
       form: "%{specifier of \\(heft)} heft and %lld hauls",
       values: ["heft"],
-      at: ["Sources/AApp/Log.swift:14"],
+      at: ["Sources/AApp/Log.swift:14", "Sources/AApp/Log.swift:16"],
+    },
+    // A call after the fold is none of its closure: its type is not told.
+    {
+      form: "%{specifier of \\(tally)} tallied",
+      values: ["tally"],
+      at: ["Sources/AApp/Log.swift:17"],
     },
   ])
 }
