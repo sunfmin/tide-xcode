@@ -308,7 +308,9 @@ async fn compare_all(
 }
 
 ///|
-/// Starts the reviewer on the request at `path`, given nothing but its
+/// Starts the reviewer on the request at `path`, unless its rules found an
+/// error, which no verdict passes: refused then, naming each. It is given
+/// nothing but its
 /// verdict request on stdin, once a part, the detail files in a directory
 /// of their own, and once more, fresh, on each comparison the request asks
 /// (`@review.comparisons`), in each order: all of them at once, at
@@ -345,6 +347,9 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
     (json, digest, revision, captures)
   } catch {
     e => raise Stop(@core.Answer::input(e))
+  }
+  if @core.Answer::rule_errors(request) is Some(refused) {
+    raise Stop(refused)
   }
   guard @env.get_env_var(@core.reviewer_variable) is Some(reviewer) &&
     reviewer != "" else {

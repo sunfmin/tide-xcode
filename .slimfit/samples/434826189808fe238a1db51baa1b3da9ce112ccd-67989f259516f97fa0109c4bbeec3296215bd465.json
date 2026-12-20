@@ -1,0 +1,34 @@
+{
+  "tip": "434826189808fe238a1db51baa1b3da9ce112ccd",
+  "from": "67989f259516f97fa0109c4bbeec3296215bd465",
+  "pool": 17,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "project/signature.mbt:282:11: replace + with - in unwraps [m-8751c93ec45f129d]",
+        "outcome": "killed",
+        "at": "282:11"
+      },
+      {
+        "name": "project/signature.mbt:280:10: replace < with > in unwraps [m-e64f90110e267219]",
+        "outcome": "killed",
+        "at": "280:10"
+      },
+      {
+        "name": "project/signature.mbt:250:17: replace - with + in written_members [m-ba4ec876a0d130e5]",
+        "outcome": "survived",
+        "at": "250:17"
+      },
+      {
+        "name": "project/signature.mbt:249:22: replace == with != in written_members [m-da8754ff556ba300]",
+        "outcome": "killed",
+        "at": "249:22"
+      },
+      {
+        "name": "project/signature.mbt:249:17: replace - with + in written_members [m-02e0c5b121edf0d3]",
+        "outcome": "killed",
+        "at": "249:17"
+      }
+    ]
+  }
+}

@@ -3,6 +3,11 @@
 pub let evidence_kind : String = "tide-xcode.evidence"
 
 ///|
+/// The kind a draft's file names, laid out as evidence is: a kind of its
+/// own, so nothing that reads evidence takes a draft.
+pub let draft_kind : String = "tide-xcode.evidence-draft"
+
+///|
 /// The rendering environment of one capture.
 #derive(Eq, Debug)
 pub(all) struct Variant {
@@ -15,7 +20,7 @@ pub(all) struct Variant {
 
 ///|
 /// The variant as its capture's id writes it.
-fn Variant::label(self : Variant) -> String {
+pub fn Variant::label(self : Variant) -> String {
   "\{self.platform.name()},\{self.size},\{self.appearance},\{self.locale},\{self.text_size}"
 }
 

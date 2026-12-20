@@ -1,4 +1,4 @@
-# 0099 · Words under an opaque drawing are `covered`
+# 0100 · Words under an opaque drawing are `covered`
 
 Accepted 2026-12-20, Claude for Felix, from the QA trial of 0.1.161 (Bagan, iPad and Mac). Its loading picture, an opaque rounded rectangle in an `.overlay`, hid the spinner and nearly all of "Loading your garden…". No rule found anything: the iPad read the few pixels left at the letters' sides as #5C5C61 on #E9EDDC, which passed, and the Mac read no color. It extends [ADR 0039](0039-text-as-drawn.md) and [ADR 0041](0041-progress-and-gauge.md).
 

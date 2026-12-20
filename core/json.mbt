@@ -81,6 +81,14 @@ pub impl ToJson for Request with fn to_json(self) {
         "dir": Json::string(dir),
         "platforms": ToJson::to_json(platforms.map(p => @help.Table::code(p))),
       }
+    Draft(dir~, platforms~, scenarios~, variants~) =>
+      {
+        "command": "evidence",
+        "dir": Json::string(dir),
+        "platforms": ToJson::to_json(platforms.map(p => @help.Table::code(p))),
+        "scenarios": ToJson::to_json(scenarios),
+        "variants": ToJson::to_json(variants),
+      }
     Measure(dir~, samples~) =>
       {
         "command": "measure",
@@ -313,10 +321,18 @@ pub impl @json.FromJson for Request with fn from_json(json, path) {
       let platforms = codes.filter_map(code => {
         coded(@design.Platform::all(), Some(code), path)
       })
-      Evidence(
-        dir=field(object, "dir", path),
-        platforms=FixedArray::from_array(platforms),
-      )
+      let dir = field(object, "dir", path)
+      let platforms = FixedArray::from_array(platforms)
+      match (object.get("scenarios"), object.get("variants")) {
+        (Some(scenarios), Some(variants)) =>
+          Draft(
+            dir~,
+            platforms~,
+            scenarios=@json.from_json(scenarios, path~),
+            variants=@json.from_json(variants, path~),
+          )
+        _ => Evidence(dir~, platforms~)
+      }
     }
     ("measure", _) =>
       Measure(
@@ -700,6 +716,26 @@ pub impl ToJson for Answer with fn to_json(self) {
       }
       Json::object(json)
     }
+    Drafted(
+      evidence~,
+      revision~,
+      captures~,
+      findings~,
+      failing~,
+      uncovered~,
+      failed~,
+      steps~,
+    ) =>
+      {
+        "evidence": Json::string(evidence),
+        "revision": Json::string(revision),
+        "captures": Json::number(captures.to_double()),
+        "findings": ToJson::to_json(findings),
+        "failing": ToJson::to_json(failing),
+        "uncovered": ToJson::to_json(uncovered),
+        "failed": ToJson::to_json(failed),
+        "steps": ToJson::to_json(steps),
+      }
     Measured(report~, over~, blocked~) =>
       {
         "status": Json::string(

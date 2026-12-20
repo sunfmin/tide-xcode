@@ -216,19 +216,26 @@ final class ScenarioTests: XCTestCase, ReadsTheSample {
         try XCTUnwrap(ink(ItemListScreen(list: list) { _ in }, width: 300, height: 400), "\(list) draws nothing")
     }
 
-    /// A loading message too long for one line, as a translation is, keeps
-    /// each line centred under its spinner. The words are the test's own, so
-    /// the app's may change.
+    /// A loading message of more than one line, as a translation is, keeps
+    /// each line centred under its spinner, whatever picture of the app's own
+    /// stands over it. The words are the test's own, so the app's may change,
+    /// and broken by hand, as a picture's width may set where they wrap.
     @MainActor
     func testAWrappedLoadingMessageIsCentred() throws {
-        let width = 100 + 2 * DesignTokens.Spacing.m
-        for (message, count) in [("Loading your items…", 2), ("Loading your life list…", 2), ("Loading every item on your list…", 3)] {
-            let status = ListStatus(list: .loading, loading: Text(verbatim: message)) { _ in }
-            let lines = try Self.lines(status, width: width, height: 200)
-            XCTAssertEqual(lines.count, count, "\(message): its lines")
-            let widths = lines.map(\.width)
-            XCTAssertGreaterThan(try XCTUnwrap(widths.max()), try XCTUnwrap(widths.min()) + 10, "\(message): one line is shorter")
-            for line in lines { XCTAssertEqual(line.midX, width / 2, accuracy: 2, message) }
+        for (message, count) in [("Loading\nyour whole list…", 2), ("Loading every\nitem on your long list\nof things…", 3)] {
+            let alone = try Self.messageLines(message, width: 320, height: 400)
+            let pictured = try Self.messageLines(message, width: 320, height: 400) { status in
+                VStack {
+                    // Three rows of dots on a filled ground, off centre.
+                    VStack { ForEach(0..<3, id: \.self) { _ in Circle().fill(.black).frame(width: 8, height: 8) } }
+                        .frame(width: 160).background(.green).padding(.trailing, 40)
+                    status
+                }
+            }
+            for lines in [alone, pictured] {
+                XCTAssertEqual(lines.count, count, "\(message): its lines")
+                for line in lines { XCTAssertEqual(line.midX, 160, accuracy: 2, message) }
+            }
         }
     }
 
@@ -237,15 +244,29 @@ final class ScenarioTests: XCTestCase, ReadsTheSample {
     @MainActor
     func testAWrappedLoadingMessageKeepsTheOtherStatesMargin() throws {
         let words = Array(repeating: "i", count: 200).joined(separator: " ")
-        func text(_ list: ListPhase) throws -> CGRect {
-            let status = ListStatus(list: list, loading: Text(verbatim: words)) { _ in }
-            return try XCTUnwrap(Self.lines(status, width: 200, height: 600).max { $0.width < $1.width })
-        }
-        let loading = try text(.loading), failed = try text(.failed(words))
+        func widest(_ lines: [CGRect]) throws -> CGRect { try XCTUnwrap(lines.max { $0.width < $1.width }) }
+        let loading = try widest(Self.messageLines(words, width: 320, height: 600))
+        let failed = try widest(Self.lines(ListStatus(list: .failed(words)) { _ in }, width: 320, height: 600))
         XCTAssertGreaterThanOrEqual(loading.minX, DesignTokens.Spacing.m)
-        XCTAssertLessThanOrEqual(loading.maxX, 200 - DesignTokens.Spacing.m)
+        XCTAssertLessThanOrEqual(loading.maxX, 320 - DesignTokens.Spacing.m)
         XCTAssertEqual(loading.minX, failed.minX, accuracy: 8)
         XCTAssertEqual(loading.maxX, failed.maxX, accuracy: 8)
+    }
+
+    /// The lines of the loading state's `message` alone, in a frame of that
+    /// size: the ink gone once its text is clear, so an app's picture, in
+    /// `ListStatus` or in what `placed` puts around it, is none of them.
+    @MainActor
+    static func messageLines(
+        _ message: String, width: CGFloat, height: CGFloat, placed: (ListStatus) -> some View = { $0 }
+    ) throws -> [CGRect] {
+        func drawn(_ text: Text) throws -> [[CGFloat]] {
+            try brightness(placed(ListStatus(list: .loading, loading: text) { _ in }), width: width, height: height)
+        }
+        let text = Text(verbatim: message)
+        return try runs(zip(drawn(text), drawn(text.foregroundStyle(.clear))).map { shown, clear in
+            zip(shown, clear).map { abs($0 - $1) > 0.2 }
+        })
     }
 
     /// Where `view` draws anything in a frame of that size, from its top
@@ -261,9 +282,14 @@ final class ScenarioTests: XCTestCase, ReadsTheSample {
     /// that size, from the top: a line of text is one.
     @MainActor
     static func lines(_ view: some View, width: CGFloat, height: CGFloat) throws -> [CGRect] {
+        try runs(brightness(view, width: width, height: height).map { $0.map { $0 < 0.8 } })
+    }
+
+    /// A rectangle for each run of rows with ink, from the top.
+    private static func runs(_ ink: [[Bool]]) -> [CGRect] {
         var lines: [CGRect] = []
-        for (y, pixels) in try brightness(view, width: width, height: height).enumerated() {
-            let inked = pixels.indices.filter { pixels[$0] < 0.8 }
+        for (y, pixels) in ink.enumerated() {
+            let inked = pixels.indices.filter { pixels[$0] }
             guard let left = inked.first, let right = inked.last else { continue }
             let row = CGRect(x: left, y: y, width: right - left + 1, height: 1)
             if let line = lines.last, line.maxY == row.minY {
