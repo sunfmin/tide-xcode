@@ -1667,7 +1667,7 @@ check = ["test the reviewer weighs the signature scenario's captures: the state 
 [[promise]]
 name = "the-reviewer-raises-a-stock-control-signature"
 says = "The reviewer raises a `review`, AD-148, when the signature's after differs from its before only by a stock control's selection."
-source = "docs/adr/0096-the-signatures-state-carries-its-own-feedback.md:11"
+source = "docs/adr/0096-the-signatures-state-carries-its-own-feedback.md:13"
 check = ["test the reviewer raises a signature that is a stock control's selection alone against AD-148"]
 
 [[promise]]

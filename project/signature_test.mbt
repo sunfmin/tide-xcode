@@ -135,3 +135,58 @@ test "the starter's plan, and a signature sending no action, are not read" {
   })
   assert_eq(@project.signature_warnings(gauge_plan, still), [])
 }
+
+///|
+/// A dutar's restring: its reducer case writes one item's field,
+/// `items[index].days = 0`, and the screen, with `extra`, reads it.
+fn restring_sources(extra : String) -> Array[(String, String)] {
+  [
+    (
+      "Sources/DutarApp/Scenarios.swift",
+      (
+        #|        Scenario(
+        #|            "restring", "Mark it restrung", state: AppState(list: .loaded(sample)),
+        #|            steps: [.send(.restring(id: sample[0].id))],
+        #|            expect: [.screen("detail")]
+        #|        ),
+      ),
+    ),
+    (
+      "Sources/DutarApp/Model.swift",
+      (
+        #|        case .restring(id: let id):
+        #|            guard let index = state.items.firstIndex(where: { $0.id == id }) else { return }
+        #|            var items = state.items
+        #|            items[index].days = 0
+        #|            state.list = .loaded(items)
+        #|        case .delete(id: let id):
+        #|            guard let index = state.items.firstIndex(where: { $0.id == id }) else { return }
+      ),
+    ),
+    (
+      "Sources/DutarApp/Screens.swift",
+      (
+        #|        Button("Mark Restrung Today") { send(.restring(id: item.id)) }
+        #|            .buttonStyle(.borderedProminent)
+      ) +
+      extra,
+    ),
+  ]
+}
+
+///|
+test "a haptic and motion on the item field the signature's case writes pass" {
+  let plan = gauge_plan.replace(
+    old="from `list-loaded`: `range-year`",
+    new="from `detail`: `restring`",
+  )
+  let both = "\n        .sensoryFeedback(.success, trigger: item.days)" +
+    "\n        .animation(.spring(duration: 0.6), value: item.days)"
+  assert_eq(@project.signature_warnings(plan, restring_sources(both)), [])
+  // With neither, it is still warned, and the field is named.
+  let none = @project.signature_warnings(plan, restring_sources(""))
+  assert_eq(none.length(), 1)
+  assert_true(none[0].contains("`days`"), msg=none[0])
+  assert_true(none[0].contains("its own haptic"), msg=none[0])
+  assert_true(none[0].contains("its own motion"), msg=none[0])
+}
