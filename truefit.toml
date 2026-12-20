@@ -1819,6 +1819,7 @@ name = "an-unanswered-recheck-lets-nothing-go"
 says = "With no answer that reads, asked twice, every warning stands."
 source = "docs/adr/0107-a-warning-the-evidence-contradicts-is-let-go.md:13"
 check = ["test review run: a warning on a label the evidence contradicts is let go, the record saying why; a true one, or one left unanswered, blocks"]
+why = "the question is asked once the verdict is whole and before the record is made, the second time only after the first has answered, in one task: nothing runs beside it that touches its answer"
 
 [[promise]]
 name = "mac-host-veils-what-scrolls-under-the-toolbar"

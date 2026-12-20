@@ -910,9 +910,10 @@ pub fn Record::completed(
     Some(v) => {
       let captures = Array::from_fixed_array(self.captures)
       let inputs = Array::from_fixed_array(self.inputs)
-      let more = Carried::new(v, captures, inputs, Some(self)).others
-        .filter(o => !refutes(refuted, o.0))
-        .map(o => o.1)
+      let more = Carried::new(v, captures, inputs, Some(self), refuted~).others.map(o => {
+          o.1
+        },
+      )
       (
         Verdict::joined([self.verdict, v]),
         FixedArray::from_array([..self.findings, ..more]),
@@ -1000,8 +1001,8 @@ priv struct Carried {
   /// a redrawn picture may restate, and so keep the key its explanation
   /// names.
   past : Array[Judged]
-  /// The verdict's that name none of them by their parts, each with its
-  /// place in the verdict.
+  /// The verdict's that name none of them by their parts and that are not
+  /// refuted, each with its place in the verdict.
   others : Array[(Int32, Judged)]
 }
 
@@ -1011,6 +1012,7 @@ fn Carried::new(
   captures : Array[(String, String)],
   inputs : Array[(String, String)],
   last : Record?,
+  refuted~ : Array[Refuted] = [],
 ) -> Carried {
   let stands = (j : Judged) => {
     last is Some(last) && last.stands(j, captures, inputs)
@@ -1028,7 +1030,8 @@ fn Carried::new(
   }
   let others = []
   for n, j in verdict.findings {
-    if !(stands(j) && standing.iter().any(s => s.same(j))) {
+    if !(stands(j) && standing.iter().any(s => s.same(j))) &&
+      !refutes(refuted, n) {
       others.push((n, j))
     }
   }
@@ -1064,13 +1067,11 @@ pub fn Record::new(
   uncompared~ : Array[Uncompared] = [],
   inputs~ : Array[(String, String)] = [],
 ) -> Record {
-  let carried = Carried::new(verdict, captures, inputs, last)
+  let carried = Carried::new(verdict, captures, inputs, last, refuted~)
   let s = carried.standing.length()
   let findings = [
     ..carried.standing,
-    ..carried.others
-    .filter(o => !refutes(refuted, o.0))
-    .filter_map(o => {
+    ..carried.others.filter_map(o => {
       match restated.iter().find_first(r => r.finding == o.0) {
         None =>
           Some(

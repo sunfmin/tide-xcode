@@ -51,7 +51,7 @@ fn refutes(refuted : Array[Refuted], n : Int32) -> Bool {
 pub struct Recheck {
   text : String
   /// The element each warning asked of names, by its place in the verdict.
-  elements : Array[(Int32, Map[String, Json])]
+  elements : Map[Int32, Map[String, Json]]
 }
 
 ///|
@@ -68,7 +68,7 @@ pub fn Recheck::new(
   last? : Record,
 ) -> Recheck? {
   let asked = []
-  let elements = []
+  let elements : Map[Int32, Map[String, Json]] = Map([])
   for other in Carried::new(verdict, captures, inputs, last).others {
     let (n, finding) = other
     guard finding.severity == Warning &&
@@ -84,7 +84,7 @@ pub fn Recheck::new(
     let json = numbered("finding", n, finding)
     json["is"] = Json::object(held)
     asked.push(Json::object(json))
-    elements.push((n, element))
+    elements[n] = element
   }
   guard !asked.is_empty() else { return None }
   let question : Json = {
@@ -149,8 +149,7 @@ pub fn Recheck::read(
     let r = @input.Obj::new(r, path, ["finding", "by", "why"])
     let finding = r.whole("finding")
     let by = r.string("by")
-    guard self.elements.iter().find_first(e => e.0 == finding)
-      is Some((_, element)) else {
+    guard self.elements.get(finding) is Some(element) else {
       raise @input.BadInput("\{path} names finding \{finding}, none asked of")
     }
     guard spoken_fields.contains(by) && said_in(element, by) is Some(holds) else {
@@ -158,7 +157,7 @@ pub fn Recheck::read(
         "\{path} refutes finding \{finding} by `\{by}`, where its element has no words",
       )
     }
-    guard !answered.iter().any((a : Refuted) => a.finding == finding) else {
+    guard !refutes(answered, finding) else {
       raise @input.BadInput("\{path} names finding \{finding} again")
     }
     answered.push({ finding, by, holds, why: r.string("why"), })

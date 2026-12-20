@@ -429,7 +429,7 @@ pub impl @json.ToJson for Recalled
 
 pub struct Recheck {
   text : String
-  elements : Array[(Int32, Map[String, @json.Json])]
+  elements : Map[Int32, Map[String, @json.Json]]
 }
 pub fn Recheck::new(Verdict, @json.Json, captures~ : Array[(String, String)], inputs~ : Array[(String, String)], last? : Record) -> Self?
 pub fn Recheck::read(Self, @json.Json) -> Array[Refuted] raise @input.InputError

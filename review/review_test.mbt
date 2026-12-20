@@ -2919,7 +2919,10 @@ test "a warning on an element's label or value is asked of beside what the evide
   let r = @review.request(
     evidence(
       "r1",
-      covered("S", "s", [bed("cross", "Weed on its bags"), bed("rock", Null)]),
+      covered("S", "s", [
+        bed("cross", "Weed on its bags"),
+        bed("rock", Json::null()),
+      ]),
     ),
     None,
     system(),
@@ -2951,15 +2954,15 @@ test "a warning on an element's label or value is asked of beside what the evide
   }
   let held = (value : Json) => {
     (
-      { "role": "button", "label": "The Cross", "value": value, "text": null } : Json)
+      { "role": "button", "label": "The Cross", "value": value, "text": null } :
+      Json)
   }
   assert_eq(asked.map(f => (get(f, "finding"), get(f, "is"))), [
     (4, held("Weed on its bags")),
-    (5, held(Null)),
+    (5, held(Json::null())),
   ])
   let answer = (refuted : Json) => {
-    (
-      { "kind": "tide-xcode.rechecked", "version": 1, "refuted": refuted } : Json)
+    ({ "kind": "tide-xcode.rechecked", "version": 1, "refuted": refuted } : Json)
   }
   let by = (finding : Json, field : String) => {
     (
@@ -2971,7 +2974,7 @@ test "a warning on an element's label or value is asked of beside what the evide
   }
   for
     c in [
-      ([by(0, "value")], "none asked of"),
+      (([by(0, "value")] : Json), "none asked of"),
       // A field with no words there refutes nothing.
       ([by(5, "value")], "has no words"),
       ([by(4, "role")], "has no words"),

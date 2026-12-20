@@ -1,0 +1,10 @@
+{
+  "tree": "6185c39eac6aa9c4188ac13efb6cb3ed6189def2+34f49a35c72696ca",
+  "lines": 162,
+  "serves": "tide-xcode#656",
+  "considered": "Restatement (its question and reader): its answers are pairs of findings, not a field of an element, so only numbered(), Carried and ask_twice are reused; the whole-number reader moved to input as Obj::whole",
+  "reviewer": "codex:01a294eb-d970-7130-92c6-b8006223ffd5:default",
+  "author": "claude-code:fbddac12-d329-515a-be63-f0c6b58d4749:opus",
+  "cut": "In review/recheck.mbt, reuse refutes(answered, finding) for duplicate detection and store elements in a Map keyed by finding number to replace the tuple search. In review/workflow.mbt, move the shared refutation filter into Carried::new with an optional refuted argument so Record::new and Record::completed need no separate filters.",
+  "answer": "made all three"
+}
