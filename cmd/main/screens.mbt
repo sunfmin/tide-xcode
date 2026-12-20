@@ -99,6 +99,76 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|
     #|Two voices in turn: messages, an interview, questions to someone and their answers, a phrase exchange. On the iPhone the thread is the screen, read top to bottom and opened at its latest turn, the next turn's field docked at the foot as a pill 40 to 44 pt tall with a 24 to 44 pt send disc. Each voice keeps one side: the person holding the phone, or the one asking, trailing, in the tint or a light grey; the other leading, in grey, led by a 28 pt avatar and its name in caption 10 to 12 over the first of a run where more than two speak (X's and Superlist's messages, blue trailing and grey leading; Sora). A bubble is as wide as its words and at most about three quarters of the column (Superlist's 290 of 393 pt, at a 16 pt margin), its corners 16 to 18 pt, 12 pt inside, its text subheadline; a voice's turns in a row 4 to 5 pt apart; the time in caption 11, inside the bubble or under the run. Where one voice is what is read (the answer, the interviewee), it may drop its bubble: plain subheadline on a 23 to 24 pt line across the column at a 16 pt margin, the question alone in a bubble (Google Gemini, Claude, ChatGPT). A trailing bubble in the tint takes `accent.fill` under white words, the other voice's bubbles grey, and the reviewer is told it is the voice's side, not a second meaning of the accent (AD-159): it judges only its words' contrast on that fill.
     #|
+    #|The docked field is UIKit's `UITextField` as tall as its pill, beside a send button framed 44 pt round its disc:
+    #|
+    #|```swift
+    #|struct Composer: View {
+    #|    @Binding var draft: String
+    #|    let send: () -> Void
+    #|    @ScaledMetric(relativeTo: .body) private var line: CGFloat = 22
+    #|
+    #|    var body: some View {
+    #|        HStack(spacing: 4) {
+    #|            #if os(iOS)
+    #|            ComposerField(prompt: String(localized: "Reply", bundle: .module), text: $draft, send: send)
+    #|                .frame(height: max(44, line + 4))
+    #|            #else
+    #|            TextField(String(localized: "Reply", bundle: .module), text: $draft)
+    #|                .textFieldStyle(.plain)
+    #|                .onSubmit(send)
+    #|            #endif
+    #|            Button(action: send) {
+    #|                Image(systemName: "arrow.up.circle.fill").font(.system(size: 32)).frame(width: 44, height: 44)
+    #|            }
+    #|            .buttonStyle(.plain)
+    #|            .foregroundStyle(DesignTokens.Colors.accent)
+    #|            .accessibilityLabel(Text("Send", bundle: .module))
+    #|        }
+    #|        .padding(.leading, DesignTokens.Spacing.m)
+    #|        .background(Capsule().fill(DesignTokens.Colors.surfaceRow))
+    #|        .padding(.horizontal, DesignTokens.Spacing.m)
+    #|        .padding(.vertical, DesignTokens.Spacing.s)
+    #|    }
+    #|}
+    #|
+    #|#if os(iOS)
+    #|struct ComposerField: UIViewRepresentable {
+    #|    let prompt: String
+    #|    @Binding var text: String
+    #|    let send: () -> Void
+    #|
+    #|    func makeUIView(context: Context) -> UITextField {
+    #|        let field = UITextField()
+    #|        field.placeholder = prompt
+    #|        field.accessibilityLabel = prompt
+    #|        field.font = .preferredFont(forTextStyle: .body)
+    #|        field.adjustsFontForContentSizeCategory = true
+    #|        field.returnKeyType = .send
+    #|        field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    #|        field.delegate = context.coordinator
+    #|        field.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)
+    #|        return field
+    #|    }
+    #|
+    #|    func updateUIView(_ field: UITextField, context: Context) {
+    #|        context.coordinator.parent = self
+    #|        if field.text != text { field.text = text }
+    #|    }
+    #|
+    #|    func makeCoordinator() -> Coordinator { Coordinator(self) }
+    #|
+    #|    @MainActor final class Coordinator: NSObject, UITextFieldDelegate {
+    #|        var parent: ComposerField
+    #|        init(_ parent: ComposerField) { self.parent = parent }
+    #|        @objc func changed(_ field: UITextField) { parent.text = field.text ?? "" }
+    #|        func textFieldShouldReturn(_ field: UITextField) -> Bool { parent.send(); return false }
+    #|    }
+    #|}
+    #|#endif
+    #|```
+    #|
+    #|Why UIKit's: SwiftUI's `TextField` is laid out at its own line, 22 pt at the large size, whatever frame, padding or pill is given it, and a tap on the pill around it lands on SwiftUI's hosting view, which no host can tell from a pill that ignores it. `review check` measures the field UIKit lays out, so the SwiftUI composer warns `target_size`, "smaller than 44 pt on iPadOS", on every capture of the thread (8 warnings, QA trial of 0.1.147, two revisions of frames that changed nothing); `ComposerField` is the pill's height, 44 pt, or its line and 4 pt where the text size makes that taller, and passes (iOS 27.2). The Mac's field is SwiftUI's, which macOS measures by its control size. Give the field the ID the thread declares for it in `semantics`, and Send its own (`.semantic`).
+    #|
     #|A list of threads, where there are several, gives each one row of words, never its bubbles: a 34 to 40 pt avatar, the other voice's name in subheadline semibold with the time in caption trailing, and the last turn in one or two grey footnote lines (`.lineLimit(2)`, its ellipsis on its last line no cut to `truncated`), on a 64 to 85 pt pitch (Claude's chats on 64, Linear's inbox on 68, Gmail's on 85). An app of one thread (questions to one person) has no list: its thread is the first screen.
     #|
     #|Wide: several threads keep the starter's sidebar, a row of the name and the last turn under it in grey each, held to two lines as in the list (`.lineLimit(2)`: one held to a single line is cut there, and `truncated` marks it), and the open thread fills the pane, the latest opened so the pane is never empty; its bubbles keep their three quarters of the readable column (AD-169), not of the window. One thread takes the window's width, held to its readable column and centred: the starter's `ItemDetailScreen.readable`, 552 pt, whose body text at its 16 pt margin (`Spacing.m`) holds 80 characters a line at the Mac's 13 pt, the most `readable_width` allows; a column of your own is at most that. With one thread there is no sidebar, so `StarterListTests.swift` goes with the sidebar (Every kind). Bubbles are never drawn in a sidebar. The opened thread declares its reply field in `semantics`, so a scenario expects it (`.shows`) and a flow finds it: one `field` after every turn, only its Send after it, its label the prompt or the draft. `ScenarioTests.swift` reads that as the next turn docked at the foot and passes unedited; a field among the turns, a second one, or one holding the item's own words is an editor inline, which an opened item never is (An opened item, below). Why: a conversation is read as who said what, in turn; the side names the voice before a word is read, and a bubble's width is its line's length.

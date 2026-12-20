@@ -2189,4 +2189,60 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual(try drawn("en").sha256, english.sha256, "English after Urdu")
         XCTAssertEqual(try drawn("ur").sha256, urdu.sha256, "Urdu after English")
     }
+
+    /// The composer `tide-xcode help screens` gives a conversation, its code
+    /// read from the help itself, is a `text_field` 44 pt tall on iPad, at the
+    /// large size and at accessibility3, which `target_size` passes; SwiftUI's
+    /// `TextField` in the same pill is laid out at its line, whatever its
+    /// frame. Opt in as the tests above.
+    func testTheHelpsComposerFieldIsAsTallAsItsPill() throws {
+        try optIn()
+        let help = try String(contentsOf: HostTests.package.deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("cmd/main/screens.mbt"), encoding: .utf8)
+        let lines = help.components(separatedBy: "\n").map { $0.replacingOccurrences(of: #"^\s*#\|"#, with: "", options: .regularExpression) }
+        let lead = try XCTUnwrap(lines.firstIndex { $0.hasPrefix("The docked field is UIKit's") }, "the help's composer")
+        let open = try XCTUnwrap(lines[lead...].firstIndex(of: "```swift")), close = try XCTUnwrap(lines[(open + 1)...].firstIndex(of: "```"))
+        let composer = lines[(open + 1)..<close].joined(separator: "\n")
+        let copy = try IOSHostTests.copyOfTasks()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let screens = copy.appendingPathComponent("Sources/TasksApp/Screens.swift")
+        var text = try String(contentsOf: screens, encoding: .utf8)
+        let old = "        .formStyle(.grouped)\n        .navigationTitle(item.title)\n"
+        XCTAssertTrue(text.contains(old), old)
+        text = text.replacingOccurrences(of: old, with: old + """
+                .safeAreaInset(edge: .bottom) {
+                    VStack(spacing: 0) {
+                        TextField("Bare", text: .constant("")).frame(minHeight: 44).padding(.horizontal, 16)
+                            .background(Capsule().fill(DesignTokens.Colors.surfaceRow)).accessibilityIdentifier("bare")
+                        Composer(draft: .constant(""), send: {}).accessibilityIdentifier("composer")
+                    }
+                }
+
+        """)
+        // The starter's tokens the composer names, which the Tasks example has none of.
+        text += """
+
+        #if os(iOS)
+        import UIKit
+        #endif
+        enum DesignTokens {
+            enum Colors { static let accent = Color.blue; static let surfaceRow = Color.gray.opacity(0.2) }
+            enum Spacing { static let s: CGFloat = 8; static let m: CGFloat = 16 }
+        }
+
+        """ + composer + "\n"
+        try text.write(to: screens, atomically: true, encoding: .utf8)
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try leased(copy, scratch)
+        defer { hosts.close() }
+        for size in ["large", "accessibility3"] {
+            let variant = Variant("ipad-\(size)", platform: "iPad", width: 1032, height: 1376, textSize: size)
+            let fields = try Captures.capture(hosts, "detail", store: variant, to: scratch.appendingPathComponent("\(variant.id).png").path)
+                .elements.filter { $0.role == "text_field" }
+            let bare = try XCTUnwrap(fields.first { $0.id == "bare" }, "\(fields)")
+            let composer = try XCTUnwrap(fields.first { $0.id != "bare" }, "\(fields)")
+            XCTAssertGreaterThanOrEqual(composer.frame[3], max(44, bare.frame[3]), "\(size): as tall as the pill and its line: \(composer)")
+            if size == "large" { XCTAssertLessThan(bare.frame[3], 44, "SwiftUI's at its line: \(bare)") }
+        }
+    }
 }

@@ -1,0 +1,10 @@
+{
+  "tree": "fe896da9cff4730ecda0631d46dd12354b3a1343+1c7da5e71f8b65b6",
+  "lines": 70,
+  "serves": "tide-xcode#584",
+  "considered": "the target_size rule's list_row measure (a docked pill is no container the host reads, and a tap on it hits SwiftUI's HostingView whether or not it focuses the field, measured), and the starter's existing help code blocks (none holds a text field)",
+  "reviewer": "codex:01a290d2-989f-7943-8fc4-7cee5f358c3f:default",
+  "author": "claude-code:c6f7415c-cfd3-5dc5-9dc3-eacffa433a14:opus",
+  "cut": "cmd/main/screens.mbt: reuse the localized Reply text for the Mac field’s prompt and label and remove the two comments repeating the surrounding explanation; runtime/Tests/TideHostTests/SimulatorTests.swift: append the inset to `old` instead of repeating its two modifiers, and remove the diagnostic print and the test comment’s repeated QA history.",
+  "answer": "made every cut: the Mac field takes one localized string, the two comments are gone, the inset is appended to old, the print and the QA history are removed; the simulator test passes again (31 s)"
+}
