@@ -1422,7 +1422,9 @@ async test "help design says which side of a wide window the content takes, with
       "Image(systemName: \"xmark\")", "the inspector's size class is compact", "Image(systemName: \"sidebar.trailing\")",
       ".keyboardShortcut(.cancelAction)", "CommandGroup(after: .sidebar)", ".keyboardShortcut(\"i\", modifiers: [.command, .option])",
       "The Mac's Close is the toolbar's Hide Inspector", ".frame(minWidth: Self.least.width, minHeight: Self.least.height)",
-      "the starter's least-size test holds the window to it", "if beside, case .loaded(let items) = list, let item = items.first(where: { $0.id == selected }) { return Text(verbatim: name(item)) }",
+      "plus the inspector's `min` beside it", "+ inspectorLeast", ".inspectorColumnWidth(min: Self.inspectorLeast",
+      "or its item opens in a sheet", "it cannot tell a `least` that leaves the inspector out",
+      "if beside, case .loaded(let items) = list, let item = items.first(where: { $0.id == selected }) { return Text(verbatim: name(item)) }",
       "The undo bar, `beside` or not, stands at the top on the Mac", "never in a scroll view's top inset",
       "Raise nothing about its name or its disabled state", "ToolbarItem(placement: .primaryAction) { edit.tint(closes ? DesignTokens.Colors.textPrimary : nil) }",
       "the accent does not reach 4.5:1 there in dark", "if #available(iOS 26.0, *) { ToolbarSpacer(.fixed, placement: .primaryAction) }",
@@ -1702,6 +1704,7 @@ async test "help screens says a tool of one value's empty state is its readout a
   for
     line in [
       "readout at zero", "`ItemListScreen(list: .loaded([]))`", "`testTheStackCentresAnEmptyListAsAFailure`",
+      "no narrower than the readout's least plus the inspector's `min`", "opens its item in a sheet instead",
     ] {
     assert_true(tool.contains(line), msg=line)
   }
