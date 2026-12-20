@@ -35,6 +35,8 @@ pub let critiques_kind : String
 
 pub fn digest(String) -> String
 
+pub let draft_kind : String
+
 pub fn drawn(String, Array[Drawn], uncovered? : Array[Uncovered], failing? : Array[Failing], failed? : Array[Failed], left_out? : FixedArray[@design.Platform]) -> @json.Json
 
 pub let duo_column_rule : String
@@ -617,6 +619,7 @@ pub(all) struct Variant {
   locale : String
   text_size : String
 }
+pub fn Variant::label(Self) -> String
 pub impl @json.ToJson for Variant
 
 #derive(Eq, @debug.Debug)

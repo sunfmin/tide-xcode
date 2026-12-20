@@ -1,0 +1,10 @@
+{
+  "tree": "41ffcf7a71cd5259c7b126dea7e1e68ff165f9c7+294a3123f2ab7618",
+  "lines": 249,
+  "serves": "tide-xcode#630",
+  "considered": "Evidence's request and answer; left_out, matrix and see in service/evidence.mbt; Request::read and Found for the rules' errors; design_system's refusal of one fault per finding",
+  "reviewer": "codex:01a29385-4d6a-7d92-8bc3-bd94d3b9064d:default",
+  "author": "claude-code:b3739837-c772-57f2-beb4-9c5afc70ebf9:opus",
+  "cut": "In core/core.mbt, core/json.mbt, cmd/main/main.mbt and service/service.mbt, extend Evidence with optional scenario and variant filters instead of duplicating request serialization, dispatch and path resolution in Draft. In service/evidence.mbt, share manifest loading and platform filtering between evidence and draft using left_out’s result, and pass the loaded project into draw to avoid another see(dir). In review/workflow.mbt, core/core.mbt and service/review.mbt, build rule-error faults directly from the validated request in core, eliminating the intermediate RuleError and Fired types and the separate error-conversion pass.",
+  "answer": "Made the second and the third: matrix and left_out serve both, draw takes the loaded project, and the faults are built in core from the request, RuleError and Fired gone. Kept Draft a request of its own: it has another answer, directory and file kind than Evidence, and MoonBit's enum constructors take no optional field, so filters on Evidence would touch its 15 call sites and make every match ask whether it is a draft."
+}

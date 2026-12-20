@@ -150,6 +150,22 @@ final class CapturesTests: XCTestCase {
         XCTAssertEqual(unlaunched.crashed.keys.sorted(), ["add-item", "list-empty"], "list-empty lacks its iPad capture")
     }
 
+    /// With scenarios named, only those are drawn and counted; one the
+    /// prototype does not declare is refused, naming those it does, with
+    /// nothing drawn.
+    func testOnlyTheScenariosNamedAreDrawn() throws {
+        var log: [String] = []
+        let manifest = try Captures.write(Hanging(hangs: [:]), to: scratch(), scenarios: ["add-item"], log: { log.append($0) })
+        XCTAssertEqual(manifest.captures.map { "\($0.scenario)/\($0.variant)" }, ["add-item/iphone-light", "add-item/iphone-dark"])
+        let marks = log.compactMap { try? JSONDecoder().decode(Mark.self, from: Data($0.utf8)) }
+        XCTAssertTrue(!marks.isEmpty && marks.allSatisfy { $0.total == 2 }, "\(marks)")
+        let host = Hanging(hangs: [:])
+        XCTAssertThrowsError(try Captures.write(host, to: scratch(), scenarios: ["add-item", "ad-item"], log: { _ in })) {
+            XCTAssertTrue("\($0)".contains("`ad-item`") && "\($0)".contains("list-empty, add-item"), "\($0)")
+        }
+        XCTAssertEqual(host.opened, 0)
+    }
+
     /// A session that hangs again after its retry costs itself alone: its
     /// scenario is named with the session's log line, every other capture
     /// of the run written, the scenario's other variants among them.

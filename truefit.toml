@@ -1777,3 +1777,21 @@ name = "a-broken-word-is-keyed-apart-from-a-cut"
 says = "The rule stays one, `truncated`, and keys a broken word by the element and `:broken` (`truncated:list/list-loaded#item-6:broken`), so an explanation of an element's cut never clears a word broken in it, nor the reverse."
 source = "docs/adr/0097-a-rows-line-limit-is-no-cut-and-a-broken-word-is-keyed-apart.md:11"
 check = ["test truncated: a word broken inside is keyed apart from a cut of the same element", "test EvidenceTests/testARowsSecondaryLineHeldByItsLineLimitIsNotCut, HostTests/testAMacRowsTurnHeldToTwoLinesIsNotTruncated"]
+
+[[promise]]
+name = "a-draft-draws-what-is-named-and-no-review-takes-it"
+says = "`evidence --scenario --variant` draws those scenarios in those variants alone, and answers what the rules find on them."
+source = "docs/adr/0099-a-fix-is-confirmed-on-a-draft.md:7"
+check = ["test a draft draws only the scenario and variant named, answers the rules' findings on it, and none once fixed", "test CapturesTests/testOnlyTheScenariosNamedAreDrawn"]
+
+[[promise]]
+name = "no-reviewer-is-asked-past-a-rules-error"
+says = "`review run` starts no reviewer while its request holds an error a rule found."
+source = "docs/adr/0099-a-fix-is-confirmed-on-a-draft.md:11"
+check = ["test review run on a request with a rule's error is blocked, naming it, with no reviewer started"]
+
+[[promise]]
+name = "a-draft-starts-only-its-platforms-hosts"
+says = "Only the hosts and simulators of the platforms named start."
+source = "docs/adr/0099-a-fix-is-confirmed-on-a-draft.md:7"
+check = ["test a draft draws only the scenario and variant named, answers the rules' findings on it, and none once fixed"]
