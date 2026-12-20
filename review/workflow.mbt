@@ -691,6 +691,9 @@ pub struct Record {
   /// again, left out of `findings`; or a warning on a redrawn capture,
   /// listed under its key.
   restated : FixedArray[Restated]
+  /// The verdict's warnings their elements' own words contradict, left out
+  /// of `findings`, each with those words.
+  refuted : FixedArray[Refuted]
   /// The reviewer's answer to each comparison of the request.
   preferences : FixedArray[Preference]
   /// The last record's findings on captures drawn anew since, which each
@@ -707,8 +710,8 @@ pub struct Record {
 }
 
 ///|
-/// The record's JSON, its digest aside: `captures`, `findings` and
-/// `restated` only when there are some.
+/// The record's JSON, its digest aside: `captures`, `findings`,
+/// `restated` and `refuted` only when there are some.
 fn Record::body(self : Record) -> Map[String, Json] {
   let body : Map[String, Json] = {
     "kind": Json::string(record_kind),
@@ -731,6 +734,9 @@ fn Record::body(self : Record) -> Map[String, Json] {
   }
   if self.restated.length() > 0 {
     body["restated"] = ToJson::to_json(self.restated)
+  }
+  if self.refuted.length() > 0 {
+    body["refuted"] = ToJson::to_json(self.refuted)
   }
   if self.notes.length() > 0 {
     body["notes"] = ToJson::to_json(self.notes)
@@ -888,22 +894,25 @@ pub fn Record::lacks(self : Record, request : Json, digest : String) -> Lacked? 
 ///|
 /// The record with a rerun's answers to what it lacked added to its own,
 /// sealed again: `verdict` on the captures left out, each finding of it
-/// that states none the record lists already, and `preferences`; with
-/// `uncompared` those still unanswered.
+/// that states none the record lists already and that `refuted`, by its
+/// place in `verdict`, does not name, and `preferences`; with `uncompared`
+/// those still unanswered.
 pub fn Record::completed(
   self : Record,
   verdict : Verdict?,
   preferences : Array[Preference],
   uncompared : Array[Uncompared],
+  refuted~ : Array[Refuted] = [],
 ) -> Record {
+  let asked_before = self.verdict.findings.length()
   let (verdict, findings) = match verdict {
     None => (self.verdict, self.findings)
     Some(v) => {
       let captures = Array::from_fixed_array(self.captures)
       let inputs = Array::from_fixed_array(self.inputs)
-      let more = Carried::new(v, captures, inputs, Some(self)).others.map(o => {
-        o.1
-      })
+      let more = Carried::new(v, captures, inputs, Some(self)).others
+        .filter(o => !refutes(refuted, o.0))
+        .map(o => o.1)
       (
         Verdict::joined([self.verdict, v]),
         FixedArray::from_array([..self.findings, ..more]),
@@ -914,6 +923,12 @@ pub fn Record::completed(
     ..self,
     verdict,
     findings,
+    refuted: FixedArray::from_array(
+      [
+        ..self.refuted,
+        ..refuted.map(r => { ..r, finding: asked_before + r.finding, }),
+      ],
+    ),
     preferences: FixedArray::from_array([..self.preferences, ..preferences]),
     uncompared: FixedArray::from_array(uncompared),
     digest: "",
@@ -1033,7 +1048,8 @@ fn Carried::new(
 /// alone; one that restates a warning of `last` on a picture drawn anew since
 /// is listed with that warning's key, so that its explanation still clears
 /// it. One that `joined` names, the answer to `Restatement::between`, is
-/// listed with the key of the verdict's finding it states again.
+/// listed with the key of the verdict's finding it states again. One that
+/// `refuted` names, the answer to the verdict's `Recheck`, is not listed.
 pub fn Record::new(
   request : String,
   revision : String,
@@ -1044,6 +1060,7 @@ pub fn Record::new(
   last? : Record,
   restated~ : Array[Restated] = [],
   joined~ : Array[Restated] = [],
+  refuted~ : Array[Refuted] = [],
   uncompared~ : Array[Uncompared] = [],
   inputs~ : Array[(String, String)] = [],
 ) -> Record {
@@ -1051,7 +1068,9 @@ pub fn Record::new(
   let s = carried.standing.length()
   let findings = [
     ..carried.standing,
-    ..carried.others.filter_map(o => {
+    ..carried.others
+    .filter(o => !refutes(refuted, o.0))
+    .filter_map(o => {
       match restated.iter().find_first(r => r.finding == o.0) {
         None =>
           Some(
@@ -1077,6 +1096,7 @@ pub fn Record::new(
     verdict,
     findings: FixedArray::from_array(findings),
     restated: FixedArray::from_array(restated),
+    refuted: FixedArray::from_array(refuted),
     preferences: FixedArray::from_array(preferences),
     notes: FixedArray::from_array(notes(last, captures)),
     uncompared: FixedArray::from_array(uncompared),
@@ -1110,7 +1130,7 @@ pub(all) enum Given {
 pub fn Record::read(json : Json) -> Record raise @input.InputError {
   let o = @input.Obj::stamped(json, "the review record", record_kind, 1, [
     "request", "revision", "reviewer", "captures", "verdict", "findings", "restated",
-    "preferences", "notes", "uncompared", "inputs", "digest",
+    "refuted", "preferences", "notes", "uncompared", "inputs", "digest",
   ])
   let claimed = o.string("digest")
   let written = json is Object(fields) &&
@@ -1140,6 +1160,11 @@ pub fn Record::read(json : Json) -> Record raise @input.InputError {
       o
       .items("restated")
       .mapi((i, r) => restated(r, "the review record's restated[\{i}]")),
+    ),
+    refuted: FixedArray::from_array(
+      o
+      .items("refuted")
+      .mapi((i, r) => refuted(r, "the review record's refuted[\{i}]")),
     ),
     preferences: FixedArray::from_array(
       o

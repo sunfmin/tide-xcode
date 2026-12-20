@@ -232,12 +232,5 @@ pub fn Restatement::read(
 /// One pair at `path`.
 fn restated(json : Json, path : String) -> Restated raise @input.InputError {
   let o = @input.Obj::new(json, path, ["finding", "standing"])
-  let place = fn(key : String) -> Int32 raise @input.InputError {
-    let n = o.number(key)
-    guard n.to_int().to_double() == n else {
-      raise @input.BadInput("\{o.at(key)} is no whole number")
-    }
-    n.to_int()
-  }
-  { finding: place("finding"), standing: place("standing"), }
+  { finding: o.whole("finding"), standing: o.whole("standing"), }
 }

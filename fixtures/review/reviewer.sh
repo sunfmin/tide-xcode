@@ -4,6 +4,7 @@
 # request's instructions ask. REVIEWER_MODE picks the answer: `review` (the
 # default) examines every capture and raises one review item; `warning`
 # raises a warning instead; `elsewhere` raises that warning on no element;
+# `misread` one on `help`'s label, `unlabelled` one on `submit`'s;
 # `partial` examines the first capture alone, and `noted` says so in a
 # field of its own, `note`;
 # `other` answers another request; `garbage` answers no JSON; `fail` exits 3.
@@ -17,6 +18,8 @@
 # A restatement it answers that its first finding restates its first standing
 # one, or, with none standing, its second the first; REVIEWER_BAD holds for it
 # as for a comparison.
+# A recheck it answers that the label of its first finding refutes it when that
+# is `Help`, and that none is refuted otherwise; REVIEWER_BAD holds for it too.
 # REVIEWER_DELAY, when set, is the seconds it takes over each answer, as a
 # model would. REVIEWER_RUNNING, when set, is a directory where it appends to
 # `seen` how many of it run as it starts, itself among them.
@@ -31,7 +34,7 @@ fi
 sleep "${REVIEWER_DELAY:-0}"
 digest=$(printf '%s' "$request" | grep -o '"digest":"fnv1a64:[0-9a-f]*"' | tail -n 1 | sed 's/.*"\(fnv1a64:[0-9a-f]*\)"/\1/')
 case $request in
-    *'"kind":"tide-xcode.comparison"'* | *'"kind":"tide-xcode.restatement"'*)
+    *'"kind":"tide-xcode.comparison"'* | *'"kind":"tide-xcode.restatement"'* | *'"kind":"tide-xcode.recheck"'*)
         case ${REVIEWER_BAD:-} in
             ?*) case $request in
                 *"$REVIEWER_BAD"*)
@@ -49,6 +52,13 @@ case $request in
                 esac ;;
         esac
         case $request in
+            *'"kind":"tide-xcode.recheck"'*)
+                refuted=
+                case $request in
+                    *'"label":"Help"'*) refuted='{"finding":0,"by":"label","why":"The label names the button."}' ;;
+                esac
+                echo '{"kind":"tide-xcode.rechecked","version":1,"refuted":['"$refuted"']}'
+                exit 0 ;;
             *'"kind":"tide-xcode.restatement"'*)
                 again=1
                 case $request in *'"standing":['*) again=0 ;; esac
@@ -68,6 +78,7 @@ examined=$(printf '%s\n' "$captures" | paste -s -d, -)
 mode=${REVIEWER_MODE:-review}
 note=
 severity=review
+guidance=AD-006
 element='"submit"'
 case $mode in
     fail) echo "reviewer: no model available" >&2; exit 3 ;;
@@ -77,6 +88,8 @@ case $mode in
     noted) examined=$first note=',"note":"I opened one capture."' ;;
     warning) severity=warning ;;
     elsewhere) severity=warning element=null ;;
+    misread) severity=warning guidance=AD-082 element='"help"' ;;
+    unlabelled) severity=warning guidance=AD-082 ;;
 esac
-printf '{"kind":"tide-xcode.verdict","version":1,"request":"%s","examined":[%s],"findings":[{"severity":"%s","guidance":["AD-006"],"capture":%s,"element":%s,"finding":"Sign in and Forgot password? compete for attention.","fix":"Set Forgot password? in the secondary text style.","evidence":"Both are 17 pt or larger on the same background."}]%s}\n' \
-    "$digest" "$examined" "$severity" "$first" "$element" "$note"
+printf '{"kind":"tide-xcode.verdict","version":1,"request":"%s","examined":[%s],"findings":[{"severity":"%s","guidance":["%s"],"capture":%s,"element":%s,"finding":"Sign in and Forgot password? compete for attention.","fix":"Set Forgot password? in the secondary text style.","evidence":"Both are 17 pt or larger on the same background."}]%s}\n' \
+    "$digest" "$examined" "$severity" "$guidance" "$first" "$element" "$note"

@@ -2907,3 +2907,140 @@ test "one fault two reviewers side by side name on other states and elements is 
     is None,
   )
 }
+
+///|
+test "a warning on an element's label or value is asked of beside what the evidence holds there, and one that refutes is let go, saying by what" {
+  let bed = (id : String, value : Json) => {
+    let b = button(id)
+    b["label"] = Json::string("The Cross")
+    b["value"] = value
+    b
+  }
+  let r = @review.request(
+    evidence(
+      "r1",
+      covered("S", "s", [bed("cross", "Weed on its bags"), bed("rock", Null)]),
+    ),
+    None,
+    system(),
+    @design.catalog(),
+  )
+  let request = ToJson::to_json(r)
+  let (_, _, captures) = @review.Request::read(request)
+  let inputs = @review.inputs(request)
+  let id = r.scope().ids()[0]
+  let warned = (element : String?, guidance : String) => {
+    on(r, id, element, guidance, severity="warning")
+  }
+  let said = verdict(r, [
+    // Asked of none: a review item, another entry, no element, none there.
+    on(r, id, Some("cross"), "AD-083"),
+    warned(Some("cross"), "AD-006"),
+    warned(None, "AD-082"),
+    warned(Some("gone"), "AD-082"),
+    warned(Some("cross"), "AD-083"),
+    warned(Some("rock"), "AD-082"),
+  ])
+  guard @review.Recheck::new(said, request, captures~, inputs~)
+    is Some(question) else {
+    fail("no question")
+  }
+  guard get(@input.parse(question.text, "the question"), "findings")
+    is Array(asked) else {
+    fail("no findings")
+  }
+  let held = (value : Json) => {
+    (
+      { "role": "button", "label": "The Cross", "value": value, "text": null } : Json)
+  }
+  assert_eq(asked.map(f => (get(f, "finding"), get(f, "is"))), [
+    (4, held("Weed on its bags")),
+    (5, held(Null)),
+  ])
+  let answer = (refuted : Json) => {
+    (
+      { "kind": "tide-xcode.rechecked", "version": 1, "refuted": refuted } : Json)
+  }
+  let by = (finding : Json, field : String) => {
+    (
+      {
+        "finding": finding,
+        "by": Json::string(field),
+        "why": "The value tells the weed.",
+      } : Json)
+  }
+  for
+    c in [
+      ([by(0, "value")], "none asked of"),
+      // A field with no words there refutes nothing.
+      ([by(5, "value")], "has no words"),
+      ([by(4, "role")], "has no words"),
+      ([by(4, "value"), by(4, "label")], "again"),
+      ([by(4.5, "value")], "no whole number"),
+      (Json::null(), "lacks `refuted`"),
+    ] {
+    let refused = try {
+      question.read(answer(c.0)) |> ignore
+      ""
+    } catch {
+      e => e.message()
+    }
+    assert_true(refused.contains(c.1), msg="\{c.1}: \{refused}")
+  }
+  let refuted = question.read(answer([by(4, "value")]))
+  let keys = (record : @review.Record) => {
+    record.findings
+    .iter()
+    .filter(f => f.severity == Warning)
+    .map(f => f.key())
+    .collect()
+  }
+  let rest = [
+    "reviewer:AD-006:S/s#cross", "reviewer:AD-082:S/s#", "reviewer:AD-082:S/s#gone",
+    "reviewer:AD-082:S/s#rock",
+  ]
+  let record = @review.Record::new(
+    r.digest(),
+    r.revision(),
+    "reviewer",
+    said,
+    captures~,
+    inputs~,
+    refuted~,
+  )
+  let read = @review.Record::read(ToJson::to_json(record))
+  assert_eq(read, record)
+  assert_true(read.intact())
+  assert_eq(keys(read), rest)
+  assert_eq(ToJson::to_json(read.refuted), [
+    {
+      "finding": 4,
+      "by": "value",
+      "holds": "Weed on its bags",
+      "why": "The value tells the weed.",
+    },
+  ])
+  // A completed record lets go of the new verdict's, by its place in both.
+  let short = @review.Record::new(
+    r.digest(),
+    r.revision(),
+    "reviewer",
+    verdict(r, [warned(Some("cross"), "AD-006")], examined=[]),
+    captures~,
+    inputs~,
+  )
+  let whole = short.completed(Some(said), [], [], refuted~)
+  assert_eq(keys(whole), rest)
+  assert_eq(whole.refuted.map(f => f.finding), [5])
+  // One that stands already is asked of no more.
+  assert_true(
+    @review.Recheck::new(
+      verdict(r, [warned(Some("rock"), "AD-082")]),
+      request,
+      captures~,
+      inputs~,
+      last=read,
+    )
+    is None,
+  )
+}
