@@ -57,26 +57,27 @@ fn numbered(name : String, n : Int32, finding : Judged) -> Map[String, Json] {
 }
 
 ///|
-/// The question to ask of `verdict`, given on `captures`, when `last` is the
-/// record before it: each of its findings on an unchanged capture that names
-/// no standing fault by its parts, with the standing ones of its screen, in
-/// any state; and each of its warnings, with the last record's warnings of
+/// The question to ask of `verdict`, given on the `captures` and `inputs` of
+/// its request, when `last` is the record before it: each of its findings
+/// that may stand (`Record::stands`) and names no standing fault by its
+/// parts, with the standing ones of its screen, in any state; and each of its warnings, with the last record's warnings of
 /// the same screen, state and platform, on a capture drawn anew since, that
 /// share a guidance id and are keyed otherwise, numbered after the standing
 /// ones. None when no finding has such a candidate.
 pub fn Restatement::new(
   verdict : Verdict,
   captures~ : Array[(String, String)],
+  inputs~ : Array[(String, String)],
   last~ : Record,
 ) -> Restatement? {
-  let carried = Carried::new(verdict, captures, Some(last))
+  let carried = Carried::new(verdict, captures, inputs, Some(last))
   let asked = []
   let findings = []
   let s = carried.standing.length()
   for other in carried.others {
     let (n, finding) = other
     let candidates = []
-    if last.holds(finding, captures) {
+    if last.stands(finding, captures, inputs) {
       for i, standing in carried.standing {
         if standing.screen() == finding.screen() {
           candidates.push(i)

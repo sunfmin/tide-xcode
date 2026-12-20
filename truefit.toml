@@ -1347,7 +1347,7 @@ check = ["test a fault on an unchanged capture stands as first judged, whatever 
 [[promise]]
 name = "changed-capture-judged-anew"
 says = "A capture redrawn one color level apart has another digest and is judged anew."
-source = "docs/adr/0049-a-fault-stands-on-its-picture.md:36"
+source = "docs/adr/0049-a-fault-stands-on-its-picture.md:38"
 check = ["test nothing stands on a changed capture, and another fault is judged anew"]
 
 [[promise]]
@@ -1379,6 +1379,12 @@ name = "signature-finding-never-stands"
 says = "A finding on the app's signature never stands, and none hides it: it rests on the plan and every screen that holds the signature, so a corrected plan clears it on the same picture."
 source = "docs/adr/0049-a-fault-stands-on-its-picture.md:13"
 check = ["test a finding on the app's signature never stands, and none hides it: it rests on the plan"]
+
+[[promise]]
+name = "plan-finding-judged-anew-once-the-plan-changed"
+says = "Any other finding that weighs the capture against the plan, `on_plan` in the verdict, stands while the plan is the one it was judged on, and is judged anew once the plan changed."
+source = "docs/adr/0049-a-fault-stands-on-its-picture.md:15"
+check = ["test a finding that rests on the plan is judged anew once the plan changed, and one on the picture alone stands"]
 
 [[promise]]
 name = "mac-host-draws-in-the-projects-accent"

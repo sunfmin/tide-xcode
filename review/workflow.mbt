@@ -130,7 +130,7 @@ pub let instructions : String = {
   let before =
     $|You are an independent reviewer of a SwiftUI change, started fresh for this request alone: judge only what it holds. Examine every capture in `scope` (its `image`, when given, its `elements` and the findings the tool already made on it) against the `guidance` entries and the platform's conventions. A capture that names a `detail` file holds the rest of it there, its variant and `elements` among it, with the findings on it: Read it, and `findings` then counts them by rule; otherwise they are in the capture and in `findings`. A request with `part`, `{"number", "of"}`, is one of that many, each a reviewer's: its `scope` is its share of the change's captures and all else is whole, so examine and answer for its `scope` alone, and answer what the paragraphs on `plan` ask of the app only in part 1. A capture is one screen of its content: one with `beyond`, `{"above", "below"}`, leaves out that many points of it, scrolled away, in no image and no element. Judge what it shows, never the rest as seen or as missing; when no capture of `scope` shows the rest, say so in one `review` finding for that screen. The scenario `\{many_state}` owes none: it holds more items than its largest screen by design (`many_fits`), so its captures all have `beyond`, and what lies there is more rows of those shown. One with `mapless` shows a blank or a bare grid where the app draws a live map, as the map's tiles did not reach the capture: the app has no fault there, so judge all but the map. `unjudged` counts what each rule could not judge: no finding there is no pass, so look at those in the image.
     $|
-    $|Answer one JSON object and nothing else: {"kind": "tide-xcode.verdict", "version": 1, "request": "<this request's digest>", "examined": ["<every capture id of scope>"], "findings": [{"severity": "warning" | "review", "guidance": ["AD-…"], "capture": "<a capture id of scope>", "element": "<element id>" | null, "finding": "<what is wrong>", "fix": "<what to change>", "evidence": "<what in the capture shows it>"}]}.
+    $|Answer one JSON object and nothing else: {"kind": "tide-xcode.verdict", "version": 1, "request": "<this request's digest>", "examined": ["<every capture id of scope>"], "findings": [{"severity": "warning" | "review", "guidance": ["AD-…"], "capture": "<a capture id of scope>", "element": "<element id>" | null, "finding": "<what is wrong>", "fix": "<what to change>", "evidence": "<what in the capture shows it>", "on_plan": true | false}]}. `on_plan` is true when the finding weighs the capture against `plan` (its signature, Layout, Concepts, core tasks or Reference) or is about what the plan says or lacks, so that correcting the plan could settle it with the picture as it is; it is false when the picture shows the fault whatever the plan says.
     $|
     $|A `warning` is a departure the author must correct or explain; a `review` is a judgment for the owner to weigh. Which one a finding is follows from this test, never from how much the fault matters.
   let after =
@@ -401,6 +401,9 @@ pub struct Judged {
   finding : String
   fix : String
   evidence : String
+  /// Whether it rests on the design plan, as the reviewer says: correcting
+  /// the plan could settle it on the same picture.
+  on_plan : Bool
   /// The key of the fault this one restates on an earlier picture of its
   /// capture, when it is not its own: what the fault was first called.
   named : String?
@@ -468,7 +471,7 @@ fn Judged::same(self : Judged, other : Judged) -> Bool {
 
 ///|
 pub impl ToJson for Judged with fn to_json(self) {
-  {
+  let json : Map[String, Json] = {
     "key": Json::string(self.key()),
     "severity": ToJson::to_json(self.severity),
     "guidance": ToJson::to_json(self.guidance),
@@ -482,6 +485,12 @@ pub impl ToJson for Judged with fn to_json(self) {
     "evidence": Json::string(self.evidence),
     "judged_by": Json::string("reviewer"),
   }
+  // Only when it does: a comparison's digest covers the findings it is
+  // given, so one from before the field keeps the digest its answer names.
+  if self.on_plan {
+    json["on_plan"] = true
+  }
+  Json::object(json)
 }
 
 ///|
@@ -513,8 +522,8 @@ pub impl ToJson for Verdict with fn to_json(self) {
 ///|
 /// The fields a finding holds.
 let judged_fields : Array[String] = [
-  "severity", "guidance", "capture", "element", "finding", "fix", "evidence", "key",
-  "judged_by",
+  "severity", "guidance", "capture", "element", "finding", "fix", "evidence", "on_plan",
+  "key", "judged_by",
 ]
 
 ///|
@@ -565,6 +574,7 @@ fn judged(
     finding: f.string("finding"),
     fix: f.string("fix"),
     evidence: f.string("evidence"),
+    on_plan: f.flag("on_plan", false),
     named: None,
   }
   guard keyed && f.get("key") is Some(_) else { return j }
@@ -654,7 +664,8 @@ pub struct Record {
   /// parts' verdicts joined (`Verdict::joined`).
   verdict : Verdict
   /// What the review finds: the last record's findings on captures
-  /// unchanged since, as first judged, then the verdict's of other faults.
+  /// unchanged since, as first judged, but those on a plan changed since,
+  /// then the verdict's of other faults.
   findings : FixedArray[Judged]
   /// The verdict's findings the reviewer, asked, said state a standing one
   /// again, left out of `findings`; or a warning on a redrawn capture,
@@ -869,7 +880,10 @@ pub fn Record::completed(
     None => (self.verdict, self.findings)
     Some(v) => {
       let captures = Array::from_fixed_array(self.captures)
-      let more = Carried::new(v, captures, Some(self)).others.map(o => o.1)
+      let inputs = Array::from_fixed_array(self.inputs)
+      let more = Carried::new(v, captures, inputs, Some(self)).others.map(o => {
+        o.1
+      })
       (
         Verdict::joined([self.verdict, v]),
         FixedArray::from_array([..self.findings, ..more]),
@@ -904,6 +918,24 @@ fn Record::holds(
     c.0 == finding.capture &&
     captures.iter().any(n => n.0 == c.0 && (n.1 != c.1) == redrawn)
   })
+}
+
+///|
+/// Whether `finding` stands from this record on a request of `captures` and
+/// `inputs`: its picture is unchanged, and so is the design plan when it
+/// rests on that.
+fn Record::stands(
+  self : Record,
+  finding : Judged,
+  captures : Array[(String, String)],
+  inputs : Array[(String, String)],
+) -> Bool {
+  let plan = (i : (String, String)) => i.0 == "plan"
+  self.holds(finding, captures) &&
+  (
+    !finding.on_plan ||
+    self.inputs.iter().find_first(plan) == inputs.iter().find_first(plan)
+  )
 }
 
 ///|
@@ -942,9 +974,12 @@ priv struct Carried {
 fn Carried::new(
   verdict : Verdict,
   captures : Array[(String, String)],
+  inputs : Array[(String, String)],
   last : Record?,
 ) -> Carried {
-  let stands = (j : Judged) => last is Some(last) && last.holds(j, captures)
+  let stands = (j : Judged) => {
+    last is Some(last) && last.stands(j, captures, inputs)
+  }
   let standing = []
   let past = []
   if last is Some(last) {
@@ -972,7 +1007,8 @@ fn Carried::new(
 /// findings on captures this request holds with the same digest stand: a
 /// fault on a picture that did not change keeps the severity and the key it
 /// was first given, whatever this reviewer calls it, or leaves unsaid. One
-/// on the app's signature never stands. A finding `restated` names, the
+/// on the app's signature never stands, nor one that rests on the design
+/// plan once `inputs` hold another. A finding `restated` names, the
 /// answer to the verdict's `Restatement`, is listed as the standing one
 /// alone; one that restates a warning of `last` on a picture drawn anew since
 /// is listed with that warning's key, so that its explanation still clears
@@ -989,7 +1025,7 @@ pub fn Record::new(
   uncompared~ : Array[Uncompared] = [],
   inputs~ : Array[(String, String)] = [],
 ) -> Record {
-  let carried = Carried::new(verdict, captures, last)
+  let carried = Carried::new(verdict, captures, inputs, last)
   let s = carried.standing.length()
   let findings = [
     ..carried.standing,

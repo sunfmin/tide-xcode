@@ -10,7 +10,9 @@ The reviewer's instructions tell the two severities apart by a test, which `help
 
 The reviewer stays fresh: it is told nothing of the last record, and its own answer stays whole in the new one. Findings are one fault by platform, screen, state, element and a shared guidance id, as reviewers kept those and not the order of the ids or the words.
 
-A finding on the app's signature never stands, and none hides it: it rests on the plan and every screen that holds the signature, so a corrected plan clears it on the same picture. It alone may come back as a warning.
+A finding on the app's signature never stands, and none hides it: it rests on the plan and every screen that holds the signature, so a corrected plan clears it on the same picture. It may come back as a warning.
+
+Any other finding that weighs the capture against the plan, `on_plan` in the verdict, stands while the plan is the one it was judged on, and is judged anew once the plan changed. The reviewer says which, as no rule on its words can.
 
 ## Evidence
 

@@ -684,6 +684,7 @@ fn reviewed(
     captures~,
     last?,
     restated~,
+    inputs=@review.inputs(ToJson::to_json(request)),
   )
   // As `review run` saves it and the next command reads it.
   let read = @review.Record::read(ToJson::to_json(record))
@@ -775,6 +776,69 @@ test "a finding on the app's signature never stands, and none hides it: it rests
   let let_by = reviewed(r, [signature("review")])
   let o = outcome(r, Some(reviewed(r, [signature("warning")], last=let_by)))
   assert_eq(o.get("status"), Some("blocked"))
+}
+
+///|
+test "a finding that rests on the plan is judged anew once the plan changed, and one on the picture alone stands" {
+  let request = (plan : String) => {
+    @review.request(
+      evidence("r1", covered("S", "s", [button("submit")])),
+      None,
+      system(),
+      @design.catalog(),
+      plan~,
+    )
+  }
+  let r = request("## Reference\n\nRows of 60 to 64 pt.")
+  let corrected = request("## Reference\n\n- Departs: rows of 70 pt, not 64.")
+  let s = r.scope().ids()[0]
+  let tall = (severity : String) => {
+    guard on(r, s, Some("row"), "AD-145", severity~) is Object(f) else {
+      Json::null()
+    }
+    f["on_plan"] = true
+    Json::object(f)
+  }
+  let keys = (record : @review.Record) => record.findings.map(f => f.key())
+  let (plan, picture) = (
+    "reviewer:AD-145:S/s#row", "reviewer:AD-006:S/s#submit",
+  )
+  let last = reviewed(r, [tall("warning"), judged(r, "review")])
+  // The picture did not change: on the same plan, both stand.
+  assert_eq(keys(reviewed(r, [], last~)), [plan, picture])
+  assert_eq(keys(reviewed(corrected, [], last=reviewed(r, [], last~))), [
+    picture,
+  ])
+  // Judged anew, it is what this reviewer calls it, and it stands from then.
+  let again = reviewed(corrected, [tall("review")], last~)
+  assert_eq(keys(again), [picture, plan])
+  assert_eq(outcome(corrected, Some(again)).get("status"), Some("pass"))
+  assert_eq(keys(reviewed(corrected, [], last=again)), [picture, plan])
+  // Nor is it asked whether it restates a fault that stands on the picture.
+  let asked = (r : @review.Request) => {
+    let json = ToJson::to_json(r)
+    let (_, _, captures) = @review.Request::read(json)
+    @review.Restatement::new(
+      verdict(r, [tall("review")]),
+      captures~,
+      last=reviewed(request("## Reference\n\nRows of 60 to 64 pt."), [
+        judged(r, "review"),
+      ]),
+      inputs=@review.inputs(json),
+    )
+    is Some(_)
+  }
+  assert_eq((asked(r), asked(corrected)), (true, false))
+}
+
+///|
+test "the reviewer is told to say which finding rests on the plan" {
+  assert_true(@review.instructions.contains("\"on_plan\": true | false"))
+  assert_true(
+    @review.instructions.contains(
+      "`on_plan` is true when the finding weighs the capture against `plan`",
+    ),
+  )
 }
 
 ///|
@@ -1635,7 +1699,12 @@ fn restating(
   said : Array[(Int32, Int32)],
 ) -> (Json, @review.Record) raise {
   let (_, _, captures) = @review.Request::read(ToJson::to_json(r))
-  guard @review.Restatement::new(verdict(r, findings), captures~, last~)
+  guard @review.Restatement::new(
+      verdict(r, findings),
+      captures~,
+      inputs=@review.inputs(ToJson::to_json(r)),
+      last~,
+    )
     is Some(question) else {
     fail("no question")
   }
@@ -1823,7 +1892,13 @@ test "no restatement is asked of a fault named by its parts, on a changed captur
   let last = reviewed(r, [judged(r, "review")])
   let asked = (r : @review.Request, finding : Json) => {
     let (_, _, captures) = @review.Request::read(ToJson::to_json(r))
-    @review.Restatement::new(verdict(r, [finding]), captures~, last~) is Some(_)
+    @review.Restatement::new(
+      verdict(r, [finding]),
+      captures~,
+      inputs=@review.inputs(ToJson::to_json(r)),
+      last~,
+    )
+    is Some(_)
   }
   let s = r.scope().ids()[0]
   let t = r.scope().ids()[4]
@@ -1851,7 +1926,13 @@ test "a restated list that pairs a finding with no candidate, or twice, is refus
   ])
   let (_, _, captures) = @review.Request::read(ToJson::to_json(r))
   let found = verdict(r, [on(r, s, None, "AD-006")])
-  guard @review.Restatement::new(found, captures~, last~) is Some(question) else {
+  guard @review.Restatement::new(
+      found,
+      captures~,
+      inputs=@review.inputs(ToJson::to_json(r)),
+      last~,
+    )
+    is Some(question) else {
     fail("no question")
   }
   assert_eq(question.read(restated_answer([(0, 1)])).length(), 1)
@@ -2174,7 +2255,13 @@ test "an explained warning follows its fault onto a redrawn capture, named on an
   )
   let (_, _, captures) = @review.Request::read(ToJson::to_json(v3b))
   assert_true(
-    @review.Restatement::new(verdict(v3b, [empty]), captures~, last~) is None,
+    @review.Restatement::new(
+      verdict(v3b, [empty]),
+      captures~,
+      inputs=@review.inputs(ToJson::to_json(v3b)),
+      last~,
+    )
+    is None,
   )
 }
 
