@@ -1,0 +1,34 @@
+{
+  "tip": "847e88d5b02082200a21930f0efdee4935c66df3",
+  "from": "35f36c815d57eeaee9e7c2aef17c642b7325838e",
+  "pool": 8,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "service/check.mbt:142:6: replace behind_seen(dir, seen) is Some(behind) with true in check [m-bbe710f2f718ad7c]",
+        "outcome": "unviable",
+        "at": "142:6"
+      },
+      {
+        "name": "service/check.mbt:142:6: replace behind_seen(dir, seen) is Some(behind) with false in check [m-b93e0edc98ff2119]",
+        "outcome": "unviable",
+        "at": "142:6"
+      },
+      {
+        "name": "project/plan.mbt:300:8: replace !paths.is_empty() with false in behind [m-df7f97028f766334]",
+        "outcome": "killed",
+        "at": "300:8"
+      },
+      {
+        "name": "project/plan.mbt:299:44: replace == with != in behind [m-20b081298446aa6e]",
+        "outcome": "killed",
+        "at": "299:44"
+      },
+      {
+        "name": "service/evidence.mbt:153:6: replace behind_seen(dir, seen) is Some(behind) with true in draw [m-8d2ce197b2a0c499]",
+        "outcome": "unviable",
+        "at": "153:6"
+      }
+    ]
+  }
+}
