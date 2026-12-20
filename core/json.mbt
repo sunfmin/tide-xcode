@@ -528,7 +528,7 @@ pub impl ToJson for Answer with fn to_json(self) {
         "reviewer": optional_json(reviewer),
         "findings": ToJson::to_json(findings),
       }
-    Replied(json) => json
+    Replied(text) => @json.parse(text) catch { _ => Json::string(text) }
     Stopped(url~, requests~) =>
       { "stopped": ToJson::to_json(url), "requests": ToJson::to_json(requests) }
     Live(project~, kept~, platforms~) =>

@@ -65,7 +65,7 @@ async fn answer(
     Service(Show) => agent_shown()
     Service(Install) => agent_installed()
     Service(Remove) => agent_removed()
-    Reviewer => Replied(put_question())
+    Reviewer => Replied(put_question().stringify())
     Doctor => {
       let (reviewer, unreviewed) = match reviewer_in_use() {
         Ok(reviewer) => (Some(reviewer.name), [])

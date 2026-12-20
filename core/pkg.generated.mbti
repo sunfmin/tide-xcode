@@ -42,7 +42,7 @@ pub fn rfc3339(Int64) -> String
 #derive(Eq, @debug.Debug)
 pub(all) enum Answer {
   Doctor(findings~ : FixedArray[Finding], reviewer~ : String?)
-  Replied(@json.Json)
+  Replied(String)
   Guidance(entries~ : FixedArray[@design.Entry], total~ : Int32)
   Tokens(findings~ : FixedArray[@design.Finding], blocked~ : Bool)
   Swift(swift~ : String)

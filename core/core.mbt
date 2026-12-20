@@ -654,8 +654,9 @@ pub(all) enum Answer {
   /// `doctor`'s answer: each finding with its fix, and the reviewer
   /// `review run` starts, none when there is none.
   Doctor(findings~ : FixedArray[Finding], reviewer~ : String?)
-  /// `reviewer`'s answer: the reviewer's own.
-  Replied(Json)
+  /// `reviewer`'s answer: the reviewer's own, its JSON text (`moon prove`
+  /// cannot read a `Json` here).
+  Replied(String)
   /// `guidance`'s answer: the entries matched, of the catalog's total.
   Guidance(entries~ : FixedArray[@design.Entry], total~ : Int32)
   /// `tokens check`'s answer: every finding of the design system, blocked
