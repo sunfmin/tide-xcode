@@ -835,7 +835,7 @@ fn specifier(
         .strip_prefix("=")
         .map(e => {
           if condition(cs, k) is Some(_) {
-            bound_value(e)
+            bound_value(e.to_owned())
           } else {
             e.to_owned()
           }
@@ -866,41 +866,15 @@ fn specifier(
 /// The value a condition's `let` binds, from the text after its `=`: up to
 /// where the condition ends (`a.b` of `a.b { … }`, `a.b else { … }`,
 /// `a.b, flag {`).
-fn bound_value(e : StringView) -> String {
-  let cs = e.to_array()
-  let n = cs.length()
-  let mut depth = 0
-  let mut quoted = false
-  let mut k = 0
-  while k < n {
-    let c = cs[k]
-    if quoted && c == '\\' {
-      k += 1
-    } else if c == '"' {
-      quoted = !quoted
-    } else if quoted {
-      ()
-    } else if c == '(' || c == '[' {
-      depth += 1
-    } else if c == ')' || c == ']' {
-      depth -= 1
-    } else if depth == 0 &&
-      (
-        c == '{' ||
-        c == ',' ||
-        (
-          c == 'e' &&
-          k > 0 &&
-          !word(cs[k - 1]) &&
-          String::from_array(cs[k:(k + 4).min(n)]) == "else" &&
-          !cs[k + 4:].iter().take(1).any(word)
-        )
-      ) {
-      return String::from_array(cs[:k])
-    }
-    k += 1
-  }
-  e.to_owned()
+fn bound_value(e : String) -> String {
+  up_to(e, (cs, k) => {
+    "{,".contains_char(cs[k]) ||
+    (
+      (k == 0 || !word(cs[k - 1])) &&
+      String::from_array(cs[k:(k + 4).min(cs.length())]) == "else" &&
+      !cs[k + 4:].iter().take(1).any(word)
+    )
+  })
 }
 
 ///|
@@ -921,12 +895,18 @@ fn kind(t : String) -> String? {
 /// The left side of `v`'s first `??` outside brackets and string literals;
 /// all of `v` where it has none.
 fn coalesced(v : String) -> String {
+  up_to(v, (cs, k) => cs[k] == '?' && k + 1 < cs.length() && cs[k + 1] == '?')
+}
+
+///|
+/// `v` up to the first place `k` outside brackets and string literals where
+/// `at(cs, k)` holds, `cs` its characters; all of `v` where none does.
+fn up_to(v : String, at : (Array[Char], Int32) -> Bool) -> String {
   let cs = v.to_array()
-  let n = cs.length()
   let mut depth = 0
   let mut quoted = false
   let mut k = 0
-  while k < n {
+  while k < cs.length() {
     let c = cs[k]
     if quoted && c == '\\' {
       k += 1
@@ -934,12 +914,12 @@ fn coalesced(v : String) -> String {
       quoted = !quoted
     } else if quoted {
       ()
+    } else if depth == 0 && at(cs, k) {
+      return String::from_array(cs[:k])
     } else if c == '(' || c == '[' || c == '{' {
       depth += 1
     } else if c == ')' || c == ']' || c == '}' {
       depth -= 1
-    } else if depth == 0 && c == '?' && k + 1 < n && cs[k + 1] == '?' {
-      return String::from_array(cs[:k])
     }
     k += 1
   }
