@@ -2706,3 +2706,195 @@ test "target size: the composer `help screens` gives a conversation passes on iP
     "target_size:thread/thread-loaded#detail.reply",
   ])
 }
+
+///|
+/// A screen's two states on the iPhone and one on the Mac, as two reviewers
+/// side by side each judge a share of them.
+fn shared() -> @review.Request raise {
+  let mac = (state : String) => {
+    capture(
+      "list",
+      state,
+      [text("filter")],
+      platform="macOS",
+      size="1440x900",
+      host="macOS",
+    )
+  }
+  @review.request(
+    evidence("r1", [
+      capture("list", "empty", [button("filter")]),
+      capture("list", "loaded", [button("filter")]),
+      mac("empty"),
+    ]),
+    None,
+    system(),
+    @design.catalog(),
+  )
+}
+
+///|
+/// Captures of `shared`: the iPhone's empty and loaded list, the Mac's empty.
+let phone_empty : String = "list/empty@iOS,390x844,light,en,large"
+
+///|
+let phone_loaded : String = "list/loaded@iOS,390x844,light,en,large"
+
+///|
+let mac_empty : String = "list/empty@macOS,1440x900,light,en,large"
+
+///|
+/// `finding` in other words, as another reviewer says it.
+fn saying(finding : Json, words : String) -> Json {
+  guard finding is Object(f) else { finding }
+  f["finding"] = Json::string(words)
+  Json::object(f)
+}
+
+///|
+/// Each entry of `items`: its key, its captures, and what each finding
+/// listed with it says, with its capture.
+fn entries(items : Json?) -> Array[(Json, Json, Array[(Json, Json)])] {
+  guard items is Some(Array(items)) else { [] }
+  items.map(i => {
+    let also = match get(i, "also") {
+      Array(also) => also.map(a => (get(a, "capture"), get(a, "finding")))
+      _ => []
+    }
+    (get(i, "key"), get(i, "captures"), also)
+  })
+}
+
+///|
+test "two parts of one verdict citing one key on two platforms are one entry, every capture and every word named, counted once" {
+  let r = shared()
+  let warned = (capture : String) => {
+    on(r, capture, Some("filter"), "AD-194", severity="warning")
+  }
+  let first = verdict(r, [warned(phone_empty)], examined=[
+    phone_empty, phone_loaded,
+  ])
+  let second = verdict(
+    r,
+    [
+      saying(warned(mac_empty), "The Mac offers it too."),
+      // The same key, left for the owner to weigh: it is one fault still.
+      saying(on(r, mac_empty, Some("filter"), "AD-194"), "It may be noise."),
+    ],
+    examined=[mac_empty],
+  )
+  let record = @review.Record::new(
+    r.digest(),
+    r.revision(),
+    "reviewer",
+    @review.Verdict::joined([first, second]),
+  )
+  let key = "reviewer:AD-194:list/empty#filter"
+  let o = outcome(r, Some(record))
+  assert_eq(entries(o.get("warnings")), [
+    (
+      Json::string(key),
+      [Json::string(phone_empty), Json::string(mac_empty)],
+      [
+        (Json::string(mac_empty), "The Mac offers it too."),
+        (Json::string(mac_empty), "It may be noise."),
+      ],
+    ),
+  ])
+  assert_eq(o.get("review"), Some([]))
+  guard o.get("blocking") is Some(Array(blocking)) else { fail("passes") }
+  assert_true(
+    blocking.contains(
+      "1 open warning(s): correct each, or record an explanation naming its key",
+    ),
+  )
+  // One explanation naming the key clears it.
+  guard outcome(r, Some(record), explanations=[explanation(key)]).get(
+      "warnings",
+    )
+    is Some(Array([warning])) else {
+    fail("not one warning")
+  }
+  assert_eq(get(warning, "resolution"), "explained")
+}
+
+///|
+test "one fault two reviewers side by side name on other states and elements is one entry once the reviewer says so, a warning never" {
+  let r = shared()
+  let (_, _, captures) = @review.Request::read(ToJson::to_json(r))
+  let inputs = @review.inputs(ToJson::to_json(r))
+  let said = verdict(r, [
+    on(r, phone_empty, Some("filter"), "AD-145"),
+    on(r, phone_empty, Some("filter"), "AD-194", severity="warning"),
+    on(r, phone_loaded, Some("filter"), "AD-145"),
+    saying(on(r, mac_empty, None, "AD-224"), "The Mac's filter is no clearer."),
+    on(r, mac_empty, Some("add"), "AD-194", severity="warning"),
+    // The first one's key: listed with it already.
+    on(r, mac_empty, Some("filter"), "AD-145"),
+  ])
+  guard @review.Restatement::between(said, captures~, inputs~) is Some(question) else {
+    fail("no question")
+  }
+  let text = @input.parse(question.text, "the question")
+  assert_eq(get(text, "standing"), Json::null())
+  guard get(text, "findings") is Array(asked) else { fail("no findings") }
+  // Every Review item, each with the earlier ones of its screen.
+  assert_eq(asked.map(f => (get(f, "finding"), get(f, "candidates"))), [
+    (0, []),
+    (2, [0]),
+    (3, [0, 2]),
+    (5, [0, 2, 3]),
+  ])
+  // The Mac's is the loaded list's, and that the empty one's; the last is
+  // said of its own key's.
+  let joined = question.read(restated_answer([(2, 0), (3, 2), (5, 0)]))
+  let record = @review.Record::new(
+    r.digest(),
+    r.revision(),
+    "reviewer",
+    said,
+    captures~,
+    inputs~,
+    joined~,
+  )
+  let read = @review.Record::read(ToJson::to_json(record))
+  assert_eq(read, record)
+  let o = outcome(r, Some(read))
+  assert_eq(entries(o.get("review")), [
+    (
+      "reviewer:AD-145:list/empty#filter",
+      ToJson::to_json([phone_empty, phone_loaded, mac_empty]),
+      [
+        (Json::string(phone_loaded), "The primary action does not stand out."),
+        (Json::string(mac_empty), "The Mac's filter is no clearer."),
+        (Json::string(mac_empty), "The primary action does not stand out."),
+      ],
+    ),
+  ])
+  guard o.get("warnings") is Some(Array([_, _])) else {
+    fail("a warning was joined")
+  }
+  // Kept by the next review, which is asked nothing of what stands.
+  let next = @review.Record::new(
+    r.digest(),
+    r.revision(),
+    "reviewer",
+    verdict(r, []),
+    captures~,
+    inputs~,
+    last=read,
+  )
+  assert_eq(outcome(r, Some(next)).get("review"), o.get("review"))
+  assert_true(
+    @review.Restatement::between(said, captures~, inputs~, last=read) is None,
+  )
+  // One finding a key, or a screen, has none to be joined to.
+  assert_true(
+    @review.Restatement::between(
+      verdict(r, [on(r, phone_empty, Some("filter"), "AD-145")]),
+      captures~,
+      inputs~,
+    )
+    is None,
+  )
+}

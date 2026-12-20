@@ -15,7 +15,8 @@
 # time, or when REVIEWER_ONCE names a directory, the first REVIEWER_TIMES
 # times alone (1 when unset).
 # A restatement it answers that its first finding restates its first standing
-# one; REVIEWER_BAD holds for it as for a comparison.
+# one, or, with none standing, its second the first; REVIEWER_BAD holds for it
+# as for a comparison.
 # REVIEWER_DELAY, when set, is the seconds it takes over each answer, as a
 # model would. REVIEWER_RUNNING, when set, is a directory where it appends to
 # `seen` how many of it run as it starts, itself among them.
@@ -49,7 +50,9 @@ case $request in
         esac
         case $request in
             *'"kind":"tide-xcode.restatement"'*)
-                echo '{"kind":"tide-xcode.restated","version":1,"restated":[{"finding":0,"standing":0}]}'
+                again=1
+                case $request in *'"standing":['*) again=0 ;; esac
+                echo '{"kind":"tide-xcode.restated","version":1,"restated":[{"finding":'$again',"standing":0}]}'
                 exit 0 ;;
         esac
         printf '{"kind":"tide-xcode.preference","version":2,"comparison":"%s","preferred":"first","margin":"clear","reason":"The first reads more calmly."}\n' "${REVIEWER_ECHO:-$digest}"

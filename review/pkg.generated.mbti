@@ -397,7 +397,7 @@ pub struct Outcome {
   errors : FixedArray[Found]
   warnings : FixedArray[(Warned, Explanation?)]
   corrected : FixedArray[String]
-  review : FixedArray[Judged]
+  review : FixedArray[Seen]
   bar : FixedArray[Found]
   compared : FixedArray[Compared]
   orders : Agreement
@@ -445,7 +445,7 @@ pub struct Record {
 pub fn Record::completed(Self, Verdict?, Array[Preference], Array[Uncompared]) -> Self
 pub fn Record::intact(Self) -> Bool
 pub fn Record::lacks(Self, @json.Json, String) -> Lacked?
-pub fn Record::new(String, String, String, Verdict, preferences? : Array[Preference], captures? : Array[(String, String)], last? : Self, restated? : Array[Restated], uncompared? : Array[Uncompared], inputs? : Array[(String, String)]) -> Self
+pub fn Record::new(String, String, String, Verdict, preferences? : Array[Preference], captures? : Array[(String, String)], last? : Self, restated? : Array[Restated], joined? : Array[Restated], uncompared? : Array[Uncompared], inputs? : Array[(String, String)]) -> Self
 pub fn Record::read(@json.Json) -> Self raise @input.InputError
 pub fn Record::unexamined(Self) -> Array[String]
 pub impl @json.ToJson for Record
@@ -471,6 +471,7 @@ pub struct Request {
   digest : String
   scope : Scope
   captures : FixedArray[Capture]
+  states : FixedArray[String]
   historical : FixedArray[(String, String)]
   uncovered : FixedArray[Uncovered]
   failing : FixedArray[Failing]
@@ -504,6 +505,7 @@ pub struct Restatement {
   text : String
   candidates : Array[(Int32, Array[Int32])]
 }
+pub fn Restatement::between(Verdict, captures~ : Array[(String, String)], inputs~ : Array[(String, String)], last? : Record, restated? : Array[Restated]) -> Self?
 pub fn Restatement::new(Verdict, captures~ : Array[(String, String)], inputs~ : Array[(String, String)], last~ : Record) -> Self?
 pub fn Restatement::read(Self, @json.Json) -> Array[Restated] raise @input.InputError
 
@@ -564,6 +566,12 @@ pub struct Scope {
   removed : FixedArray[String]
 }
 pub fn Scope::ids(Self) -> Array[String]
+
+#derive(Eq, @debug.Debug)
+pub struct Seen {
+  lead : Judged
+  also : FixedArray[Judged]
+}
 
 #derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct Shared {

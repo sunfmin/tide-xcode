@@ -194,3 +194,33 @@ test "the verdicts of a split request's parts join into one, which check judges 
     msg=Json::array(why).stringify(),
   )
 }
+
+///|
+test "each part of a verdict request names every state the whole evidence holds, and its reviewer is told to ask for none of them" {
+  // `T` did not change since the base, so no part holds it.
+  let still = covered("T", "end", [text("t")])
+  let changed = (digest : String) => {
+    let all = []
+    for i in 0..<10 {
+      all.append(covered("S\{i}", "s", [text("t")], digest~))
+    }
+    [..all, ..still]
+  }
+  let request = ToJson::to_json(
+    @review.request(
+      evidence("r2", changed("d2")),
+      Some(evidence("r1", changed("d1"))),
+      system(),
+      @design.catalog(),
+    ),
+  )
+  let asked = @review.VerdictRequest::new(request, "/d")
+  assert_eq(asked.parts.length(), 2)
+  let states = [ for i in 0..<10 => Json::string("S\{i}/s") ]
+  for part in asked.parts {
+    let view = @input.parse(part, "a part")
+    assert_eq(get(view, "states"), Json::array([..states, "T/end"]))
+    guard get(view, "instructions") is String(told) else { fail("untold") }
+    assert_true(told.contains("`states` names every screen and state"))
+  }
+}

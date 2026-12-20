@@ -128,7 +128,7 @@ pub let severity_rule : String =
 /// What the reviewer is told, before the request's data.
 pub let instructions : String = {
   let before =
-    $|You are an independent reviewer of a SwiftUI change, started fresh for this request alone: judge only what it holds. Examine every capture in `scope` (its `image`, when given, its `elements` and the findings the tool already made on it) against the `guidance` entries and the platform's conventions. A capture that names a `detail` file holds the rest of it there, its variant and `elements` among it, with the findings on it: Read it, and `findings` then counts them by rule; otherwise they are in the capture and in `findings`. A request with `part`, `{"number", "of"}`, is one of that many, each a reviewer's: its `scope` is its share of the change's captures and all else is whole, so examine and answer for its `scope` alone, and answer what the paragraphs on `plan` ask of the app only in part 1. A capture is one screen of its content: one with `beyond`, `{"above", "below"}`, leaves out that many points of it, scrolled away, in no image and no element. Judge what it shows, never the rest as seen or as missing; when no capture of `scope` shows the rest, say so in one `review` finding for that screen. The scenario `\{many_state}` owes none: it holds more items than its largest screen by design (`many_fits`), so its captures all have `beyond`, and what lies there is more rows of those shown. One with `mapless` shows a blank or a bare grid where the app draws a live map, as the map's tiles did not reach the capture: the app has no fault there, so judge all but the map. `unjudged` counts what each rule could not judge: no finding there is no pass, so look at those in the image.
+    $|You are an independent reviewer of a SwiftUI change, started fresh for this request alone: judge only what it holds. Examine every capture in `scope` (its `image`, when given, its `elements` and the findings the tool already made on it) against the `guidance` entries and the platform's conventions. A capture that names a `detail` file holds the rest of it there, its variant and `elements` among it, with the findings on it: Read it, and `findings` then counts them by rule; otherwise they are in the capture and in `findings`. A request with `part`, `{"number", "of"}`, is one of that many, each a reviewer's: its `scope` is its share of the change's captures and all else is whole, so examine and answer for its `scope` alone, and answer what the paragraphs on `plan` ask of the app only in part 1. A capture is one screen of its content: one with `beyond`, `{"above", "below"}`, leaves out that many points of it, scrolled away, in no image and no element. Judge what it shows, never the rest as seen or as missing; when no capture of `scope` shows the rest, say so in one `review` finding for that screen. `states` names every screen and state the whole evidence holds: one no capture of `scope` is of is another reviewer's, or unchanged since the review before, so raise no such finding when, by its name, it may show that rest (`list/list-end` the end of `list/list-loaded`), and never say a state or a platform is in no capture because `scope` holds none of it. The scenario `\{many_state}` owes none: it holds more items than its largest screen by design (`many_fits`), so its captures all have `beyond`, and what lies there is more rows of those shown. One with `mapless` shows a blank or a bare grid where the app draws a live map, as the map's tiles did not reach the capture: the app has no fault there, so judge all but the map. `unjudged` counts what each rule could not judge: no finding there is no pass, so look at those in the image.
     $|
     $|Answer one JSON object and nothing else: {"kind": "tide-xcode.verdict", "version": 1, "request": "<this request's digest>", "examined": ["<every capture id of scope>"], "findings": [{"severity": "warning" | "review", "guidance": ["AD-…"], "capture": "<a capture id of scope>", "element": "<element id>" | null, "finding": "<what is wrong>", "fix": "<what to change>", "evidence": "<what in the capture shows it>", "on_plan": true | false}]}. `on_plan` is true when the finding weighs the capture against `plan` (its signature, Layout, Concepts, core tasks or Reference) or is about what the plan says or lacks, so that correcting the plan could settle it with the picture as it is; it is false when the picture shows the fault whatever the plan says.
     $|
@@ -167,6 +167,10 @@ pub struct Request {
   digest : String
   scope : Scope
   captures : FixedArray[Capture]
+  /// Every screen and state the current evidence holds, in scope or not,
+  /// `<screen>/<state>`: what a reviewer of a share of scope is told is
+  /// captured elsewhere.
+  states : FixedArray[String]
   /// The current evidence's historical captures: none may pass review.
   historical : FixedArray[(String, String)]
   /// The scenarios the current evidence left undrawn: none may pass review.
@@ -245,6 +249,7 @@ fn Request::body(self : Request) -> Map[String, Json] {
     "revision": Json::string(self.revision),
     "instructions": Json::string(instructions),
     "scope": ToJson::to_json(self.captures),
+    "states": ToJson::to_json(self.states),
     "added": ToJson::to_json(self.scope.added),
     "changed": ToJson::to_json(self.scope.changed),
     "removed": ToJson::to_json(self.scope.removed),
@@ -275,6 +280,18 @@ fn Request::body(self : Request) -> Map[String, Json] {
     body["left_out"] = platform_names(self.left_out)
   }
   body
+}
+
+///|
+/// `all`, each once, in the order it first appears.
+fn once(all : Array[String]) -> FixedArray[String] {
+  let kept = []
+  for s in all {
+    if !kept.contains(s) {
+      kept.push(s)
+    }
+  }
+  FixedArray::from_array(kept)
 }
 
 ///|
@@ -364,6 +381,7 @@ pub fn request(
     digest: "",
     scope,
     captures: FixedArray::from_array(captures),
+    states: once(all.map(c => "\{c.screen}/\{c.state}")),
     historical: current.historical,
     uncovered: current.uncovered,
     failing: current.failing,
@@ -404,15 +422,17 @@ pub struct Judged {
   /// Whether it rests on the design plan, as the reviewer says: correcting
   /// the plan could settle it on the same picture.
   on_plan : Bool
-  /// The key of the fault this one restates on an earlier picture of its
-  /// capture, when it is not its own: what the fault was first called.
+  /// The key of the fault this one restates, when it is not its own: what
+  /// the fault was called on an earlier picture of its capture, or by
+  /// another finding of the same verdict.
   named : String?
 }
 
 ///|
 /// The finding's key: `reviewer:<first guidance id>:<screen>/<state>#<element>`,
-/// the same in every variant; or, on a redrawn capture, the key of the fault
-/// it restates, so that its explanation still clears it.
+/// the same in every variant; or the key of the fault it restates, so that
+/// on a redrawn capture its explanation still clears it, and in one verdict
+/// both are one entry.
 pub fn Judged::key(self : Judged) -> String {
   if self.named is Some(key) {
     return key
@@ -1012,7 +1032,8 @@ fn Carried::new(
 /// answer to the verdict's `Restatement`, is listed as the standing one
 /// alone; one that restates a warning of `last` on a picture drawn anew since
 /// is listed with that warning's key, so that its explanation still clears
-/// it.
+/// it. One that `joined` names, the answer to `Restatement::between`, is
+/// listed with the key of the verdict's finding it states again.
 pub fn Record::new(
   request : String,
   revision : String,
@@ -1022,6 +1043,7 @@ pub fn Record::new(
   captures~ : Array[(String, String)] = [],
   last? : Record,
   restated~ : Array[Restated] = [],
+  joined~ : Array[Restated] = [],
   uncompared~ : Array[Uncompared] = [],
   inputs~ : Array[(String, String)] = [],
 ) -> Record {
@@ -1031,7 +1053,13 @@ pub fn Record::new(
     ..carried.standing,
     ..carried.others.filter_map(o => {
       match restated.iter().find_first(r => r.finding == o.0) {
-        None => Some(o.1)
+        None =>
+          Some(
+            match verdict.findings[first_said(o.0, joined)].key() {
+              key if key == o.1.key() => o.1
+              key => { ..o.1, named: Some(key), }
+            },
+          )
         Some(r) =>
           if r.standing < s {
             None
@@ -1149,9 +1177,10 @@ pub fn Request::read(
     raise @input.BadInput("the review request is not an object")
   }
   let o = @input.Obj::stamped(json, "the review request", request_kind, 1, [
-    "revision", "instructions", "scope", "added", "changed", "removed", "historical",
-    "uncovered", "failing", "failed", "left_out", "findings", "corrected", "unjudged",
-    "guidance", "rubric", "plan", "approved", "critiques", "recurring", "digest",
+    "revision", "instructions", "scope", "states", "added", "changed", "removed",
+    "historical", "uncovered", "failing", "failed", "left_out", "findings", "corrected",
+    "unjudged", "guidance", "rubric", "plan", "approved", "critiques", "recurring",
+    "digest",
   ])
   let claimed = o.string("digest")
   let body = fields.copy()
@@ -1264,11 +1293,61 @@ pub fn Reviewer::all() -> Array[Reviewer] {
 }
 
 ///|
+/// The reviewer's findings of one key as one entry: the fault, with every
+/// place it was seen.
+#derive(Eq, Debug)
+pub struct Seen {
+  /// The one the entry is listed as: the first warning, else the first.
+  lead : Judged
+  /// The others, in their order, each in its own words.
+  also : FixedArray[Judged]
+}
+
+///|
+/// `findings` gathered by key, in the order each key first appears: one
+/// reviewer a part names a fault once on each platform its share holds.
+fn Seen::gather(findings : FixedArray[Judged]) -> Array[Seen] {
+  let by_key : Map[String, Array[Judged]] = Map([])
+  for j in findings {
+    by_key.get_or_init(j.key(), () => []).push(j)
+  }
+  by_key
+  .values()
+  .map(all => {
+    let at = all.search_by(j => j.severity == Warning).unwrap_or(0)
+    let lead = all.remove(at)
+    { lead, also: FixedArray::from_array(all), }
+  })
+  .collect()
+}
+
+///|
+/// The lead's JSON with `captures`, each the entry's findings cite, once,
+/// and, when there are others, `also`, each with what it says.
+impl ToJson for Seen with fn to_json(self) {
+  guard ToJson::to_json(self.lead) is Object(o) else { Json::null() }
+  let also = []
+  for j in self.also {
+    guard ToJson::to_json(j) is Object(said) else { continue }
+    said.remove("key")
+    said.remove("judged_by")
+    also.push(Json::object(said))
+  }
+  o["captures"] = ToJson::to_json(
+    once([self.lead.capture, ..self.also.map(j => j.capture)]),
+  )
+  if !also.is_empty() {
+    o["also"] = Json::array(also)
+  }
+  Json::object(o)
+}
+
+///|
 /// A warning, the rules' or the reviewer's.
 #derive(Eq, Debug)
 enum Warned {
   Ruled(Found)
-  Judged(Judged)
+  Judged(Seen)
   /// The approved capture preferred in both orders.
   Compared(Compared)
 }
@@ -1292,7 +1371,7 @@ pub struct Outcome {
   errors : FixedArray[Found]
   warnings : FixedArray[(Warned, Explanation?)]
   corrected : FixedArray[String]
-  review : FixedArray[Judged]
+  review : FixedArray[Seen]
   /// The rules' findings on the bar, `Review` items the owner weighs: none
   /// blocks.
   bar : FixedArray[Found]
@@ -1527,10 +1606,10 @@ pub fn check(
   let settled = []
   if reviewer == Done {
     let record = record.unwrap()
-    for j in record.findings {
-      match j.severity {
-        Warning => warnings.push((Judged(j), explain(j.key())))
-        _ => review.push(j)
+    for seen in Seen::gather(record.findings) {
+      match seen.lead.severity {
+        Warning => warnings.push((Judged(seen), explain(seen.lead.key())))
+        _ => review.push(seen)
       }
     }
     // Each pair's two orders are adjacent, the changed capture first.
