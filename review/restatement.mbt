@@ -14,19 +14,21 @@ pub let restatement_kind : String = "tide-xcode.restatement"
 pub let restated_kind : String = "tide-xcode.restated"
 
 ///|
+/// How a question of restatements is answered, the end of what either tells
+/// the reviewer.
+let answered_so : String =
+  #|Judge by the words given here; no image is needed. Answer one JSON object and nothing else: {"kind": "tide-xcode.restated", "version": 1, "restated": [{"finding": <its number in `findings`>, "standing": <the candidate's number>}]}, `restated` empty when none does.
+
+///|
 /// What the reviewer is told of a restatement, before its data.
 pub let restatement_instructions : String =
   #|Two reviewers, one after the other, judged the same captures of an app, neither knowing of the other. `standing` holds the first one's findings, `findings` the second one's, each with the `candidates` of `standing`, by number, on the same screen, in any of its states. A candidate marked `redrawn` was found on an earlier picture of a capture the app has drawn anew since, of the same state and platform as the finding: the finding restates it when it complains of the same fault, still there in the new picture, whatever element it points at. For each of `findings`, say which one candidate it states again, if any. It does when both complain of one thing, so that one correction settles both, though their words, the element they point at, the guidance they cite, or the state or platform they saw it on differ: a fault of a screen shows in most of its states, and each reviewer cites one. Two faults on one capture or one element are not one for that: a label VoiceOver reads badly and a box that looks empty are two. Nor are two faults one that each lie in what only their own state shows, such as an empty list's message and a full list's row. A finding that states a candidate's fault and another one beside it, or that you are in doubt of, restates none: leave it out.
-  #|
-  #|Judge by the words given here; no image is needed. Answer one JSON object and nothing else: {"kind": "tide-xcode.restated", "version": 1, "restated": [{"finding": <its number in `findings`>, "standing": <the candidate's number>}]}, `restated` empty when none does.
 
 ///|
 /// What the reviewer is told of a restatement between the parts of one
 /// verdict, before its data.
 let between_instructions : String =
   #|Several reviewers, side by side, each judged a share of one app's captures, none knowing of the others. `findings` holds what they found, in order, each with its number and its `candidates`: the earlier findings on the same screen, in any of its states. For each of `findings`, say which one candidate it states again, if any: the first that names the same fault. It does when both complain of one thing, so that one correction settles both, though their words, the element they point at, the guidance they cite, or the state or platform they saw it on differ: a fault of a screen shows in most of its states, and each reviewer cites one. Two faults on one capture or one element are not one for that: a label VoiceOver reads badly and a box that looks empty are two. Nor are two faults one that each lie in what only their own state or platform shows, such as an empty list's message and a full list's row. A finding that states a candidate's fault and another one beside it, or that you are in doubt of, restates none: leave it out.
-  #|
-  #|Judge by the words given here; no image is needed. Answer one JSON object and nothing else: {"kind": "tide-xcode.restated", "version": 1, "restated": [{"finding": <its number in `findings`>, "standing": <the candidate's number>}]}, `restated` empty when none does.
 
 ///|
 /// A finding of the verdict that states a standing one again: its place in
@@ -83,7 +85,6 @@ pub fn Restatement::new(
 ) -> Restatement? {
   let carried = Carried::new(verdict, captures, inputs, Some(last))
   let asked = []
-  let findings = []
   let s = carried.standing.length()
   for other in carried.others {
     let (n, finding) = other
@@ -105,16 +106,13 @@ pub fn Restatement::new(
       }
     }
     if !candidates.is_empty() {
-      asked.push((n, candidates))
-      let json = numbered("finding", n, finding)
-      json["candidates"] = ToJson::to_json(candidates)
-      findings.push(Json::object(json))
+      asked.push((n, finding, candidates))
     }
   }
   guard !asked.is_empty() else { return None }
   let standing = []
   for i, j in [..carried.standing, ..carried.past] {
-    if asked.iter().any(a => a.1.contains(i)) {
+    if asked.iter().any(a => a.2.contains(i)) {
       let json = numbered("standing", i, j)
       if i >= s {
         json["redrawn"] = Json::boolean(true)
@@ -122,30 +120,36 @@ pub fn Restatement::new(
       standing.push(Json::object(json))
     }
   }
-  Some(
-    asking(restatement_instructions, findings, asked, standing=Some(standing)),
-  )
+  Some(asking(restatement_instructions, asked, standing~))
 }
 
 ///|
-/// The question of `instructions` on `findings`, whose candidates are
-/// `asked`: those of `standing`, or other ones of `findings` with none.
+/// The question of `instructions` on the findings `asked`, each by its place
+/// with its candidates: those of `standing`, or others of `asked` with none.
 fn asking(
   instructions : String,
-  findings : Array[Json],
-  asked : Array[(Int32, Array[Int32])],
-  standing~ : Array[Json]?,
+  asked : Array[(Int32, Judged, Array[Int32])],
+  standing? : Array[Json],
 ) -> Restatement {
   let question : Map[String, Json] = {
     "kind": Json::string(restatement_kind),
     "version": Json::number(1.0),
-    "instructions": Json::string(instructions),
+    "instructions": Json::string("\{instructions}\n\n\{answered_so}"),
   }
   if standing is Some(standing) {
     question["standing"] = Json::array(standing)
   }
-  question["findings"] = Json::array(findings)
-  { text: Json::object(question).stringify(), candidates: asked, }
+  question["findings"] = Json::array(
+    asked.map(a => {
+      let json = numbered("finding", a.0, a.1)
+      json["candidates"] = ToJson::to_json(a.2)
+      Json::object(json)
+    }),
+  )
+  {
+    text: Json::object(question).stringify(),
+    candidates: asked.map(a => (a.0, a.2)),
+  }
 }
 
 ///|
@@ -168,7 +172,6 @@ pub fn Restatement::between(
     o.1.severity == Review && !restated.iter().any(r => r.finding == o.0)
   })
   let asked = []
-  let findings = []
   let mut apart = false
   for k, o in own {
     let (n, finding) = o
@@ -177,14 +180,10 @@ pub fn Restatement::between(
       .filter(e => e.1.screen() == finding.screen())
       .collect()
     apart = apart || earlier.iter().any(e => e.1.key() != finding.key())
-    let candidates = earlier.map(e => e.0)
-    asked.push((n, candidates))
-    let json = numbered("finding", n, finding)
-    json["candidates"] = ToJson::to_json(candidates)
-    findings.push(Json::object(json))
+    asked.push((n, finding, earlier.map(e => e.0)))
   }
   guard apart else { return None }
-  Some(asking(between_instructions, findings, asked, standing=None))
+  Some(asking(between_instructions, asked))
 }
 
 ///|

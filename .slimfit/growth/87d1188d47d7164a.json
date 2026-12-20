@@ -1,0 +1,10 @@
+{
+  "tree": "d8172c678f5f9407b5d959ee723615c02a5e3c1b+253c1852bd426dd2",
+  "lines": 121,
+  "serves": "tide-xcode#649",
+  "considered": "Restatement, its kind, answer and read (reused for the question between parts, through one shared builder); Judged.named (reused as the joined key, in place of a new record field); Gather of rules.mbt (it holds the rules findings, one text a key, where a reviewer finding keeps its own words)",
+  "reviewer": "codex:01a2949a-fbd1-7571-8d10-cc45e3cb544d:default",
+  "author": "claude-code:2464f266-0d83-55d6-ad23-b45c905a8bb3:opus",
+  "cut": "In review/restatement.mbt, share the identical answer instructions and move numbered finding construction and candidate serialization from Restatement::new and Restatement::between into asking. In review/workflow.mbt, share the order-preserving string deduplication used for request states and Seen captures.",
+  "answer": "Done, both: asking builds the numbered findings and their candidates for the two questions and appends the one answered_so; once deduplicates for states and captures."
+}

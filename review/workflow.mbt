@@ -283,6 +283,18 @@ fn Request::body(self : Request) -> Map[String, Json] {
 }
 
 ///|
+/// `all`, each once, in the order it first appears.
+fn once(all : Array[String]) -> FixedArray[String] {
+  let kept = []
+  for s in all {
+    if !kept.contains(s) {
+      kept.push(s)
+    }
+  }
+  FixedArray::from_array(kept)
+}
+
+///|
 /// The yes/no questions of the guidance entries that ask one.
 fn rubric(guidance : FixedArray[@design.Entry]) -> Json {
   Json::array(
@@ -347,13 +359,6 @@ pub fn request(
   let ids = scope.ids()
   let all = Array::from_fixed_array(current.captures)
   let captures = all.iter().filter(c => ids.contains(c.id())).collect()
-  let states = []
-  for c in all {
-    let state = "\{c.screen}/\{c.state}"
-    if !states.contains(state) {
-      states.push(state)
-    }
-  }
   let platforms = @design.Platform::all().filter(p => {
     captures.iter().any(c => c.variant.platform == p)
   })
@@ -376,7 +381,7 @@ pub fn request(
     digest: "",
     scope,
     captures: FixedArray::from_array(captures),
-    states: FixedArray::from_array(states),
+    states: once(all.map(c => "\{c.screen}/\{c.state}")),
     historical: current.historical,
     uncovered: current.uncovered,
     failing: current.failing,
@@ -1321,18 +1326,16 @@ fn Seen::gather(findings : FixedArray[Judged]) -> Array[Seen] {
 /// and, when there are others, `also`, each with what it says.
 impl ToJson for Seen with fn to_json(self) {
   guard ToJson::to_json(self.lead) is Object(o) else { Json::null() }
-  let captures = [self.lead.capture]
   let also = []
   for j in self.also {
-    if !captures.contains(j.capture) {
-      captures.push(j.capture)
-    }
     guard ToJson::to_json(j) is Object(said) else { continue }
     said.remove("key")
     said.remove("judged_by")
     also.push(Json::object(said))
   }
-  o["captures"] = ToJson::to_json(captures)
+  o["captures"] = ToJson::to_json(
+    once([self.lead.capture, ..self.also.map(j => j.capture)]),
+  )
   if !also.is_empty() {
     o["also"] = Json::array(also)
   }
