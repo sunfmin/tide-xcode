@@ -5,9 +5,9 @@
 # those ask for. The binary carries this file and starts it by `sh -c`
 # (service/reviewer.mbt), which picks the engine:
 #
-#   reviewer.sh <claude | codex | agy> [stablehand]
+#   reviewer.sh <claude | codex | agy> [<its name in stablehand>]
 #
-# With `stablehand`, the engine starts through `stablehand run`, on an
+# With that name, the engine starts through `stablehand run`, on an
 # account that has room: a default login at its weekly limit refuses every
 # request while another account could answer.
 #
@@ -23,13 +23,7 @@
 # (`<stamp>.json`), answer (`.out`) and what the engine said (`.err`).
 set -eu
 engine=$1
-run=
-if [ "${2:-}" = stablehand ]; then
-    case $engine in
-    claude) run='stablehand run --bare --engine claude-code' ;;
-    *) run="stablehand run --bare --engine $engine" ;;
-    esac
-fi
+run=${2:+stablehand run --bare --engine $2}
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 trap 'exit 129' HUP
@@ -60,8 +54,7 @@ ask() {
 # What it prints that is no JSON (a usage limit, an auth error, prose before
 # the object) goes to stderr, where `review run` quotes it, never dropped.
 ask </dev/null 2>"$log/$stamp.err" |
-    sed -e '/^```/d' |
-    awk '/^[[:space:]]*\{/ { p = 1 } p { print; next } NF { print > "/dev/stderr" }' > "$log/$stamp.out"
+    awk '/^```/ { next } /^[[:space:]]*\{/ { p = 1 } p { print; next } NF { print > "/dev/stderr" }' > "$log/$stamp.out"
 # codex tells its whole session on stderr, its error last.
 tail -n 5 "$log/$stamp.err" >&2
 cat "$log/$stamp.out"

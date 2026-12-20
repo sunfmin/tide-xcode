@@ -61,7 +61,7 @@ async fn reviewer_in_use() -> Result[Reviewer, String] {
 /// carries.
 fn built_in(engine : @core.Engine, stablehand~ : Bool) -> Reviewer {
   let code = @help.Table::code(engine)
-  let through = if stablehand { ["stablehand"] } else { [] }
+  let through = if stablehand { [engine.in_stablehand()] } else { [] }
   {
     name: "built-in: \{code}\{if stablehand { ", through stablehand" } else { "" }}",
     program: "sh",

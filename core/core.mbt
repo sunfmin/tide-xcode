@@ -54,8 +54,7 @@ pub impl @help.Table for Engine with fn help(self) {
 pub fn Engine::in_stablehand(self : Engine) -> String {
   match self {
     Claude => "claude-code"
-    Codex => "codex"
-    Agy => "agy"
+    _ => @help.Table::code(self)
   }
 }
 
