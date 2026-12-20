@@ -45,6 +45,23 @@ pub fn Kind::phrase(self : Kind) -> String {
 }
 
 ///|
+/// The shape a kind's first screen takes when it is filled in with any
+/// subject's words: the fallback `help screens` names, never the answer.
+/// None for a kind whose first screen is already the subject's own picture
+/// (a plan of a place draws its place) or whose rows are what it is read as.
+/// The review request carries it, so the reviewer can tell a first screen
+/// that is only it (AD-148).
+pub fn Kind::shape(self : Kind) -> String? {
+  match self {
+    Log =>
+      Some(
+        "one figure in large bold digits, a bar chart of the period under it, a segmented range control under the chart, then rows of a day and its value",
+      )
+    _ => None
+  }
+}
+
+///|
 /// Whether the kind's Wide says its content takes the window: a drawing, a
 /// grid or a chart across it.
 fn Kind::takes_window(self : Kind) -> Bool {

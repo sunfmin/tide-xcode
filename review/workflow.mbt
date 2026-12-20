@@ -162,6 +162,8 @@ pub let instructions : String = {
     #|The plan's `## Core tasks` names the app's signature interaction, a line `- Signature interaction: <what it does>, from `<before>`: `<scenario>``: the scenario that performs it, in its last backticks, and the scenario its state starts from, in `from `…``. A scenario ends on one state, so read the two together: the `from` scenario's captures in scope show the state before the interaction and the performing scenario's the state after it, as the plan describes them (a ring of 71 beads, then 72; a knot opened, then its first tuck). Raise one `review` on the performing scenario's first capture of scope, AD-152 first in its `guidance` and its `element` null, when they do not, naming the interaction the plan describes and what the captures show instead: one state in both, every step at once, or the starter's flow. When the line names no `from` scenario and the performing scenario's captures show one state alone, raise that `review` all the same, saying the plan names no scenario for the before, in `from `<scenario>``. Never raise it for the performing scenario showing only the after when the `from` scenario's captures show the before. When the performing scenario's captures differ from the `from` scenario's only by a stock control's selection (a segmented picker's segment, a text button's word) and what it shows, with nothing of the subject's own drawn for the act, raise one `review` there too, AD-148 first in its `guidance` and its `element` null, naming the control: any app could show it, and it is no signature interaction. Raise nothing about it when no capture of that scenario is in scope, nor about a haptic or a motion no picture can show; when no capture of the `from` scenario is in scope, weigh the after alone against the plan.
     #|
     #|The plan's `## Reference` names the kind of screen its first screen follows in `tide-xcode help screens` (a log, a collection, a collection of words, a plan of a place, a reference, a tool of one value, a conversation, an opened item, a form), the numbers it takes from it, and each departure with its reason. Weigh the first capture of scope of the main screen that holds content against those numbers: how many things its first view offers, its type sizes, its rows' height and what they carry, its margins and spacing, and what a regular-width iPad's or the Mac's width holds. Where it departs from a number the Reference takes, by what is read off the capture, raise one `review` on that capture, AD-145 in its `guidance` and its `element` null, naming the number taken and the one drawn; a departure the plan names with its reason is no finding. The rule `reference` measures some of these numbers itself, off that screen's captures (its `findings`): a row's things and lines of text, the share of a wide window a log, a collection or a plan of a place leaves bare, and a tool of one value's readout; raise no `review` for a number it measures, and weigh the rest. When the plan has no Reference, raise one `review` on that capture, AD-145 and AD-152 in its `guidance`, saying the plan names no kind of screen it follows. Raise nothing else from the Reference: a kind chosen is the plan's to argue, not yours.
+    #|
+    #|A kind's layout in `tide-xcode help screens` is its fallback, not its answer: the first screen leads with the subject's own picture of its latest state and trend (a well's water against its depth, a gauge's tube, a creel's tally board, a practice calendar). `shape`, when the request has it, is the plan's kind (`kind`) and the shape its first screen takes filled in with any subject's words (`shape`). When the first capture of scope of the main screen that holds content is only that shape filled with other words, its figure, its chart and its rows the subject's but nothing drawn that only this subject has, raise one `review` on that capture, AD-148 first in its `guidance` and its `element` null, naming the shape it fills: any app could show it, as a missing signature. Raise it whatever the plan calls its signature, when that signature is the shape's own part (its figure, its bars, its range). Raise nothing about it when the first screen leads with a picture of the subject's own, or when the request has no `shape`.
   "\{before} \{severity_rule} \{after}\n\n\{inspector_rule}\n\n\{edit_tint_rule}\n\n\{conversation_tint_rule}\n\n\{conversation_dock_rule}\n\n\{mac_detail_rule}\n\n\{duo_column_rule}\n\n\{duo_pushed_rule}"
 }
 
@@ -273,6 +275,13 @@ fn Request::body(self : Request) -> Map[String, Json] {
     "approved": ToJson::to_json(self.approved),
     "critiques": ToJson::to_json(self.critiques),
     "recurring": ToJson::to_json(self.recurring),
+  }
+  if self.plan.bind(Reference::read) is Some(reference) &&
+    reference.kind.shape() is Some(shape) {
+    body["shape"] = {
+      "kind": Json::string(reference.kind.phrase()),
+      "shape": Json::string(shape),
+    }
   }
   if self.uncovered.length() > 0 {
     body["uncovered"] = ToJson::to_json(self.uncovered)
@@ -1212,7 +1221,7 @@ pub fn Request::read(
   let o = @input.Obj::stamped(json, "the review request", request_kind, 1, [
     "revision", "instructions", "scope", "states", "added", "changed", "removed",
     "historical", "uncovered", "failing", "failed", "left_out", "findings", "corrected",
-    "unjudged", "guidance", "rubric", "plan", "approved", "critiques", "recurring",
+    "unjudged", "guidance", "rubric", "plan", "shape", "approved", "critiques", "recurring",
     "digest",
   ])
   let claimed = o.string("digest")

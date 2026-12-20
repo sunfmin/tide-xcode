@@ -8,6 +8,7 @@ You work the issue "QA trial of v<X>", which `scripts/qa-trial-next.sh` files fo
 - Read `docs/qa/trials.jsonl` and the newest logs beside it (`docs/qa/v*.md`). Pick two platforms (of iPhone, iPad, Mac) and two locales no row holds yet, and a subject whose first screen follows another kind of `tide-xcode help screens` than the last three rows' `kind` (a row without one: its `shape`). One locale is non-Latin (ja, zh-Hans, ko, ar) or long (de, fr, es) every other trial.
 - iPhone brings iPhone Duo, at the cost ADR 0070 measures: judge both its displays.
 - The first screen is the one the subject asks for (`help design`, "The design plan"), its whole unlike the last three rows' `shape`s: another kind of chart over the same rows is the same shape.
+- Then find the last row of the same `kind`, however old: kinds rotate, so a repeat within one kind shows only every 6 to 7 trials and no three rows hold it. The new first screen is unlike that row's `shape` too, led by a picture only its subject has, never the kind's fallback layout in `help screens` filled with other words (a log's figure, bars, segmented range and rows: three log trials of four, 0.1.145, 0.1.153 and 0.1.169). In the log, name that row and say how the new first screen differs from it.
 - Collect the issues closed since the last trial's version (`factorium issue list tide-xcode --closed`) whose fix the user can see, to verify each.
 - Start the clock: `date +%s` is the log's start epoch.
 

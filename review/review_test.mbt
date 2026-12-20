@@ -3203,3 +3203,41 @@ test "a warning on an element's label or value is asked of beside what the evide
     is None,
   )
 }
+
+///|
+test "a log's request carries the kind's reference shape, and the reviewer raises a first screen that is only it against AD-148" {
+  let ev = evidence("r1", covered("S", "s", [text("t")]))
+  let asked = (plan : String) => {
+    guard ToJson::to_json(
+        @review.request(ev, None, system(), @design.catalog(), plan~),
+      )
+      is Object(body) else {
+      fail("no object")
+    }
+    body
+  }
+  let log = asked("## Reference\n\nFollows: a log (`tide-xcode help screens`).")
+  guard log.get("shape")
+    is Some({ "kind": String(kind), "shape": String(shape), .. }) else {
+    fail("no shape in a log's request")
+  }
+  assert_eq(kind, "a log")
+  for word in ["figure", "bar chart", "segmented", "rows"] {
+    assert_true(shape.contains(word), msg=word)
+  }
+  assert_eq(shape, @review.Kind::Log.shape().unwrap())
+  // A plan of a place leaves the picture to its subject: no shape to fill.
+  let place = asked(
+    "## Reference\n\nFollows: a plan of a place (`tide-xcode help screens`).",
+  )
+  assert_eq(place.get("shape"), None)
+  assert_eq(asked("A").get("shape"), None)
+  let told = @review.instructions
+  for
+    line in [
+      "`shape`", "that shape filled with other words", "AD-148 first in its `guidance` and its `element` null",
+      "any app could show it",
+    ] {
+    assert_true(told.contains(line), msg=line)
+  }
+}

@@ -2062,3 +2062,34 @@ async test "help screens says the starter's EditorTests find an added item where
   }
   assert_true(file.contains("func added(_ items: [Item]) -> Item?"))
 }
+
+///|
+async test "help screens gives a log's layout as its fallback, the lead the subject's own picture, and names the shape the reviewer is given" {
+  let (code, out, err) = run(["help", "screens"])
+  assert_eq((code, err), (0, ""))
+  let every = out[out.find("## Every kind").unwrap():out
+    .find("## A log")
+    .unwrap()]
+  assert_true(every.contains("fallback, not its answer"))
+  let at = out.find("## A log").unwrap()
+  let end = out.find("## A collection").unwrap()
+  let said = out[at:end]
+  for
+    line in [
+      "the subject's own picture of its latest state and its trend",
+      "a well's water drawn against its depth",
+      "a creel's tally board",
+      "a practice calendar",
+      "fallback",
+      @review.Kind::Log.shape().unwrap(),
+      "AD-148",
+      "tabular digits",
+      "44 pt",
+      "`Text`",
+    ] {
+    assert_true(said.contains(line), msg=line)
+  }
+  // No longer the one layout: the chart and its range are where one is drawn.
+  assert_true(!said.contains("under it at most one chart"))
+  assert_true(!said.contains("its range as a segmented control right under it"))
+}
