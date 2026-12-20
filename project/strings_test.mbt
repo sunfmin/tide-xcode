@@ -698,7 +698,7 @@ test "check: a number's or a `String`'s initializer is of its type, whatever its
     ("Sources/AApp/Cup.swift", source),
   ])
   assert_eq(strings.missing(["de"]).map(m => m.key), [
-    "The cup, %lld% steeped", "At %lld °F", "%lf left", "Named %@",
+    "The cup, %lld%% steeped", "At %lld °F", "%lf left", "Named %@",
   ])
 }
 
@@ -749,4 +749,35 @@ test "check: a name bound by if let or guard let is of its value's unwrapped typ
   assert_eq(strings.missing(["de"]).map(m => m.key), [
     "%lld bpm", "Feeling %@", "%lld steps", "%@ left",
   ])
+}
+
+///|
+test "check: a literal % is doubled in the key of a text holding an interpolation, as SwiftUI doubles it, and single in one without" {
+  let source =
+    #|let n: Int
+    #|Text("\(n)% done", bundle: .module)
+    #|Text("100% of \(n)", bundle: .module)
+    #|Text("\(share(of: n))% left", bundle: .module)
+    #|Text("100% cotton", bundle: .module)
+  let keys = (de : Array[String]) => {
+    @project.Strings::new(
+      catalog=Some(catalog(de.map(k => (k, "translated", k)))),
+      sources=[("Sources/AApp/A.swift", source)],
+    )
+    .missing(["de"])
+    .map(m => m.key)
+  }
+  let wanted = [
+    "%lld%% done", "100%% of %lld", "%{specifier of \\(share(of: n))}%% left", "100% cotton",
+  ]
+  assert_eq(keys([]), wanted)
+  // Under a single % beside a specifier is an entry no build looks up.
+  assert_eq(
+    keys(["%lld% done", "100% of %lld", "%lld% left", "100%% cotton"]),
+    wanted,
+  )
+  assert_eq(
+    keys(["%lld%% done", "100%% of %lld", "%lld%% left", "100% cotton"]),
+    [],
+  )
 }

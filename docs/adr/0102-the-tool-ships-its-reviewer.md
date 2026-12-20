@@ -12,6 +12,8 @@ The binary carries a reviewer, `service/reviewer.sh`. With `TIDE_XCODE_REVIEWER`
 
 The agent may read, and write only in a scratch directory that is its working directory, so the project's own agent instructions do not reach it. claude and codex are held to that by their sandboxes. agy is refused every command and write: on 2026-12-20 its `--sandbox` let a command write in `$HOME`, with `proceed-in-sandbox` too, and those rules did not.
 
+Amended 2026-12-21 by [ADR 0103](0103-a-first-review-of-hundreds-of-captures-finishes.md): claude was refused writes in its scratch directory too; it now has them, there alone.
+
 ## Rejected
 
 The script installed by the formula, beside the binary: the binary would have to find it, and a build from source would lack it.

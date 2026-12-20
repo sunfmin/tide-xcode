@@ -6,13 +6,19 @@
 pub let reviewer_budget : Int32 = 300_000
 
 ///|
+/// The captures one reviewer is given, each a picture and a detail file it
+/// opens: on one request of 416, four reviewers examined 38 to 81 and ended
+/// (2026-12-20).
+pub let reviewer_captures : Int32 = 32
+
+///|
 /// What `review run` gives the reviewer of a review request: the request
 /// with each capture of `scope` cut to its id, its image and a `detail`
 /// file of its own the reviewer Reads, which holds the rest of the capture,
 /// its elements among it, and the findings the rules made on it; its
 /// `findings` counted by rule; and no `approved` or `corrected`, which only
-/// the comparisons show. A request past `reviewer_budget` is split into parts,
-/// each a reviewer's, each with a share of `scope` and the rest whole. The
+/// the comparisons show. A request past `reviewer_budget` or of more than
+/// `reviewer_captures` captures is split into parts, each a reviewer's, each with a share of `scope` and the rest whole. The
 /// digest stays the request's, which each part's verdict answers.
 pub struct VerdictRequest {
   /// The JSON each reviewer reads on stdin: one part, or several, each
@@ -29,8 +35,14 @@ let brief_fields : Array[String] = ["capture", "image", "beyond", "mapless"]
 
 ///|
 /// The verdict request of `request`, a review request's JSON, its detail
-/// files under `dir`.
-pub fn VerdictRequest::new(request : Json, dir : String) -> VerdictRequest {
+/// files under `dir`: with `left`, on those captures of scope alone, each
+/// still in the part the whole request puts it in, so that what is asked of
+/// part 1 is asked again only where part 1 left a capture out.
+pub fn VerdictRequest::new(
+  request : Json,
+  dir : String,
+  left? : Array[String],
+) -> VerdictRequest {
   guard request is Object(fields) else {
     { parts: [request.stringify()], details: [], }
   }
@@ -57,7 +69,9 @@ pub fn VerdictRequest::new(request : Json, dir : String) -> VerdictRequest {
           .get(elements_field)
           .unwrap_or(Json::array([]))
         detail["findings"] = Json::array(findings.filter_map(f => on(f, id)))
-        details.push((path, Json::object(detail).stringify()))
+        if left is None || (left is Some(left) && left.contains(id)) {
+          details.push((path, Json::object(detail).stringify()))
+        }
         brief["detail"] = Json::string(path)
         Json::object(brief)
       })
@@ -67,14 +81,20 @@ pub fn VerdictRequest::new(request : Json, dir : String) -> VerdictRequest {
   body["findings"] = by_rule(findings)
   body.remove("approved")
   body.remove("corrected")
-  { parts: split(body, scope), details, }
+  { parts: split(body, scope, left), details, }
 }
 
 ///|
 /// `body` with `scope` in parts, in order, each part's JSON within
-/// `reviewer_budget` unless its one capture is past it; one part, which
-/// says nothing of parts, when the whole is within it.
-fn split(body : Map[String, Json], scope : Array[Json]) -> Array[String] {
+/// `reviewer_budget` unless its one capture is past it, and of at most
+/// `reviewer_captures`; one part, which says nothing of parts, when the
+/// whole is within both. With `left`, each part holds those captures alone,
+/// and one with none is left out.
+fn split(
+  body : Map[String, Json],
+  scope : Array[Json],
+  left : Array[String]?,
+) -> Array[String] {
   let holding = (share : Array[Json], part : (Int32, Int32)?) => {
     let b = body.copy()
     b["scope"] = Json::array(share)
@@ -86,9 +106,20 @@ fn split(body : Map[String, Json], scope : Array[Json]) -> Array[String] {
     }
     Json::object(b).stringify()
   }
-  let whole = holding(scope, None)
-  if bytes(whole) <= reviewer_budget {
-    return [whole]
+  let kept = (share : Array[Json]) => {
+    match left {
+      None => share
+      Some(left) =>
+        share.filter(c => {
+          c is Object({ "capture": String(id), .. }) && left.contains(id)
+        })
+    }
+  }
+  if scope.length() <= reviewer_captures {
+    let whole = holding(scope, None)
+    if bytes(whole) <= reviewer_budget {
+      return [if left is None { whole } else { holding(kept(scope), None) }]
+    }
   }
   // What a part holds besides its scope, with room for its `part`.
   let fixed = bytes(holding([], Some((1000, 1000))))
@@ -97,7 +128,8 @@ fn split(body : Map[String, Json], scope : Array[Json]) -> Array[String] {
   for c in scope {
     let size = bytes(c.stringify()) + 1
     let share = shares[shares.length() - 1]
-    if !share.is_empty() && used + size > reviewer_budget {
+    if share.length() >= reviewer_captures ||
+      (!share.is_empty() && used + size > reviewer_budget) {
       shares.push([c])
       used = fixed + size
     } else {
@@ -105,7 +137,14 @@ fn split(body : Map[String, Json], scope : Array[Json]) -> Array[String] {
       used += size
     }
   }
-  shares.mapi((k, share) => holding(share, Some((k + 1, shares.length()))))
+  let parts = []
+  for k, share in shares {
+    let share = kept(share)
+    if !share.is_empty() {
+      parts.push(holding(share, Some((k + 1, shares.length()))))
+    }
+  }
+  parts
 }
 
 ///|

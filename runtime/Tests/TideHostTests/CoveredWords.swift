@@ -36,6 +36,7 @@ struct CoveredWords: View {
                 .buttonStyle(.plain).accessibilityIdentifier("covered-button")
             words("less-than-half").overlay { drawing(0.3) }
             words("translucent").overlay { green.opacity(0.3) }
+            words("blended").overlay { green.blendMode(.multiply) }
             words("framed").overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(.brown, lineWidth: 2) }
             HStack { green.frame(width: 40, height: 20); words("beside") }
             words("on-a-picture").padding(4).background { drawing(1) }
@@ -57,7 +58,7 @@ struct CoveredWords: View {
     /// than half of, with no color, and every other is read in its own.
     static func check(_ elements: [Element], _ host: String, file: StaticString = #filePath, line: UInt = #line) throws {
         let covered = ["covered-progress", "covered-color", "covered-canvas", "covered-gradient", "covered-button"]
-        let shown = ["less-than-half", "translucent", "framed", "beside", "on-a-picture", "raised"]
+        let shown = ["less-than-half", "translucent", "blended", "framed", "beside", "on-a-picture", "raised"]
         XCTAssertEqual(elements.filter { $0.covered == true }.map(\.id).sorted(), covered.sorted(), "\(host): \(elements)", file: file, line: line)
         for id in covered {
             let element = try XCTUnwrap(elements.first { $0.id == id }, "\(host): \(id)", file: file, line: line)

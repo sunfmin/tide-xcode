@@ -2403,6 +2403,10 @@ test "type_scale: a heading under a screen's figure is its section's, judged aga
     finds("type_scale", elements, size="951x669")
   }
   assert_eq(scale(log), [])
+  // The figure may end where the heading starts.
+  figure["frame"] = [16, 461, 206.5, 33.5]
+  assert_eq(scale(log), [])
+  figure["frame"] = [16, 98, 206.5, 33.5]
   // A row under it, drawn larger, is still judged; one under the next
   // heading is that heading's.
   next["points"] = 17.0

@@ -8,6 +8,8 @@ A comparison answered no preference twice is asked twice more after the rest are
 
 `review run --last <record>` on the request that record answers, its verdict examined every capture of scope and it lacks comparisons, asks only those: the verdict, findings, notes and every answer stand, and the record is sealed again with the new answers. On any other `--last`, a complete record of the same request among them, the review is done anew, as before.
 
+Amended 2026-12-21 by [ADR 0103](0103-a-first-review-of-hundreds-of-captures-finishes.md): a record whose verdict left captures unexamined is completed the same way, not reviewed anew.
+
 ## Rejected
 
 A whole run again, as `review check` said before: it pays for the verdict and every comparison to complete a few.

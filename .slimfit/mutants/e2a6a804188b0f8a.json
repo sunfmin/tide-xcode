@@ -1,0 +1,42 @@
+{
+  "tree": "67b8afed5284ab800395f518caa63dea3a648ca0+00b033edec5d9458",
+  "picker": "codex:01a293ba-d02d-7652-add5-f44769c8762b:default",
+  "author": "claude-code:4641d216-5b90-5ea2-be77-450c00195e0d:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "cmd/main/main.mbt:820:24: replace true with false in help [m-c511a9ba0b3b2c3c]",
+        "why": "The argument tests repeat scenarios but never variants, so rejecting a second --variant may go unnoticed.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "service/evidence.mbt:130:49: replace true with false in draft [m-05b0ac70976a80f1]",
+        "why": "A first draft must succeed when its output directory does not yet exist, even if tests always prepare an existing draft.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "review/rules.mbt:599:24: replace + with - in Capture::figure_headed [m-7297161214b925e5]",
+        "why": "A figure ending exactly at the heading's top should qualify, which examples with generous vertical gaps cannot establish.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ],
+    "runtime": [
+      {
+        "name": "Sources/TideHost/Covering.swift:54:88: replace || with && in Covering.place",
+        "why": "A compositing filter alone must disqualify a layer from covering words even when its ordinary filters are empty.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:490:79: replace != with == in Evidence.elements",
+        "why": "A window-sized progress indicator must exclude another element's words while retaining its own when their frames differ.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 523
+}

@@ -1270,6 +1270,67 @@ async test "one comparison answered badly costs that comparison alone: a wrong i
 }
 
 ///|
+async test "a verdict with a field of its own and captures left out makes an incomplete record, exit 20, and `--last` asks those captures alone" {
+  let exe = binary()
+  @scratch.with_dir("left-out", async fn(dir) {
+    let (_, request) = tide(
+      exe,
+      ["review", "request", ..change("r2", "r2", base="r1")],
+    )
+    guard field(request, "scope") is Array(scope) else { fail("no scope") }
+    let ids = scope.map(c => field(c, "capture"))
+    let request_path = save(dir, "request.json", request)
+    let run = async fn(mode : String, last : Array[String]) {
+      let ran = @process.run(
+        exe,
+        ["review", "run", "--request", request_path, ..last],
+        extra_env=reviewer(mode),
+        stdin=Empty,
+        stdout=Collect,
+        stderr=Collect,
+        accepted_exit_code=_ => true,
+      )
+      (ran.exit_code, @json.parse(ran.stdout_text()), ran.stderr_text())
+    }
+    // It examines the first capture it is asked, and so the second once
+    // asked again of those left.
+    let (code, partial, err) = run("noted", [])
+    assert_eq((code, field(partial, "kind")), (20, "tide-xcode.review"))
+    let verdict = field(partial, "verdict")
+    assert_eq(field(verdict, "examined"), Json::array(ids[:2].to_owned()))
+    assert_eq(field(verdict, "notes"), [
+      "note: I opened one capture.", "note: I opened one capture.",
+    ])
+    assert_true(err.contains("noted: note: I opened one capture."), msg=err)
+    guard ids[2] is String(left) else { fail("no id") }
+    assert_true(err.contains(left), msg=err)
+    let (code, whole, err) = run("review", [
+      "--last",
+      save(dir, "partial.json", partial),
+    ])
+    assert_eq(code, 0, msg=err)
+    assert_true(
+      err.contains("asking only the \{ids.length() - 2} captures"),
+      msg=err,
+    )
+    assert_true(err.contains("and \{ids.length() - 2} detail files"), msg=err)
+    assert_eq(field(field(whole, "verdict"), "examined"), Json::array(ids))
+    assert_eq(field(whole, "preferences"), field(partial, "preferences"))
+    let (_, json) = tide(
+      exe,
+      [
+        "review",
+        "check",
+        ..change("r2", "r2", base="r1"),
+        "--record",
+        save(dir, "whole.json", whole),
+      ],
+    )
+    assert_eq(field(json, "reviewer"), "done")
+  })
+}
+
+///|
 /// The path, and the bytes, of a frame cropped from a real capture: `one`
 /// drawn and settled are one level of 255 apart, `two` two levels.
 async fn frame(name : String) -> (String, Bytes) {

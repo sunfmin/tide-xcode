@@ -93,6 +93,8 @@ pub let restatement_kind : String
 
 pub let reviewer_budget : Int32
 
+pub let reviewer_captures : Int32
+
 pub fn run(Array[Capture], Array[String], @tokens.DesignSystem, starter? : Array[String], reference? : Reference) -> Array[Found]
 
 pub fn scope(Evidence, Evidence?) -> Scope
@@ -369,6 +371,11 @@ pub fn Known::asked(Self, Int32, @json.Json, @json.Json) -> Array[Comparison]
 pub fn Known::id(Self) -> String
 pub fn Known::sides(Self) -> (Shown, Shown)
 
+pub struct Lacked {
+  captures : Array[String]
+  comparisons : Array[Comparison]
+}
+
 #derive(Eq, @debug.Debug)
 pub(all) enum Margin {
   Clear
@@ -434,11 +441,12 @@ pub struct Record {
   inputs : FixedArray[(String, String)]
   digest : String
 }
-pub fn Record::completed(Self, Array[Preference], Array[Uncompared]) -> Self
+pub fn Record::completed(Self, Verdict?, Array[Preference], Array[Uncompared]) -> Self
 pub fn Record::intact(Self) -> Bool
-pub fn Record::lacks(Self, @json.Json, String) -> Array[Comparison]?
+pub fn Record::lacks(Self, @json.Json, String) -> Lacked?
 pub fn Record::new(String, String, String, Verdict, preferences? : Array[Preference], captures? : Array[(String, String)], last? : Self, restated? : Array[Restated], uncompared? : Array[Uncompared], inputs? : Array[(String, String)]) -> Self
 pub fn Record::read(@json.Json) -> Self raise @input.InputError
+pub fn Record::unexamined(Self) -> Array[String]
 pub impl @json.ToJson for Record
 
 #derive(Eq, @debug.Debug)
@@ -630,17 +638,19 @@ pub struct Verdict {
   request : String
   examined : FixedArray[String]
   findings : FixedArray[Judged]
+  notes : FixedArray[String]
 }
 pub fn Verdict::joined(Array[Self]) -> Self
 pub fn Verdict::read(@json.Json) -> Self raise @input.InputError
 pub fn Verdict::request(Self) -> String
+pub fn Verdict::unexamined(Self, Array[String]) -> Array[String]
 pub impl @json.ToJson for Verdict
 
 pub struct VerdictRequest {
   parts : Array[String]
   details : Array[(String, String)]
 }
-pub fn VerdictRequest::new(@json.Json, String) -> Self
+pub fn VerdictRequest::new(@json.Json, String, left? : Array[String]) -> Self
 pub fn VerdictRequest::size(Self) -> String
 
 #derive(Eq, @debug.Debug)

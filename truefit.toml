@@ -1749,6 +1749,30 @@ source = "docs/adr/0088-a-review-run-names-what-it-left-uncompared.md:9"
 check = ["test one comparison answered badly costs that comparison alone: a wrong id is its own, garbage is asked again and after the rest, garbage every time is named, exit 20, and `--last` asks it alone"]
 
 [[promise]]
+name = "a-part-holds-at-most-32-captures"
+says = "A part of a verdict request holds at most `reviewer_captures` captures"
+source = "docs/adr/0103-a-first-review-of-hundreds-of-captures-finishes.md:9"
+check = ["test a verdict request of more captures than one reviewer opens is split by them, and asked again of those left out alone, each in its part"]
+
+[[promise]]
+name = "last-asks-the-captures-left-out-alone"
+says = "asks the captures left out alone and keeps every finding"
+source = "docs/adr/0103-a-first-review-of-hundreds-of-captures-finishes.md:11"
+check = ["test a verdict with a field of its own and captures left out makes an incomplete record, exit 20, and `--last` asks those captures alone"]
+
+[[promise]]
+name = "a-verdicts-extra-field-is-a-note"
+says = "A field a verdict or its finding has beside those asked for is kept as a note in the record and said on stderr."
+source = "docs/adr/0103-a-first-review-of-hundreds-of-captures-finishes.md:13"
+check = ["test a verdict's unknown fields, its own or a finding's, are kept as notes, never refused", "test a verdict with a field of its own and captures left out makes an incomplete record, exit 20, and `--last` asks those captures alone"]
+
+[[promise]]
+name = "claude-writes-in-its-scratch-alone"
+says = "The built-in claude may write, by its tools and by commands, in its scratch directory alone"
+source = "docs/adr/0103-a-first-review-of-hundreds-of-captures-finishes.md:15"
+check = ["test the built-in reviewer works in a scratch directory of its own, gone as it ends, green or by TERM"]
+
+[[promise]]
 name = "mac-host-veils-what-scrolls-under-the-toolbar"
 says = "The capture blurs each pocket's part of the picture by the radius its backdrop's filter names, lays the window's ground over it as much as the pocket replays it, then draws the title bar and toolbar over that."
 source = "docs/adr/0024-mac-host-linked-with-its-sdk.md:13"

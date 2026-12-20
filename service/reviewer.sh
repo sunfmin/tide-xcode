@@ -14,8 +14,9 @@
 # The agent works in a scratch directory, its working directory and TMPDIR,
 # gone as this ends: no project's instructions reach it, and the files it
 # makes on its way (montages of the captures, scripts) stay in it. It reads
-# the captures and writes nowhere else: claude and codex by their sandboxes;
-# agy by rules that refuse it every command and write, as its `--sandbox`
+# the captures and writes nowhere else: claude's commands and codex by their
+# sandboxes, and claude runs none without one; claude's Write by its rule,
+# which takes the directory's real path; agy by rules that refuse it every command and write, as its `--sandbox`
 # let a command write in $HOME (2026-12-20). `--bare` keeps stablehand from
 # adding the host's own flags, which may lift these.
 #
@@ -24,7 +25,7 @@
 set -eu
 engine=$1
 run=${2:+stablehand run --bare --engine $2}
-scratch=$(mktemp -d)
+scratch=$(cd "$(mktemp -d)" && pwd -P)
 trap 'rm -rf "$scratch"' EXIT
 trap 'exit 129' HUP
 trap 'exit 130' INT
@@ -41,8 +42,8 @@ prompt="You are an independent UI reviewer. The file $request holds one review r
 ask() {
     case $engine in
     claude)
-        $run claude -p "$prompt" --allowedTools Read --permission-mode dontAsk \
-            --settings '{"sandbox":{"enabled":true,"autoAllowBashIfSandboxed":true,"allowUnsandboxedCommands":false}}'
+        $run claude -p "$prompt" --allowedTools Read Bash "Edit(/$scratch/**)" --permission-mode dontAsk \
+            --settings '{"sandbox":{"enabled":true,"failIfUnavailable":true,"autoAllowBashIfSandboxed":true,"allowUnsandboxedCommands":false}}'
         ;;
     codex) $run codex exec --ephemeral --skip-git-repo-check --sandbox workspace-write "$prompt" ;;
     agy)
