@@ -458,11 +458,21 @@ enum Evidence {
                 prominent = share >= Pixels.filledShare
             }
             let lettering = Evidence.own(drawings.words, in: drawn)
-            // Words a clip cuts (a row scrolled to the edge of a list the
-            // screen insets for its Undo bar, a 2026-12-20 QA trial) show
-            // neither how tall they are drawn nor where their lines end:
-            // they are judged neither broken nor cut.
-            let uncut = lettering.filter { !drawings.cut.contains($0) }
+            // Its words are judged broken or cut only where nothing that
+            // does not scroll with it stands over it: a text or a control of
+            // a bar the screen insets over a list, on its ground, the largest
+            // shape holding it but not the element (the starter's Undo bar,
+            // on the ground its `safeAreaInset` draws from above its box to
+            // the window's foot), or where there is none, the bar's own frame.
+            // The words drawn there are the bar's, or hidden by it (dutar's
+            // rows read broken in "Instrument Deleted" and cut under the
+            // ground, a 2026-12-20 QA trial).
+            let overlays = shown.filter { over in
+                texts.union(labelled).contains(over.role) && !over.scrolls.starts(with: item.scrolls) && over.shown(over.frame).intersects(drawn)
+            }.map { over in
+                drawings.shapes.filter { $0.contains(over.frame) && !$0.contains(drawn) }.max { $0.width * $0.height < $1.width * $1.height } ?? over.shown(over.frame)
+            }
+            let judged = lettering.filter { words in !overlays.contains { $0.intersects(words) } }
             // Where the canvas tells where words are drawn, a control that
             // draws none of its own (a colour swatch named "Amber", a mark of
             // shapes on a plan) only says its label: it is broken inside no
@@ -489,7 +499,7 @@ enum Evidence {
             // starter's bar Edit, its 44 pt frame holding "Editar", drawn
             // "Edita" over "r" in the width "Edit" took, a 2026-12-19 QA
             // trial, iPhone at large, gl).
-            let drawnBroken = !renamed && Evidence.drawnBroken(item.drawnTexts, in: uncut)
+            let drawnBroken = !renamed && Evidence.drawnBroken(item.drawnTexts, in: judged)
             // A text's icon is none of its words: a `Label`'s, a shape or a
             // picture in its frame clear of every box its words are drawn
             // in, which the Mac's text frame takes in (an orange dot read as
@@ -540,8 +550,8 @@ enum Evidence {
                 }
             }
             let cut = (item.overflows && whole(line) && pixels?.ellipsis(in: line) == true)
-                || item.needs.map { needs in endsCut(uncut.filter { $0.width + 1 < needs }) } == true
-                || (item.rowOfLines && endsCut(lettering.isEmpty ? [line] : uncut))
+                || item.needs.map { needs in endsCut(judged.filter { $0.width + 1 < needs }) } == true
+                || (item.rowOfLines && endsCut(lettering.isEmpty ? [line] : judged))
             func points(_ f: CGRect) -> [Double] { [f.minX, f.minY, f.width, f.height].map { (Double($0) * 2).rounded() / 2 } }
             return Element(
                 id: id, role: item.role, label: item.label, text: item.text, prompt: item.prompt, value: item.value,
