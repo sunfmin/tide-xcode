@@ -242,6 +242,27 @@ priv struct Drawing {
 }
 
 ///|
+/// One run, by `argv`, of the host of `display`, on its variants.
+priv struct Run {
+  display : @project.Display
+  argv : Array[String]
+  code : Int32
+  ran : @core.Ran
+}
+
+///|
+/// `variants` by the display each is drawn on, in their order.
+fn by_display(
+  variants : Array[(@project.Display, @hostwire.Variant)],
+) -> Array[Array[(@project.Display, @hostwire.Variant)]] {
+  let found : Map[String, Array[(@project.Display, @hostwire.Variant)]] = Map([])
+  for v in variants {
+    found.get_or_init(v.0.id, () => []).push(v)
+  }
+  found.values().collect()
+}
+
+///|
 /// `evidence`'s drawing into `out`, empty, of `variants` alone, on the hosts
 /// of their platforms, and of `scenarios` alone when any is named; its file,
 /// of `kind`, names the platforms `left_out`.
@@ -270,16 +291,17 @@ async fn draw(
   }
   let work = at(dir, @project.check_dir)
   let revision = source_revision(dir)
-  let ran : Array[@core.Ran] = []
   let manifests : Array[@hostwire.CapturesManifest] = []
   let failing : Array[String] = []
   let lost : Array[@review.Failed] = []
   let failed_hosts : Array[String] = []
   let mut first : @core.Answer? = None
-  for host in m.hosts() {
-    let mine = variants.filter(v => v.0.platform.host() == host)
-    let name = host.name()
-    let variants_path = "\{out}/\{name}.variants.json"
+  // One after another: the first may build the host itself.
+  let asked = []
+  for mine in by_display(variants) {
+    let display = mine[0].0
+    let host = display.platform.host()
+    let variants_path = "\{out}/\{display.id}.variants.json"
     put(variants_path, ToJson::to_json(mine.map(v => v.1)).stringify())
     // The host this tide-xcode built (ADR 0019) draws them.
     let argv = host_command(
@@ -292,24 +314,44 @@ async fn draw(
         "--variants",
         variants_path,
         "--out",
-        "\{out}/\{name}",
+        "\{out}/\{host.name()}/\{display.id}",
         "--scratch-path",
         "\{work}/scenes/evidence",
         ..scenarios.iter().flat_map(s => ["--scenario", s].iter()).collect(),
       ],
     )
-    let log = "\{work}/logs/evidence-\{name}.log"
-    let (seconds, code, phases) = told(argv, log, name)
-    ran.push({ command: argv.join(" "), seconds, log, phases: Some(phases), })
-    if code != 0 {
-      // A host that drew nothing costs only its own platforms: the others'
-      // captures are kept, and these are named failed with the cause.
+    asked.push((display, argv))
+  }
+  // All at once, each on a lease of its own that it waits for holding none
+  // (ADR 0109).
+  let runs = @async.all(
+    asked.map(a => {
+      () => {
+        let (display, argv) = a
+        let log = "\{work}/logs/evidence-\{display.id}.log"
+        let (seconds, code, phases) = told(argv, log, display.id)
+        let ran : @core.Ran = {
+          command: argv.join(" "),
+          seconds,
+          log,
+          phases: Some(phases),
+        }
+        { display, argv, code, ran, }
+      }
+    }),
+  )
+  for host in m.hosts() {
+    let mine = runs.filter(r => r.display.platform.host() == host)
+    let name = host.name()
+    if mine.iter().find_first(r => r.code != 0) is Some(run) {
+      // A host that failed on a display costs only its own platforms: the
+      // others' captures are kept, and these are named failed with the cause.
       let refused = failed(
         dir,
-        argv,
-        code,
-        seconds,
-        log,
+        run.argv,
+        run.code,
+        run.ran.seconds,
+        run.ran.log,
         failure=(
           "the \{name} host captured nothing",
           "correct what the log names, then run it again",
@@ -317,7 +359,7 @@ async fn draw(
       )
       guard refused is Refused(error=why, ..) else { raise Stop(refused) }
       for p in @design.Platform::all() {
-        if mine.iter().any(v => v.0.platform == p) {
+        if mine.iter().any(r => r.display.platform == p) {
           lost.push({ platform: p, host: name, why, })
         }
       }
@@ -325,22 +367,28 @@ async fn draw(
       first = Some(first.unwrap_or(refused))
       continue
     }
-    let raw = text("\{out}/\{name}/manifest.json")
-    let manifest : @hostwire.CapturesManifest = @hostwire.read(
-      raw,
-      "the \{name} host's captures manifest",
-    ) catch {
-      e => raise Stop(@core.Answer::input(e))
+    let drawn : Array[@hostwire.CapturesManifest] = []
+    for r in mine {
+      let raw = text("\{out}/\{name}/\{r.display.id}/manifest.json")
+      drawn.push(@hostwire.read(raw, "the \{name} host's captures manifest")) catch {
+        e => raise Stop(@core.Answer::input(e))
+      }
     }
-    if manifest.revision != revision {
+    if drawn.iter().find_first(d => d.revision != revision) is Some(stale) {
       raise Stop(
         @core.Answer::refuse(
           StaleEvidence,
-          "the \{name} host drew revision `\{manifest.revision}` of the sources, which are now at `\{revision}`: they changed while it drew",
+          "the \{name} host drew revision `\{stale.revision}` of the sources, which are now at `\{revision}`: they changed while it drew",
           "leave the sources as they are while `\{@core.binary} evidence` runs, then run it again",
         ),
       )
     }
+    let manifest = @hostwire.CapturesManifest::joined(drawn)
+    // Written last: the host completed (`keep_earlier`).
+    put(
+      "\{out}/\{name}/manifest.json",
+      ToJson::to_json(manifest).stringify(indent=2),
+    )
     for scenario, _ in manifest.failing {
       if !failing.contains(scenario) {
         failing.push(scenario)
@@ -378,12 +426,12 @@ async fn draw(
     evidence: written,
     failing: FixedArray::from_array(failing),
     failed_hosts,
-    steps: FixedArray::from_array(ran),
+    steps: FixedArray::from_iter(runs.iter().map(r => r.ran)),
   }
 }
 
 ///|
-/// Runs `argv`, the drawing of the host `name`, as `step` does, telling
+/// Runs `argv`, a host's drawing on the display `name`, as `step` does, telling
 /// `tell` what its log marks as it goes; answers its seconds by phase too.
 async fn told(
   argv : Array[String],

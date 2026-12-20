@@ -31,6 +31,9 @@ public struct Builder {
         return (kept, scratch)
     }
 
+    /// The directory it builds in.
+    var scratch: String { Builder.splitScratch(arguments).scratch ?? package.appendingPathComponent(".build").path }
+
     /// The directories a change to the prototype is saved in.
     public var sources: URL { package.appendingPathComponent("Sources") }
 

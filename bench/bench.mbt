@@ -195,10 +195,11 @@ pub fn strings(json : Json, field : String, inner? : String) -> Array[String] {
 }
 
 ///|
-/// The seconds of `evidence`, which took `total`: each host's step its
-/// answer names, under `evidence <platform>`, the platform its command
-/// passes as `--platform`, and what is left of `total`, tide-xcode's own
-/// work, under `evidence rest`.
+/// The seconds of `evidence`, which took `total`: each host's longest step
+/// its answer names, under `evidence <platform>`, the platform its command
+/// passes as `--platform`, and what is left of `total` past the longest of
+/// all, as the steps run at once, tide-xcode's own work, under
+/// `evidence rest`.
 pub fn evidence_seconds(evidence : Json, total : Double) -> Map[String, Double] {
   let seconds : Map[String, Double] = Map([])
   let steps = if evidence is { "steps": Array(steps), .. } { steps } else { [] }
@@ -211,10 +212,11 @@ pub fn evidence_seconds(evidence : Json, total : Double) -> Map[String, Double] 
       Some(i) if i + 1 < words.length() => words[i + 1]
       _ => "?"
     }
-    seconds["evidence \{platform}"] = n
+    let host = "evidence \{platform}"
+    seconds[host] = seconds.get_or_default(host, 0.0).max(n)
   }
-  let hosts = seconds.values().fold(init=0.0, (a, b) => a + b)
-  seconds["evidence rest"] = ((total - hosts) * 10.0).round() / 10.0
+  let longest = seconds.values().fold(init=0.0, (a, b) => a.max(b))
+  seconds["evidence rest"] = ((total - longest) * 10.0).round() / 10.0
   seconds
 }
 

@@ -215,9 +215,9 @@ final class SimulatorTests: XCTestCase {
     }
 
     func testOnlyTheSimulatorsOfTheTargetsStart() throws {
-        func started(_ targets: Set<String>, _ variants: [String]) throws -> [String] {
+        func started(_ targets: Set<String>, _ variants: [String], given: [Variant] = []) throws -> [String] {
             var started: [String] = []
-            let hosts = try SimulatorHosts(targets: targets) { device in
+            let hosts = try SimulatorHosts(targets: targets, variants: given) { device in
                 started.append(device)
                 return StillHost(device)
             }
@@ -229,6 +229,8 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual(try started(["iPadOS", "macOS"], ["ipad"]), ["iPad"])
         XCTAssertEqual(try started(["iOS", "iPadOS"], ["iphone", "ipad"]), ["iPhone", "iPad"])
         XCTAssertEqual(try started(["iOS", "macOS"], ["iphone"]), ["iPhone"])
+        let iPad = [Variant("mac", platform: "Mac", width: 800, height: 600), Variant("ipad", platform: "iPad", width: 820, height: 1180)]
+        XCTAssertEqual(try started(["iOS", "iPadOS"], ["ipad"], given: iPad), ["iPad"], "a run of the iPad's variants alone leases no iPhone")
     }
 
     func testOnlyCapturesDrawInTheSimulatorUnlessAsked() {

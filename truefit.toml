@@ -1022,6 +1022,28 @@ why = "A run's leases are taken and given back by `SimulatorHosts` alone, on the
 why_forever = true
 
 [[promise]]
+name = "displays-drawn-at-once"
+says = "`evidence` runs a host for each display it draws, all at once"
+source = "docs/adr/0109-evidence-draws-its-displays-at-once.md:9"
+check = [
+    "test evidence draws every display at once, each in a run of its own, and names a scenario several of them lost once",
+    "test SimulatorTests/testOnlyTheSimulatorsOfTheTargetsStart",
+]
+why = "A run takes its one lease before it takes a build's lock and waits for no lease while it holds either, so no order of the runs' steps closes a circle of waits: the order the runs get their leases and the lock in changes only which draws first."
+why_forever = true
+
+[[promise]]
+name = "host-manifest-of-every-display"
+says = "Its manifest, `<host>/manifest.json`, is written once every display of it is drawn."
+source = "docs/adr/0109-evidence-draws-its-displays-at-once.md:17"
+check = [
+    "test evidence draws every display at once, each in a run of its own, and names a scenario several of them lost once",
+    "test evidence keeps the Mac's captures when the iOS host captures nothing, and names iOS failed with its cause",
+]
+why = "`evidence` writes it in one process, after every run has ended: no order of the runs' steps comes between."
+why_forever = true
+
+[[promise]]
 name = "simulator-app-unsigned"
 says = "The library and the app are built for the simulator, unsigned, and installed again only when what they were built from changed."
 source = "docs/adr/0025-simulator-captures.md:13"
