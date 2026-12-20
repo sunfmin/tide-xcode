@@ -272,6 +272,25 @@ final class EvidenceTests: XCTestCase {
         XCTAssertTrue(Evidence.drawnBroken([title], in: [CGRect(x: 0, y: 0, width: 40, height: Evidence.wrapped(title, in: 41))]), "No / Ite / ms / Yet")
     }
 
+    /// A label drawn broken inside a word on lines of a text style, which
+    /// SwiftUI sets further apart than its font's height, is broken: a
+    /// boat's "Fuglur" in footnote semibold, its box 27.3 pt wide and two
+    /// lines of footnote's 18 pt leading tall, 33.7 pt, where CoreText sets
+    /// them in 31 (a 2026-12-20 QA trial, iPhone at large). Three such
+    /// lines are too.
+    func testALabelBrokenOnATextStylesSpacedLinesIsBroken() {
+        let name = NSAttributedString(string: "Fuglur", attributes: [.font: NSFont.systemFont(ofSize: 13, weight: .semibold)])
+        let one = Evidence.lineHeight(13), gap = 18 - one
+        func drawn(_ width: CGFloat) -> (lines: CGFloat, box: CGRect) {
+            let set = Evidence.wrapped(name, in: width + 1), lines = (set / one).rounded()
+            return (lines, CGRect(x: 75, y: 197, width: width, height: set + (lines - 1) * gap))
+        }
+        let (two, three) = (drawn(27.33), drawn(14))
+        XCTAssertEqual([two.lines, three.lines].map { $0 >= 3 }, [false, true], "\(two), \(three)")
+        XCTAssertTrue(Evidence.drawnBroken([name], in: [two.box]), "Fugl / ur")
+        XCTAssertTrue(Evidence.drawnBroken([name], in: [three.box]), "Fu / gl / ur")
+    }
+
     /// A label drawn whole on two lines, wrapped between its words, is not
     /// broken though it says its words in a larger font than it draws: the
     /// egg's turn button in Pisanki, a `VStack` of a symbol over its title

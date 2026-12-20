@@ -1190,6 +1190,48 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual(try broken("large"), [])
     }
 
+    /// A button named by `.accessibilityLabel`, which iOS says in the body's
+    /// 17 pt regular, is judged in the font it draws: a boat's name drawn
+    /// in footnote bold under its hull, too narrow for the word, is broken
+    /// ("Fuglu / r", a 2026-12-20 QA trial of 0.1.152, iPhone at large), its
+    /// font footnote's 13 pt bold, drawn semibold; the same name drawn
+    /// whole is not, and reads as one it does not rename. Opt in as the
+    /// tests above.
+    func testAButtonNamedByAccessibilityIsJudgedInTheFontItDraws() throws {
+        try optIn()
+        let copy = try IOSHostTests.copyOfTasks()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let screens = copy.appendingPathComponent("Sources/TasksApp/Screens.swift")
+        let text = try String(contentsOf: screens, encoding: .utf8)
+        let title = "            Text(item.title).font(.title2).accessibilityAddTraits(.isHeader).semantic(TasksID.detailTitle)\n"
+        XCTAssertTrue(text.contains(title))
+        let boats = [("narrow", 30, true), ("whole", 100, true), ("said", 100, false)].map { id, width, named in
+            """
+                        Button {} label: {
+                            VStack(spacing: 2) {
+                                Canvas { context, size in context.fill(Path(ellipseIn: CGRect(origin: .zero, size: size)), with: .color(.blue)) }
+                                    .frame(width: 30, height: 12)
+                                Text("Fuglur").font(.footnote.bold()).frame(width: \(width))
+                            }.frame(width: 105)
+                        }.buttonStyle(.plain)\(named ? ".accessibilityLabel(Text(verbatim: \"Fuglur\"))" : "").semantic("\(id)")
+
+            """
+        }.joined()
+        try text.replacingOccurrences(of: title, with: boats).write(to: screens, atomically: true, encoding: .utf8)
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try leased(copy, scratch)
+        defer { hosts.close() }
+        let variant = Variant("iphone-large", platform: "iPhone", width: 402, height: 874, textSize: "large")
+        let elements = try Captures.capture(hosts, "detail", store: variant, to: scratch.appendingPathComponent("large.png").path).elements
+        let named = elements.filter { ["narrow", "whole", "said"].contains($0.id) }
+        XCTAssertEqual(named.map(\.id), ["narrow", "whole", "said"], "\(elements)")
+        XCTAssertEqual(named.map(\.broken), [true, nil, nil], "\(named)")
+        // iOS draws a text style's bold in its semibold (wght 590), and says
+        // so of the label it draws and does not rename.
+        XCTAssertEqual(named.map(\.points), [13, 13, 13], "\(named)")
+        XCTAssertEqual(named.map(\.weight), ["semibold", "semibold", "semibold"], "\(named)")
+    }
+
     /// On an iPhone at accessibility3 a button whose label is drawn on one
     /// line shorter than its words, "Take Off the S…", says so, prominent,
     /// bordered or plain, as a 2026-12-18 QA trial saw it say nothing; the

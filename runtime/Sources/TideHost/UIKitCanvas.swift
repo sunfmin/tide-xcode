@@ -390,6 +390,7 @@ final class Canvas {
         let fields = textInputs()
         func box(_ view: UIView) -> CGRect { view.convert(view.bounds, to: window) }
         let indicators = Canvas.indicators(in: window).map { (view: $0, frame: box($0)) }
+        let texts = Canvas.texts(under: window.layer)
         // An element under an accessibility element is none of its own, as
         // VoiceOver reads it; a view drawn fully transparent shows nothing.
         func walk(_ element: NSObject, bar: Bool, within: Bool, stepper: Bool, scrolls: [ObjectIdentifier], port: CGRect) {
@@ -457,9 +458,14 @@ final class Canvas {
                 else if element.accessibilityValue?.isEmpty == false { role = "progress" }
                 if let role {
                     let indicator = role == "progress" ? indicators.first { Evidence.holds(frame, $0.frame) } : nil
+                    // A control's drawn texts, not a container's, which may
+                    // hold every one of the window.
                     let said = role == "progress"
                         ? element.accessibilityAttributedLabel.map { Evidence.message($0, indicator: indicator?.view.accessibilityLabel) }
-                        : element.accessibilityAttributedLabel
+                        : !Evidence.brokenControls.contains(role) ? element.accessibilityAttributedLabel
+                        : Canvas.relabelled(element.accessibilityAttributedLabel) {
+                            texts.filter { frame.insetBy(dx: -1, dy: -1).contains($0.frame) }.flatMap { DrawnFonts.of($0.layer) }
+                        }
                     let text = Evidence.text(
                         role: role, input: (input as? UITextField)?.text ?? (input as? UITextView)?.text,
                         label: role == "progress" ? said.flatMap { $0.length > 0 ? $0.string : nil } : label
@@ -548,6 +554,37 @@ final class Canvas {
             text.addAttribute(.font, value: font, range: range)
         }
         return known ? text : nil
+    }
+
+    /// Each layer that draws words under `root`, with its frame in `root`'s
+    /// points.
+    private static func texts(under root: CALayer) -> [(frame: CGRect, layer: CALayer)] {
+        func walk(_ layer: CALayer) -> [(frame: CGRect, layer: CALayer)] {
+            (Drawings.drawsWords(layer) ? [(layer.convert(layer.bounds, to: root), layer)] : []) + (layer.sublayers ?? []).flatMap(walk)
+        }
+        return walk(root)
+    }
+
+    /// A control's attributed `label` in the font it draws: iOS says one
+    /// set by `.accessibilityLabel` in the body's 17 pt regular, whatever
+    /// the control draws (iOS 27.2). Where the fonts of the texts `drawn`
+    /// in its frame are not the label's, each of its runs is named the
+    /// font `DrawnFonts.drawing` gives; a run of no attributes, parting the
+    /// texts it joins (`Evidence.pieces`), stays so.
+    private static func relabelled(_ label: NSAttributedString?, drawn: () -> [(name: String, points: Double)]) -> NSAttributedString? {
+        guard let label, label.length > 0 else { return label }
+        let name = NSAttributedString.Key("UIAccessibilityTokenFontName"), size = NSAttributedString.Key("UIAccessibilityTokenFontSize")
+        var runs: [NSRange] = []
+        var said: [(name: String, points: Double)] = []
+        label.enumerateAttributes(in: NSRange(location: 0, length: label.length)) { tokens, range, _ in
+            if tokens.isEmpty { return }
+            runs.append(range)
+            if let font = tokens[name] as? String, let points = tokens[size] as? Double { said.append((font, points)) }
+        }
+        guard !said.isEmpty, let font = DrawnFonts.drawing(said: said, shown: drawn()) else { return label }
+        let relabelled = NSMutableAttributedString(attributedString: label)
+        for run in runs { relabelled.addAttributes([name: font.name, size: font.points], range: run) }
+        return relabelled
     }
 
     /// The texts a control's `label` joins (`Evidence.pieces`), each as
