@@ -169,30 +169,39 @@ let drawing_least : Int32 = 4
 /// their content's measure (a bed at its metres times the plot's scale, a
 /// `Fit` grid's cells), not controls the platform lays out: of one innermost
 /// container, `drawing_least` or more of them set beside another on a row,
-/// and two over one another in a column. A button framed to `ios_target`
-/// (a keypad's key) is a control wherever it stands, as are a List's row
-/// (`hit`) and a stock control's `part`.
+/// and two over one another in a column. A keypad's keys, the container's
+/// buttons framed to `ios_target` when they are all of one width, are
+/// controls wherever they stand, as are a List's row (`hit`) and a stock
+/// control's `part`; a plan's marks that its scale makes as tall on one
+/// display vary in width (a boat's length), and stay a drawing.
 fn Capture::drawing(self : Capture) -> Array[String] {
   let boxes = self.elements
     .iter()
     .filter(e => !e.hidden && e.box() is Some(_))
     .collect()
-  let marks = boxes.filter(e => {
-    e.role == "button" &&
-    !e.part &&
-    e.hit is None &&
-    (e.height.unwrap_or(0.0) - ios_target).abs() > 0.5
-  })
-  let within = marks.map(e => parent(boxes, e, window=None).map(p => p.id))
+  let buttons = boxes.filter(e => e.role == "button" && !e.part && e.hit is None)
+  let within = buttons.map(e => parent(boxes, e, window=None).map(p => p.id))
   let drawn : Array[String] = []
-  for i, a in marks {
+  for i, a in buttons {
     guard !drawn.contains(a.id) else { continue }
-    let group : Array[Element] = []
-    for j, b in marks {
+    let mates : Array[Element] = []
+    for j, b in buttons {
       if within[j] == within[i] {
-        group.push(b)
+        mates.push(b)
       }
     }
+    let keys = mates.filter(e => {
+      (e.height.unwrap_or(0.0) - ios_target).abs() <= 0.5
+    })
+    let one_width = keys.all(k => {
+      (k.width.unwrap_or(0.0) - keys[0].width.unwrap_or(0.0)).abs() <= 0.5
+    })
+    let group = if one_width {
+      mates.filter(e => !keys.contains(e))
+    } else {
+      mates
+    }
+    guard group.length() > 0 && group.contains(a) else { continue }
     let boxed = group.map(e => e.box().unwrap())
     let beside = (p : Box, q : Box) => {
       p.y < q.y + q.h &&
