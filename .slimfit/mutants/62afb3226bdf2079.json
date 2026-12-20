@@ -1,0 +1,42 @@
+{
+  "tree": "f7e8b1ced0dbe13f572544c397284d9408dc5179+71c5ec6fbf98898b",
+  "picker": "codex:01a29446-830e-7613-8d92-0e72c77e2db3:default",
+  "author": "claude-code:3c84eb3b-f375-5d2d-8dec-8afb5c9dc829:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "service/review.mbt:525:37: replace - with + in run_reviewer [m-cfe1c2634477c0d7]",
+        "why": "Concurrent verdicts and comparisons could exceed the reviewer pool while still producing every expected answer.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "review/verdict_request.mbt:132:34: replace + with - in split [m-f716b1ff9bbca8a3]",
+        "why": "The new capture cap could mask a failure to enforce the byte budget when several individually fitting captures exceed it together.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "review/workflow.mbt:507:6: replace self.notes.length() > 0 with true in to_json [m-17e8191564cbdb84]",
+        "why": "Always serializing empty notes could invalidate older record seals while newly written records still round-trip successfully.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ],
+    "runtime": [
+      {
+        "name": "Sources/TideHost/DrawnFonts.swift:79:51: replace + with - in DrawnFonts.drawing",
+        "why": "An incorrect translation on flipped layers could lose PDF line evidence while synthetic line fixtures and CoreText fallback still pass.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:698:121: replace / with * in Evidence.breaksInView",
+        "why": "An excessive bottom-edge allowance could count an obscured broken line as visible when only earlier whole words are shown.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 382
+}
