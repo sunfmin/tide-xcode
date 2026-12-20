@@ -1490,6 +1490,19 @@ final class MacCanvasInkTests: XCTestCase {
         try CoveredWords.check(elements(CoveredWords(), height: 600), "Mac")
     }
 
+    /// A bar on a ground of its own over a Mac sidebar's list: the glass the
+    /// system lays its column on, in layers drawn after it, hides none of it.
+    func testWordsInAMacSidebarsBarAreNotCovered() throws {
+        let drawn = try elements(NavigationSplitView {
+            VStack(spacing: 0) {
+                Text(verbatim: "Order Closed").accessibilityIdentifier("bar").padding(8).background(.white, in: RoundedRectangle(cornerRadius: 8))
+                List(0..<4, id: \.self) { Text(verbatim: "Row \($0)") }
+            }.toolbar { Button("Add") {} }
+        } detail: { Text(verbatim: "Pane") })
+        XCTAssertTrue(drawn.contains { $0.id == "bar" }, "\(drawn)")
+        XCTAssertEqual(drawn.filter { $0.covered == true }.map(\.id), [])
+    }
+
     /// A loading state that fills a Mac window on a ground of its own, its
     /// frame the window's, under the toolbar, has its message read where it
     /// is drawn: alone, and with a picture over it, whose colors are none of

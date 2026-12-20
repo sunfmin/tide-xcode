@@ -23,7 +23,8 @@ struct Covering {
         /// screen that presents it by design, and hides none of it here.
         fileprivate var from = 0
         /// Whether it and all that holds it are drawn whole: not faded, nor
-        /// masked, blended or a material.
+        /// masked, blended, filtered, a material or glass, whose layers are
+        /// opaque only before the system composites them.
         fileprivate var solid = true
     }
 
@@ -50,7 +51,8 @@ struct Covering {
         if let scroll = layer.delegate as? ScrollView { own.scrolls.append(ObjectIdentifier(scroll)) }
         if layer.delegate.map({ String(describing: type(of: $0)) }) == "UITransitionView" { own.from = words.count }
         let name = String(describing: type(of: layer))
-        if layer.opacity < 0.99 || layer.mask != nil || layer.compositingFilter != nil || name == "CABackdropLayer" || name.hasPrefix("CAHostingLayer") { own.solid = false }
+        if layer.opacity < 0.99 || layer.mask != nil || layer.compositingFilter != nil || layer.filters?.isEmpty == false
+            || name == "CABackdropLayer" || name == "SDFLayer" || name.hasPrefix("CAHostingLayer") { own.solid = false }
         return own
     }
 

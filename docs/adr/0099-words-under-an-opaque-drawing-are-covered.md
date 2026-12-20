@@ -14,8 +14,8 @@ A `progress`'s message is placed and read where its words are drawn, never in it
 
 ## Rejected
 
-The frame's pixels alone: a covered word and one never drawn look the same, and a picture's marks pass for ink. The boxes of later drawings, opaque or not: a ring or a clear `Canvas` round a text would hide it. An error in the warning's place: an app may cover words on purpose, as a game's card does, and no explanation clears an error.
+The frame's pixels alone: in them a hidden word looks like one nobody drew. The boxes of later drawings, opaque or not: a ring or a clear `Canvas` round a text would hide it. An error in the warning's place: an app may cover words on purpose, as a game's card does, and no explanation clears an error.
 
 ## Limits
 
-Glass, a material, and a drawing faded, masked or blended hide nothing here, nor does a view of AppKit's or UIKit's. Words those draw themselves (a bar's title, a field's) are not judged. These stay the reviewer's to find. A row scrolled under an opaque header pinned in its own list is marked. Measured on macOS 27.2 and iOS 27.2.
+Glass, a material, and a drawing faded, masked, blended or filtered hide nothing here, nor does a view of AppKit's or UIKit's. Words those draw themselves (a bar's title, a field's) are not judged. These stay the reviewer's to find. A text is told by where it is drawn, so one that runs out of its tile under the next marks the next. A row scrolled under an opaque header pinned in its own list is marked. Measured on macOS 27.2 and iOS 27.2.
