@@ -370,6 +370,27 @@ test "check: a Text interpolated into a Text is %@, whatever it holds" {
 }
 
 ///|
+test "check: a `??` inside a call is the call's, a `??` outside it of its left side's type" {
+  let source =
+    #|struct Bloom: View {
+    #|    var count: Int?
+    #|    var lookalike: Flower?
+    #|    func pots(_ n: Int) -> Int { n }
+    #|    var body: some View {
+    #|        Text("Compare with \(Text(verbatim: lookalike?.title ?? ""))", bundle: .module)
+    #|        Text("\(count ?? 0) seeds", bundle: .module)
+    #|        Text("\(pots(count ?? 0)) pots", bundle: .module)
+    #|    }
+    #|}
+  let strings = @project.Strings::new(catalog=Some(catalog([])), sources=[
+    ("Sources/AApp/Bloom.swift", source),
+  ])
+  assert_eq(strings.missing(["de"]).map(m => m.key), [
+    "Compare with %@", "%lld seeds", "%lld pots",
+  ])
+}
+
+///|
 test "check: an Int's entry under %i is the %lld one the app looks up" {
   let source = "let days: Int\nText(\"\\(days) days\", bundle: .module)"
   let keys = (de : Array[(String, String, String)]) => {
