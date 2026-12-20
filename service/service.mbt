@@ -135,6 +135,9 @@ async fn answer(
       version(dir, bump~, to~, dry_run~, replay~, tool=provider)
     Add(dir~, capability~) => add(dir, capability)
     Review(Ask(change)) => {
+      if behind_system(change.system) is Some(behind) {
+        say("review request: \{behind}")
+      }
       let request = review_request(change)
       // Sized under a stand-in directory: `review run`'s own differs only in
       // the length of its path, in each capture's `detail`.

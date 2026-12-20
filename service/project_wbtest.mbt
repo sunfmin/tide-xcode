@@ -223,3 +223,59 @@ async test "check --no-build is red on catalog keys whose string symbols collide
     @fs.remove(root, recursive=true)
   })
 }
+
+///|
+async test "check warns while the project is behind its design system, naming what upgrade would write, and not after it" {
+  @scratch.with_dir("behind", async fn(root) {
+    let project = "\{root}/Marka"
+    let created = handle(
+      New(dir=project, options={
+        name: "Marka",
+        bundle_id: "com.example.marka",
+        summary: "",
+        platforms: ["macOS"],
+        locales: ["en"],
+        editions: ["main"],
+      }),
+    )
+    assert_true(
+      created.exit_code().get() == 0,
+      msg=ToJson::to_json(created).stringify(),
+    )
+    let warnings = async fn() {
+      guard handle(Check(dir=project, no_build=true)) is Built(warnings~, ..) else {
+        fail("check --no-build refused the project")
+      }
+      Array::from_fixed_array(warnings).filter(w => w.contains("upgrade"))
+    }
+    assert_eq(warnings(), [])
+    let system = "\{project}/\{@project.design_system_path}"
+    put(
+      system,
+      existing(system).unwrap().replace_all(old="#0A5FCC", new="#A8321F"),
+    )
+    let behind = warnings()
+    assert_eq(behind.length(), 1)
+    assert_true(
+      behind[0].contains("`Sources/MarkaApp/DesignTokens.swift`") &&
+      behind[0].contains("`Tests/MarkaAppTests/DesignTokensTests.swift`") &&
+      behind[0].contains("`\{@core.binary} upgrade \{project}`"),
+      msg=behind[0],
+    )
+    assert_eq(behind_project(project), Some(behind[0]))
+    // `review request` finds the project by its `--system`.
+    assert_eq(behind_system(system), Some(behind[0]))
+    assert_eq(behind_system("\{root}/elsewhere.json"), None)
+    let upgraded = handle(
+      Upgrade(dir=project, verb=Apply(dry_run=false, resolved=[], replay=false)),
+    )
+    assert_true(
+      upgraded.exit_code().get() == 0,
+      msg=ToJson::to_json(upgraded).stringify(),
+    )
+    assert_eq(warnings(), [])
+    assert_eq(behind_project(project), None)
+    assert_eq(behind_system(system), None)
+    @fs.remove(root, recursive=true)
+  })
+}

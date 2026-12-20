@@ -139,6 +139,9 @@ async fn check(dir : String, no_build~ : Bool) -> @core.Answer {
     Some(plan) => @project.signature_warnings(plan, sources)
     None => []
   }
+  if behind_seen(dir, seen) is Some(behind) {
+    warnings.insert(0, behind)
+  }
   let locales = Array::from_fixed_array(seen.manifest.locales)
   let strings = strings(dir, seen.manifest)
   let found = strings.missing(locales)

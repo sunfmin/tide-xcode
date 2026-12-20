@@ -149,7 +149,11 @@ async fn draw(
   out : String,
   left_out : FixedArray[@design.Platform],
 ) -> (@core.Answer, Array[String]) {
-  let m = see(dir).manifest
+  let seen = see(dir)
+  if behind_seen(dir, seen) is Some(behind) {
+    say("evidence: \{behind}")
+  }
+  let m = seen.manifest
   let variants = matrix(dir, m).filter(v => !left_out.contains(v.0.platform))
   let work = at(dir, @project.check_dir)
   let revision = source_revision(dir)
