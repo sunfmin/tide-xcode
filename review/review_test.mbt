@@ -288,6 +288,28 @@ test "text scaling: text the same size at an accessibility size, or cut off, is 
 }
 
 ///|
+test "truncated: a word broken inside is keyed apart from a cut of the same element" {
+  // A thread's row: its name broken inside a word ("İsm-/ayılova"), its
+  // preview held to two lines by its line limit, no cut.
+  let row = button("item-6")
+  row["broken"] = true
+  // A row both cut and broken, each a finding of its own.
+  let both = button("item-7")
+  both["truncated"] = true
+  both["broken"] = true
+  assert_eq(
+    found(covered("S", "s", [row, both])).filter(f => {
+      f.0.has_prefix("truncated")
+    }),
+    [
+      ("truncated:S/s#item-6:broken", "warning"),
+      ("truncated:S/s#item-7", "warning"),
+      ("truncated:S/s#item-7:broken", "warning"),
+    ],
+  )
+}
+
+///|
 test "target size: 30 pt is a warning on iOS, 24 pt passes on macOS" {
   let small = button("close")
   small["frame"] = [0, 0, 30, 30]

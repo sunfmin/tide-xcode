@@ -225,9 +225,9 @@ final class EvidenceTests: XCTestCase {
         func truncated(said: String, drawn: CGSize) -> Bool {
             let words = NSAttributedString(string: said, attributes: [.font: NSFont.systemFont(ofSize: 17)])
             let misfit = Evidence.misfit(role: "button", words, prompt: false, in: frame.size)
-            let found = [Found(id: "detail.edit", role: "button", label: said, frame: frame, truncated: misfit.broken, drawnTexts: misfit.drawnTexts, font: TextFont(name: ".SFUI-Regular", points: 17))]
+            let found = [Found(id: "detail.edit", role: "button", label: said, frame: frame, broken: misfit.broken, drawnTexts: misfit.drawnTexts, font: TextFont(name: ".SFUI-Regular", points: 17))]
             let at = CGRect(x: frame.midX - drawn.width / 2, y: frame.midY - drawn.height / 2, width: drawn.width, height: drawn.height)
-            return Evidence.elements(found, png: Data(), scale: 1, window: CGSize(width: 393, height: 852), drawings: Drawings(words: [at]))[0].truncated
+            return Evidence.elements(found, png: Data(), scale: 1, window: CGSize(width: 393, height: 852), drawings: Drawings(words: [at]))[0].broken == true
         }
         XCTAssertFalse(Evidence.misfit(role: "button", NSAttributedString(string: "Editar", attributes: [.font: NSFont.systemFont(ofSize: 17)]), prompt: false, in: frame.size).broken, "its frame holds it")
         XCTAssertTrue(truncated(said: "Editar", drawn: CGSize(width: 38, height: 41)), "Edita / r")
@@ -260,9 +260,9 @@ final class EvidenceTests: XCTestCase {
         let words = NSAttributedString(string: said, attributes: [.font: NSFont.systemFont(ofSize: 40)])
         XCTAssertGreaterThan(Evidence.widestWord(words), titleBox.width + 1, "set as said, its widest word is wider than its box")
         let misfit = Evidence.misfit(role: "button", words, prompt: false, in: frame.size)
-        let found = [Found(id: "detail.turn", role: "button", label: said, frame: frame, truncated: misfit.broken, drawnTexts: misfit.drawnTexts, font: TextFont(name: ".SFUI-Regular", points: 40))]
+        let found = [Found(id: "detail.turn", role: "button", label: said, frame: frame, broken: misfit.broken, drawnTexts: misfit.drawnTexts, font: TextFont(name: ".SFUI-Regular", points: 40))]
         let element = Evidence.elements(found, png: Data(), scale: 1, window: CGSize(width: 393, height: 852), drawings: Drawings(words: [symbol, titleBox]))[0]
-        XCTAssertFalse(element.truncated, "Перавярнуць / пісанку")
+        XCTAssertNil(element.broken, "Перавярнуць / пісанку")
         // Drawn in the font it says, in that narrower box, it is broken.
         XCTAssertTrue(Evidence.drawnBroken([words], in: [CGRect(x: 79, y: 632, width: widestLine, height: Evidence.wrapped(words, in: widestLine + 1))]))
     }
@@ -294,9 +294,9 @@ final class EvidenceTests: XCTestCase {
     /// that draws its words is still cut.
     func testAControlThatDrawsNoWordsIsNeverBrokenInsideAWord() {
         let swatch = CGRect(x: 82, y: 483, width: 45.5, height: 44)
-        let found = [Found(id: "form.color.amber", role: "button", label: "Amber", frame: swatch, truncated: true)]
+        let found = [Found(id: "form.color.amber", role: "button", label: "Amber", frame: swatch, broken: true)]
         func truncated(_ words: [CGRect]) -> Bool {
-            Evidence.elements(found, png: Data(), scale: 1, window: CGSize(width: 402, height: 874), drawings: Drawings(words: words))[0].truncated
+            Evidence.elements(found, png: Data(), scale: 1, window: CGSize(width: 402, height: 874), drawings: Drawings(words: words))[0].broken == true
         }
         XCTAssertFalse(truncated([CGRect(x: 20, y: 440, width: 60, height: 20)]), "the section's header is drawn, the swatch's name is not")
         XCTAssertTrue(truncated([CGRect(x: 86, y: 488, width: 38, height: 34)]), "its own words, broken")
@@ -315,8 +315,8 @@ final class EvidenceTests: XCTestCase {
             let text = NSAttributedString(string: drawn, attributes: [.font: NSFont.boldSystemFont(ofSize: drawnPoints)])
             let size = text.boundingRect(with: CGSize(width: frame.width, height: .greatestFiniteMagnitude), options: .usesLineFragmentOrigin).size
             let at = CGRect(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2, width: size.width, height: size.height)
-            let found = [Found(id: "many-5", role: "button", label: said, frame: frame, truncated: misfit.broken, font: TextFont(name: ".SFUI-Regular", points: points))]
-            return Evidence.elements(found, png: Data(), scale: 1, window: CGSize(width: 1032, height: 1376), drawings: Drawings(words: [at]))[0].truncated
+            let found = [Found(id: "many-5", role: "button", label: said, frame: frame, broken: misfit.broken, font: TextFont(name: ".SFUI-Regular", points: points))]
+            return Evidence.elements(found, png: Data(), scale: 1, window: CGSize(width: 1032, height: 1376), drawings: Drawings(words: [at]))[0].broken == true
         }
         let seat = CGRect(x: 822, y: 404, width: 88, height: 88)
         XCTAssertFalse(truncated(said: "C8, Цэрэнгийн Мөнхжаргал", points: 17, in: seat, drawing: "ЦМ", drawnPoints: 13))
@@ -334,9 +334,9 @@ final class EvidenceTests: XCTestCase {
             let frame = CGRect(x: 464, y: 259.5, width: width ?? size.width.rounded(.up), height: size.height.rounded(.up))
             let misfit = Evidence.misfit(role: "text", NSAttributedString(string: said, attributes: [.font: NSFont.systemFont(ofSize: points)]), prompt: false, in: frame.size)
             XCTAssertTrue(misfit.broken, "\(said) is broken as said in \(frame.size)")
-            let found = [Found(id: "swim.count", role: "text", label: said, text: said, frame: frame, truncated: misfit.broken, wraps: misfit.wraps, font: TextFont(name: ".SFUI-Regular", points: points))]
+            let found = [Found(id: "swim.count", role: "text", label: said, text: said, frame: frame, broken: misfit.broken, wraps: misfit.wraps, font: TextFont(name: ".SFUI-Regular", points: points))]
             let at = CGRect(origin: frame.origin, size: size)
-            return Evidence.elements(found, png: Data(), scale: 1, window: CGSize(width: 1032, height: 1376), drawings: Drawings(words: [at]))[0].truncated
+            return Evidence.elements(found, png: Data(), scale: 1, window: CGSize(width: 1032, height: 1376), drawings: Drawings(words: [at]))[0].broken == true
         }
         let rounded = NSFont.systemFont(ofSize: 160, weight: .bold).fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: 160) }
         let numeral = NSAttributedString(string: "0", attributes: [.font: try XCTUnwrap(rounded)])
@@ -484,6 +484,43 @@ final class EvidenceTests: XCTestCase {
         let words = [CGRect(x: 46, y: 59, width: 50, height: 16), CGRect(x: 46, y: 77.5, width: 117, height: 15)]
         let png = try EvidenceTests.kistu("selected-row")
         XCTAssertEqual(Evidence.elements([row], png: png, scale: 2, window: CGSize(width: 280, height: 140), drawings: Drawings(words: words)).map(\.truncated), [false])
+    }
+
+    /// A row's text drawn under another on several lines is held to them by
+    /// its line limit: the ellipsis on its last line is no cut, on iPadOS,
+    /// where the row is a button its texts' widest line is read against, or
+    /// on macOS, where it is a List row's one element. Xalca's sidebar row
+    /// (a QA trial of 0.1.147, iPad), its name over `Text(last.text)
+    /// .lineLimit(2)`. The same turn cut on its one line, or on a line above
+    /// its last, is cut, and so is one alone in its element, a bubble's turn
+    /// (Ata v1's `item-fourth`, "…and it ra…"). A name broken inside a word
+    /// over it is `broken`, a fault apart from any cut.
+    func testARowsSecondaryLineHeldByItsLineLimitIsNotCut() throws {
+        let font = NSFont.systemFont(ofSize: 30)
+        let name = "Ilyas", turn = "Wonderful. Is the red still as deep as the sample you showed me?"
+        let label = "\(name), \(turn)"
+        let needs = NSAttributedString(string: turn, attributes: [.font: font]).size().width
+        func read(_ drawn: String, named: Bool = true, broken: Bool = false, mac: Bool = false) throws -> Element {
+            let nameText = NSAttributedString(string: name, attributes: [.font: NSFont.boldSystemFont(ofSize: 30)])
+            let turnText = NSAttributedString(string: drawn, attributes: [.font: font, .foregroundColor: NSColor.gray])
+            let nameAt = CGRect(x: 20, y: 10, width: nameText.size().width, height: nameText.size().height)
+            let turnAt = CGRect(x: 20, y: 50, width: turnText.size().width, height: turnText.size().height)
+            let texts = named ? [(nameText, nameAt), (turnText, turnAt)] : [(turnText, turnAt)]
+            let frame = CGRect(x: 10, y: 5, width: 480, height: 140)
+            let row = Found(id: "item-6", role: "button", label: label, frame: frame, broken: broken, needs: mac ? nil : needs, rowOfLines: mac)
+            let png = try EvidenceTests.png(drawing: texts, on: nil)
+            return try XCTUnwrap(Evidence.elements([row], png: png, scale: 2, window: CGSize(width: 500, height: 200), drawings: Drawings(words: texts.map(\.1))).first)
+        }
+        let held = "Wonderful. Is the red still\nas deep as the sample you…"
+        for mac in [false, true] {
+            XCTAssertFalse(try read(held, mac: mac).truncated, "its last line, mac \(mac)")
+            XCTAssertTrue(try read("Wonderful. Is the red still…", mac: mac).truncated, "its one line, mac \(mac)")
+            XCTAssertTrue(try read("Wonderful. Is the red s…\nas deep as the sample", mac: mac).truncated, "a line above its last, mac \(mac)")
+            XCTAssertTrue(try read(held, named: false, mac: mac).truncated, "alone, a bubble's turn, mac \(mac)")
+            let brokenName = try read(held, broken: true, mac: mac)
+            XCTAssertEqual([brokenName.truncated, brokenName.broken], [false, true], "its name broken, mac \(mac)")
+        }
+        XCTAssertNil(try read(held).broken)
     }
 
     /// A row the window's edge or its scroll view's cuts is not read for an

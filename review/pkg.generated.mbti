@@ -211,6 +211,7 @@ pub(all) struct DrawnElement {
   part : Bool
   multiline : Bool
   truncated : Bool
+  broken : Bool
   hidden : Bool
   hit : Array[Double]?
   background : String?
@@ -241,6 +242,7 @@ pub struct Element {
   height : Double?
   hit : Box?
   truncated : Bool
+  broken : Bool
   hidden : Bool
   enabled : Bool
   prominent : Bool

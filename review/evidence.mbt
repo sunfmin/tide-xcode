@@ -55,11 +55,14 @@ pub struct Element {
   /// the row of a Mac's List that a click selects, for the button alone in
   /// it, or what UIKit gives a bar's own button (a plain `+`).
   hit : Box?
-  /// Its words do not fit the width it is drawn in: cut with an ellipsis (a
-  /// menu `Picker`'s value, a one-line text, a bar's title, an empty field's
-  /// prompt), held to one line (a field of a vertical axis), or broken inside
-  /// a word; `false` where its host does not read it.
+  /// Its words are cut short of the width it is drawn in: with an ellipsis
+  /// (a menu `Picker`'s value, a one-line text, a bar's title, an empty
+  /// field's prompt), or held to one line (a field of a vertical axis);
+  /// `false` where its host does not read it.
   truncated : Bool
+  /// A text of it broken inside a word ("La/st/do/ne"), a fault of its own
+  /// beside a cut (`truncated`); `false` where its host does not read it.
+  broken : Bool
   hidden : Bool
   enabled : Bool
   /// Drawn as the screen's prominent action (`.borderedProminent`, the
@@ -415,7 +418,7 @@ fn element(json : Json, path : String) -> Element raise @input.InputError {
   let o = @input.Obj::new(json, path, [
     "id", "role", "text", "label", "prompt", "value", "localized", "passed_over",
     "verbatim", "points", "weight", "foreground", "background", "frame", "truncated",
-    "hidden", "enabled", "prominent", "heading", "selected", "part", "multiline",
+    "broken", "hidden", "enabled", "prominent", "heading", "selected", "part", "multiline",
     "hit", "measured",
   ])
   let role = o.string("role")
@@ -446,6 +449,7 @@ fn element(json : Json, path : String) -> Element raise @input.InputError {
     height: frame.map(b => b.h),
     hit: box_or_none(o, "hit"),
     truncated: o.flag("truncated", false),
+    broken: o.flag("broken", false),
     hidden: o.flag("hidden", false),
     enabled: o.flag("enabled", true),
     prominent: o.flag("prominent", false),
@@ -641,6 +645,7 @@ pub impl ToJson for Element with fn to_json(self) {
       None => Json::null()
     },
     "truncated": Json::boolean(self.truncated),
+    "broken": Json::boolean(self.broken),
     "hidden": Json::boolean(self.hidden),
     "enabled": Json::boolean(self.enabled),
     "prominent": Json::boolean(self.prominent),
@@ -728,8 +733,10 @@ pub(all) struct DrawnElement {
   part : Bool
   /// A field of several lines, as `Element.multiline`.
   multiline : Bool
-  /// Cut off or broken inside a word, as `Element.truncated`.
+  /// Cut short of its width, as `Element.truncated`.
   truncated : Bool
+  /// Broken inside a word, as `Element.broken`.
+  broken : Bool
   /// Drawn over by a Mac sheet, as `Element.hidden`.
   hidden : Bool
   /// Where a click acts on it, as `Element.hit`, framed as `frame` is.
@@ -746,7 +753,7 @@ pub(all) struct DrawnElement {
 ///|
 /// The element as the evidence writes it; what the host left out is left
 /// out, `localized` but when it is `false`, and `selected`, `part`,
-/// `multiline`, `truncated` and `hidden` but when they are `true`.
+/// `multiline`, `truncated`, `broken` and `hidden` but when they are `true`.
 fn DrawnElement::to_json(self : DrawnElement) -> Json {
   let o : Map[String, Json] = {
     "id": Json::string(self.id),
@@ -785,6 +792,9 @@ fn DrawnElement::to_json(self : DrawnElement) -> Json {
   }
   if self.truncated {
     o["truncated"] = Json::boolean(true)
+  }
+  if self.broken {
+    o["broken"] = Json::boolean(true)
   }
   if self.hidden {
     o["hidden"] = Json::boolean(true)
