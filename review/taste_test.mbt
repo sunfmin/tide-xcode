@@ -991,6 +991,45 @@ test "type_scale: six text sizes, or a heading not the largest, trips it" {
 }
 
 ///|
+test "type_scale: a bar's title and buttons, at the system's sizes, are not counted; content is, under a bar too" {
+  let heading = (e : Map[String, Json]) => {
+    e["heading"] = true
+    e
+  }
+  // Aod's plan and its inspector on an iPad at accessibility3, scrolled, as
+  // the evidence records them (the QA trial of 0.1.166): the large title at
+  // 52 pt, the inspector's inline title and the bars' buttons at 21 pt.
+  let screen = [
+    line("shore.figure", "2:40 PM", [20, 151.5, 401.5, 53], points=44.0),
+    line("shore.low-water", "Low water", [20, 208.5, 490.5, 86], points=36.0),
+    heading(
+      line("navigation-title", "The Shore", [20, 86, 244, 62.5], points=52.0),
+    ),
+    el("navigation-bar", "toolbar", [0, 32, 1032, 119.5]),
+    line("text", "Dry 2:24 PM", [628, 167, 260, 96], points=40.0),
+    line("text-2", "4:30 PM", [747, 545.5, 130, 43], points=33.0),
+    el("navigation-bar", "toolbar", [592, 32, 440, 54]),
+    el("bed.change", "button", [966.5, 32, 51.5, 44], fields={
+      "label": "Edit",
+      "points": 21,
+    }),
+    heading(
+      line("navigation-title", "Long Table", [760, 41, 104, 26], points=21.0),
+    ),
+  ]
+  let scale = elements => {
+    finds("type_scale", elements, platform="iPadOS", size="1032x1376")
+  }
+  assert_eq(scale(screen), [])
+  // Six sizes in the content warn, the sixth of a text scrolled under the
+  // inspector's bar: the bar holds its frame, but the app sets its size.
+  screen.push(line("text-3", "Second year", [628, 705.5, 213, 48], points=30.0))
+  assert_eq(scale(screen), [])
+  screen.push(line("text-4", "This Tide", [608, 40, 140, 40], points=28.0))
+  assert_eq(scale(screen), ["type_scale:S/s"])
+}
+
+///|
 test "type_scale: a tool of one value's readout is its hero, not text its heading must top" {
   let tool = "# Plan\n\n## Reference\n\nFollows: a tool of one value (`tide-xcode help screens`), one readout.\n"
   // Takaran's opened rice: a 22 pt title2 over the water to pour, 72 pt

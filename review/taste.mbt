@@ -922,9 +922,13 @@ fn taste(c : Capture, gather : Gather, tool~ : Bool) -> Unit {
   let chrome = (e : Element) => {
     bars.iter().any(t => t.id == e.id) || e.role == "back" || held(e, bars)
   }
+  // The sizes the app sets: a bar's title is at the system's, and its buttons
+  // are no text. Other text in a bar's frame may be content scrolled under it.
   let sizes : Array[String] = []
   for e in shown {
-    guard e.text is Some(_) && e.points is Some(p) else { continue }
+    guard !titled(e) && e.text is Some(_) && e.points is Some(p) else {
+      continue
+    }
     let size = pt(p)
     if !sizes.contains(size) {
       sizes.push(size)
