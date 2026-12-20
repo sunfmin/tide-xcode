@@ -112,9 +112,7 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|
     #|    /// In the view's locale, which a plain `String(localized:)` does not take.
     #|    private var prompt: String {
-    #|        var reply = LocalizedStringResource("Reply", bundle: .atURL(Bundle.module.bundleURL))
-    #|        reply.locale = locale
-    #|        return String(localized: reply)
+    #|        String(localized: LocalizedStringResource("Reply", locale: locale, bundle: .atURL(Bundle.module.bundleURL)))
     #|    }
     #|
     #|    var body: some View {
@@ -139,12 +137,21 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|    }
     #|}
     #|
-    #|#if os(iOS)
-    #|struct ComposerField: UIViewRepresentable {
+    #|struct ComposerField {
     #|    let prompt: String
     #|    @Binding var text: String
     #|    let send: () -> Void
     #|
+    #|    @MainActor func makeCoordinator() -> Coordinator { Coordinator(self) }
+    #|
+    #|    @MainActor final class Coordinator: NSObject {
+    #|        var parent: ComposerField
+    #|        init(_ parent: ComposerField) { self.parent = parent }
+    #|    }
+    #|}
+    #|
+    #|#if os(iOS)
+    #|extension ComposerField: UIViewRepresentable {
     #|    func makeUIView(context: Context) -> UITextField {
     #|        let field = UITextField()
     #|        field.font = .preferredFont(forTextStyle: .body)
@@ -161,22 +168,14 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|        if field.text != text { field.text = text }
     #|        field.attributedPlaceholder = NSAttributedString(string: prompt, attributes: [.foregroundColor: UIColor(DesignTokens.Colors.textSecondary)])
     #|    }
+    #|}
     #|
-    #|    func makeCoordinator() -> Coordinator { Coordinator(self) }
-    #|
-    #|    @MainActor final class Coordinator: NSObject, UITextFieldDelegate {
-    #|        var parent: ComposerField
-    #|        init(_ parent: ComposerField) { self.parent = parent }
-    #|        @objc func changed(_ field: UITextField) { parent.text = field.text ?? "" }
-    #|        func textFieldShouldReturn(_ field: UITextField) -> Bool { parent.send(); return false }
-    #|    }
+    #|extension ComposerField.Coordinator: UITextFieldDelegate {
+    #|    @objc func changed(_ field: UITextField) { parent.text = field.text ?? "" }
+    #|    func textFieldShouldReturn(_ field: UITextField) -> Bool { parent.send(); return false }
     #|}
     #|#else
-    #|struct ComposerField: NSViewRepresentable {
-    #|    let prompt: String
-    #|    @Binding var text: String
-    #|    let send: () -> Void
-    #|
+    #|extension ComposerField: NSViewRepresentable {
     #|    func makeNSView(context: Context) -> NSTextField {
     #|        let field = NSTextField()
     #|        field.isBordered = false
@@ -198,20 +197,16 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSTextField, context: Context) -> CGSize? {
     #|        CGSize(width: proposal.width ?? 200, height: 20)
     #|    }
+    #|}
     #|
-    #|    func makeCoordinator() -> Coordinator { Coordinator(self) }
-    #|
-    #|    @MainActor final class Coordinator: NSObject, NSTextFieldDelegate {
-    #|        var parent: ComposerField
-    #|        init(_ parent: ComposerField) { self.parent = parent }
-    #|        func controlTextDidChange(_ note: Notification) {
-    #|            if let field = note.object as? NSTextField { parent.text = field.stringValue }
-    #|        }
-    #|        func control(_ control: NSControl, textView: NSTextView, doCommandBy command: Selector) -> Bool {
-    #|            guard command == #selector(NSResponder.insertNewline(_:)) else { return false }
-    #|            parent.send()
-    #|            return true
-    #|        }
+    #|extension ComposerField.Coordinator: NSTextFieldDelegate {
+    #|    func controlTextDidChange(_ note: Notification) {
+    #|        if let field = note.object as? NSTextField { parent.text = field.stringValue }
+    #|    }
+    #|    func control(_ control: NSControl, textView: NSTextView, doCommandBy command: Selector) -> Bool {
+    #|        guard command == #selector(NSResponder.insertNewline(_:)) else { return false }
+    #|        parent.send()
+    #|        return true
     #|    }
     #|}
     #|#endif
