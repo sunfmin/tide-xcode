@@ -10,7 +10,7 @@ It amends [ADR 0051](0051-a-restated-fault-is-listed-once.md) and [ADR 0103](010
 
 Once a verdict in parts is in, the reviewer program is asked which of its Review items state an earlier one of the same screen again, in any state. One that does takes that one's key in the record's `findings`, so both are one entry. Its words are kept, and `verdict` keeps its own key.
 
-A warning is never joined by that question: one explanation would clear two faults on a model's word.
+Amended 2026-12-21 by [ADR 0107](0107-a-fault-is-joined-whatever-its-parts-weighed-it.md): the question is asked of warnings too. It left them out, as one explanation would clear two faults on a model's word.
 
 A review request's `states` names every screen and state the whole evidence holds. The reviewer is told to ask for none of them.
 

@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "`states` tells a part which states exist, not what their other displays and text sizes show, and one had said that the only captures showing a row were those it saw.",
+  "source": "docs/adr/0107-a-fault-is-joined-whatever-its-parts-weighed-it.md:11"
+}

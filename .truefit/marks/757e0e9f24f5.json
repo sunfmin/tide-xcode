@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "It amends [ADR 0106](0106-a-fault-several-parts-name-is-listed-once.md), which left every warning out of the question: so the two warnings were joined neither to the Review items nor to each other.",
+  "source": "docs/adr/0107-a-fault-is-joined-whatever-its-parts-weighed-it.md:5"
+}
