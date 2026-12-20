@@ -1,0 +1,10 @@
+{
+  "tree": "31c012fb5688d10f4bd7f14840a6b92f995897a7+d1fba762150c532c",
+  "lines": 43,
+  "serves": "tide-xcode#595",
+  "considered": "a comment-stripping helper elsewhere in the repo (none: grep found no Swift comment scanner in project/ or the other packages), and having `new` rewrite the StarterListTests header instead (it would leave any other comment naming a mark refused, and gives no line in the fault)",
+  "reviewer": "codex:01a2919e-70be-7a41-8ae5-b3e42a49451a:default",
+  "author": "claude-code:cbe9bcbb-b680-566d-9fa6-0ed080a99643:opus",
+  "cut": "In project/tasks.mbt, iterate over text.split(\"\\n\") with a line counter, scan each line while carrying block and quoted state, and break on // to remove the rest flag, synthetic trailing newline, and newline-handling branch.",
+  "answer": "Made: first_mark now iterates text.split(\"\\n\") with block and quoted carried across lines and breaks on //; the rest flag, synthetic newline and newline branch are gone. The remaining growth is the scanner itself plus its test (header-only comment passes; UndoBar( in code refused with file:line and mark, beside a /* */ block, a // comment and an escaped quote)."
+}
