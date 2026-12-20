@@ -166,10 +166,12 @@ pub fn Strings::new(
   sources~ : Array[(String, String)],
 ) -> Strings {
   let (source, entries) = read_catalog(catalog)
-  let calls = [..keyed_calls, ..key_functions(sources)]
+  // What the sources declare is read from their code alone.
+  let code = sources.map(s => (s.0, code_of(s.1)))
+  let calls = [..keyed_calls, ..key_functions(code)]
   let uses = []
   for s in sources {
-    uses.append(used(s.0, s.1, sources, calls))
+    uses.append(used(s.0, s.1, code, calls))
   }
   let looked_up = sources.iter().any(s => s.1.contains("SampleLocale.words("))
   { source, entries, uses, samples: read_catalog(samples).1, looked_up, }
@@ -588,7 +590,7 @@ fn keyed(cs : Array[Char], at : Int32, calls : Array[String]) -> Bool {
 /// that is the first argument of one of `calls` (see `keyed`), or either
 /// literal of a conditional that is, its escapes read and its interpolations kept as
 /// written; its catalog form's specifiers chosen by the declarations of
-/// `sources`. Comments, multi-line and raw literals are passed over.
+/// `sources` (each file's `code_of`). Comments, multi-line and raw literals are passed over.
 fn used(
   path : String,
   text : String,
@@ -607,19 +609,12 @@ fn used(
     let colon = code_end(cs, k) - 1
     colon > 0 && cs[colon] == ':' && code_end(cs, colon) - 1 == condition
   }
-  let at = (k : Int32, s : String) => {
-    k + s.length() <= n && String::from_array(cs[k:k + s.length()]) == s
-  }
+  let at = (k : Int32, s : String) => starts(cs, k, s)
   // Passes over what opens with `open` to the `close` after it.
   let skip = (open : String, close : String) => {
-    i += open.length()
-    while i < n && !at(i, close) {
-      if cs[i] == '\n' {
-        line += 1
-      }
-      i += 1
-    }
-    i += close.length()
+    let end = past(cs, i + open.length(), close)
+    line += cs[i:end.min(n)].iter().filter(c => c == '\n').count()
+    i = end
   }
   while i < n {
     let c = cs[i]
@@ -1082,7 +1077,8 @@ fn word(c : Char) -> Bool {
 
 ///|
 /// The type of the first `name: Type` the sources write, `name` a whole
-/// name, as written (`Int?`, `[Double]`), else the type of the literal a
+/// name and no argument's label (see `labels_argument`), as written
+/// (`Int?`, `[Double]`), else the type of the literal a
 /// `let` or `var` of it is (`let n = 108`, `Int`); none where they write
 /// neither.
 fn declared(name : String, sources : Array[(String, String)]) -> String? {
@@ -1090,11 +1086,13 @@ fn declared(name : String, sources : Array[(String, String)]) -> String? {
   let mut inferred = None
   for s in sources {
     let mut before = ""
+    // Where `part` starts.
+    let mut at = 0
     for part in s.1.split(name) {
       let whole = before != "" &&
         !before.rev_iter().take(1).any(c => word(c) || c == '.')
       let t = typed(part.strip_prefix(": ").unwrap_or(""))
-      if whole && t != "" {
+      if whole && t != "" && !labels_argument(s.1[:at - name.length()]) {
         return Some(t)
       }
       let value = part.trim_start(chars=" ").strip_prefix("=")
@@ -1107,9 +1105,179 @@ fn declared(name : String, sources : Array[(String, String)]) -> String? {
         inferred = if t != "" { Some(t) } else { None }
       }
       before = part.to_owned()
+      at += part.length() + name.length()
     }
   }
   inferred
+}
+
+///|
+/// Whether a name written after `before`, with a `:` after it, labels an
+/// argument of a call (`Cloth(fingers: 4)`, `grid[row: 1]`) or a
+/// dictionary's key: the bracket it is in follows what is called, and is not
+/// the parameters of a `func`, an `init` or a `subscript`, nor the values of
+/// an enum's `case`. `before` is code (see `code_of`).
+fn labels_argument(before : StringView) -> Bool {
+  guard !before.has_suffix("let ") && !before.has_suffix("var ") else {
+    return false
+  }
+  guard opening(before, "([{", ")]}") is Some(open) else { return false }
+  guard before[open:].has_prefix("(") else {
+    return before[open:].has_prefix("[")
+  }
+  let head = before[:open]
+  // Past a generic clause, and an `init?`'s mark.
+  let callee = bracketed(head.trim_end(), "<", ">")
+  let (name, prior) = last_name(callee.trim_end(chars=" \n\t?!"))
+  if ends_in_word(prior, "func") || name == "init" || name == "subscript" {
+    return false
+  }
+  // A space before the bracket calls nothing (`return (`, `-> (`).
+  guard name != "" && !head.has_suffix(" ") && !head.has_suffix("\n") else {
+    return head.has_suffix(")") || head.has_suffix("]")
+  }
+  // `case a, b(x: Int), c(days: Int)`: back over the cases before it.
+  let mut prior = prior
+  while prior.strip_suffix(",") is Some(list) {
+    let (name, rest) = last_name(bracketed(list.trim_end(), "(", ")"))
+    guard name != "" else { break }
+    prior = rest
+  }
+  !ends_in_word(prior, "case")
+}
+
+///|
+/// Where the bracket still open at the end of `before` is, one of `opens`,
+/// each closed by one of `closes`; None where none is open.
+fn opening(before : StringView, opens : String, closes : String) -> Int32? {
+  let mut depth = 0
+  let mut at = before.length()
+  for c in before.rev_iter() {
+    at -= c.utf16_len()
+    if closes.contains_char(c) {
+      depth += 1
+    } else if opens.contains_char(c) {
+      if depth == 0 {
+        return Some(at)
+      }
+      depth -= 1
+    }
+  }
+  None
+}
+
+///|
+/// `code` before the bracket, `open` closed by `close`, it ends in; all of
+/// it where it ends in none.
+fn bracketed(code : StringView, open : String, close : String) -> StringView {
+  match code.strip_suffix(close) {
+    Some(inner) =>
+      match opening(inner, open, close) {
+        Some(k) => inner[:k]
+        None => code
+      }
+    None => code
+  }
+}
+
+///|
+/// The run `code` ends in of characters neither space, bracket, comma nor
+/// colon (a name, a member `a.b`, an operator), and the code before it, its
+/// trailing space dropped.
+fn last_name(code : StringView) -> (StringView, StringView) {
+  let mut at = code.length()
+  for c in code.rev_iter() {
+    guard !" \n\t(){}[],;:".contains_char(c) else { break }
+    at -= c.utf16_len()
+  }
+  (code[at:], code[:at].trim_end())
+}
+
+///|
+/// Whether `code` ends in `keyword`, a whole word.
+fn ends_in_word(code : StringView, keyword : String) -> Bool {
+  code.strip_suffix(keyword) is Some(rest) && !rest.rev_iter().take(1).any(word)
+}
+
+///|
+/// The Swift `text`'s code: each character of a comment or a string
+/// literal, its interpolations' too, a space, so that neither a bracket nor a
+/// name there is read as code; its line breaks kept.
+fn code_of(text : String) -> String {
+  let cs = text.to_array()
+  let n = cs.length()
+  let code = StringBuilder()
+  let mut i = 0
+  while i < n {
+    let end = if starts(cs, i, "//") {
+      past(cs, i, "\n")
+    } else if starts(cs, i, "/*") {
+      past(cs, i + 2, "*/")
+    } else if starts(cs, i, "#\"") {
+      past(cs, i + 2, "\"#")
+    } else if cs[i] == '"' {
+      literal_end(cs, i)
+    } else {
+      code.write_char(cs[i])
+      i += 1
+      continue
+    }
+    while i < end {
+      code.write_char(if cs[i] == '\n' { '\n' } else { ' ' })
+      i += 1
+    }
+  }
+  code.to_string()
+}
+
+///|
+/// Whether `cs` holds `s` at `k`.
+fn starts(cs : Array[Char], k : Int32, s : String) -> Bool {
+  k + s.length() <= cs.length() && String::from_array(cs[k:k + s.length()]) == s
+}
+
+///|
+/// Just past the first `close` in `cs` from `k` on; `cs`'s length where none
+/// is.
+fn past(cs : Array[Char], k : Int32, close : String) -> Int32 {
+  for j in k..<cs.length() {
+    if starts(cs, j, close) {
+      return j + close.length()
+    }
+  }
+  cs.length()
+}
+
+///|
+/// Just past the string literal that opens at `open` in `cs`, the literals
+/// in its interpolations passed over whole; a one-line literal ends with its
+/// line at the latest.
+fn literal_end(cs : Array[Char], open : Int32) -> Int32 {
+  let quote = if starts(cs, open, "\"\"\"") { "\"\"\"" } else { "\"" }
+  let mut k = open + quote.length()
+  // How many brackets the interpolation at `k` is in, 0 outside one.
+  let mut depth = 0
+  while k < cs.length() {
+    if cs[k] == '\n' && quote == "\"" {
+      return k
+    } else if depth == 0 && starts(cs, k, quote) {
+      return k + quote.length()
+    } else if depth > 0 && cs[k] == '"' {
+      k = literal_end(cs, k)
+      continue
+    } else if cs[k] == '\\' {
+      if depth == 0 && starts(cs, k, "\\(") {
+        depth = 1
+      }
+      k += 1
+    } else if depth > 0 && cs[k] == '(' {
+      depth += 1
+    } else if depth > 0 && cs[k] == ')' {
+      depth -= 1
+    }
+    k += 1
+  }
+  cs.length()
 }
 
 ///|

@@ -1,0 +1,10 @@
+{
+  "tree": "94e284eacc296ce1f9c43614d6bf5221402407f8+d1fba762150c532c",
+  "lines": 121,
+  "serves": "tide-xcode#666",
+  "considered": "used's own literal lexer (it reads literals, code_of blanks them) and tasks.mbt first_mark's comment stripper (keeps literals); dropping multi-case enum support (then a label in f(a, g(days: 4)) or case a, b(days: Int) is misread)",
+  "reviewer": "codex:01a29524-ece0-7f13-871d-28c9a5469c08:default",
+  "author": "claude-code:c825b903-9c48-5d45-98e4-aaa20b3bf4bc:opus",
+  "cut": "project/strings.mbt: replace used’s local skip loop with past and share the comment and raw-literal skipping logic with code_of; extract the repeated strip_suffix/opening logic in labels_argument into one helper for skipping generic clauses and preceding enum case values.",
+  "answer": "Done both: used's skip is past plus a line count; bracketed() backs over a generic clause and each preceding case's values. used keeps its own scan of literals, as it reads their text, which code_of blanks."
+}

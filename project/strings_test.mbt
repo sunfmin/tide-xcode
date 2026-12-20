@@ -781,3 +781,69 @@ test "check: a literal % is doubled in the key of a text holding an interpolatio
     [],
   )
 }
+
+///|
+/// The catalog keys `sources`, each a file's text, use and the catalog
+/// lacks.
+fn keys_asked(sources : Array[String]) -> Array[String] {
+  @project.Strings::new(
+    catalog=Some(catalog([])),
+    sources=sources.mapi((i, s) => ("Sources/AApp/\{i}.swift", s)),
+  )
+  .missing(["de"])
+  .map(m => m.key)
+}
+
+///|
+test "check: a call's argument label declares nothing, whichever file and order the call is in" {
+  let call = "func g() { Cloth(fingers: 4) }\n"
+  let converted = "func g() { Cloth(fingers: Int(4)) }\n"
+  let cloth = "struct Cloth { var fingers: Int }\n"
+  let text = "func facts(_ cloth: Cloth) -> Text { Text(\"\\(cloth.fingers) fingers\", bundle: .module) }\n"
+  for
+    sources in [
+      [call + cloth + text],
+      [cloth + call + text],
+      [converted + cloth + text],
+      [call, cloth + text],
+      [cloth + text, call],
+    ] {
+    assert_eq(keys_asked(sources), ["%lld fingers"])
+  }
+}
+
+///|
+test "check: no form of call, literal or comment declares the name before its colon" {
+  let model =
+    #|struct Plan { var days: Int; var title: Double }
+    #|func facts(_ p: Plan) -> Text { Text("\(p.days) days, \(p.title)", bundle: .module) }
+  for
+    call in [
+      "f(days: nil); f(title: \"a\")", "f(days: String(4), title: Other.b)", "f(mark: \":)\", days: nil, title: nil)",
+      "f(\n  x: (1, 2),\n  days: nil, title: nil)", "Box<Int>(days: nil, title: nil)",
+      "self.init(days: nil, title: nil)", "[Int](days: nil, title: nil)", "make()(days: nil, title: nil)",
+      "done?(days: nil, title: nil)", "grid[days: nil, title: nil]", "if case .a = x, f(days: nil, title: nil) {}",
+      "// days: many, title: none", "/* days: many */ /* title: none */", "\"\\(f(\")\", days: nil, title: nil)) days: x\"",
+      "\"\"\"\n \"days: many\" title: none\n\"\"\"", "#\"a \" days: many, title: none\"#",
+    ] {
+    assert_eq(keys_asked([call, model]), ["%lld days, %lf"])
+  }
+}
+
+///|
+test "check: a parameter, an enum case's value and a tuple's member are declared where they are written" {
+  for
+    declaration in [
+      "func f(days: Int) {}", "func f<T: View, U>(x: T, days: Int) {}", "func == (days: Int, b: Int) {}",
+      "struct A { init(days: Int) {} }", "struct A { init?(days: Int) {} }", "struct A { subscript(days: Int) -> A { a } }",
+      "enum A { case b(days: Int) }", "enum A { case a, b(x: A), c(days: Int) }",
+      "var a: (days: Int, b: Bool)", "let f = { (days: Int) in a }", "func f(_ days: Int) {}",
+    ] {
+    assert_eq(
+      keys_asked([
+        declaration, "let t = Text(\"\\(a.days) days\", bundle: .module)",
+      ]),
+      ["%lld days"],
+    )
+  }
+}
