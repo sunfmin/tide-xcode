@@ -12,7 +12,7 @@ A part of a verdict request holds at most `reviewer_captures` captures, 32, as w
 
 A field a verdict or its finding has beside those asked for is kept as a note in the record and said on stderr. It decides nothing: `examined` alone says what was seen.
 
-The built-in claude may write, by its tools and by commands, in its scratch directory alone: its Write by a rule on that path, its commands by the sandbox, without which it does not start.
+The built-in claude may write, by its tools and by commands, in its scratch directory alone: its Write by a rule on that path, its commands by the sandbox, without which it runs none.
 
 ## Evidence
 
