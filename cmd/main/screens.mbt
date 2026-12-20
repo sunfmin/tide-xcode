@@ -95,7 +95,7 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|
     #|Its empty state is the tool itself, the readout at zero with its control, never a notice in the middle of the screen: a counter with no orders yet still counts, as Dropset's timer reads its full time before a set. The items it keeps besides (presets, past readings, orders waiting) are none, and say so in a line under the control. So `ItemListScreen(list: .loaded([]))` draws the readout from the top of the screen, and the starter's `testTheStackCentresAnEmptyListAsAFailure`, which holds the to-do's empty state centred where the failure's notice is, is deleted; the failure and loading stay centred, as `testTheStackCentresAFailure` and the rest of `ScenarioTests.swift` hold, unedited.
     #|
-    #|Wide: the readout stays centred and grows with the window's height, not spread across its width; on the Mac the window opens small, about the readout's size, as a list's may. No sidebar, so `StarterListTests.swift` goes with the sidebar (Every kind). Why: a value glanced at from arm's length is one number, large and alone.
+    #|Wide: the readout stays centred and grows with the window's height, not spread across its width; on the Mac the window opens small, about the readout's size, as a list's may, yet no narrower than the readout's least plus the inspector's `min` where its item opens in the inspector, `AppRoot.least` the same sum (`tide-xcode help design`, `wide`): a 420 pt readout beside the 320 pt inspector opens at 740 pt or more. A window kept the readout's size opens its item in a sheet instead. No sidebar, so `StarterListTests.swift` goes with the sidebar (Every kind). Why: a value glanced at from arm's length is one number, large and alone.
     #|
     #|## A conversation
     #|
