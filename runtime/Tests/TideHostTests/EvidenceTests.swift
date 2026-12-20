@@ -618,14 +618,19 @@ final class EvidenceTests: XCTestCase {
     /// A row the window's edge or its scroll view's cuts is not read for an
     /// ellipsis: what shows of its lines is not all of them. Kistu's last
     /// row shown on the Mac, in Arabic, shows the dots over its name's
-    /// letters alone, three alike (the sidebar's foot, 280 by 80 pt).
+    /// letters alone, three alike (the sidebar's foot, 280 by 80 pt). So
+    /// are the words the canvas tells clipped at that edge, as iOS's are by
+    /// a List's scroll view, of a row read on iOS against the width its
+    /// label needs: Tij's `item-fifth`, the top of its ckb name at an
+    /// 852 pt screen's foot (a QA trial of 0.1.156).
     func testARowTheEdgeCutsIsNotReadForAnEllipsis() throws {
         let png = try EvidenceTests.kistu("cut-row")
         let frame = CGRect(x: 152, y: 67, width: 92, height: 34)
         // Where its texts are drawn, as in the row over it, 41 pt higher.
         let words = [CGRect(x: 150, y: 70, width: 68, height: 16), CGRect(x: 150, y: 87, width: 68, height: 14)]
-        for told in [[], words] {
-            let row = Found(id: "item-9", role: "button", label: "غرفة الغسيل، المعبّأ: 2 من 2", frame: frame, rowOfLines: true)
+        let clipped = words.map { $0.intersection(CGRect(x: 0, y: 0, width: 280, height: 80)) }.filter { !$0.isEmpty }
+        for (told, ios) in [([], false), (words, false), (clipped, false), (clipped, true)] {
+            let row = Found(id: "item-9", role: "button", label: "غرفة الغسيل، المعبّأ: 2 من 2", frame: frame, needs: ios ? 200 : nil, rowOfLines: !ios)
             XCTAssertEqual(Evidence.elements([row], png: png, scale: 2, window: CGSize(width: 280, height: 80), drawings: Drawings(words: told)).map(\.truncated), [false], "\(told)")
             // The window as tall as the row, its List's scroll view cut at
             // the capture's foot.
