@@ -1,0 +1,42 @@
+{
+  "tree": "4afc3289471740f2fccdac697284b4af9c1223a0+356f1de7c0948f50",
+  "picker": "codex:01a294d2-7e72-7a11-b1d3-137805adc6fc:default",
+  "author": "claude-code:8144dbea-a709-5ab7-9cde-0cd31f5b52d7:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "review/rules.mbt:646:34: replace + with - in Capture::labelled_row [m-4f19c9e99898c7f3]",
+        "why": "The fixtures leave wide gaps, so they may miss rejection of labels touching their value within the half-point tolerance.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "review/rules.mbt:648:33: replace && with || in Capture::labelled_row [m-e086ed4c07a15528]",
+        "why": "A label aligned with a value in a neighboring column could incorrectly exempt an unlabelled row from repeated-text review.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ],
+    "runtime": [
+      {
+        "name": "Sources/TideHost/Drawings.swift:100:55: replace && with || in Drawings.isBezel",
+        "why": "A shape at zero origin inside a SwiftUI parent could be mistaken for a bezel even when its parent has other content.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:472:164: replace - with + in Evidence.elements",
+        "why": "The symmetric ten-point insets leave untested a fill that reaches only the container’s right edge and should remain background evidence.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:497:116: replace && with || in Evidence.elements",
+        "why": "The new fixtures exercise enclosing backgrounds but may miss a label shape equal to or only partially overlapping an opaque bezel.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 56
+}

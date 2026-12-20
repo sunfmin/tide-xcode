@@ -1,0 +1,36 @@
+{
+  "tip": "4afc3289471740f2fccdac697284b4af9c1223a0",
+  "from": "9e5905d82c2a24be271de25a6fbcf087c5022dfe",
+  "pool": 47,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "tokens/tokens.mbt:339:8: replace token.value(appearance) is Some(value) && value .resolve(platform, appearance) .over(background.unwrap_or(base(appearance))) .near(color) with false in DesignSystem::token_of [m-cafb83665475b5e7]",
+        "outcome": "killed",
+        "at": "339:8"
+      },
+      {
+        "name": "review/taste.mbt:655:51: replace && with || in taste [m-0ab731dfc7827684]",
+        "outcome": "killed",
+        "at": "655:51"
+      },
+      {
+        "name": "review/taste.mbt:655:31: replace == with != in taste [m-9b1074329b107ec1]",
+        "outcome": "killed",
+        "at": "655:31"
+      },
+      {
+        "name": "review/rules.mbt:646:23: replace <= with > in Capture::labelled_row [m-bd52f1e6463bb62a]",
+        "outcome": "killed",
+        "at": "646:23"
+      }
+    ],
+    "runtime": [
+      {
+        "name": "Sources/TideHost/Evidence.swift:472:45: replace + with - in Evidence.elements",
+        "outcome": "unviable",
+        "at": "472:45"
+      }
+    ]
+  }
+}

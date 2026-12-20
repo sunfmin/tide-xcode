@@ -212,6 +212,11 @@ test "repeated_text: the values of a Mac Form's labelled rows may be equal; an u
   assert_eq(judge([..rows, bat, first, last], false), judged)
   let under = line("under", "Characters", [740, 658, 67, 8])
   assert_eq(judge([..rows, bat, first, under, last], false), judged)
+  // A label as wide as its room ends where its value starts; one that runs
+  // on under the value is not beside it.
+  let wide = (w : Double) => line("wide", "Characters", [740, 641, w, 16])
+  assert_eq(judge([..rows, bat, first, wide(273), last], false), [])
+  assert_eq(judge([..rows, bat, first, wide(275), last], false), judged)
   // One row's value said twice, and rows of no Form.
   let twice = line("twice", "Burning", [950, 567, 47, 16])
   assert_eq(judge([..rows, bat, twice, first], false), [
