@@ -1095,9 +1095,14 @@ test "type_scale: an iOS section's header is the heading of its own rows, not of
   // Drawn smaller than a row of its own section, any of them, it is judged.
   title["points"] = 15.0
   assert_eq(finds("type_scale", form), ["type_scale:S/s#title"])
-  title["points"] = 17.0
-  more["points"] = 20.0
+  notes["points"] = 13.0
   assert_eq(finds("type_scale", form), ["type_scale:S/s#title"])
+  notes["points"] = 17.0
+  title["points"] = 17.0
+  // A figure in its rows, at title 3 or larger, is the section's hero: no
+  // row its header must top.
+  more["points"] = 20.0
+  assert_eq(finds("type_scale", form), [])
   more["points"] = 17.0
   // A title in no section's header is the screen's.
   let screen = form.filter(e => e.get("id") != Some("header"))
@@ -1123,7 +1128,8 @@ test "type_scale: an iOS section's header over a field is its label, not judged 
   let detail = [header, name, row, field]
   assert_eq(finds("type_scale", detail), [])
   // A text in the field's row is still its section's, and judged.
-  let note = line("note", "Found in May", [36, 366, 321, 25], points=20.0)
+  name["points"] = 15.0
+  let note = line("note", "Found in May", [36, 366, 321, 25])
   assert_eq(finds("type_scale", detail + [note]), ["type_scale:S/s#text-2"])
 }
 
@@ -1153,7 +1159,7 @@ test "type_scale: the header macOS draws over a grouped Form's section is its se
   }
   assert_eq(scale(form), [])
   // A row the app draws larger than the system does, or a header smaller.
-  last["points"] = 15.0
+  last["points"] = 14.0
   assert_eq(scale(form), ["type_scale:S/s#header"])
   last["points"] = 13.0
   header["points"] = 10.0
@@ -1197,13 +1203,13 @@ test "type_scale: a Mac List's section header is its section's heading, not the 
   header["points"] = 10.0
   assert_eq(scale(elements), ["type_scale:S/s#header"])
   header["points"] = 11.0
-  row["points"] = 15.0
+  row["points"] = 14.0
   assert_eq(scale(elements), ["type_scale:S/s#header"])
   row["points"] = 13.0
   // A later section's rows are its own header's, not this one's.
   let next = line("next", "Starters", [16, 450, 60, 14], points=11.0)
   next["heading"] = true
-  let large = line("large", "Wheat", [18, 475, 469, 20], points=15.0)
+  let large = line("large", "Wheat", [18, 475, 469, 20], points=14.0)
   let two = [
     ..elements,
     el("cell-2", "container", [16, 443, 471, 28], fields={
@@ -2298,4 +2304,57 @@ test "repeated_text: a heading scrolled under the bar or its fade is no repeat o
   // Two texts under the bar that say one thing are not judged either.
   let again = line("again", "Bowline", [20, 20, 200, 20])
   assert_eq(repeats([bar, under, again], "iOS", "393x852"), [])
+}
+
+///|
+test "type_scale: a section's header over a figure in its own rows, at title 3 or larger, is not judged against it" {
+  // Snath's opened yarn on the Mac (macOS 27.2, 1440 pt wide): the grouped
+  // form's first section, "On the Shelf" at 11 pt over the skeins' count in
+  // `.title2.bold()`, 17 pt, and a row of the body's size.
+  let header = line(
+    "text",
+    "On the Shelf",
+    [1140, 62, 80, 14],
+    points=11.0,
+    weight="semibold",
+  )
+  header["heading"] = true
+  let section = el("section", "container", [1130, 82, 300, 117], fields={
+    "background": "#F8F8F8",
+  })
+  let row = el("row", "container", [1130, 82, 300, 39], fields={
+    "background": "#F8F8F8",
+  })
+  let skeins = line(
+    "detail.skeins",
+    "6 skeins left",
+    [1140, 92, 120, 20],
+    points=17.0,
+    weight="bold",
+  )
+  let last = line("last", "Merino", [1140, 169, 50, 16], points=13.0)
+  let form = [section, row, header, skeins, last]
+  let scale = (elements : Array[Map[String, Json]]) => {
+    finds("type_scale", elements, platform="macOS", size="1440x900")
+  }
+  assert_eq(scale(form), [])
+  // A row larger than the body but below title 3 (15 pt on macOS) is no
+  // figure: the header is still judged against it.
+  skeins["points"] = 14.0
+  assert_eq(scale(form), ["type_scale:S/s#text"])
+  skeins["points"] = 17.0
+  // Over no section, the header is the screen's heading, and the figure
+  // tops it.
+  assert_eq(scale([header, skeins, last]), ["type_scale:S/s#text"])
+  // On iOS, a section's header over a figure at title 3 (20 pt) or larger.
+  let cell = el("header", "container", [16, 310.5, 361, 40.5], fields={
+    "heading": true,
+  })
+  let name = line("name", "On the Shelf", [16, 310.5, 361, 40.5], points=13.0)
+  name["heading"] = true
+  let count = line("count", "6 skeins left", [36, 366, 321, 28], points=22.0)
+  let ios = [cell, name, el("row", "container", [16, 351, 361, 55]), count]
+  assert_eq(finds("type_scale", ios), [])
+  count["points"] = 17.0
+  assert_eq(finds("type_scale", ios), ["type_scale:S/s#name"])
 }

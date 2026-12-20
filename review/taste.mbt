@@ -92,6 +92,13 @@ fn Element::box(self : Element) -> Box? {
 }
 
 ///|
+/// The least size of a section's figure, text no heading in its rows that its
+/// header is not judged against: title 3's, on macOS where `mac`, else iOS.
+fn section_figure_least(mac : Bool) -> Double? {
+  @tokens.style_points("title3", mac~)
+}
+
+///|
 /// The size of the Mac's body text, in points.
 let mac_body : Double = 13.0
 
@@ -935,9 +942,13 @@ fn taste(c : Capture, gather : Gather, tool~ : Bool) -> Unit {
       }
     }
   }
+  // A section's figure: text no heading at title 3 or larger, as Health's
+  // and Fitness's summaries draw a count under a section's small header.
+  let figure = section_figure_least(mac)
   // The largest text that is no heading, among the `rows` where given. A
   // section's field is what its header labels: what is typed there is the
-  // person's, not the section's hierarchy.
+  // person's, not the section's hierarchy; its figure is the section's
+  // hero, which the header labels too.
   let largest = (rows : Box?) => {
     let mut best : (Element, Double)? = None
     for e in shown {
@@ -948,7 +959,11 @@ fn taste(c : Capture, gather : Gather, tool~ : Bool) -> Unit {
         continue
       }
       if rows is Some(within) &&
-        (e.role == "text_field" || !(e.box() is Some(b) && b.within(within))) {
+        (
+          e.role == "text_field" ||
+          !(e.box() is Some(b) && b.within(within)) ||
+          (figure is Some(least) && p >= least)
+        ) {
         continue
       }
       if best is None || best.unwrap().1 < p {
