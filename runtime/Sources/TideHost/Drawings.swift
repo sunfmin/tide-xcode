@@ -10,6 +10,11 @@ struct Drawings {
     var pictures: [CGRect] = []
     /// Each text, all its lines one.
     var words: [CGRect] = []
+    /// Of `words`, those a clip cuts, the part shown: a row scrolled to the
+    /// edge of a list the screen insets for a bar (the starter's Undo bar,
+    /// `safeAreaInset`) shows its words' tops, and how tall they are drawn
+    /// and where their lines end is not seen.
+    var cut: [CGRect] = []
     /// Each layer that draws a color or contents of its own and is neither a
     /// picture nor words: a `.borderedProminent` button's bezel on the Mac,
     /// its fill on iOS. A transparent button (`Color.clear`) draws none.
@@ -43,7 +48,10 @@ struct Drawings {
                 return
             }
             if Drawings.drawsWords(layer) {
-                if !shown.isEmpty { words.append(inScene(shown)) }
+                if !shown.isEmpty {
+                    words.append(inScene(shown))
+                    if shown != rect { cut.append(inScene(shown)) }
+                }
             } else if Drawings.isPath(layer) {
                 if !shown.isEmpty, !Drawings.isBezel(layer) { shapes.append(inScene(shown)) }
             } else if layer.contents != nil || layer.backgroundColor != nil, !shown.isEmpty {
@@ -56,16 +64,17 @@ struct Drawings {
         walk(root, clip: .infinite)
     }
 
-    init(pictures: [CGRect] = [], words: [CGRect] = [], fills: [Fill] = [], shapes: [CGRect] = []) {
+    init(pictures: [CGRect] = [], words: [CGRect] = [], cut: [CGRect] = [], fills: [Fill] = [], shapes: [CGRect] = []) {
         self.pictures = pictures
         self.words = words
+        self.cut = cut
         self.fills = fills
         self.shapes = shapes
     }
 
     /// These, then `later`'s, drawn over them.
     func then(_ later: Drawings) -> Drawings {
-        Drawings(pictures: pictures + later.pictures, words: words + later.words,
+        Drawings(pictures: pictures + later.pictures, words: words + later.words, cut: cut + later.cut,
                  fills: fills + later.fills.map { Fill(frame: $0.frame, over: $0.over + pictures.count) },
                  shapes: shapes + later.shapes)
     }

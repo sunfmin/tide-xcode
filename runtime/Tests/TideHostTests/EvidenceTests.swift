@@ -267,6 +267,36 @@ final class EvidenceTests: XCTestCase {
         XCTAssertTrue(Evidence.drawnBroken([words], in: [CGRect(x: 79, y: 632, width: widestLine, height: Evidence.wrapped(words, in: widestLine + 1))]))
     }
 
+    /// Words a clip cuts are not judged broken or cut: a row scrolled to
+    /// the edge of a list a screen insets for the starter's Undo bar shows
+    /// the tops of its words, whose height and lines' ends are not seen
+    /// (dutar's `item-16` read broken and `item-23` cut, a 2026-12-20 QA
+    /// trial, iPhone at accessibility3 and large). Drawn whole, they are.
+    func testWordsAClipCutsAreNotJudgedBrokenOrCut() throws {
+        let frame = CGRect(x: 16, y: 562.5, width: 361, height: 266)
+        let said = NSAttributedString(string: "Mukaddes's dutar", attributes: [.font: NSFont.systemFont(ofSize: 48)])
+        let width = Evidence.widestWord(said).rounded(.down) - 20
+        let box = CGRect(x: 36, y: 620, width: width, height: Evidence.wrapped(said, in: width + 1))
+        let found = [Found(id: "item-16", role: "button", label: said.string, frame: frame, drawnTexts: [said], font: TextFont(name: ".SFUI-Bold", points: 48))]
+        func broken(cut: Bool) -> Bool? {
+            Evidence.elements(found, png: Data(), scale: 1, window: CGSize(width: 393, height: 852), drawings: Drawings(words: [box], cut: cut ? [box] : [])).first?.broken
+        }
+        XCTAssertEqual(broken(cut: false), true, "drawn whole")
+        XCTAssertNil(broken(cut: true), "cut by the list's edge")
+        let font = NSFont.systemFont(ofSize: 40)
+        let row = CGRect(x: 10, y: 10, width: 314.5, height: 78), label = "Take Off the Stove"
+        let misfit = Evidence.misfit(role: "button", NSAttributedString(string: label, attributes: [.font: font]), prompt: false, in: row.size)
+        let text = NSAttributedString(string: "Take Off the S…", attributes: [.font: font])
+        let at = CGRect(x: 30, y: 25, width: text.size().width, height: text.size().height)
+        let png = try EvidenceTests.png(drawing: [(text, at)], on: nil)
+        func truncated(cut: Bool) throws -> Bool {
+            let item = Found(id: "item-23", role: "button", label: label, frame: row, needs: misfit.needs)
+            return try XCTUnwrap(Evidence.elements([item], png: png, scale: 2, window: CGSize(width: 500, height: 200), drawings: Drawings(words: [at], cut: cut ? [at] : [])).first).truncated
+        }
+        XCTAssertTrue(try truncated(cut: false), "drawn whole")
+        XCTAssertFalse(try truncated(cut: true), "cut by the list's edge")
+    }
+
     /// A Mac sheet hides what it is drawn over: the window's text half of
     /// it or more under the sheet is `hidden`, kept for VoiceOver and judged
     /// by no rule, as habit-streaks' New Habit sheet hid the detail's "No
@@ -1169,6 +1199,32 @@ final class MacCanvasInkTests: XCTestCase {
     func contrast(_ element: Element?) -> Double {
         func rgb(_ hex: String?) -> UInt32 { UInt32((hex ?? "").dropFirst(), radix: 16) ?? 0 }
         return TideHost.Pixels.contrast(rgb(element?.foreground), rgb(element?.background))
+    }
+
+    /// A row's texts are each judged in the box SwiftUI draws it in, not in
+    /// another's: dutar's sidebar row `item-9` (a 2026-12-20 QA trial, iPad
+    /// at large, ug), a name over a grey line wrapped at a space, read
+    /// broken as its name, "نۇرمۇھەممەدنىڭ" 113 pt wide, fitted the grey
+    /// line's box, narrower and as tall as the name wrapped in it. The name
+    /// drawn in a box of its own narrower than that word still is.
+    func testARowsNameIsNotJudgedInTheBoxOfTheLineUnderIt() throws {
+        let drawn = try elements(Button {} label: {
+            HStack(spacing: 12) {
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(verbatim: "نۇرمۇھەممەدنىڭ دۇتارى").font(.system(size: 17))
+                    Text(verbatim: "27 كۈن بۇرۇن تار ئالماشتۇرۇلغان").font(.system(size: 15)).foregroundStyle(.secondary)
+                }.frame(width: 150, alignment: .trailing)
+                Circle().stroke(lineWidth: 4).frame(width: 36, height: 36)
+            }.frame(width: 248)
+        }.buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityIdentifier("item-9")
+            .environment(\.layoutDirection, .rightToLeft))
+        let row = try XCTUnwrap(drawn.first { $0.id == "item-9" }, "\(drawn)")
+        XCTAssertNil(row.broken, "\(row)")
+        let name = NSAttributedString(string: "نۇرمۇھەممەدنىڭ دۇتارى", attributes: [.font: NSFont.systemFont(ofSize: 17)])
+        let grey = NSAttributedString(string: "27 كۈن بۇرۇن تار ئالماشتۇرۇلغان", attributes: [.font: NSFont.systemFont(ofSize: 15)])
+        let narrow = Evidence.widestWord(name).rounded(.down) - 10
+        let greyBox = CGRect(x: 38, y: 99, width: 107, height: 46)
+        XCTAssertTrue(Evidence.drawnBroken([name, grey], in: [CGRect(x: 21, y: 40, width: narrow, height: Evidence.wrapped(name, in: narrow + 1)), greyBox]))
     }
 
     /// A grey #9B9B9B text on white is drawn at 2.78:1 and read so, within
