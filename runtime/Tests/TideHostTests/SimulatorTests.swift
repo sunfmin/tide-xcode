@@ -2193,8 +2193,8 @@ final class SimulatorTests: XCTestCase {
     /// The composer `tide-xcode help screens` gives a conversation, its code
     /// read from the help itself, is a `text_field` 44 pt tall on iPad, at the
     /// large size and at accessibility3, which `target_size` passes; SwiftUI's
-    /// `TextField` in the same pill is laid out at its line, 22 pt, whatever
-    /// its frame (QA trial of 0.1.147); at accessibility3 its line is taller, and so is the composer. Opt in as the tests above.
+    /// `TextField` in the same pill is laid out at its line, whatever its
+    /// frame. Opt in as the tests above.
     func testTheHelpsComposerFieldIsAsTallAsItsPill() throws {
         try optIn()
         let help = try String(contentsOf: HostTests.package.deletingLastPathComponent().deletingLastPathComponent()
@@ -2209,9 +2209,7 @@ final class SimulatorTests: XCTestCase {
         var text = try String(contentsOf: screens, encoding: .utf8)
         let old = "        .formStyle(.grouped)\n        .navigationTitle(item.title)\n"
         XCTAssertTrue(text.contains(old), old)
-        text = text.replacingOccurrences(of: old, with: """
-                .formStyle(.grouped)
-                .navigationTitle(item.title)
+        text = text.replacingOccurrences(of: old, with: old + """
                 .safeAreaInset(edge: .bottom) {
                     VStack(spacing: 0) {
                         TextField("Bare", text: .constant("")).frame(minHeight: 44).padding(.horizontal, 16)
@@ -2243,7 +2241,6 @@ final class SimulatorTests: XCTestCase {
                 .elements.filter { $0.role == "text_field" }
             let bare = try XCTUnwrap(fields.first { $0.id == "bare" }, "\(fields)")
             let composer = try XCTUnwrap(fields.first { $0.id != "bare" }, "\(fields)")
-            print("composer at \(size): \(composer.frame), SwiftUI's: \(bare.frame)")
             XCTAssertGreaterThanOrEqual(composer.frame[3], max(44, bare.frame[3]), "\(size): as tall as the pill and its line: \(composer)")
             if size == "large" { XCTAssertLessThan(bare.frame[3], 44, "SwiftUI's at its line: \(bare)") }
         }

@@ -105,7 +105,6 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|struct Composer: View {
     #|    @Binding var draft: String
     #|    let send: () -> Void
-    #|    /// The field's line at the text size, 22 pt at the large one.
     #|    @ScaledMetric(relativeTo: .body) private var line: CGFloat = 22
     #|
     #|    var body: some View {
@@ -114,7 +113,7 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|            ComposerField(prompt: String(localized: "Reply", bundle: .module), text: $draft, send: send)
     #|                .frame(height: max(44, line + 4))
     #|            #else
-    #|            TextField(text: $draft, prompt: Text("Reply", bundle: .module)) { Text("Reply", bundle: .module) }
+    #|            TextField(String(localized: "Reply", bundle: .module), text: $draft)
     #|                .textFieldStyle(.plain)
     #|                .onSubmit(send)
     #|            #endif
@@ -133,7 +132,6 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|}
     #|
     #|#if os(iOS)
-    #|/// The field UIKit hits across the whole pill, 44 pt tall.
     #|struct ComposerField: UIViewRepresentable {
     #|    let prompt: String
     #|    @Binding var text: String
