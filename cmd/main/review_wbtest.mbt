@@ -2040,3 +2040,25 @@ async test "help design says how a Tibetan locale is drawn larger on the Mac, wh
     assert_true(out.contains(line), msg=line)
   }
 }
+
+///|
+async test "help screens says the starter's EditorTests find an added item wherever the app puts it, so a log's newest first passes unedited" {
+  let (code, out, err) = run(["help", "screens"])
+  assert_eq((code, err), (0, ""))
+  let at = out.find("## Every kind\n").unwrap()
+  let rest = out[at + 3:].to_owned()
+  let every = rest[:rest.find("\n## ").unwrap_or(rest.length())].to_owned()
+  assert_true(
+    every.contains(
+      "`EditorTests.swift` (which finds the item an add puts in the list by its id",
+    ),
+  )
+  // The template's tests hold no place for the added item.
+  let file = @project.template_text(
+    "Tests/TideStarterAppTests/EditorTests.swift",
+  )
+  for place in ["dropLast", "items.last", "items.first?"] {
+    assert_true(!file.contains(place), msg=place)
+  }
+  assert_true(file.contains("func added(_ items: [Item]) -> Item?"))
+}

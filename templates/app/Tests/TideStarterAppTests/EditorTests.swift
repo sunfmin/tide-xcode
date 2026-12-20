@@ -22,8 +22,8 @@ final class EditorTests: XCTestCase, ReadsTheSample {
         XCTAssertEqual(run.state.items, TideStarter.sample, "nothing is added while it is typed")
         run.send(.save)
         XCTAssertNil(run.state.editor)
-        XCTAssertEqual(Array(run.state.items.dropLast()), TideStarter.sample)
-        XCTAssertEqual(fields(run.state.items.last), ["item-1", "Milk", "Oat"])
+        XCTAssertEqual(sampled(run.state.items), TideStarter.sample)
+        XCTAssertEqual(fields(added(run.state.items)), ["item-1", "Milk", "Oat"])
         XCTAssertEqual(run.state.path, [])
     }
 
@@ -77,7 +77,7 @@ final class EditorTests: XCTestCase, ReadsTheSample {
         run.send(.editTitle(text: "Milk"))
         run.send(.save)
         XCTAssertEqual(run.state.path, [.detail(opened)])
-        XCTAssertEqual(run.state.items.last?.title, "Milk")
+        XCTAssertEqual(added(run.state.items)?.title, "Milk")
     }
 
     /// Add and Save with no title keep the sheet open and say what it lacks,
@@ -102,7 +102,7 @@ final class EditorTests: XCTestCase, ReadsTheSample {
 
     func testTheAddedScenarioNamesItsItem() {
         let run = TideStarter.scenarios.first { $0.id == "add-item" }!.finish
-        XCTAssertEqual(fields(run.state.items.last), ["item-1", TideStarter.added, TideStarter.addedNote])
+        XCTAssertEqual(fields(added(run.state.items)), ["item-1", TideStarter.added, TideStarter.addedNote])
     }
 
     func testEditingRenamesTheOpenedItemAndKeepsItsPlace() {
@@ -205,6 +205,20 @@ final class EditorTests: XCTestCase, ReadsTheSample {
 }
 
 extension EditorTests {
+    /// The item an add put in the list: the one whose id the sample lacks,
+    /// wherever the app places it, at the foot of a to-do or first in a log
+    /// or a conversation, whose newest come first.
+    func added(_ items: [Item]) -> Item? {
+        let sample = Set(TideStarter.sample.map(\.id))
+        return items.first { !sample.contains($0.id) }
+    }
+
+    /// The list without what an add put in it, in its order.
+    func sampled(_ items: [Item]) -> [Item] {
+        let sample = Set(TideStarter.sample.map(\.id))
+        return items.filter { sample.contains($0.id) }
+    }
+
     /// An item as the tests compare one they add: its id, title and note, so
     /// an app's `Item` may gain fields the tests do not name.
     func fields(_ item: Item?) -> [String]? {
