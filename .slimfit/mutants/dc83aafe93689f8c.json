@@ -1,0 +1,7 @@
+{
+  "tree": "29ed8f7df88dcaf82bcb58e9862d73f17eaeb52d+d1fba762150c532c",
+  "picker": "codex:01a292aa-a261-71b2-899d-24f6040964ec:default",
+  "author": "claude-code:b0d73cee-63f0-58d2-9051-d4cb0e9d9afb:opus",
+  "none": "The change updates help text, reviewer instructions, QA documentation and a regression test, and slimfit lists no mutation candidates in any suite.",
+  "added_lines": 8
+}
