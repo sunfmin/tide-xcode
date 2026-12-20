@@ -471,3 +471,13 @@ test "the starter's undo bar and editor kept are refused, by their IDs and cases
     )
   }
 }
+
+///|
+test "a scenario made by a function that returns a `Scenario` is declared by its calls" {
+  let sources = [
+    (
+      "Scenarios.swift", "let all = [\n  made(\"add-item\", \"Add\", state: s, fixtures: f, expect: []),\n  Text(\"edit-item\"),\n]\nprivate func made(_ id: String, _ t: String, state: AppState, fixtures: AppFixtures, steps: [Step<AppAction>] = [], expect: [Expectation]) -> Scenario<Probe> { Scenario(id, t, state: state, fixtures: fixtures, steps: steps, expect: expect) }\nstatic func other(_ id: String) -> Scenario<Probe> {\n  made(id, \"x\")\n}\nlet b = Self.other(\"complete-item\")\nfunc label(_ s: String) -> String { s }\nlet c = label(\"nope\")",
+    ),
+  ]
+  assert_eq(@project.declared_scenarios(sources), ["add-item", "complete-item"])
+}
