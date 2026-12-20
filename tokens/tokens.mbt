@@ -130,6 +130,16 @@ let text_styles : FixedArray[(String, Double, Double, Bool)] = [
 ]
 
 ///|
+/// The default size in points of the text style `style`, by SwiftUI's name,
+/// on macOS where `mac`, else on iOS.
+pub fn style_points(style : String, mac~ : Bool) -> Double? {
+  text_styles
+  .iter()
+  .find_first(s => s.0 == style)
+  .map(s => if mac { s.2 } else { s.1 })
+}
+
+///|
 /// The weights SwiftUI names, lightest first.
 let weights : FixedArray[String] = [
   "ultraLight", "thin", "light", "regular", "medium", "semibold", "bold", "heavy",

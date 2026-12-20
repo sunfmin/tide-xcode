@@ -20,7 +20,7 @@ On iOS and iPadOS the `container` of a section's header is a `heading`, as UIKit
 
 In an inspector macOS draws a header at 11 pt, not its rows' 13, and 6 pt over its section: `spacing` takes that gap for the system's, and `type_scale` compares a Form's header with its own section, not judging one of 11 pt or more over rows of 13 or less. (Amended 2026-12-16, Claude for Felix.)
 
-A section's header over a `text_field` labels it, as the starter's does: `type_scale` leaves the field out of the rows it compares the header with. (Amended 2026-12-18, Claude for Felix.)
+A section's header over a `text_field`, or a figure (text no heading, title 3 or larger), labels it, as the starter's and Health's do: `type_scale` leaves either out of the rows it compares the header with. (Amended 2026-12-18 and 2026-12-20, Claude for Felix.)
 
 ## Limits
 
