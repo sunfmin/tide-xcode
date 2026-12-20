@@ -213,9 +213,12 @@ pub fn task_problems(
       continue
     }
     let marks = marks + scenarios.map(s => "\"\{s}\"")
-    let left = (sources + tests)
-      .filter(f => marks.iter().any(mark => f.1.contains(mark)))
-      .map(f => f.0)
+    let left = []
+    for f in sources + tests {
+      if first_mark(f.1, marks) is Some((line, mark)) {
+        left.push("`\{f.0}:\{line}` (`\{mark}`)")
+      }
+    }
     if !left.is_empty() {
       let flows = scenarios.map(s => "`\{s}`").join(", ")
       found.push(
@@ -224,4 +227,70 @@ pub fn task_problems(
     }
   }
   found
+}
+
+///|
+/// The first line of the Swift `text` whose code holds one of `marks`,
+/// counted from 1, and the mark: its comments are not code, so the
+/// starter's own word that a flow's tests go with it never keeps it.
+fn first_mark(text : String, marks : Array[String]) -> (Int32, String)? {
+  for i, line in swift_code_lines(text) {
+    for mark in marks {
+      if line.contains(mark) {
+        return Some((i + 1, mark))
+      }
+    }
+  }
+  None
+}
+
+///|
+/// The lines of the Swift `text` with its comments (`//` to the line's end,
+/// `/* */` blocks) left out and its string literals kept.
+fn swift_code_lines(text : String) -> Array[String] {
+  let lines = []
+  let line = StringBuilder()
+  let chars = text.to_array()
+  let mut block = false
+  let mut quoted = false
+  let mut escaped = false
+  let mut rest = false
+  let mut skip = false
+  for i, c in chars {
+    let next = if i + 1 < chars.length() { chars[i + 1] } else { ' ' }
+    if skip {
+      skip = false
+    } else if c == '\n' {
+      lines.push(line.to_string())
+      line.reset()
+      rest = false
+      escaped = false
+    } else if rest {
+      ()
+    } else if block {
+      if c == '*' && next == '/' {
+        block = false
+        skip = true
+      }
+    } else if quoted {
+      line.write_char(c)
+      if escaped {
+        escaped = false
+      } else if c == '\\' {
+        escaped = true
+      } else if c == '"' {
+        quoted = false
+      }
+    } else if c == '/' && next == '/' {
+      rest = true
+    } else if c == '/' && next == '*' {
+      block = true
+      skip = true
+    } else {
+      quoted = c == '"'
+      line.write_char(c)
+    }
+  }
+  lines.push(line.to_string())
+  lines
 }

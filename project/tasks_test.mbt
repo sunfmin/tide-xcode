@@ -353,3 +353,40 @@ test "an app of its own subject keeps none of the starter's flows its core tasks
     [],
   )
 }
+
+///|
+test "a sidebar app that deletes the undo bar's tests keeps StarterListTests' header, which names UndoBar only in a comment" {
+  let own = ["season", "identify", "look-alikes"]
+  let (path, list) = starter_file(
+    "Tests/TideStarterAppTests/StarterListTests.swift",
+  )
+  let pieces = list.split("func test").to_array()
+  let kept = pieces[1:]
+    .iter()
+    .filter(case => !case.split("(").next().unwrap().contains("UndoBar"))
+    .map(case => case.to_owned())
+    .collect()
+  let pruned = ([pieces[0].to_owned()] + kept).join("func test")
+  assert_true(pruned.contains("UndoBar"), msg="the header names it")
+  assert_eq(
+    @project.task_problems(flowing(own), Some(guide_plan), guide_sources(own), tests=[
+      (path, pruned),
+    ]),
+    [],
+  )
+  // A mark in code, a string or a comment block around it aside, is refused
+  // where it stands.
+  let calling = "/* UndoBar */\nlet url = \"https://x\" // UndoBar\n    let bar = UndoBar(sidebar: true)\n"
+  let found = @project.task_problems(
+    flowing(own),
+    Some(guide_plan),
+    guide_sources(own),
+    tests=[(path, pruned), ("Sources/GuideApp/Bar.swift", calling)],
+  )
+  assert_eq(found.length(), 1, msg=found.join("\n"))
+  assert_true(
+    found[0].contains("`Sources/GuideApp/Bar.swift:3` (`UndoBar`)"),
+    msg=found[0],
+  )
+  assert_false(found[0].contains("StarterListTests"), msg=found[0])
+}
