@@ -154,23 +154,26 @@ fn asking(
 
 ///|
 /// The question to ask of `verdict`, joined of the parts several reviewers
-/// answered: each of its Review items that the record will list as its own
-/// (none standing in `last`, none `restated` names), with the earlier ones
-/// on the same screen, in any state. One of its own key is a candidate too,
+/// answered: each of its findings that the record will list as its own
+/// (none standing in `last`, none `restated` or `refuted` names), with the earlier ones
+/// on the same screen, in any state, whatever severity each was given: two
+/// parts may weigh one fault differently, and the entry is then the
+/// highest's (`Seen`). One of its own key is a candidate too,
 /// though they are one entry already: a reviewer that says so is right, and
-/// refused it would cost every other pair. A warning is never asked of:
-/// joined wrongly, one explanation would clear two. None when no finding
-/// has a candidate of another key.
+/// refused it would cost every other pair. None when no finding has a
+/// candidate of another key.
 pub fn Restatement::between(
   verdict : Verdict,
   captures~ : Array[(String, String)],
   inputs~ : Array[(String, String)],
   last? : Record,
   restated~ : Array[Restated] = [],
+  refuted~ : Array[Refuted] = [],
 ) -> Restatement? {
-  let own = Carried::new(verdict, captures, inputs, last).others.filter(o => {
-    o.1.severity == Review && !restated.iter().any(r => r.finding == o.0)
-  })
+  let own = Carried::new(verdict, captures, inputs, last, refuted~).others.filter(o => {
+      !restated.iter().any(r => r.finding == o.0)
+    },
+  )
   let asked = []
   let mut apart = false
   for k, o in own {

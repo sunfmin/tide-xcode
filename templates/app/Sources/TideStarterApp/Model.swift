@@ -126,7 +126,7 @@ public enum AppAction: Codable, Equatable {
 
 /// The app's dependencies, as fixtures: what each load answers in turn (the
 /// last one again once the others are used), and how long it takes. A live
-/// service replaces them only after the core flow's approval (docs: `tide-xcode help lifecycle`).
+/// service replaces them only after the core flow's approval (docs: `tide-xcode help project`).
 public struct AppFixtures: Codable, Equatable {
     public var loads: [LoadOutcome]
     /// How long the service takes, in milliseconds.

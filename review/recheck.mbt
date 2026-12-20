@@ -2,7 +2,7 @@
 // value is null where the request gave it one. The tool holds the element, so
 // before a warning on a label or a value blocks, a reviewer is given that
 // element's own words and asked whether they contradict the warning
-// (ADR 0107).
+// (ADR 0108).
 
 ///|
 /// The kind of the question which warnings an element's own words contradict.

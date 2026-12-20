@@ -1,4 +1,4 @@
-# 0107 · A warning the evidence contradicts is let go
+# 0108 · A warning the evidence contradicts is let go
 
 Accepted 2026-12-21, Claude for Felix, from the QA trial of 0.1.166 (app Aod, iPhone and iPad). One of the four warnings that blocked its second review said a bed's value was null, so VoiceOver told nothing of the weed on its bags. The request held `"value": "Weed on its bags"` for that element. The app had nothing to correct, and its label was rewritten for it.
 

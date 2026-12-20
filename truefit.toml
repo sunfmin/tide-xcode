@@ -1788,13 +1788,7 @@ check = ["test two parts of one verdict citing one key on two platforms are one 
 name = "a-fault-several-parts-name-is-one-entry"
 says = "One that does takes that one's key in the record's `findings`, so both are one entry."
 source = "docs/adr/0106-a-fault-several-parts-name-is-listed-once.md:11"
-check = ["test one fault two reviewers side by side name on other states and elements is one entry once the reviewer says so, a warning never", "test review run: a review asked in parts asks which of their findings are one fault, and lists it once, every capture named; unanswered, apart"]
-
-[[promise]]
-name = "a-warning-is-never-joined"
-says = "A warning is never joined by that question"
-source = "docs/adr/0106-a-fault-several-parts-name-is-listed-once.md:13"
-check = ["test one fault two reviewers side by side name on other states and elements is one entry once the reviewer says so, a warning never"]
+check = ["test one fault two reviewers side by side name on other states and elements is one entry once the reviewer says so", "test review run: a review asked in parts asks which of their findings are one fault, and lists it once, every capture named; unanswered, apart"]
 
 [[promise]]
 name = "a-part-knows-every-state-of-the-evidence"
@@ -1803,21 +1797,33 @@ source = "docs/adr/0106-a-fault-several-parts-name-is-listed-once.md:15"
 check = ["test each part of a verdict request names every state the whole evidence holds, and its reviewer is told to ask for none of them"]
 
 [[promise]]
+name = "a-joined-fault-is-the-highest-its-parts-gave"
+says = "The entry is a warning when any part gave it as one, and each finding keeps the severity its part gave it."
+source = "docs/adr/0107-a-fault-is-joined-whatever-its-parts-weighed-it.md:9"
+check = ["test one fault two parts weigh differently is one warning, every capture named, each finding as its part weighed it"]
+
+[[promise]]
+name = "a-part-says-what-is-not-in-its-share"
+says = "The reviewer is told to write \"not in this share\" of what no capture of its scope shows, or to leave it out."
+source = "docs/adr/0107-a-fault-is-joined-whatever-its-parts-weighed-it.md:11"
+check = ["test each part of a verdict request names every state the whole evidence holds, and its reviewer is told to ask for none of them"]
+
+[[promise]]
 name = "a-warning-the-evidence-contradicts-is-let-go"
 says = "One it names is left out of the record's `findings`."
-source = "docs/adr/0107-a-warning-the-evidence-contradicts-is-let-go.md:9"
+source = "docs/adr/0108-a-warning-the-evidence-contradicts-is-let-go.md:9"
 check = ["test review run: a warning on a label the evidence contradicts is let go, the record saying why; a true one, or one left unanswered, blocks", "test a warning on an element's label or value is asked of beside what the evidence holds there, and one that refutes is let go, saying by what"]
 
 [[promise]]
 name = "a-refuted-warning-is-kept-with-what-refutes-it"
 says = "The record's `refuted` names each, with the field that contradicts it, what the evidence holds there, copied by the tool and not by the reviewer, and why."
-source = "docs/adr/0107-a-warning-the-evidence-contradicts-is-let-go.md:11"
+source = "docs/adr/0108-a-warning-the-evidence-contradicts-is-let-go.md:11"
 check = ["test review run: a warning on a label the evidence contradicts is let go, the record saying why; a true one, or one left unanswered, blocks", "test a warning on an element's label or value is asked of beside what the evidence holds there, and one that refutes is let go, saying by what"]
 
 [[promise]]
 name = "an-unanswered-recheck-lets-nothing-go"
 says = "With no answer that reads, asked twice, every warning stands."
-source = "docs/adr/0107-a-warning-the-evidence-contradicts-is-let-go.md:13"
+source = "docs/adr/0108-a-warning-the-evidence-contradicts-is-let-go.md:13"
 check = ["test review run: a warning on a label the evidence contradicts is let go, the record saying why; a true one, or one left unanswered, blocks"]
 why = "the question is asked once the verdict is whole and before the record is made, the second time only after the first has answered, in one task: nothing runs beside it that touches its answer"
 

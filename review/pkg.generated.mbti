@@ -521,7 +521,7 @@ pub struct Restatement {
   text : String
   candidates : Array[(Int32, Array[Int32])]
 }
-pub fn Restatement::between(Verdict, captures~ : Array[(String, String)], inputs~ : Array[(String, String)], last? : Record, restated? : Array[Restated]) -> Self?
+pub fn Restatement::between(Verdict, captures~ : Array[(String, String)], inputs~ : Array[(String, String)], last? : Record, restated? : Array[Restated], refuted? : Array[Refuted]) -> Self?
 pub fn Restatement::new(Verdict, captures~ : Array[(String, String)], inputs~ : Array[(String, String)], last~ : Record) -> Self?
 pub fn Restatement::read(Self, @json.Json) -> Array[Restated] raise @input.InputError
 

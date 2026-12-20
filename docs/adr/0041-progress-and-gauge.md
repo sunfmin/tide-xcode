@@ -14,4 +14,4 @@ Neither system gives a `Gauge` a role or trait: an element with a value and no r
 
 ## Limits
 
-Measured on macOS 27.2 and iOS 27.2. `tide-xcode help evidence` names what is still drawn and not read.
+Measured on macOS 27.2 and iOS 27.2. `tide-xcode help design` names what is still drawn and not read.

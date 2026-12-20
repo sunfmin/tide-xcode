@@ -552,6 +552,7 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
               inputs~,
               last?,
               restated~,
+              refuted~,
             )
             is Some(question) {
             say("review run: asking which findings of its parts are one fault")
