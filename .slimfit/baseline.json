@@ -721,6 +721,15 @@
       "function": "$s8TideHost6ClaimsV6endAppyys5Int32V_SStFZ",
       "hash": "780113a2e5c0ff2c",
       "reason": "Claims.endApp SIGKILLs a launched app and waits for LaunchServices to drop it: it runs only against a real app process the iOS host launched, so a fast test could only run it, not assert what it decides; the claims' bookkeeping around it is tested in ClaimsTests"
+    },
+    {
+      "suite": "starter",
+      "file": "templates/app/Sources/TideStarterApp/Screens.swift",
+      "start": 275,
+      "end": 299,
+      "function": "$s14TideStarterApp0aB0O8commands_4sendQrAA0C5StateV_yAA0C6ActionOctFZ",
+      "hash": "77964d201625cd0d",
+      "reason": "the Mac menu bar's CommandsBuilder: only the Mac app's scene (App/TideStarterApp.swift .commands) calls it, drawn by AppKit in a running app; a fast test could only build it, as Commands holds no readable buttons, while the actions it sends are AppAction's, asserted through the reducer in ScenarioTests"
     }
   ],
   "kept_mutants": [
