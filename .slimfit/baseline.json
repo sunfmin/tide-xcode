@@ -196,6 +196,14 @@
       "seconds": 0.2399827370564567,
       "suite_seconds": 11.587,
       "reason": "its time is a real AppKit window drawing the list in the sidebar, whose pixels it reads for the bar's edge: what it checks is what AppKit draws"
+    },
+    {
+      "suite": "starter",
+      "test": "TideStarterAppTests.EditorTests::testANewItemsEditorOpensWithTheCursorInItsTitle",
+      "kind": "slow-test",
+      "seconds": 1.225601168584679,
+      "suite_seconds": 13.349,
+      "reason": "its time is a real AppKit window's: it waits on the run loop until SwiftUI makes the title field first responder, the second time after the window refuses the first focus, which no stand-in can show"
     }
   ],
   "kept_files": [
