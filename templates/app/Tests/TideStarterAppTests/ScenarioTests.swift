@@ -385,7 +385,9 @@ final class ScenarioTests: XCTestCase, ReadsTheSample {
     }
 
     /// The source language needs no entry, a key being its own words, but may
-    /// have one: English plural forms ask no `en` of the other strings.
+    /// have one: English plural forms ask no `en` of the other strings. A key
+    /// marked `shouldTranslate: false` (a name) is lacked nowhere, as
+    /// `tide-xcode check` reads it.
     func testPluralFormsInTheSourceLanguageAskNothingOfTheOtherStrings() throws {
         let catalog = """
             {"sourceLanguage": "en", "strings": {
@@ -395,6 +397,7 @@ final class ScenarioTests: XCTestCase, ReadsTheSample {
                   "other": {"stringUnit": {"state": "translated", "value": "%lld days"}}}}},
                 "fr": {}, "ja": {}}},
               "Add": {"localizations": {"fr": {}, "ja": {}}},
+              "Nana": {"shouldTranslate": false, "localizations": {"ja": {}}},
               "Title": {"localizations": {"fr": {}}}}}
             """
         let object = try JSONSerialization.jsonObject(with: Data(catalog.utf8)) as! [String: Any]
@@ -418,14 +421,14 @@ final class ScenarioTests: XCTestCase, ReadsTheSample {
     }
 
     /// Each string of `catalog` and a locale it lacks, of those any string
-    /// names, the source language aside.
+    /// names, the source language aside; a string marked
+    /// `shouldTranslate: false` lacks none.
     private static func untranslated(_ catalog: [String: Any]) -> [String] {
-        let strings = (catalog["strings"] as! [String: [String: Any]]).mapValues {
-            Set(($0["localizations"] as? [String: Any] ?? [:]).keys)
-        }
+        let entries = catalog["strings"] as! [String: [String: Any]]
+        let strings = entries.mapValues { Set(($0["localizations"] as? [String: Any] ?? [:]).keys) }
         let locales = strings.values.reduce(into: Set<String>()) { $0.formUnion($1) }
             .subtracting([catalog["sourceLanguage"] as! String])
-        return strings.flatMap { key, translated in
+        return strings.filter { entries[$0.key]!["shouldTranslate"] as? Bool != false }.flatMap { key, translated in
             locales.subtracting(translated).map { "\(key): \($0)" }
         }.sorted()
     }
