@@ -652,6 +652,14 @@
       "end": 111,
       "hash": "54b426fdbe029158",
       "reason": "bench calibrate's effects: reads the known set and kept evidence, asks the reviewer program in use each pair in both orders and appends the score to the record; it runs only against a real reviewer (an agent per comparison), and what it decides from the answers is the pure @review.calibrate's, asserted in review/calibration_test.mbt"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/registry.mbt",
+      "start": 28,
+      "end": 120,
+      "hash": "a69891cf7e243d5a",
+      "reason": "run through the built program by cmd/main/live_wbtest.mbt's 'live starts a project's hosts, each registered and the iOS one signed unasked...' and 'live replaces another version's endpoint, removes a dead one's file, and serves the Mac when the iOS host fails': registration files of real webdriver processes, read by curl and kill(pid, 0)"
     }
   ],
   "kept_mutants": [
