@@ -191,6 +191,12 @@ pub let accent_token : String = "accent"
 pub let accent_fill_token : String = "accent.fill"
 
 ///|
+/// The type token of a small label over what it names, a starter field's
+/// name over it: the system's own caption when the system declares none, so a
+/// project older than the starter views that name it builds with them.
+pub let caption_token : String = "caption"
+
+///|
 /// A type token: a text style, or a custom size relative to one.
 #derive(Eq, Debug)
 pub struct TypeToken {
