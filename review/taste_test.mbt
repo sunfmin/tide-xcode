@@ -634,12 +634,7 @@ test "truncated: a bar's title the system ends once its heading has scrolled out
     e
   }
   let warned = (above : Double, size : String) => {
-    let c = capture(
-      "S",
-      "s",
-      [cut("navigation-title"), cut("caption")],
-      size~,
-    )
+    let c = capture("S", "s", [cut("navigation-title"), cut("caption")], size~)
     guard c is Object(o) else { fail("a capture is an object") }
     o["beyond"] = { "above": Json::number(above), "below": 0 }
     @review.run(evidence("r1", [c]).captures(), [], system())

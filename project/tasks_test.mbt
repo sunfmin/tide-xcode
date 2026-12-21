@@ -64,11 +64,11 @@ test "the starter's scenarios are read from its sources: its to-do flows" {
   for
     s in [
       "list-loaded", "list-empty", "add-item", "edit-item", "complete-item", "delete-item",
-      "detail", "new-item", "recovered",
+      "detail", "new-item", "recovered", "detail-end", "edit-item-end",
     ] {
     assert_true(starter.contains(s), msg=s)
   }
-  assert_eq(starter.length(), 13)
+  assert_eq(starter.length(), 15)
 }
 
 ///|
