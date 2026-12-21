@@ -1165,11 +1165,10 @@ pub fn run(
       // data missing: whatever `localized` says, as no catalog wrote it.
       let months = fallen_back(c, e, captures)
       if !months.is_empty() {
-        let named = months.map(m => "`\{m}`").join(", ")
         gather.add(
           Localized.finding(
             at,
-            "`\{e.id}` draws \{named}, the placeholder CLDR gives for a month the system has no name for in `\{c.variant.locale}`, where another locale's capture of the state names it",
+            "`\{e.id}` draws `\{months.join("`, `")}`, the placeholder CLDR gives for a month the system has no name for in `\{c.variant.locale}`, where another locale's capture of the state names it",
             "name the month from the string catalog in this locale (a key per month, `Text(\"Apr\", bundle: .module)` beside the day the formatter draws), not with a `Date.FormatStyle` or `DateFormatter` month the system lacks data for",
           ),
           id,
@@ -1391,23 +1390,18 @@ pub fn run(
 /// a locale whose calendar data the system lacks (iOS 27.2's Dhivehi draws
 /// April 10 `M04 10`, seen in a QA trial of 0.1.180).
 fn fallback_months(e : Element) -> Array[String] {
-  let cs = "\{e.text.unwrap_or("")} \{e.label.unwrap_or("")}".to_array()
-  let word = (i : Int32) => {
-    i >= 0 &&
-    i < cs.length() &&
-    (cs[i].is_ascii_alphabetic() || cs[i].is_ascii_digit())
-  }
+  let cs = " \{e.text.unwrap_or("")} \{e.label.unwrap_or("")} ".to_array()
+  let word = (c : Char) => c.is_ascii_alphabetic() || c.is_ascii_digit()
   let months = []
-  for i in 0..<(cs.length() - 2) {
-    let n = (cs[i + 1].to_int() - 48) * 10 + cs[i + 2].to_int() - 48
+  for i in 1..<(cs.length() - 3) {
     let month = "M\{cs[i + 1]}\{cs[i + 2]}"
     if cs[i] == 'M' &&
-      !word(i - 1) &&
-      !word(i + 3) &&
+      !word(cs[i - 1]) &&
+      !word(cs[i + 3]) &&
       cs[i + 1].is_ascii_digit() &&
       cs[i + 2].is_ascii_digit() &&
-      n >= 1 &&
-      n <= 12 &&
+      month >= "M01" &&
+      month <= "M12" &&
       !months.contains(month) {
       months.push(month)
     }
