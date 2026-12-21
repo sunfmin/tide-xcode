@@ -1,0 +1,10 @@
+{
+  "tree": "676b490a810d6786325b38f44ba4a8ad2c78818c+d1fba762150c532c",
+  "lines": 62,
+  "serves": "tide-xcode#732",
+  "considered": "Bitmap::background (reused for the ground over a ring around the mark, in place of a ring of its own), Element.foreground (not reused: contrast and off_token judge it, and a mark's read fill would become a judged color), Element.ink and Capture::read_off (extended, not copied)",
+  "reviewer": "codex:01a2999f-13a6-7723-b727-3c431659b7f9:default",
+  "author": "claude-code:d8803a4a-49ef-5a24-a6bc-3c5941909fe3:opus",
+  "cut": "review/bar.mbt: share the shown-element filter between bar and Capture::leading_marks, and replace repeated’s (None, None) and catch-all branches with a single fallback comparing a.fill == b.fill. review/chart.mbt: inline the sole call to pictures_lead in Evidence::pictured and delete the wrapper. review/bitmap.mbt and review/bar.mbt: share the RGB distance calculation used by Bitmap::fill and repeated.",
+  "answer": "All made: Capture::shown serves bar and leading_marks; repeated falls back to a.fill == b.fill; pictures_lead inlined and deleted; apart() is the one RGB distance for Bitmap::fill and repeated. Before them Bitmap::fill already dropped its own ring count for Bitmap::background (82 -> 62 lines with the cuts)."
+}
