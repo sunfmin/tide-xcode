@@ -44,6 +44,8 @@ async fn ready(
     ]
     (gaps, none)
   }
+  let listing = listing +
+    unnamed_screenshots(m, shots, swift_under(dir, @project.strings_dir(m)))
   let (signing, gaps) = @project.readiness(
     m,
     yaml=existing(at(dir, "project.yml")).unwrap_or(""),
@@ -59,6 +61,36 @@ async fn ready(
     ),
   )
   (seen, signing, gaps)
+}
+
+///|
+/// The gaps of the listing's `shots` that name no scenario the app's
+/// `sources`, by path, declare: what `release screenshots` cannot draw.
+fn unnamed_screenshots(
+  m : @project.Manifest,
+  shots : Array[@project.Shot],
+  sources : Array[(String, String)],
+) -> Array[@project.Gap] {
+  @project.unnamed_screenshots(
+    m,
+    shots,
+    declared=@project.declared_scenarios(sources),
+  )
+}
+
+///|
+/// The shots the listing of the project at `dir` names; none when it has
+/// no listing, or one that does not read, which `release readiness` refuses.
+async fn listing_shots(
+  dir : String,
+  m : @project.Manifest,
+) -> Array[@project.Shot] {
+  guard existing(at(dir, @project.listing_path)) is Some(text) else {
+    return []
+  }
+  @project.read_listing(m, @input.parse(text, "the listing")).1 catch {
+    _ => []
+  }
 }
 
 ///|

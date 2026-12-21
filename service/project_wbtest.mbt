@@ -387,3 +387,65 @@ async test "check warns while the project is behind its design system, naming wh
     @fs.remove(root, recursive=true)
   })
 }
+
+///|
+async test "check warns of each listing screenshot that names no scenario of the app, and readiness blocks on it" {
+  @scratch.with_dir("listing", async fn(root) {
+    let project = "\{root}/Kumys"
+    let created = handle(
+      New(dir=project, options={
+        name: "Kumys",
+        bundle_id: "com.example.kumys",
+        summary: "",
+        platforms: ["macOS"],
+        locales: ["en"],
+        editions: ["main"],
+      }),
+    )
+    assert_true(
+      created.exit_code().get() == 0,
+      msg=ToJson::to_json(created).stringify(),
+    )
+    let warnings = async fn() {
+      guard handle(Check(dir=project, no_build=true)) is Built(warnings~, ..) else {
+        fail("check --no-build refused the project")
+      }
+      Array::from_fixed_array(warnings).filter(w => {
+        w.contains(@project.listing_path)
+      })
+    }
+    // The listing as `new` wrote it names the starter's own scenarios.
+    assert_eq(warnings(), [])
+    let path = "\{project}/\{@project.listing_path}"
+    let listing = existing(path).unwrap()
+    assert_true(listing.contains("\"add-item\""), msg=listing)
+    // The starter's to-do flows gone, the listing still naming them.
+    put(
+      path,
+      ["add-item", "edit-item", "complete-item"].fold(init=listing, (text, s) => {
+        text.replace_all(old="\"\{s}\"", new="\"gone-\{s}\"")
+      }),
+    )
+    let stale = warnings()
+    assert_eq(stale.length(), 3, msg=stale.join("\n"))
+    for i, s in ["add-item", "edit-item", "complete-item"] {
+      assert_true(
+        stale[i].contains("`gone-\{s}`") &&
+        stale[i].contains("`main` in `en`") &&
+        stale[i].contains("its core tasks' first"),
+        msg=stale[i],
+      )
+    }
+    let (_, _, gaps) = ready(project)
+    let blocking = gaps.filter(g => {
+      g.weight is Blocking && g.key.has_prefix("listing.main.en.screenshots.")
+    })
+    assert_eq(blocking.map(g => g.key), [
+      "listing.main.en.screenshots.gone-add-item", "listing.main.en.screenshots.gone-edit-item",
+      "listing.main.en.screenshots.gone-complete-item",
+    ])
+    put(path, listing)
+    assert_eq(warnings(), [])
+    @fs.remove(root, recursive=true)
+  })
+}

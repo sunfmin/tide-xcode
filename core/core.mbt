@@ -727,7 +727,8 @@ pub(all) enum Answer {
   )
   /// `check`'s answer: each check run, in order, all passed; each string
   /// the sources use that a locale lacks; what each locale's sample lacks;
-  /// and what the signature interaction's own feedback lacks (ADR 0096).
+  /// what the signature interaction's own feedback lacks (ADR 0096); and
+  /// each listing screenshot that names no scenario of the app.
   Built(
     steps~ : FixedArray[Ran],
     strings~ : FixedArray[@project.MissingString],
