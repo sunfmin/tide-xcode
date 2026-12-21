@@ -285,7 +285,7 @@ test "repeated_text: a row's label in a wide layout's inspector may read as a wo
 }
 
 ///|
-test "repeated_text: a row iOS stacks at an accessibility size, its label over its value, is a row in an inspector; a heading there, a value out of line or one at large may not" {
+test "repeated_text: a row stacked at an accessibility size, or for want of room, its label over its value, is a row in an inspector; a heading there, a value out of line or one at large that fits beside its label may not" {
   let judge = (elements, text_size) => {
     finds(
       "repeated_text",
@@ -313,8 +313,50 @@ test "repeated_text: a row iOS stacks at an accessibility size, its label over i
     judge([title, inspector, row, label, value(740)], "accessibility3"),
     judged,
   )
-  // At large iOS draws the row on one line: two texts stacked are no row.
-  assert_eq(judge(opened, "large"), judged)
+  // At large iOS draws a row whose texts fit side by side on one line: two
+  // such texts stacked are no row.
+  let stacked = (width : Double) => {
+    [
+      title,
+      inspector,
+      row,
+      line("label", "Drummed by", [748, 416.5, 90, 20.5]),
+      line("value", "Nana Kwabena", [748, 441, width, 20.5]),
+    ]
+  }
+  assert_eq(judge(stacked(110), "large"), judged)
+  assert_eq(judge(stacked(160), "large"), judged)
+  // Past the room beside the label, the value stands under it, as the
+  // starter's `PropertyRow` lays it out.
+  assert_eq(judge(stacked(161), "large"), [])
+  // At the row's margin, with no symbol before it, it is a title over a
+  // note, which says the name again.
+  let titled = [
+    line("name", "Nana Kwabena", [708, 416.5, 110, 20.5]),
+    line("note", "Plays the atumpan at every durbar.", [708, 441, 288, 41]),
+  ]
+  assert_eq(judge([title, inspector, row, ..titled], "large"), judged)
+}
+
+///|
+test "repeated_text: two rows of a Mac's inspector whose equal values wrap under their labels, as PropertyRow draws them, are a fact each" {
+  // As macOS 27.3 draws the starter's `PropertyRow` in an inspector.
+  let rows = (x : Double) => {
+    [
+      section("section", [620, 132, 250, 146], background="#F8F8F8"),
+      section("row", [620, 132, 250, 73], background="#F8F8F8"),
+      section("row-2", [620, 205, 250, 73], background="#F8F8F8"),
+      line("warp", "Warp", [x, 142, 38, 16]),
+      line("first", "Madder red, undyed cream", [x, 162, 126, 32]),
+      line("weft", "Weft", [x, 215, 33, 16]),
+      line("second", "Madder red, undyed cream", [x, 235, 126, 32]),
+    ]
+  }
+  let judge = elements => {
+    finds("repeated_text", elements, platform="macOS", size="880x560")
+  }
+  assert_eq(judge(rows(664)), [])
+  assert_eq(judge(rows(630)), ["repeated_text:S/s#first"])
 }
 
 ///|

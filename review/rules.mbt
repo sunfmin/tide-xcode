@@ -216,7 +216,7 @@ pub impl @help.Table for Rule with fn help(self) {
     Token =>
       "Warning. A `foreground` or `background` that is no color token of the design system as the capture's platform draws it in that appearance: a system color at its value there, a translucent one over the element's `background`, a background over the window. No text a host captured is judged, as its colors are `measured`, near its token's and not exact (counted under `unjudged`): draw every text in a token of `DesignTokens.Colors`. Nor are a drawing's colors, a `Canvas`'s or an image's, labelled for VoiceOver or hidden from it: a container's `background` is what it shows outside the pictures in it, and one a drawing fills whole (a row holding a labelled `Canvas` alone, the subject's own picture) has none. A shape filled in a color, a `Rectangle().fill(…)` behind a row, is no drawing and is judged. The background of a Mac sheet is the system's. Its contents are judged. A `container`, `sidebar` or `toolbar` filled with a system background a stock container draws (a grouped List's or Form's background and sections, elevated in a sheet or a split view's column) is the system's, not judged; nor is a `container` under a bar or between it and the window's edge, where iOS fades what scrolls there, all of it or all but a strip under 3 points thick, which may be only a separator: the host reads no `background` of it (counted under `unjudged`): `scroll:` the scenario to show it in the open; nor is what only shows the Liquid Glass of a sidebar or an inspector at regular width (an iPad's, iPhone Duo's unfolded), nor a stock grouped Form's sections on that glass, of which the host reads no `background`, where a row or a column the app fills is; nor is a Mac `Table`'s row, alternating or selected, its cells `container`s that are a `part`, nor the Table around them where it shows a row's fill; nor is a List's row that keeps the system's selection, a `container` holding a `selected` element in the grey iOS selects a row in (systemGray4), which on a regular-width iPad runs on under the inspector's glass to the window's edge. The fix names the system color it is, if any (AD-021, AD-022, AD-159, AD-182)."
     Repeated =>
-      "Warning, taste. The same visible `text` on two or more `text` or `text_field` elements of one capture: a navigation title, a heading and a field saying one thing. A Mac sheet and its presenting window are judged separately. Left out: a text that scrolls under a bar or its scroll edge to the window's edge, wholly or partly, as `contrast` leaves it unjudged (an opened item's heading under an iPhone's status bar once `scroll:` has taken it to its foot and the bar says its name), where one read below the bar still counts; a macOS window's title (`navigation-title`) beside the `text_field` that reads the same, as the window is named by the item opened, whose name that field edits, and beside the one row of its `sidebar` that reads the same, whose selection names the window (AD-177); any other `text` reading the same as the title still counts, the heading of an item read in the window's pane or inspector among them, as the window's title is that item's one title on the Mac (ADR 0090), as does an iPhone's or iPad's bar title over its field; and a Mac `Table`'s values, which may be equal in two rows or name what a title does: what a cell (a `container` that is a `part`) holds is compared within that cell alone; and the values of a Mac's grouped Form's rows (`LabeledContent`), each in a row of its own beside the label before it, as two settings both `On` are two facts: a text in a row with no label, one row's value said twice, and a value that reads as any other text does, the window's title among them, still count; and an opened item's row label (`LabeledContent`'s, its value after it on its line, or under it at accessibility sizes) in a `wide` layout's inspector (an iPad's, the unfolded iPhone Duo's, a Mac's), read against the content beside it, where a word of a chart's legend or a section's header may say it as something else (`Snow` in a log's legend, `Snow` beside its 14 cm in the drilling opened); on iOS and iPadOS a row's value too, in an inspector or a split view's pane (beside the sidebar's column), as Monsoon `Dry` beside a legend's `Dry`: left out only where it is the one text in its inspector or pane reading so, as a heading there or a second row saying it again still count (AD-143, AD-144)."
+      "Warning, taste. The same visible `text` on two or more `text` or `text_field` elements of one capture: a navigation title, a heading and a field saying one thing. A Mac sheet and its presenting window are judged separately. Left out: a text that scrolls under a bar or its scroll edge to the window's edge, wholly or partly, as `contrast` leaves it unjudged (an opened item's heading under an iPhone's status bar once `scroll:` has taken it to its foot and the bar says its name), where one read below the bar still counts; a macOS window's title (`navigation-title`) beside the `text_field` that reads the same, as the window is named by the item opened, whose name that field edits, and beside the one row of its `sidebar` that reads the same, whose selection names the window (AD-177); any other `text` reading the same as the title still counts, an item's heading in the window's pane or inspector among them, as the window's title is its one title on the Mac (ADR 0090), as does an iPhone's or iPad's bar title over its field; and a Mac `Table`'s values, which may be equal in two rows or name what a title does: what a cell (a `container` that is a `part`) holds is compared within that cell alone; and the values of a Mac's grouped Form's rows (`LabeledContent`), each in a row of its own with its label, as two settings both `On`: a text in a row with no label, one row's value said twice, and a value that reads as any other text does, the window's title among them, still count; and an opened item's row label (`LabeledContent`'s, its value after it on its line, or under it at accessibility sizes or for want of room) in a `wide` layout's inspector (an iPad's, the unfolded iPhone Duo's, a Mac's), read against the content beside it, where a chart's legend or a section's header may say the word of something else (`Snow` in a log's legend, `Snow` 14 cm in the drilling opened); on iOS and iPadOS a row's value too, in an inspector or a split view's pane (beside the sidebar's column), as Monsoon `Dry` beside a legend's `Dry`: left out only where it is the one text in its inspector or pane reading so, as a heading there or a second row saying it again still count (AD-143, AD-144)."
     Primary =>
       "Warning, taste. A form is a capture holding a `text_field` outside its bars and sidebar; a field in one (the toolbar's draft, the sidebar's add row) is none, nor is a thread's docked reply, the capture's one such field, whole, its foot within \{pt(docked_most)} pt of the window's foot, every text of its column starting above it, and one button, its send, level with it. A modal form (a sheet, an editor that can be cancelled: no `sidebar` and no `back` in the capture, or a Mac's sheet drawn over the window beside its sidebar, over what it hid (`hidden`), and on macOS, iPadOS and an iPhone at regular width (the iPhone Duo's inner display) a field outside the window's inspector, the window-high `container` on its trailing edge, which iOS at compact width presents as a sheet) with buttons but none `prominent`, its confirmation; a non-modal one (the item opened beside a sidebar, under a back button or in a Mac's, an iPad's or an unfolded iPhone Duo's inspector, whose edits apply as they are made) with a `prominent` button in a `toolbar`, a Save it does not need; any capture with more than \{most_prominent} prominent; a button disabled at rest that is prominent, or on a form with no prominent action, unless it navigates: the sidebar's, a `toolbar`'s before its `navigation-title` (a calendar's arrows), or content before the window-high column that holds every field (a calendar's days beside an inspector), disabled where there is nowhere to go (AD-174). A list's or a browse screen's create button, a plain bar or toolbar `+`, is asked for no prominence; a choice drawn `selected` (a picker's chip) counts as no action, nor does a button for the colors of a picture it shows (a `Canvas`, an image), read `prominent` only where the rest of it is drawn filled, nor does one whose label is a shape it fills, whatever its color and however full (a tray's cell, a jar filled to its litres, a chart's mark), as only a button style's fill marks an action, nor does a `toggle`, a mark drawn filled once it is on (a row's check, a `Button` with `.accessibilityAddTraits(.isToggle)`) (AD-196, AD-145, AD-173)."
     MacNavigation =>
@@ -650,24 +650,33 @@ fn Capture::edge_named(self : Capture, edge : String) -> String {
 
 ///|
 /// Whether `label`, a text, is drawn before `value` on its line, in the same
-/// innermost container, as `LabeledContent` lays out a row; or, on iOS and
-/// iPadOS at an accessibility text size, where iOS stacks that row, over it:
-/// the value's top at or just under the label's foot, their leading edges
-/// aligned.
+/// innermost container, as `LabeledContent` lays out a row; or over it, the
+/// value's top at or just under the label's foot, their leading edges
+/// aligned: at an accessibility text size on iOS and iPadOS, where iOS
+/// stacks that row, and at any size on every platform where the two are too
+/// long to stand side by side in the row (one wraps, or their widths overrun
+/// it) past a symbol's column, as the starter's `PropertyRow` lays them out.
+/// A title over its note starts at the row's margin: no label of it.
 fn Capture::labels(self : Capture, label : Element, value : Element) -> Bool {
   guard label.id != value.id &&
     label.role == "text" &&
     !label.hidden &&
     label.box() is Some(l) &&
     value.box() is Some(v) &&
-    self.around(value) is Some(row) else {
+    self.around(value) is Some(row) &&
+    row.box() is Some(r) else {
     return false
   }
   let l = l.led(self.right_to_left)
   let v = v.led(self.right_to_left)
   let beside = l.x + l.w <= v.x + 0.5 && l.y < v.y + v.h && v.y < l.y + l.h
-  let stacked = !(self.variant.platform is MacOS) &&
-    self.variant.text_size.has_prefix("accessibility") &&
+  let stacks = !(self.variant.platform is MacOS) &&
+    self.variant.text_size.has_prefix("accessibility")
+  let r = r.led(self.right_to_left)
+  let wraps = @cmp.maximum(l.h, v.h) > 1.5 * @cmp.minimum(l.h, v.h)
+  let long = l.x - r.x >= symbol_column_least &&
+    (wraps || l.x + l.w + v.w + beside_least > r.x + r.w)
+  let stacked = (stacks || long) &&
     (l.x - v.x).abs() <= 0.5 &&
     v.y >= l.y + l.h - 0.5 &&
     v.y <= l.y + l.h + stacked_gap_most
@@ -675,9 +684,21 @@ fn Capture::labels(self : Capture, label : Element, value : Element) -> Bool {
 }
 
 ///|
-/// The most points iOS leaves between a stacked `LabeledContent`'s label and
-/// its value at an accessibility text size: 4 at `accessibility3` on iPadOS.
+/// The most points between a stacked row's label and its value: iOS leaves
+/// 4 at `accessibility3` on iPadOS, and the starter's `PropertyRow` 4.
 let stacked_gap_most : Double = 8.0
+
+///|
+/// The least points a row takes past its label's and its value's widths to
+/// stand them side by side: 8 between them and, after the value, the Mac
+/// Form's 10, the narrowest a platform insets a row.
+let beside_least : Double = 18.0
+
+///|
+/// The least points a row's label starts from the row's edge after a symbol
+/// in the starter's column: 44 on the Mac and 60 on iOS, where a text alone
+/// starts 10 and 20 in.
+let symbol_column_least : Double = 36.0
 
 ///|
 /// The id of the row of a Mac's grouped Form that `e` is the value of, as

@@ -1026,6 +1026,54 @@ struct WrappingLabelStyle: LabelStyle {
     }
 }
 
+/// A fact of an opened item, a Form's row to be read: its symbol, its label
+/// and its value, the value trailing on the label's line where both fit
+/// whole. Where they do not, and at the accessibility sizes, the value
+/// starts under the label's words, at their edge: `LabeledContent` starts
+/// it under the symbol. Symbol and value are the app's quiet grey; a value
+/// that warns sets its own colour. `id` is its semantic ID: the value's, as
+/// `LabeledContent` gives it, and the row's to scroll to, where a Form
+/// finds it off the screen; `semantic(_:)` on the row names both texts.
+struct PropertyRow<Value: View>: View {
+    let id: String
+    let label: Text
+    let symbol: String
+    @ViewBuilder let value: Value
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        Label {
+            if typeSize.isAccessibilitySize {
+                stacked
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.s) {
+                        label
+                        Spacer(minLength: 0)
+                        quiet
+                    }
+                    stacked
+                }
+            }
+        } icon: {
+            Image(systemName: symbol).foregroundStyle(DesignTokens.Colors.textSecondary)
+        }
+        .labelStyle(WrappingLabelStyle())
+        .id(id)
+    }
+
+    private var stacked: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+            label
+            quiet
+        }
+    }
+
+    private var quiet: some View {
+        value.foregroundStyle(DesignTokens.Colors.textSecondary).accessibilityIdentifier(id)
+    }
+}
+
 #if !os(macOS)
 /// Where a page's or a sheet's heading is, against the bar over it: the
 /// heading, which `Text.pageHeading(_:)` draws, says its name while any of

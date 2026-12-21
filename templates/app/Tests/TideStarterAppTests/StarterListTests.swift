@@ -294,6 +294,36 @@ final class StarterListTests: XCTestCase {
         }
     }
 
+    /// A property row's value ends its label's line where both fit whole;
+    /// where they do not, and at an accessibility size, it starts under the
+    /// label's words, at their x.
+    @MainActor
+    func testAPropertyRowsValueThatDoesNotFitBesideItsLabelStartsAtTheLabelsEdge() throws {
+        let width: CGFloat = 260
+        func lines(_ value: String, _ size: DynamicTypeSize) throws -> [CGRect] {
+            let row = PropertyRow(id: "height", label: Text(verbatim: "Height"), symbol: "mountain.2") { Text(verbatim: value) }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .environment(\.dynamicTypeSize, size)
+            return try ScenarioTests.lines(row, width: width, height: 300)
+        }
+        let label = Label { Text(verbatim: "Height") } icon: { Color.clear.frame(width: 1, height: 1) }
+            .labelStyle(WrappingLabelStyle())
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .environment(\.dynamicTypeSize, .large)
+        let edge = try XCTUnwrap(ScenarioTests.lines(label, width: width, height: 300).first).minX
+        let beside = try lines("High", .large)
+        XCTAssertEqual(beside.count, 1, "a short value stands on its label's line: \(beside)")
+        XCTAssertGreaterThan(try XCTUnwrap(beside.first).maxX, width - 3, "a short value is trailing")
+        let under = try lines("Height Height Height Height Height Height", .large)
+        XCTAssertGreaterThan(under.count, 2, "a long value wraps under its label: \(under)")
+        for line in under.dropFirst() {
+            XCTAssertEqual(line.minX, edge, accuracy: 1, "a line of the value starts at x \(line.minX), the label's words at \(edge)")
+        }
+        let stacked = try lines("High", .accessibility1)
+        XCTAssertEqual(stacked.count, 3, "the symbol, the label and the value, each under the last: \(stacked)")
+        XCTAssertEqual(try XCTUnwrap(stacked.last).minX, stacked.dropLast().last?.minX ?? -1, accuracy: 1)
+    }
+
     /// A failure's sentence of 120 characters, an app's own as `starter_words`
     /// asks for, in the pane beside a 13-inch iPad's sidebar (1032 pt, the
     /// sidebar's 280 beside it): each line holds 80 characters or fewer,
