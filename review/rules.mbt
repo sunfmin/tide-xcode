@@ -1006,7 +1006,8 @@ pub fn run(
     let id = c.id()
     let appearance = c.variant.appearance
     let sheet = c.sheet()
-    let reply = c.reply().map(e => e.id)
+    let fields = c.fields()
+    let reply = if c.docked_reply(fields) { Some(fields[0].id) } else { None }
     for e in c.elements {
       if e.hidden {
         continue

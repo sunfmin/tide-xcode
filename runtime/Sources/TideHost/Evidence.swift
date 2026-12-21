@@ -863,7 +863,8 @@ enum Evidence {
     }
 
     /// Whether `text`, set in its `.font`s on one line, is wider than
-    /// `width`: a line that holds only part of it.
+    /// `width`: a `UITextField`, one line by design, holding only part of
+    /// its value, which the rules judge only in a thread's docked reply.
     static func outruns(_ text: NSAttributedString, width: CGFloat) -> Bool {
         line(text).width > width + 1
     }

@@ -375,17 +375,6 @@ fn Capture::fields(self : Capture) -> Array[Element] {
 }
 
 ///|
-/// The thread's docked reply, where the capture's `fields` are one.
-fn Capture::reply(self : Capture) -> Element? {
-  let fields = self.fields()
-  if self.docked_reply(fields) {
-    Some(fields[0])
-  } else {
-    None
-  }
-}
-
-///|
 /// Whether `fields` (the `text_field`s outside the bars) are one thread's
 /// docked reply, which takes the next turn and edits nothing: one field,
 /// whole, at the window's foot, every text of its column starting above it
