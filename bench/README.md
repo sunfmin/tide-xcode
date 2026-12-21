@@ -14,7 +14,7 @@ Beside each app, its explanations file (`bench/pantry/explanations.json`) explai
 
 An app with a step slower than the version before is measured once more, each step's faster time kept. Each app's row is appended to the record, `~/.local/state/tide-xcode/bench/record.json`, with each capture's pixels against the last version's captures, kept beside it. A version already measured at its commit is not measured again.
 
-`moon run --target native --release cmd/benchmark -- next` prints, as factorium's idle tasks line reads them, the regressions of each app's latest row against the one before: a step slower past the threshold `bench/bench.mbt` sets, fewer captures, a new uncovered variant, failed platform or crash, a new false positive, a review that no longer passes. A changed capture is no task: the row's `pixels` lists it. factorium runs both at idle (`factorium.toml`, `[idle]`).
+`moon run --target native --release cmd/benchmark -- next` prints, as factorium's idle tasks line reads them, the regressions of each app's latest row against the one before: a step slower past the threshold `bench/bench.mbt` sets, fewer captures, a new uncovered variant, failed platform or crash, a new false positive, a review that no longer passes. A changed capture is no task: the row's `pixels` lists it. factorium runs both at idle, in the tasks line, which a busy host runs alone (`factorium.toml`, `[idle]`).
 
 `--record <dir>` keeps a trial run's record apart from the real one.
 
