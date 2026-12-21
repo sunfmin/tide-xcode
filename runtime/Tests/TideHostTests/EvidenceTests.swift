@@ -1534,6 +1534,24 @@ final class MacCanvasInkTests: XCTestCase {
         XCTAssertEqual([faint?.weight, label?.weight], ["regular", "bold"])
     }
 
+    /// A script the system has one face of (Tifinagh, a QA trial's `zgh`)
+    /// is drawn as thin in bold as in regular, and its element says so; one
+    /// with a bold, or words with some of it, says its view's, as does one
+    /// in a bold face the app names.
+    func testABoldTheScriptsOneFaceDoesNotDrawIsRegular() throws {
+        func weight(_ words: String, _ font: NSFont) -> String {
+            TextFont(name: "A-Bold", points: 17).drawing(NSAttributedString(string: words, attributes: [.font: font])).weight
+        }
+        let bold = NSFont.boldSystemFont(ofSize: 17)
+        XCTAssertEqual(["ⴰⵣⵟⵟⴰ 12", "ខ្មែរ", "Loom", "ᏣᎳᎩ", "Loom ⴰⵣⵟⵟⴰ", "12"].map { weight($0, bold) }, ["regular", "regular", "bold", "bold", "bold", "bold"])
+        XCTAssertEqual(weight("ខ្មែរ", try XCTUnwrap(NSFont(name: "KhmerMN-Bold", size: 17))), "bold")
+        let drawn = try elements(VStack(spacing: 20) {
+            Text(verbatim: "ⴰⵣⵟⵟⴰ").font(.title2.bold()).accessibilityIdentifier("text")
+            Button {} label: { Text(verbatim: "ⴰⵣⵟⵟⴰ").font(.title2.bold()) }.buttonStyle(.plain).accessibilityIdentifier("button")
+        })
+        XCTAssertEqual(["text", "button"].map { id in drawn.first { $0.id == id }?.weight }, ["regular", "regular"], "\(drawn)")
+    }
+
     /// A Mac push button's words in the label's color are read in dark as in
     /// light, where smoothing draws them wide: "Delete Item" inks 0.607 of
     /// its box. An ellipse, 0.785 of its own, is still no words.

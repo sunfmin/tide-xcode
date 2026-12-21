@@ -1,0 +1,10 @@
+{
+  "tree": "048378e6acbebcac718d9678df2ee3eeb1f7b773+799a2a977698c562",
+  "lines": 92,
+  "serves": "tide-xcode#754",
+  "considered": "ScriptSized (scales every style of a script that reads small; a heading must step past its rows instead), Evidence.line and the TextFont constructors (none sees the face Core Text falls back to), a second evidence field beside weight (not added)",
+  "reviewer": "codex:01a29aeb-1e5b-7423-bc92-efa56ff566e7:default",
+  "author": "claude-code:2e01a54f-a586-500b-88b1-c0c4df156478:opus",
+  "cut": "In cmd/main/main.mbt, declare HeadingSized.oneWeight directly as a Set literal with the macOS-only Tibetan entry inside #if os(macOS), deleting the initializer closure, mutable set, insert and return. In cmd/main/review_wbtest.mbt, delete the final help design invocation and scripts-link assertion already covered by the expanded topic loop.",
+  "answer": "The test's design invocation and assertion: cut. The literal with #if inside: kept as it was, as Swift refuses it (compiled: 'expected expression in container literal')."
+}

@@ -62,15 +62,15 @@ test "script_size: Metok's Tibetan on the Mac at the English's 13 pt warns, nami
   for
     words in [
       "\"severity\":\"warning\"", "`bo`", "Tibetan", "13 pt", "`en`", "1.3 times",
-      "tide-xcode help rules",
+      "tide-xcode help scripts",
     ] {
     assert_true(said.contains(words), msg=said)
   }
 }
 
 ///|
-test "script_size: Tibetan drawn 1.3 times larger on the Mac, as help rules says, is no finding, nor English" {
-  // Body 13 pt at 1.3 times, rounded, as help rules' `ScriptSized` draws it.
+test "script_size: Tibetan drawn 1.3 times larger on the Mac, as help scripts says, is no finding, nor English" {
+  // Body 13 pt at 1.3 times, rounded, as help scripts' `ScriptSized` draws it.
   assert_eq(script_size(17.0), [])
   // Short of the scale by more than its rounding still warns.
   assert_eq(script_size(14.0).length(), 1)
@@ -162,7 +162,7 @@ test "script_size: Bangchung's Dzongkha on the iPhone at the English's sizes war
   for words in ["`dz`", "15 pt", "on iOS"] {
     assert_true(said.contains(words), msg=said)
   }
-  // help rules' `ScriptSized`: a subheadline's 15 pt at 1.3 times, rounded;
+  // help scripts' `ScriptSized`: a subheadline's 15 pt at 1.3 times, rounded;
   // a title of 28 pt or more as Latin's.
   assert_eq(bangchung(34.0, 20.0), [])
   // A screen whose smallest text is a title, 28 pt or more, as Metok's list:

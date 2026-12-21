@@ -1990,7 +1990,7 @@ check = ["test help design is the workflow a newcomer reads whole, under 40 KB: 
 [[promise]]
 name = "a-rule-findings-fix-names-its-fine-points"
 says = "Every finding a rule makes ends its `fix` with the topic and the rule, `(the rule: `tide-xcode help rules`, `<code>`)`, written once in `Rule::finding`, so a finding leads to its fine points."
-source = "docs/adr/0113-help-design-is-the-workflow-its-fine-points-are-topics.md:15"
+source = "docs/adr/0113-help-design-is-the-workflow-its-fine-points-are-topics.md:16"
 check = ["test every rule's finding names in its fix the topic that holds the rule's fine points, and the rule"]
 
 [[promise]]
@@ -2001,7 +2001,7 @@ check = ["test script_size: Bangchung's Dzongkha on the iPhone at the English's 
 
 [[promise]]
 name = "help-design-draws-a-script-that-reads-small-larger-under-28-pt"
-says = "`help rules`' `ScriptSized` draws Tibetan 1.3 times larger at each text style under 28 pt, the platform's size at the default text size, on iOS and iPadOS scaled with Dynamic Type (`@ScaledMetric(relativeTo:)`)."
+says = "`help scripts`' `ScriptSized` draws Tibetan 1.3 times larger at each text style under 28 pt, the platform's size at the default text size, on iOS and iPadOS scaled with Dynamic Type (`@ScaledMetric(relativeTo:)`)."
 source = "docs/adr/0112-a-script-that-reads-small-is-drawn-larger-on-every-platform.md:7"
 check = ["test help design says how a Tibetan locale is drawn larger under 28 pt on every platform, which script_size holds it to"]
 
@@ -2059,3 +2059,15 @@ name = "a-scrolled-bars-title-is-not-truncated"
 says = "`truncated` does not mark a bar's title on iOS or iPadOS in a capture scrolled down its page, as the heading or the large title said it whole."
 source = "docs/adr/0118-a-bar-takes-its-pages-name-once-the-heading-is-gone.md:9"
 check = ["test truncated: a bar's title the system ends once its heading has scrolled out is no cut; one at rest is, and so is any other text"]
+
+[[promise]]
+name = "a-weight-the-system-does-not-draw-is-regular"
+says = "An element's `weight` is `regular` where every letter it draws is in the face the system draws that letter in at regular, whatever weight its view asks."
+source = "docs/adr/0121-a-script-of-one-face-is-told-apart-by-size.md:7"
+check = ["test MacCanvasInkTests/testABoldTheScriptsOneFaceDoesNotDrawIsRegular"]
+
+[[promise]]
+name = "help-scripts-names-the-scripts-of-one-weight"
+says = "`help scripts` is the topic on scripts the system's text styles do not suit: the one that reads small, out of `help rules`, and those drawn in one weight, with the command that reads them and `HeadingSized`, which draws a heading one text style larger in a locale of one."
+source = "docs/adr/0121-a-script-of-one-face-is-told-apart-by-size.md:9"
+check = ["test help scripts names the scripts the system draws in one weight, the command that reads them and the heading a step larger"]
