@@ -249,7 +249,7 @@ pub(all) struct Uncovered {
 
 ///|
 /// A scenario its host drew whose capture does not show what the scenario
-/// expects (a control it scrolls to, an alert it presents): the state, the
+/// expects (a control it scrolls to, an alert it presents, an item it expects shown): the state, the
 /// host, and the host's reasons. Its capture is no evidence of the screen
 /// the scenario names, so no review passes with it.
 #derive(Eq, Debug, ToJson)

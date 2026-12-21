@@ -2038,6 +2038,31 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(failing["list-two"], ["list-two presents an alert this host does not draw: its capture shows the screen without it (`tide-xcode help design`)"])
     }
 
+    /// A capture whose elements leave out what its scenario expects shown
+    /// fails the scenario, naming the ID and the variants it is left out
+    /// in; one whose screen holds more than its frame may hold it past
+    /// the frame, and fails nothing.
+    func testACaptureLeavingOutWhatItsScenarioExpectsShownFailsTheScenario() {
+        var drawn = Samples.capture
+        drawn.scenario = "detail"
+        drawn.undrawn = nil
+        drawn.beyond = nil
+        drawn.presentation.scroll = nil
+        var toggle = Samples.capture.elements[0]
+        toggle.id = "detail.toggle"
+        drawn.elements = [toggle]
+        XCTAssertNil(Captures.failing(host.catalog, [drawn])["detail"])
+        var bare = drawn, other = drawn
+        bare.elements = []
+        other.elements = []
+        other.variant = "ipad-light"
+        XCTAssertEqual(Captures.failing(host.catalog, [drawn, bare, other, bare])["detail"],
+                       ["detail expects detail.toggle shown, which its capture in \(bare.variant), ipad-light does not show: \(Captures.unshownMend)"])
+        var long = bare
+        long.beyond = Beyond([.init(shown: .zero, above: 0, below: 200)])
+        XCTAssertNil(Captures.failing(host.catalog, [long])["detail"])
+    }
+
     /// A frame is one screen of its content: its capture says how much lies
     /// above and below it, and nothing when it shows all. A scenario that
     /// names an item is captured scrolled to it, and fails where its screen

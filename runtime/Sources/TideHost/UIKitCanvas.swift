@@ -240,6 +240,34 @@ final class Canvas {
             window.layoutIfNeeded()
         }
         settle()
+        if new { openInspector(request.variant) }
+    }
+
+    /// Presents as a sheet an `.inspector` the state opened, at compact
+    /// width. SwiftUI presents one so only as it opens there: one the state
+    /// starts open was drawn nowhere, its split view collapsed and nothing
+    /// presented, as with one closed (a 2026-12-21 QA trial's iPhone
+    /// captures of an opened item, iOS 27 simulator). Drawn at regular
+    /// width first, a column, then at compact, it is presented, as an iPad
+    /// window narrowed shows it, and a closed one stays closed
+    /// (`SimulatorTests`).
+    private func openInspector(_ variant: Variant) {
+        guard !variant.regularWidth, container.presentedViewController == nil,
+              splitViews().contains(where: { $0.isCollapsed && Self.inspects($0) }) else { return }
+        for width in [UIUserInterfaceSizeClass.regular, .compact] {
+            window.traitOverrides.horizontalSizeClass = width
+            for _ in 0..<3 {
+                RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.01))
+                window.layoutIfNeeded()
+            }
+        }
+        settle()
+    }
+
+    /// Whether `split` has an inspector column, as SwiftUI's `.inspector` makes.
+    private static func inspects(_ split: UISplitViewController) -> Bool {
+        if #available(iOS 26, *) { return split.viewController(for: .inspector) != nil }
+        return false
     }
 
     /// How long the controllers shown hold still before a frame is drawn:
@@ -340,7 +368,8 @@ final class Canvas {
     /// presents a sheet, a popover and an alert in the session's own
     /// window, which `png` draws whole: a sheet is drawn and read on the
     /// iOS host (`IOSHostTests`) and in a leased simulator
-    /// (`SimulatorTests`); a popover and an alert are not yet measured.
+    /// (`SimulatorTests`), and so is an `.inspector` at compact width
+    /// (`openInspector`); a popover and an alert are not yet measured.
     var undrawn: [String] { [] }
 
     /// The maps the window draws live, in sight.

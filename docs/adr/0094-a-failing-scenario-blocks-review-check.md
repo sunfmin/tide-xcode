@@ -4,7 +4,7 @@ Accepted 2026-12-20, Claude for Felix: QA trial Hgieg on 0.1.143 had `evidence` 
 
 ## Decision
 
-A scenario its host drew whose capture does not show what it expects (the control `scroll` names, an alert the Mac does not draw) is **failing**. `evidence` writes it into the evidence file, `"failing": [{"state", "host", "why"}]`, `why` the host's reasons from its captures manifest joined by `; `; the review request carries it, and `review check` is blocked while any is, naming each in `blocking` with its host and reasons, as it does an uncovered scenario (ADR 0021). Its captures stay evidence of what they show.
+A scenario its host drew whose capture does not show what it expects (the control `scroll` names, an alert the Mac does not draw, an item `.shows` expects in a capture holding its whole screen) is **failing**. `evidence` writes it into the evidence file, `"failing": [{"state", "host", "why"}]`, `why` the host's reasons from its captures manifest joined by `; `; the review request carries it, and `review check` is blocked while any is, naming each in `blocking` with its host and reasons, as it does an uncovered scenario (ADR 0021). Its captures stay evidence of what they show.
 
 ## Rejected
 
