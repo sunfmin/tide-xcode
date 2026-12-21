@@ -1159,7 +1159,10 @@ async test "a replay around a version that keeps every scenario passes; a templa
     let (code, out) = tide(exe, ["version", dir, "--bump", "patch", "--replay"])
     assert_eq((code, field(out, "status")), (0, "current"), msg=out.stringify())
     assert_eq(field(field(out, "replay"), "changed"), [])
-    assert_eq(field(field(out, "replay"), "scenarios"), 13)
+    assert_eq(
+      field(field(out, "replay"), "scenarios"),
+      Json::number(@project.starter_scenarios().length().to_double()),
+    )
     // An older template added another item in `add-item`: this build's
     // template changes what that scenario reaches.
     let path = "Sources/MacApp/Sample.swift"
@@ -1225,8 +1228,8 @@ async test "measure times the budget on a fresh generated app with its samples a
     let screens = "\{dir}/Sources/MacApp/Screens.swift"
     let drawn = @fs.read_text(screens)
     let slow = drawn.replace(
-      old="        GeometryReader { pane in\n            Form {\n",
-      new="        GeometryReader { pane in\n            let _ = usleep(250_000)\n            Form {\n",
+      old="        GeometryReader { pane in ScrollViewReader { proxy in\n            Form {\n",
+      new="        GeometryReader { pane in ScrollViewReader { proxy in\n            let _ = usleep(250_000)\n            Form {\n",
     )
     assert_true(
       slow != drawn,

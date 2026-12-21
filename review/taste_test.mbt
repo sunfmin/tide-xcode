@@ -625,6 +625,29 @@ test "primary_action: a thread's docked reply is no form, on iPad, iPhone and Ma
 }
 
 ///|
+test "truncated: a bar's title the system ends once its heading has scrolled out is no cut; one at rest is, and so is any other text" {
+  // The starter's opened item: whole in its heading, "Book the dentist f…"
+  // in the bar once that has scrolled out.
+  let cut = (id : String) => {
+    let e = line(id, "Book the dentist for next week", [140, 78, 120, 20])
+    e["truncated"] = true
+    e
+  }
+  let warned = (above : Double, size : String) => {
+    let c = capture("S", "s", [cut("navigation-title"), cut("caption")], size~)
+    guard c is Object(o) else { fail("a capture is an object") }
+    o["beyond"] = { "above": Json::number(above), "below": 0 }
+    @review.run(evidence("r1", [c]).captures(), [], system())
+    .map(f => f.finding().key())
+    .filter(k => k.has_prefix("truncated"))
+  }
+  assert_eq(warned(420, "393x852"), ["truncated:S/s#caption"])
+  assert_eq(warned(0, "393x852"), [
+    "truncated:S/s#navigation-title", "truncated:S/s#caption",
+  ])
+}
+
+///|
 test "truncated: a thread's docked reply of one line cut short of its draft is a warning; a form's one-line field, which scrolls, is not" {
   // Gambit's thread at accessibility3, the help's one-line `UITextField`
   // (QA trial of 0.1.176): "Queen to h5. Merry Christmas to you and Ezra!"

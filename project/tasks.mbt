@@ -245,7 +245,7 @@ pub fn task_problems(
   let prunable = [
     (
       "editor sheet",
-      ["new-item", "add-item", "edit-item"],
+      ["new-item", "add-item", "edit-item", "edit-item-end"],
       ["add", "edit"],
       ["ItemEditorScreen", "state.editor?.title"],
       [("StarterID.titleField", "editor.title-field")],

@@ -2448,49 +2448,21 @@ final class SimulatorTests: XCTestCase {
         }
     }
 
-    /// The starter's bars say no title they would cut (a QA trial of 0.1.137): the
-    /// opened item's, its page longer than an iPhone's screen and its title
-    /// 30 characters, says none, before or after its heading has scrolled
-    /// away, and no row is drawn in it; the editor's sheet says its name, a
-    /// longer one, as its heading, whole at accessibility3. Opt in as the
+    /// The starter's bars take the page's name once its heading has scrolled
+    /// out, and say none before: the opened item's and the editor's sheet,
+    /// each at rest and scrolled to its end, on an iPhone and on both of an
+    /// iPhone Duo's displays; and scrolled by hand, down to its end and back. A longer
+    /// sheet's name is whole in its heading at accessibility3. Opt in as the
     /// tests above.
-    func testTheStartersBarsSayNoTitleTheyWouldCut() throws {
+    func testTheStartersBarsTakeTheNameOnceItsHeadingHasScrolledOut() throws {
         try optIn()
         let starter = IOSHost.runtimePackage.deletingLastPathComponent().appendingPathComponent("templates/app")
         let copy = try IOSHostTests.copy(of: starter)
         defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
-        for (file, old, new) in [
-            ("Screens.swift", "                Section { note } header: { noteHeader }\n                #endif\n            }\n", """
-                            Section { note } header: { noteHeader }
-                            Section { ForEach(0..<30) { Text(verbatim: "Filter \\($0)") } }
-                            Section { Text(verbatim: "End").semantic("end") }
-                            #endif
-                        }
-                        .modifier(Following())
-
-            """),
-            ("Screens.swift", "/// One item, opened, to be read:", """
-            struct Following: ViewModifier {
-                func body(content: Content) -> some View { ScrollViewReader { content.scrolls($0) } }
-            }
-
-            /// One item, opened, to be read:
-            """),
-            ("Model.swift", "LocalizedStringResource(\"New Item\"", "LocalizedStringResource(\"New Pysanka for Grandmother\""),
-            ("Scenarios.swift", "        Scenario(\n            \"detail\", ", """
-                    Scenario(
-                        "detail-end", "An item opened, its end", state: AppState(path: [.detail("item-first")], list: .loaded(sample)),
-                        fixtures: loadsSample, scroll: "end"
-                    ),
-                    Scenario(
-                        "detail",\u{20}
-            """),
-        ] {
-            let url = copy.appendingPathComponent("Sources/TideStarterApp/\(file)")
-            let text = try String(contentsOf: url, encoding: .utf8)
-            XCTAssertTrue(text.contains(old), old)
-            try text.replacingOccurrences(of: old, with: new).write(to: url, atomically: true, encoding: .utf8)
-        }
+        let model = copy.appendingPathComponent("Sources/TideStarterApp/Model.swift")
+        let text = try String(contentsOf: model, encoding: .utf8), newItem = "LocalizedStringResource(\"New Item\""
+        XCTAssertTrue(text.contains(newItem))
+        try text.replacingOccurrences(of: newItem, with: "LocalizedStringResource(\"New Pysanka for Grandmother\"").write(to: model, atomically: true, encoding: .utf8)
         let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
         let hosts = try SimulatorHosts { device in
             try Simulator.leased(device) { simulator in
@@ -2498,35 +2470,45 @@ final class SimulatorTests: XCTestCase {
             }
         }
         defer { hosts.close() }
-        let title = "Book the dentist for next week"
-        for textSize in ["large", "accessibility3"] {
-            let phone = Variant("bar-\(textSize)", platform: "iPhone", width: 402, height: 874, textSize: textSize)
-            func drawn(_ scenario: String) throws -> [Element] {
-                try Captures.capture(hosts, scenario, store: phone, to: scratch.appendingPathComponent("\(scenario)-\(textSize).png").path).elements
+        /// Where `elements` show `name` as the page's or the bar's, not as
+        /// the sidebar's row of an unfolded iPhone Duo; nor a heading the
+        /// host still lists above the bar, scrolled off the window's top.
+        func saying(_ name: String, _ elements: [Element]) -> [String] {
+            let bar = elements.filter { $0.id == "navigation-bar" }.map { $0.frame[1] }.min() ?? 0
+            return elements.filter { $0.role == "text" && $0.text == name && $0.frame[1] + $0.frame[3] > bar }.map(\.id)
+        }
+        for (display, width, height) in [("iPhone", 402.0, 874.0), ("iPhone Duo", 466, 678), ("iPhone Duo", 951, 669)] {
+            for textSize in ["large", "accessibility3"] {
+                let variant = Variant("bar-\(Int(width))-\(textSize)", platform: display, width: width, height: height, textSize: textSize)
+                let said = variant.id
+                func drawn(_ scenario: String) throws -> [Element] {
+                    let capture = try Captures.capture(hosts, scenario, store: variant, to: scratch.appendingPathComponent("\(scenario).png").path)
+                    if scenario.hasSuffix("-end") {
+                        // No more is left than the Form's own margin under its last box.
+                        XCTAssertLessThan(try XCTUnwrap(capture.beyond, "\(scenario) \(said)").below, 60, "\(scenario) \(said)")
+                    }
+                    return capture.elements
+                }
+                XCTAssertEqual(try saying("Book the dentist for next week", drawn("detail")), ["detail.title"], said)
+                let editor = try drawn("new-item")
+                XCTAssertEqual(saying("New Pysanka for Grandmother", editor), ["editor.title"], said)
+                XCTAssertEqual(editor.filter(\.misfits).map(\.id), [], said)
+                XCTAssertEqual(try saying("Pack for Lisbon", drawn("detail-end")), ["navigation-title"], said)
+                XCTAssertEqual(try saying("Edit Item", drawn("edit-item-end")), ["navigation-title"], said)
             }
-            func said(_ elements: [Element]) -> [Element] { elements.filter { ($0.text ?? $0.value ?? "").contains(title) } }
-            let top = try said(drawn("detail")), end = try drawn("detail-end")
-            XCTAssertEqual(top.map(\.id), ["detail.title"], textSize)
-            XCTAssertEqual(said(end).map(\.id), [], "\(textSize): \(end)")
-            XCTAssertEqual(end.filter(\.misfits).map(\.id), [], textSize)
-            let editor = try drawn("new-item")
-            let heading = try XCTUnwrap(editor.first { $0.id == "editor.title" }, "\(textSize): \(editor)")
-            XCTAssertEqual(heading.text, "New Pysanka for Grandmother", textSize)
-            XCTAssertFalse(heading.misfits, textSize)
-            XCTAssertEqual(editor.filter(\.misfits).map(\.id), [], textSize)
-            // Scrolled by hand, down and back: the bar never names it.
-            var open = HostCommand(.open, session: "hand", scenario: "detail", finished: true)
-            open.store = phone
-            XCTAssertNil(hosts.handle(open).error)
-            for dy in [30.0, 150, -180] {
-                var wheel = HostCommand(.wheel, session: "hand")
-                (wheel.x, wheel.y, wheel.dx, wheel.dy) = (200, 500, 0, dy)
-                XCTAssertNil(hosts.handle(wheel).error)
-                let shown = try XCTUnwrap(hosts.handle(HostCommand(.capture, session: "hand", path: scratch.appendingPathComponent("hand.png").path)).capture).elements
-                let titles = said(shown).filter { $0.id != "detail.title" && $0.frame[1] + $0.frame[3] < 120 }
-                XCTAssertEqual(titles.map(\.id), [], "\(textSize), wheeled \(dy): \(said(shown))")
-            }
-            _ = hosts.handle(HostCommand(.close, session: "hand"))
+        }
+        let phone = Variant("hand", platform: "iPhone", width: 402, height: 874)
+        var open = HostCommand(.open, session: "hand", scenario: "detail-end", finished: true)
+        open.store = phone
+        XCTAssertNil(hosts.handle(open).error)
+        defer { _ = hosts.handle(HostCommand(.close, session: "hand")) }
+        // Up to its top, a little down, the heading half under the bar, and past it.
+        for (dy, says) in [(-3000.0, ["detail.title"]), (22, ["detail.title"]), (3000, ["navigation-title"]), (-3000, ["detail.title"])] {
+            var wheel = HostCommand(.wheel, session: "hand")
+            (wheel.x, wheel.y, wheel.dx, wheel.dy) = (200, 500, 0, dy)
+            XCTAssertNil(hosts.handle(wheel).error)
+            let shown = try XCTUnwrap(hosts.handle(HostCommand(.capture, session: "hand", path: scratch.appendingPathComponent("hand.png").path)).capture).elements
+            XCTAssertEqual(saying("Pack for Lisbon", shown), says, "wheeled \(dy): \(shown)")
         }
     }
 

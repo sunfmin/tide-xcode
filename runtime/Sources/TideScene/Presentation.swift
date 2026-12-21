@@ -43,9 +43,11 @@ extension View {
         modifier(FocusFollower(id: id))
     }
 
-    /// Scrolls `proxy`'s content to the presentation's scroll target.
-    public func scrolls(_ proxy: ScrollViewProxy) -> some View {
-        modifier(ScrollFollower(proxy: proxy))
+    /// Scrolls `proxy`'s content to the presentation's scroll target: its
+    /// top to the content's, or by `anchor`, `.bottom` where a target may
+    /// be taller than the screen and its end is what a capture must show.
+    public func scrolls(_ proxy: ScrollViewProxy, anchor: UnitPoint = .top) -> some View {
+        modifier(ScrollFollower(proxy: proxy, anchor: anchor))
     }
 }
 
@@ -64,6 +66,7 @@ private struct FocusFollower: ViewModifier {
 
 private struct ScrollFollower: ViewModifier {
     let proxy: ScrollViewProxy
+    let anchor: UnitPoint
     @Environment(\.presentation) private var presentation
 
     func body(content: Content) -> some View {
@@ -72,6 +75,6 @@ private struct ScrollFollower: ViewModifier {
     }
 
     private func scroll(to target: String?) {
-        if let target { proxy.scrollTo(target, anchor: .top) }
+        if let target { proxy.scrollTo(target, anchor: anchor) }
     }
 }
