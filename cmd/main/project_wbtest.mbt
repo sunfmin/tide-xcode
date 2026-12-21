@@ -1159,7 +1159,10 @@ async test "a replay around a version that keeps every scenario passes; a templa
     let (code, out) = tide(exe, ["version", dir, "--bump", "patch", "--replay"])
     assert_eq((code, field(out, "status")), (0, "current"), msg=out.stringify())
     assert_eq(field(field(out, "replay"), "changed"), [])
-    assert_eq(field(field(out, "replay"), "scenarios"), 13)
+    assert_eq(
+      field(field(out, "replay"), "scenarios"),
+      @project.starter_scenarios().length(),
+    )
     // An older template added another item in `add-item`: this build's
     // template changes what that scenario reaches.
     let path = "Sources/MacApp/Sample.swift"
