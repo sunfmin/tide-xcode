@@ -283,6 +283,42 @@ test "repeated_text: a row's label in a wide layout's inspector may read as a wo
 }
 
 ///|
+test "repeated_text: a row's value in a split view's pane may read as a legend's key in the sidebar; one said twice in the pane, a heading there or a Mac's may not" {
+  let judge = (elements, platform, size) => {
+    finds("repeated_text", elements, platform~, size~)
+  }
+  // A reference's sidebar draws the year's ring with its legend, and the
+  // pane opens the ruling entry, as the iOS host reads it on iPadOS in a
+  // trial of 0.1.180 (Nakaiy).
+  let sidebar = [
+    el("column", "container", [0, 0, 280, 1376]),
+    line("legend", "Iruvai, dry", [58.5, 365, 60, 16], points=13),
+    line("legend-2", "Hulhangu, wet", [158.5, 365, 87, 16], points=13),
+    el("sidebar", "sidebar", [0, 0, 280, 1376]),
+  ]
+  let pane = [
+    el("row", "container", [380, 244.5, 552, 52]),
+    line("label", "Monsoon", [440, 260.5, 71, 20.5]),
+    line("value", "Iruvai, dry", [852, 260.5, 60, 20.5]),
+  ]
+  let opened = [..sidebar, ..pane]
+  assert_eq(judge(opened, "iPadOS", "1032x1376"), [])
+  // The unfolded Duo's split view, at regular width.
+  assert_eq(judge(opened, "iOS", "951x669"), [])
+  let judged = ["repeated_text:S/s#legend"]
+  // A value with no label before it on its line is no row's value.
+  let bare = [pane[0], pane[2]]
+  assert_eq(judge([..sidebar, ..bare], "iPadOS", "1032x1376"), judged)
+  // The pane saying the words again, as a heading, still repeats them.
+  let heading = line("heading", "Iruvai, dry", [380, 86, 552, 54.5], points=22)
+  assert_eq(judge([..opened, heading], "iPadOS", "1032x1376"), judged)
+  // No column beside it: a screen of its own, no split view.
+  assert_eq(judge([..sidebar[1:3], ..pane], "iPadOS", "1032x1376"), judged)
+  // A Mac's value still reads as any other text does.
+  assert_eq(judge(opened, "macOS", "1032x1376"), judged)
+}
+
+///|
 test "primary_action: a form with none prominent, too many, or one disabled at rest trips it" {
   let name = el("name", "text_field", [16, 120, 358, 44], fields={
     "label": "Name",

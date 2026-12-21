@@ -347,6 +347,20 @@ fn Capture::inspectors(self : Capture) -> Array[Element] {
 }
 
 ///|
+/// The pane of a split view at regular width, what lies in none of its
+/// columns, beside a leading one (the sidebar's); none where no leading
+/// column parts the window, or an iPhone is compact.
+fn Capture::pane(self : Capture) -> ((Element) -> Bool)? {
+  guard !self.compact() else { return None }
+  let columns = self.columns()
+  let trailing = self.columns(trailing=true)
+  guard columns.iter().any(c => !trailing.iter().any(t => t.id == c.id)) else {
+    return None
+  }
+  Some(e => !held(e, columns))
+}
+
+///|
 /// Whether the form of `fields` (its `text_field`s outside the bars) is
 /// modal, a sheet or an editor that can be cancelled: a field outside the
 /// window's inspector, and the capture either the form alone (no `sidebar`
@@ -688,6 +702,12 @@ fn taste(c : Capture, gather : Gather, tool~ : Bool, place~ : Bool) -> Unit {
     faded.iter().any(f => b.overlaps(f) || b.within(f))
   }
   let inspectors = c.inspectors()
+  // Where an item is opened beside other content: a wide layout's
+  // inspector, and on iOS and iPadOS a split view's pane.
+  let columns : Array[(Element) -> Bool] = [e => held(e, inspectors)]
+  if !mac && c.pane() is Some(pane) {
+    columns.push(pane)
+  }
   let said : Array[(String, String?, Array[Element])] = []
   for e in shown {
     guard (e.role == "text" || e.role == "text_field") && e.text is Some(t) else {
@@ -724,15 +744,18 @@ fn taste(c : Capture, gather : Gather, tool~ : Bool, place~ : Bool) -> Unit {
     // An opened item's row label in a wide layout's inspector names a fact
     // of it (`Snow`, 14 cm) where the content beside it may say the word as
     // something else (a chart's legend): it is read against that content
-    // only when the inspector says the word once, as that label.
-    let inside = repeats.filter(e => held(e, inspectors))
-    let repeats = if inside is [label] &&
-      repeats.length() > 1 &&
-      c.row_label(label) {
-      repeats.filter(e => e.id != label.id)
-    } else {
-      repeats
-    }
+    // only when the inspector says the word once, as that label. On iOS and
+    // iPadOS a row's value too (the entry's monsoon, `Dry`, beside a
+    // legend's `Dry`), and in a split view's pane as in an inspector.
+    let row = (e : Element) => c.row_label(e) || (!mac && c.row_value(e))
+    let repeats = columns.fold(init=repeats, (repeats, within) => {
+      let inside = repeats.filter(within)
+      if inside is [one] && repeats.length() > 1 && row(one) {
+        repeats.filter(e => e.id != one.id)
+      } else {
+        repeats
+      }
+    })
     let rows = repeats.filter_map(e => c.labelled_row(e))
     let facts = rows.length() == repeats.length() &&
       @hashset.HashSet(rows).length() == rows.length()

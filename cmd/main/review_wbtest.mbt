@@ -817,7 +817,14 @@ async test "an unavailable reviewer is refused and the change stays blocked" {
     let request_path = save(dir, "request.json", request)
     let none = unset(dir)
     let refusals = []
-    for env in [none, reviewer("fail"), reviewer("garbage"), reviewer("other")] {
+    for
+      env in [
+        none,
+        reviewer("fail"),
+        reviewer("garbage"),
+        reviewer("other"),
+        reviewer("differ"),
+      ] {
       let (code, json) = tide(
         exe,
         ["review", "run", "--request", request_path],
@@ -826,18 +833,26 @@ async test "an unavailable reviewer is refused and the change stays blocked" {
       assert_eq((code, code_of(json)), (10, "reviewer_unavailable"))
       refusals.push(json)
       // An answer that is no verdict is quoted, so what the reviewer said is
-      // seen: a refusal as too long reads as such, not as JSON that ended.
-      if env.get("REVIEWER_MODE") == Some("garbage") {
+      // seen: a refusal as too long reads as such, not as JSON that ended;
+      // two different verdicts on stdout are no verdict, both named.
+      let quoted = match env.get("REVIEWER_MODE") {
+        Some("garbage") =>
+          [
+            "it printed «I looked at it and it is fine.» on stdout and nothing on stderr",
+          ]
+        Some("differ") =>
+          [
+            "the verdict holds 2 JSON objects, and they differ", "object 1 is «{\"kind\":\"tide-xcode.verdict\"",
+            "object 2 «{\"kind\":\"tide-xcode.verdict\"",
+          ]
+        _ => []
+      }
+      if !quoted.is_empty() {
         guard field(json, "faults") is Array([fault, ..]) &&
           field(fault, "message") is String(message) else {
           fail("no fault: \{json.stringify()}")
         }
-        assert_true(
-          message.contains(
-            "it printed «I looked at it and it is fine.» on stdout and nothing on stderr",
-          ),
-          msg=message,
-        )
+        assert_true(quoted.iter().all(q => message.contains(q)), msg=message)
       }
     }
     let (code, json) = tide(
@@ -966,7 +981,9 @@ async test "help design asks for the design plan before any screen is built, rev
       "read `tide-xcode help screens`", "The plan's `## Reference` names the kind its first screen follows",
       "it writes 3 to 5 concepts under `## Concepts`, which differ in kind, not in look",
       "each pair judged twice, in both orders", "a pair whose two orders disagree is a tie",
-      "why every other lost", "is a `review`, AD-152", "A field missing or under five words is a sketch, written to lose: `check` refuses it",
+      "why every other lost", "is a `review`, AD-152", "A field missing or under five words is written to lose: `check` refuses it",
+      "sketch each one's first screen before judging (ADR 0115)", "a line `- Sketch: `design/sketches/a.png``",
+      "each with its sketch by its absolute path", "the owner's pick, or note on parts, wins over the judge's",
       "never by the agent that wrote them", "under letters shuffled anew", "a line `Judged by: <the call>`",
       "The plan names, under `## Core tasks` and before any screen", "the manifest's `core_flows`: these scenarios and no others",
       "A scenario ends on one state, so its captures show the after alone", "from `list-loaded`: `count-bead``",
@@ -1481,6 +1498,40 @@ async test "one comparison answered badly costs that comparison alone: a wrong i
       (0, "done"),
       msg=json.stringify(),
     )
+  })
+}
+
+///|
+async test "a verdict printed twice, byte for byte, is that verdict: recorded with no second ask" {
+  let exe = binary()
+  @scratch.with_dir("twice", async fn(dir) {
+    let (_, request) = tide(
+      exe,
+      ["review", "request", ..change("r2", "r2", base="r1")],
+    )
+    let request_path = save(dir, "request.json", request)
+    let ran = @process.run(
+      exe,
+      ["review", "run", "--request", request_path],
+      extra_env=reviewer("twice"),
+      stdin=Empty,
+      stdout=Collect,
+      stderr=Collect,
+      accepted_exit_code=_ => true,
+    )
+    let err = ran.stderr_text()
+    let record = @json.parse(ran.stdout_text())
+    assert_eq((ran.exit_code, field(record, "kind")), (0, "tide-xcode.review"))
+    assert_true(
+      !err.contains("no verdict") && !err.contains("once more"),
+      msg=err,
+    )
+    let (_, once) = tide(
+      exe,
+      ["review", "run", "--request", request_path],
+      env=reviewer("review"),
+    )
+    assert_eq(field(record, "verdict"), field(once, "verdict"))
   })
 }
 

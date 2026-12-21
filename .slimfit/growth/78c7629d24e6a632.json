@@ -1,0 +1,10 @@
+{
+  "tree": "0f5067af84a86e43af3fc519fbeee41cf1475c41+d1fba762150c532c",
+  "lines": 49,
+  "serves": "tide-xcode#715",
+  "considered": "@input.parse (kept strict: a repeated object is a reviewer's slip, read only where a reviewer's stdout is, so the three reviewer reads share reviewer_json); said's quoting closure, lifted to quoted and reused for the two objects named",
+  "reviewer": "codex:01a29808-ac78-7673-bb5a-738a05ae06cd:default",
+  "author": "claude-code:0bc83835-959f-537d-aa87-45c64b651a12:opus",
+  "cut": "service/review.mbt: simplify objects by counting only braces outside strings, letting @json.parse validate brackets, and matching string/escape state together; remove ordinal by identifying the differing object with a numeric index. cmd/main/review_wbtest.mbt: share the existing fault-message extraction between the garbage and differ assertions.",
+  "answer": "Made all three cuts: objects counts braces only, one match on string/escape state; ordinal removed, objects named 'object 1' and 'object N'; garbage and differ share one fault check"
+}

@@ -3400,3 +3400,16 @@ test "localization: CLDR's fallback month in one locale, not in another's captur
   // Alone, with no capture of another locale to tell it by, it is not judged.
   assert_eq(found([rtl]).filter(f => f.0.has_prefix("localized")), [])
 }
+
+///|
+test "the reviewer is told what the elements leave out and what a progress with a value and no label is, as help captures says" {
+  let told = @review.instructions
+  assert_true(told.contains(@review.elements_limits))
+  for
+    line in [
+      "an element the app gives a value and no role reads as a `progress` too", "an element the app makes with a label and neither a role nor a value",
+      "it is no sign that VoiceOver misses it", "never from an element's absence",
+    ] {
+    assert_true(told.contains(line), msg=line)
+  }
+}
