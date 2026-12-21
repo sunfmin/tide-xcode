@@ -974,7 +974,7 @@ name = "ios-app-lifecycle"
 spec = "models/IOSAppLifecycle.tla"
 config = "models/IOSAppLifecycle.cfg"
 limit = 120
-commit = "4272a8f7d6cd4fbc21cc3e0ea4ade1ccd93161ff"
+commit = "724a994c0c806c7b0ec8facdf9f162028ce87837"
 covers = [
     { action = "Take", file = "runtime/Sources/TideHost/Claims.swift", function = "Claims::take" },
     { action = "OpenStart", file = "runtime/Sources/TideHost/IOSHost.swift", function = "Launched::init" },
