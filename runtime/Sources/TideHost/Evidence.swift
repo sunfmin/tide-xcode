@@ -572,7 +572,15 @@ enum Evidence {
             // starter's bar Edit, its 44 pt frame holding "Editar", drawn
             // "Edita" over "r" in the width "Edit" took, a 2026-12-19 QA
             // trial, iPhone at large, gl).
-            let drawnBroken = !renamed && Evidence.drawnBroken(item.drawnTexts, in: drawings.texts.filter { judged.contains($0.shown) })
+            let seenWords = drawings.texts.filter { judged.contains($0.shown) }
+            let drawnBroken = !renamed && Evidence.drawnBroken(item.drawnTexts, in: seenWords)
+            // Nor is one whose every text is read in the lines it is drawn
+            // in, whole there: its frame may be narrower than its lines. A
+            // `Label`'s title iOS wraps back under its icon, its second line
+            // starting left of the frame the title names ("Hīkinga" over
+            // "Whakamutunga" from 68 pt before its 203.5 pt frame, a QA trial
+            // of 0.1.175, iPad at accessibility3, mi), is wrapped, not broken.
+            let readWhole = Evidence.readWhole(item.drawnTexts, in: seenWords)
             // A text's icon is none of its words: a `Label`'s, a shape or a
             // picture in its frame clear of every box its words are drawn
             // in, which the Mac's text frame takes in (an orange dot read as
@@ -647,7 +655,7 @@ enum Evidence {
             return Element(
                 id: id, role: item.role, label: item.label, text: item.text, prompt: item.prompt, value: item.value,
                 frame: points(item.frame),
-                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, multiline: item.multiline, truncated: item.truncated || cut, broken: (item.broken && !unlettered && !oneLined && !renamed) || drawnBroken ? true : nil, covered: covered ? true : nil, overlaps: overlaps[index], hidden: item.hidden ? true : nil, hit: item.hit.map(points), background: background ?? ink?.on,
+                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, multiline: item.multiline, truncated: item.truncated || cut, broken: (item.broken && !unlettered && !oneLined && !renamed && !readWhole) || drawnBroken ? true : nil, covered: covered ? true : nil, overlaps: overlaps[index], hidden: item.hidden ? true : nil, hit: item.hit.map(points), background: background ?? ink?.on,
                 points: item.font.map { ($0.points * 10).rounded() / 10 }, weight: item.font?.weight, foreground: ink?.text
             )
         }
@@ -760,6 +768,13 @@ enum Evidence {
             return zip(texts, stacked).contains { broken($0, in: $1) }
         }
         return texts.contains { text in unread.contains { broken(text, in: $0) } }
+    }
+
+    /// Whether each of `texts` is read in a box of `lettering`, its lines
+    /// that text's words (`starts(of:in:)`): what it draws tells where its
+    /// lines break, which `drawnBroken` judges, whatever its frame.
+    static func readWhole(_ texts: [NSAttributedString], in lettering: [Drawings.Words]) -> Bool {
+        !texts.isEmpty && texts.allSatisfy { text in lettering.contains { starts(of: $0.lines, in: text.string) != nil } }
     }
 
     /// Whether `text`, whose lines after the first begin at `starts`, ends a

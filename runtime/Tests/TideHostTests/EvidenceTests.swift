@@ -295,6 +295,29 @@ final class EvidenceTests: XCTestCase {
         XCTAssertTrue(Evidence.drawnBroken([title], in: Drawings(words: [CGRect(x: 0, y: 0, width: 40, height: Evidence.wrapped(title, in: 41))]).texts), "No / Ite / ms / Yet")
     }
 
+    /// A `Label`'s title iOS wraps back under its icon is wrapped, not
+    /// broken: its frame narrower than its widest word, its second line
+    /// drawn from left of that frame, its words each whole ("Hīkinga" over
+    /// "Whakamutunga", 68 pt left of its 203.5 pt frame, a QA trial of
+    /// 0.1.175, iPad at accessibility3, mi). Drawn so with a line starting
+    /// inside a word, it still is broken.
+    func testALabelsTitleWrappedUnderItsIconIsNotBroken() {
+        let said = "Hīkinga Whakamutunga"
+        let words = NSAttributedString(string: said, attributes: [.font: NSFont.systemFont(ofSize: 40)])
+        let widest = Evidence.widestWord(words), one = Evidence.lineHeight(40)
+        let frame = CGRect(x: 696.5, y: 724, width: widest - 60, height: 2 * one)
+        func broken(_ lines: [String], width: CGFloat) -> Bool {
+            let misfit = Evidence.misfit(role: "text", words, prompt: false, in: frame.size)
+            XCTAssertTrue(misfit.broken, "its frame is narrower than Whakamutunga")
+            let found = [Found(role: "text", label: said, text: said, frame: frame, broken: misfit.broken, wraps: misfit.wraps, drawnTexts: misfit.drawnTexts, font: TextFont(name: ".SFUI-Regular", points: 40))]
+            let box = CGRect(x: frame.maxX - width, y: frame.minY, width: width, height: frame.height)
+            let drawings = Drawings(texts: [Drawings.Words(shown: box, whole: box, lines: lines)])
+            return Evidence.elements(found, png: Data(), scale: 1, window: CGSize(width: 1032, height: 1376), drawings: drawings)[0].broken == true
+        }
+        XCTAssertFalse(broken(["Hīkinga", "Whakamutunga"], width: widest + 8), "wrapped under its icon")
+        XCTAssertTrue(broken(["Hīkinga Whaka", "mutunga"], width: widest - 20), "Whaka / mutunga")
+    }
+
     /// A label drawn broken inside a word on lines of a text style, which
     /// SwiftUI sets further apart than its font's height, is broken: a
     /// boat's "Fuglur" in footnote semibold, its box 27.3 pt wide and two
