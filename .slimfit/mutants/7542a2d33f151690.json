@@ -1,0 +1,42 @@
+{
+  "tree": "3d1cff829b1dab5750a15a6f37b3c8caebc63f22+d1fba762150c532c",
+  "picker": "codex:01a298c9-0472-77b3-95ce-1e794c7a98d0:default",
+  "author": "claude-code:1c49fcdb-449a-5d80-a7aa-ac7bd62b2c48:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "review/rules.mbt:828:51: replace == with != in Capture::sheet_bar_clamped [m-441530950efffc3d]",
+        "why": "The sheet tests lack a 42 pt button outside the toolbar, so an exemption based on containment by ordinary elements may survive.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "review/restatement.mbt:100:32: replace && with || in Restatement::new [m-a9a80e2a8497a923]",
+        "why": "A differently keyed warning with unrelated guidance could become a candidate despite the shared-guidance requirement.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "review/restatement.mbt:105:48: replace && with || in Restatement::new [m-52adb6ae9391ce65]",
+        "why": "A redrawn finding could acquire every standing finding on its screen even when their severities or guidance differ.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ],
+    "runtime": [
+      {
+        "name": "Sources/TideHost/Captures.swift:251:83: replace && with || in Captures.unshown",
+        "why": "The new test repeats one missing ID set within one scenario, leaving incorrect grouping across scenarios or distinct missing ID sets untested.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/TideHost/UIKitCanvas.swift:256:61: replace && with || in Canvas.openInspector",
+        "why": "The simulator exercises an inspector opened and closed but may miss an unnecessary width change on a collapsed split view without an inspector.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 74
+}
