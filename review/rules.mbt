@@ -210,7 +210,7 @@ pub impl @help.Table for Rule with fn help(self) {
     Scaling =>
       "Warning. Text whose `points` are the same at `large` and at an accessibility size, the variant otherwise the same (AD-074, AD-121)."
     Target =>
-      "Warning. A visible control narrower or shorter than the design system's target on its platform: `controls.minimum_target`, 44 pt or more, on iOS and iPadOS; on macOS, where a control's size is its `.controlSize`, 20 pt, a `small` control's height. On iOS and iPadOS a control is measured by its hit area as UIKit hits it: in a `toolbar`, by the bar's height and its `hit` area's width, which UIKit gives its own button (a plain `+`) and not a label the app frames; a `text_field`, or a `picker` (a menu `Picker`, a `DatePicker`), in a list row (its innermost `container`, under twice the target tall, or of any height where a `picker` is all it holds and stands at its foot, as iOS puts a long value under its label, or a `DatePicker` stands there \{label_gap} pt under texts alone, as iOS puts one under a long label), by the row's height, a `picker` by its width too, the app's own button there by its frame. A `slider` in a list row, a `container` of any height shorter than the one around it, is measured by the row's height and its own width. UIKit gives a stock `Slider` no more than the 31 pt it draws: its hit testing takes no touch above or below them, in a row or under a taller `.frame`, and within them only one on the thumb drags it (iOS 27.2). That height is the system's, so in a row it is not judged; in no row it warns, and no frame clears it: put it in a List's or Form's row, or explain it. On macOS a List row's button is measured by its `hit` area, the row a click selects; a `text_field` in a grouped Form's section is as tall as the system draws it (\{form_field_height} pt) and its height not judged, a shorter one is. A `slider` on macOS is hit in the height its `.controlSize` draws and no more, whatever its row or `.frame`: one as tall as `.regular` draws it (\{regular_height} pt) or taller has its height not judged, anywhere; a shorter one (`.small`, `.mini`, or scaled down) warns, and `.controlSize(.regular)` clears it (macOS 27.2). A `radio`, a radio button of a `Picker` (`.radioGroup`, or `.inline` in a `Form`), is judged alike: `.regular` draws one of one line \{regular_height} to 17 pt tall, which is not judged, and a shorter one warns. A stock control's `part` is sized by the system and not judged (AD-068, AD-069, AD-070, AD-175)."
+      "Warning. A visible control narrower or shorter than the design system's target on its platform: `controls.minimum_target`, 44 pt or more, on iOS and iPadOS; on macOS, where a control's size is its `.controlSize`, 20 pt, a `small` control's height. On iOS and iPadOS a control is measured by its hit area as UIKit hits it: in a `toolbar`, by the bar's height and its `hit` area's width, which UIKit gives its own button (a plain `+`) and not a label the app frames; a `text_field`, or a `picker` (a menu `Picker`, a `DatePicker`), in a list row (its innermost `container`, under twice the target tall, or of any height where a `picker` is all it holds and stands at its foot, as iOS puts a long value under its label, or a `DatePicker` stands there \{label_gap} pt under texts alone, as iOS puts one under a long label), by the row's height, a `picker` by its width too, the app's own button there by its frame. A `slider` in a list row, a `container` of any height shorter than the one around it, is measured by the row's height and its own width. UIKit gives a stock `Slider` no more than the 31 pt it draws: its hit testing takes no touch above or below them, in a row or under a taller `.frame`, and within them only one on the thumb drags it (iOS 27.2). That height is the system's, so in a row it is not judged; in no row it warns, and no frame clears it: put it in a List's or Form's row, or explain it. On macOS a List row's button is measured by its `hit` area, the row a click selects; a `text_field` in a grouped Form's section is as tall as the system draws it (\{form_field_height} pt) and its height not judged, a shorter one is. A `slider` on macOS is hit in the height its `.controlSize` draws and no more, whatever its row or `.frame`: one as tall as `.regular` draws it (\{regular_height} pt) or taller has its height not judged, anywhere; a shorter one (`.small`, `.mini`, or scaled down) warns, and `.controlSize(.regular)` clears it (macOS 27.2). A `radio`, a radio button of a `Picker` (`.radioGroup`, or `.inline` in a `Form`), is judged alike: `.regular` draws one of one line \{regular_height} to 17 pt tall, which is not judged, and a shorter one warns. A stock control's `part` is sized by the system and not judged, nor is the grabber UIKit draws atop a sheet with detents (`\{sheet_grabber}`); that sheet's bar gives a lone symbol \{sheet_bar_symbol} pt whatever its label's frame (help layout's Close), so a button it holds that wide or wider has its width not judged, where a pushed screen's bar gives the app's 44 pt frame its width (AD-068, AD-069, AD-070, AD-175)."
     ImageLabel =>
       "Warning. An `image` neither `hidden` from VoiceOver, as a decorative one is, nor given a `label` (AD-083, AD-084)."
     Token =>
@@ -799,11 +799,44 @@ fn Capture::stacked(self : Capture, e : Element, row : Box) -> Bool {
 }
 
 ///|
+/// The id UIKit gives the grabber it draws atop a sheet with detents
+/// (`.presentationDetents`, iOS 27.2): a control of the system's, which the
+/// app neither draws nor sizes.
+let sheet_grabber : String = "SheetGrabber"
+
+///|
+/// Whether `e` is UIKit's grabber of a sheet with detents.
+fn Element::grabber(self : Element) -> Bool {
+  self.id == sheet_grabber && self.role == "button"
+}
+
+///|
+/// The width a sheet's bar gives a lone symbol on iOS and iPadOS, whatever
+/// its label's frame, to half a point as frames round: help layout's Close,
+/// framed 44 pt, reads 42 × 42 there in every capture of the QA trial of 0.1.182 (iOS 27.2). A pushed
+/// screen's bar gives the frame its 44.
+let sheet_bar_symbol : Double = 42.0
+
+///|
+/// Whether `e` is a button the bar of a sheet with detents (one with UIKit's
+/// grabber) holds at its lone symbol's width or wider: a width the bar sets.
+fn Capture::sheet_bar_clamped(self : Capture, e : Element) -> Bool {
+  !(self.variant.platform is MacOS) &&
+  e.role == "button" &&
+  e.width.unwrap_or(0.0) >= sheet_bar_symbol - 0.5 &&
+  self.elements.iter().any(g => g.grabber()) &&
+  held(e, self.elements.iter().filter(t => t.role == "toolbar").collect())
+}
+
+///|
 /// How wide `e` is hit: a picker its `list_row`'s width, a one-letter choice
-/// drawn narrow; else its `hit` area's, as the host reads it, or its own.
+/// drawn narrow; a button a sheet's bar clamps (`sheet_bar_clamped`) the
+/// target, as the bar, not the app, sets it; else its `hit` area's, as the
+/// host reads it, or its own.
 fn Capture::hit_width(self : Capture, e : Element, target : Double) -> Double {
   match self.list_row(e, target) {
     Some(row) if e.role == "picker" => row.w
+    _ if self.sheet_bar_clamped(e) => target
     _ => e.hit.map_or(e.width.unwrap_or(1000.0), h => h.w)
   }
 }
@@ -1265,7 +1298,11 @@ pub fn run(
       let short = c.hit_height(e, target) < target &&
         !c.form_field(e) &&
         !(c.control_sized(e) && e.height.unwrap_or(0.0) >= regular_height - 0.5)
-      if interactive_role(e.role) && !e.part && (narrow || short) {
+      // UIKit's grabber is the sheet's, a part the system draws.
+      if interactive_role(e.role) &&
+        !e.part &&
+        !e.grabber() &&
+        (narrow || short) {
         gather.add(
           Target.finding(
             at,

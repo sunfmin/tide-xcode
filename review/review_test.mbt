@@ -437,6 +437,44 @@ test "target size: 30 pt is a warning on iOS, 24 pt passes on macOS" {
 }
 
 ///|
+test "target size: a sheet with detents raises nothing on UIKit's grabber, nor on help layout's Close its bar draws at 42 pt" {
+  // Iglu's opened item, `.presentationDetents([.medium, .large])` on the
+  // iPhone, its bar's Close and the grabber as the host read them (QA trial of 0.1.182, 2026-12-21).
+  let bar : Map[String, Json] = {
+    "id": "navigation-bar",
+    "role": "toolbar",
+    "frame": [8, 430, 377, 52],
+  }
+  let close = button("detail.close")
+  close["label"] = "Close"
+  close["prominent"] = false
+  close["frame"] = [27, 430, 42, 42]
+  let grabber = button("SheetGrabber")
+  grabber["label"] = "Sheet Grabber"
+  grabber["value"] = "Half screen"
+  grabber["prominent"] = false
+  grabber["frame"] = [167.5, 420.5, 57.5, 4]
+  let targets = (elements : Array[Map[String, Json]]) => {
+    found([capture("detail", "detail", elements)]).filter(f => {
+      f.0.has_prefix("target_size")
+    })
+  }
+  assert_eq(targets([bar, close, grabber]), [])
+  // The bar of a screen pushed in a stack, no sheet's, gives the app's
+  // frame its 44 pt: a lone symbol left at 42 there is the app's.
+  assert_eq(targets([bar, close]), [
+    ("target_size:detail/detail#detail.close", "warning"),
+  ])
+  // A sheet's bar clamps no button narrower than its lone symbol.
+  let narrow = button("detail.more")
+  narrow["prominent"] = false
+  narrow["frame"] = [300, 436, 30, 30]
+  assert_eq(targets([bar, narrow, grabber]), [
+    ("target_size:detail/detail#detail.more", "warning"),
+  ])
+}
+
+///|
 test "light/dark: a color that is no token in its appearance is a warning" {
   // The light primary rendered in dark is no dark token.
   let wrong = text("title")
