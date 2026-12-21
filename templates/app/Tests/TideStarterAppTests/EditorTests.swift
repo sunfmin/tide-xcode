@@ -157,6 +157,33 @@ final class EditorTests: XCTestCase, ReadsTheSample {
     /// they are called: each one's label is read from the form.
     @MainActor
     func testTheMacEditorSaysEachFieldsNameOnce() throws {
+        try withMacFields(of: Draft()) { editable in
+            for field in editable {
+                // The words the form draws at its leading edge, its title.
+                let title = field.cell?.accessibilityTitleUIElement() as? NSObject
+                let label = title?.value(forKey: "accessibilityValue") as? String ?? ""
+                let prompt = field.placeholderString ?? field.placeholderAttributedString?.string ?? ""
+                XCTAssertFalse(label.isEmpty, "a field without a label, its prompt \"\(prompt)\"")
+                XCTAssertNotEqual(prompt, label, "a field's prompt says its label again: \(prompt)")
+            }
+        }
+    }
+
+    /// The Mac's grouped form aligns a field's value to its trailing edge,
+    /// where the lines of a long note would each start at another place:
+    /// the note's start at one, its leading edge.
+    @MainActor
+    func testTheMacEditorsNoteStartsItsLinesAtOneEdge() throws {
+        let note = "Oat\nThe one in the blue carton"
+        try withMacFields(of: Draft(title: "Milk", note: note)) { editable in
+            let field = try XCTUnwrap(editable.first { $0.stringValue == note }, "the note's field")
+            XCTAssertTrue([.left, .natural].contains(field.alignment), "aligned \(field.alignment.rawValue)")
+        }
+    }
+
+    /// Reads the editor's fields as the Mac draws them, in a window.
+    @MainActor
+    private func withMacFields(of draft: Draft, _ read: ([NSTextField]) throws -> Void) throws {
         // SwiftUI tells which words name an AppKit field only to an
         // assistive app, which says it is there by this attribute of the
         // application (set by its selector: the setter is deprecated, and no
@@ -172,7 +199,7 @@ final class EditorTests: XCTestCase, ReadsTheSample {
             styleMask: [.titled], backing: .buffered, defer: false
         )
         window.isReleasedWhenClosed = false
-        window.contentView = NSHostingView(rootView: ItemEditorScreen(draft: Draft()) { _ in })
+        window.contentView = NSHostingView(rootView: ItemEditorScreen(draft: draft) { _ in })
         window.orderBack(nil)
         defer { window.close() }
         func fields(in view: NSView) -> [NSTextField] {
@@ -192,14 +219,7 @@ final class EditorTests: XCTestCase, ReadsTheSample {
             editable = now
         }
         XCTAssertFalse(editable.isEmpty, "the editor's fields")
-        for field in editable {
-            // The words the form draws at its leading edge, its title.
-            let title = field.cell?.accessibilityTitleUIElement() as? NSObject
-            let label = title?.value(forKey: "accessibilityValue") as? String ?? ""
-            let prompt = field.placeholderString ?? field.placeholderAttributedString?.string ?? ""
-            XCTAssertFalse(label.isEmpty, "a field without a label, its prompt \"\(prompt)\"")
-            XCTAssertNotEqual(prompt, label, "a field's prompt says its label again: \(prompt)")
-        }
+        try read(editable)
     }
     #endif
 }
