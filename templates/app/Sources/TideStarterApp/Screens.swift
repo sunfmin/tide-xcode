@@ -738,7 +738,8 @@ public struct ItemDetailScreen: View {
             .contentMargins(.trailing, Self.margin(pane.size.width).map { $0 + pane.safeAreaInsets.trailing }, for: .scrollContent)
             .named(Text(verbatim: item.title), once: $heading)
             #endif
-            .scrolls(proxy)
+            // The note, the last thing in it, may be taller than the screen.
+            .scrolls(proxy, anchor: .bottom)
         } }
         #if !os(macOS)
         .toolbar {
@@ -899,7 +900,8 @@ public struct ItemEditorScreen: View {
             #else
             .named(Text(sheetName), once: $heading)
             #endif
-            .scrolls(proxy)
+            // The note, the last thing in it, may be taller than the screen.
+            .scrolls(proxy, anchor: .bottom)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button { send(.cancel) } label: { Text("Cancel", bundle: .module) }

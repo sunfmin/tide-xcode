@@ -2368,7 +2368,7 @@ final class SimulatorTests: XCTestCase {
 
     /// The starter's bars take the page's name once its heading has scrolled
     /// out, and say none before: the opened item's and the editor's sheet,
-    /// each at rest and scrolled to its note, on an iPhone and on both of an
+    /// each at rest and scrolled to its end, on an iPhone and on both of an
     /// iPhone Duo's displays; and scrolled by hand, down to its end and back. A longer
     /// sheet's name is whole in its heading at accessibility3. Opt in as the
     /// tests above.
@@ -2398,10 +2398,15 @@ final class SimulatorTests: XCTestCase {
         for (display, width, height) in [("iPhone", 402.0, 874.0), ("iPhone Duo", 466, 678), ("iPhone Duo", 951, 669)] {
             for textSize in ["large", "accessibility3"] {
                 let variant = Variant("bar-\(Int(width))-\(textSize)", platform: display, width: width, height: height, textSize: textSize)
-                func drawn(_ scenario: String) throws -> [Element] {
-                    try Captures.capture(hosts, scenario, store: variant, to: scratch.appendingPathComponent("\(scenario).png").path).elements
-                }
                 let said = variant.id
+                func drawn(_ scenario: String) throws -> [Element] {
+                    let capture = try Captures.capture(hosts, scenario, store: variant, to: scratch.appendingPathComponent("\(scenario).png").path)
+                    if scenario.hasSuffix("-end") {
+                        // No more is left than the Form's own margin under its last box.
+                        XCTAssertLessThan(try XCTUnwrap(capture.beyond, "\(scenario) \(said)").below, 60, "\(scenario) \(said)")
+                    }
+                    return capture.elements
+                }
                 XCTAssertEqual(try saying("Book the dentist for next week", drawn("detail")), ["detail.title"], said)
                 let editor = try drawn("new-item")
                 XCTAssertEqual(saying("New Pysanka for Grandmother", editor), ["editor.title"], said)

@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "An empty bar always, as before: it cuts nothing, and names nothing once scrolled.",
+  "source": "docs/adr/0118-a-bar-takes-its-pages-name-once-the-heading-is-gone.md:16",
+  "why": "ADR 0118: the last two are rejected alternatives"
+}

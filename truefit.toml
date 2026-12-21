@@ -2010,3 +2010,16 @@ name = "a-concept-is-sketched-on-each-platform"
 says = "`tide-xcode check` refuses with `bad_project`, before it builds, a concept whose `Sketch:` line names fewer sketches than the project has platforms, as well as one naming a path that is no PNG under design/sketches"
 source = "docs/adr/0117-a-concept-is-sketched-on-each-platforms-first-display.md:9"
 check = ["test a concept of a project of several platforms names a sketch on the first display of each"]
+
+[[promise]]
+name = "a-bar-says-its-pages-name-only-once-the-heading-is-gone"
+says = "While any does, the bar says none, so the name is never said twice."
+source = "docs/adr/0118-a-bar-takes-its-pages-name-once-the-heading-is-gone.md:7"
+check = ["test SimulatorTests/testTheStartersBarsTakeTheNameOnceItsHeadingHasScrolledOut"]
+why = "Nothing runs at once: where the heading lies against the bar, read on the main actor, alone decides whether the bar says the name."
+
+[[promise]]
+name = "a-scrolled-bars-title-is-not-truncated"
+says = "`truncated` does not mark a bar's title on iOS or iPadOS in a capture scrolled down its page, as the heading or the large title said it whole."
+source = "docs/adr/0118-a-bar-takes-its-pages-name-once-the-heading-is-gone.md:9"
+check = ["test truncated: a bar's title the system ends once its heading has scrolled out is no cut; one at rest is, and so is any other text"]
