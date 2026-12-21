@@ -933,10 +933,13 @@ final class Canvas {
         return window.convert(frame, from: window.screen.coordinateSpace)
     }
 
-    /// Every text field and text view of the window, with its frame.
+    /// Every text field and text view the window draws, with its frame: none
+    /// in a hidden or clear view, as a cell a `List` keeps hidden over the
+    /// rows it shows, its field's text in it (iOS 27.2).
     private func textInputs() -> [(input: UIView, frame: CGRect)] {
         func walk(_ view: UIView) -> [UIView] {
-            (Canvas.textInput(view).map { [$0] } ?? []) + view.subviews.flatMap(walk)
+            if view.isHidden || view.alpha < 0.01 { return [] }
+            return (Canvas.textInput(view).map { [$0] } ?? []) + view.subviews.flatMap(walk)
         }
         return walk(window).map { ($0, $0.convert($0.bounds, to: window)) }
     }
