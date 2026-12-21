@@ -650,10 +650,13 @@ fn Capture::edge_named(self : Capture, edge : String) -> String {
 
 ///|
 /// Whether `label`, a text, is drawn before `value` on its line, in the same
-/// innermost container, as `LabeledContent` lays out a row; or, on iOS and
-/// iPadOS at an accessibility text size, where iOS stacks that row, over it:
-/// the value's top at or just under the label's foot, their leading edges
-/// aligned.
+/// innermost container, as `LabeledContent` lays out a row; or over it, the
+/// value's top at or just under the label's foot, their leading edges
+/// aligned: at an accessibility text size on iOS and iPadOS, where iOS
+/// stacks that row, and at any size on every platform where the two are too
+/// long to stand side by side in the row (one wraps, or their widths overrun
+/// it) past a symbol's column, as the starter's `PropertyRow` lays them out.
+/// A title over its note starts at the row's margin: no label of it.
 fn Capture::labels(self : Capture, label : Element, value : Element) -> Bool {
   guard label.id != value.id &&
     label.role == "text" &&
@@ -666,8 +669,17 @@ fn Capture::labels(self : Capture, label : Element, value : Element) -> Bool {
   let l = l.led(self.right_to_left)
   let v = v.led(self.right_to_left)
   let beside = l.x + l.w <= v.x + 0.5 && l.y < v.y + v.h && v.y < l.y + l.h
-  let stacked = !(self.variant.platform is MacOS) &&
-    self.variant.text_size.has_prefix("accessibility") &&
+  let stacks = !(self.variant.platform is MacOS) &&
+    self.variant.text_size.has_prefix("accessibility")
+  let long = if row.box() is Some(r) {
+    let r = r.led(self.right_to_left)
+    let wraps = @cmp.maximum(l.h, v.h) > 1.5 * @cmp.minimum(l.h, v.h)
+    l.x - r.x >= symbol_column_least &&
+    (wraps || l.x + l.w + v.w + beside_least > r.x + r.w)
+  } else {
+    false
+  }
+  let stacked = (stacks || long) &&
     (l.x - v.x).abs() <= 0.5 &&
     v.y >= l.y + l.h - 0.5 &&
     v.y <= l.y + l.h + stacked_gap_most
@@ -675,9 +687,21 @@ fn Capture::labels(self : Capture, label : Element, value : Element) -> Bool {
 }
 
 ///|
-/// The most points iOS leaves between a stacked `LabeledContent`'s label and
-/// its value at an accessibility text size: 4 at `accessibility3` on iPadOS.
+/// The most points between a stacked row's label and its value: iOS leaves
+/// 4 at `accessibility3` on iPadOS, and the starter's `PropertyRow` 4.
 let stacked_gap_most : Double = 8.0
+
+///|
+/// The least points a row takes past its label's and its value's widths to
+/// stand them side by side: 8 between them and, after the value, the Mac
+/// Form's 10, the narrowest a platform insets a row.
+let beside_least : Double = 18.0
+
+///|
+/// The least points a row's label starts from the row's edge after a symbol
+/// in the starter's column: 44 on the Mac and 60 on iOS, where a text alone
+/// starts 10 and 20 in.
+let symbol_column_least : Double = 36.0
 
 ///|
 /// The id of the row of a Mac's grouped Form that `e` is the value of, as

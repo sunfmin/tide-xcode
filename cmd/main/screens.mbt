@@ -266,24 +266,20 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|
     #|One thing, opened from any kind above, to be read. Its title once, in title 3 or title 2, as text, on the Mac the window's: the window is titled by it, so the pane or inspector reading it carries no title of its own (ADR 0090), and on iOS the page's heading, its bar taking the name once that has scrolled out (`PageHeading` in the starter's `Screens.swift`); its properties as rows of 40 to 57 pt, a 16 to 20 pt symbol leading, label and value: its facts, its state, its history, more than its row shows; its actions in the bar, not in the content (Todoist, Linear, Cron, Superlist). Editing waits behind Edit in the bar or in a sheet, which holds the fields (Contacts, Reminders' details, Notes). Its picture, where it has one, first and at its own ratio.
     #|
-    #|A property row is SwiftUI's `LabeledContent` in the starter detail's grouped `Form`, its value in the app's quiet grey, `text.secondary`:
+    #|A property row is the starter's `PropertyRow`, in `Screens.swift`, a row of its detail's grouped `Form`:
     #|
     #|```swift
-    #|LabeledContent {
+    #|PropertyRow(id: RideID.ridden, label: Text("Ridden", bundle: .module), symbol: "road.lanes") {
     #|    Text("\(item.ridden) km", bundle: .module)
     #|        .monospacedDigit()
-    #|        .foregroundStyle(DesignTokens.Colors.textSecondary)
-    #|} label: {
-    #|    Label { Text("Ridden", bundle: .module) } icon: {
-    #|        Image(systemName: "road.lanes").foregroundStyle(DesignTokens.Colors.textSecondary)
-    #|    }
-    #|    .labelStyle(WrappingLabelStyle())
     #|}
     #|```
     #|
-    #|`WrappingLabelStyle` is the starter's, in `Screens.swift`: at the accessibility sizes the symbol stands over the words. Below them the symbols share one column, so rows of `house`, `moon.stars` and `mountain.2` start their words at one edge (AD-010). Left to the system, iOS wraps a `Label`'s title back under its icon, its second line starting left of the title's frame, so a label of two words ("Hīkinga Whakamutunga", Last Lift in te reo Māori) reads in its frame as a word broken inside, the `truncated` warning at accessibility3 (QA trial of 0.1.175, iPad).
+    #|The value stands trailing on its label's line where both fit whole. One too long for that ("madder, undyed, walnut" on an iPhone or in an inspector) starts under the label's words, at their edge: SwiftUI's `LabeledContent` starts it under the symbol, left of every label above it, a reviewer's warning, AD-010 (QA trial of 0.1.187), and no label style reaches it, as the value is outside the label. At the accessibility sizes the symbol stands over the label and the value under it. VoiceOver reads the label, then its value. `id` is its semantic ID, which the row gives its value and a scenario may scroll to; `.semantic` on the row would name both texts by it.
     #|
-    #|Left to the system, `LabeledContent` draws its value in the system's grey, `secondaryLabel`: `review check` measured it at 3.98:1 on the iPhone's rows and 3.43:1 on the iPad's pane (`#7C7C81` on white), below the 4.50:1 it asks, a `contrast` error on every value (QA trial of 0.1.127). `text.secondary` is 4.5:1 and more on every surface, light and dark, the sidebar's glass among them, as the starter's plan says of quiet text. A value that warns (worn, overdue) takes the app's colour for it in its place, held to the same 4.5:1.
+    #|Its label is in the starter's `WrappingLabelStyle`, as any row's `Label` is: below the accessibility sizes the symbols share one column, so rows of `house`, `moon.stars` and `mountain.2` start their words at one edge (AD-010). Left to the system, iOS wraps a `Label`'s title back under its icon, its second line starting left of the title's frame, so a label of two words ("Hīkinga Whakamutunga", Last Lift in te reo Māori) reads in its frame as a word broken inside, the `truncated` warning at accessibility3 (QA trial of 0.1.175, iPad).
+    #|
+    #|`PropertyRow` draws its value in `text.secondary`: the system's grey, `secondaryLabel`, which a `LabeledContent` gives its value, `review check` measured at 3.98:1 on the iPhone's rows and 3.43:1 on the iPad's pane (`#7C7C81` on white), below the 4.50:1 it asks, a `contrast` error on every value (QA trial of 0.1.127). `text.secondary` is 4.5:1 and more on every surface, light and dark, the sidebar's glass among them, as the starter's plan says of quiet text. A value that warns (worn, overdue) sets the app's colour for it on its own `Text`, held to the same 4.5:1.
     #|
     #|Its icon is `text.secondary` too: left alone it takes the starter's root tint, the accent, and the root's tint marks what can be pressed; a fact is read, not pressed, so an accent icon on it is decoration, the `review check` warning AD-159 on every row (QA trial of 0.1.130).
     #|

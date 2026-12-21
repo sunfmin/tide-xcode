@@ -1097,7 +1097,7 @@ async test "help screens and help design say how a conversation's opened thread 
 }
 
 ///|
-async test "help screens gives an opened item's property row whose value is text.secondary, and says why not the system's grey" {
+async test "help screens gives an opened item's property row as the starter's PropertyRow, and says why not LabeledContent" {
   let (code, out, err) = run(["help", "screens"])
   assert_eq((code, err), (0, ""))
   let at = out.find("## An opened item").unwrap()
@@ -1105,42 +1105,26 @@ async test "help screens gives an opened item's property row whose value is text
   let said = out[at:end]
   for
     line in [
-      "LabeledContent {", ".foregroundStyle(DesignTokens.Colors.textSecondary)",
-      "the system's grey, `secondaryLabel`", "3.98:1 on the iPhone's rows", "a `contrast` error on every value",
-      "Image(systemName: \"road.lanes\").foregroundStyle(DesignTokens.Colors.textSecondary)",
-      "the root's tint marks what can be pressed", "AD-159",
-    ] {
-    assert_true(said.contains(line), msg=line)
-  }
-  // The token it names is the starter's.
-  assert_true(
-    @project.template_text("Sources/TideStarterApp/DesignTokens.swift").contains(
-      "public static let textSecondary",
-    ),
-  )
-}
-
-///|
-async test "help screens sets an opened item's property label in the starter's WrappingLabelStyle, and says why" {
-  let (code, out, err) = run(["help", "screens"])
-  assert_eq((code, err), (0, ""))
-  let at = out.find("## An opened item").unwrap()
-  let end = out.find("## A form").unwrap()
-  let said = out[at:end]
-  for
-    line in [
-      "    .labelStyle(WrappingLabelStyle())\n}\n```", "the symbol stands over the words",
+      "PropertyRow(id: RideID.ridden, label: Text(\"Ridden\", bundle: .module), symbol: \"road.lanes\") {",
+      "starts under the label's words", "`LabeledContent` starts it under the symbol",
+      "AD-010", "the symbol stands over the label and the value under it", "`id` is its semantic ID",
       "the symbols share one column", "iOS wraps a `Label`'s title back under its icon",
-      "the `truncated` warning at accessibility3",
+      "the `truncated` warning at accessibility3", "the system's grey, `secondaryLabel`",
+      "3.98:1 on the iPhone's rows", "a `contrast` error on every value", "the root's tint marks what can be pressed",
+      "AD-159",
     ] {
     assert_true(said.contains(line), msg=line)
   }
-  // The style it names is the starter's.
-  assert_true(
-    @project.template_text("Sources/TideStarterApp/Screens.swift").contains(
-      "struct WrappingLabelStyle: LabelStyle",
-    ),
-  )
+  // The row it names is the starter's, with the style and the grey it says.
+  let screens = @project.template_text("Sources/TideStarterApp/Screens.swift")
+  for
+    line in [
+      "struct PropertyRow<Value: View>: View {\n    let id: String\n    let label: Text\n    let symbol: String\n",
+      "struct WrappingLabelStyle: LabelStyle", "value.foregroundStyle(DesignTokens.Colors.textSecondary)",
+      "Image(systemName: symbol).foregroundStyle(DesignTokens.Colors.textSecondary)",
+    ] {
+    assert_true(screens.contains(line), msg=line)
+  }
 }
 
 ///|
