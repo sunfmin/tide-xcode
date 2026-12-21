@@ -2061,6 +2061,17 @@ final class HostTests: XCTestCase {
         var long = bare
         long.beyond = Beyond([.init(shown: .zero, above: 0, below: 200)])
         XCTAssertNil(Captures.failing(host.catalog, [long])["detail"])
+        // Variants that leave out other IDs of one scenario are told apart.
+        var failure = Samples.capture.elements[0]
+        failure.id = "tasks.failure"
+        var none = bare, some = other
+        none.scenario = "list-failure"
+        some.scenario = "list-failure"
+        some.elements = [failure]
+        XCTAssertEqual(Captures.failing(host.catalog, [none, some])["list-failure"], [
+            "list-failure expects tasks.failure, tasks.retry shown, which its capture in \(bare.variant) does not show: \(Captures.unshownMend)",
+            "list-failure expects tasks.retry shown, which its capture in ipad-light does not show: \(Captures.unshownMend)",
+        ])
     }
 
     /// A frame is one screen of its content: its capture says how much lies

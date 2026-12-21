@@ -2528,6 +2528,19 @@ test "a redrawn capture's warning is numbered after the standing ones and marked
   assert_eq(record.findings.map(f => f.key()), [
     "reviewer:AD-183:list/list-empty#text", "reviewer:AD-183:list/list-loaded#feeds.chart",
   ])
+  // Two warnings past, each numbered in its turn after the standing one.
+  let both = reviewed(v2, [
+    at(v2, 1, "text", "warning"),
+    at(v2, 0, "text", "warning"),
+    at(v2, 0, "feeds.chart", "warning"),
+  ])
+  let (question, _) = restating(
+    v3,
+    [at(v3, 0, "container-4", "warning")],
+    both,
+    [(0, 2)],
+  )
+  assert_eq(candidates(question), [Some([0, 1, 2])])
 }
 
 ///|
