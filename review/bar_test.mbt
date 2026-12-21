@@ -201,8 +201,9 @@ test "record_list: a plan whose Reference follows a kind help screens opens on r
 /// The starter's new item on a Mac, as Skyjabok's QA trial of 0.1.116 kept
 /// it (`new-item`, 880x560): its editor sheet over the window, beside the
 /// sidebar, over the detail it hid; `sheet=false`, the same fields opened in
-/// the detail, nothing hidden.
-fn mac_editor(sheet~ : Bool = true) -> Json {
+/// the detail, nothing hidden. The sidebar's row of the item is selected
+/// unless `chosen=false`: then the pane opens no item, as pantry's New Item.
+fn mac_editor(sheet~ : Bool = true, chosen~ : Bool = true) -> Json {
   let detail = [
     line("text", "Height", [310, 72, 43, 16]),
     el("text-2", "text", [310, 108, 139, 96], fields={
@@ -241,6 +242,10 @@ fn mac_editor(sheet~ : Bool = true) -> Json {
     "editor",
     [
       el("sidebar", "sidebar", [0, 0, 280, 560]),
+      el("cloud-cirrus", "button", [16, 60, 248, 32], fields={
+        "label": "Cirrus",
+        "selected": Json::boolean(chosen),
+      }),
       el("toolbar", "toolbar", [0, 0, 880, 52]),
       ..detail,
       ..form,
@@ -258,6 +263,12 @@ test "form_detail: a Mac's editor sheet over the window is no opened item; the s
   assert_eq(barred([list, mac_editor(sheet=false)]), [
     ("form_detail:editor", "review"),
   ])
+}
+
+///|
+test "form_detail: the form that adds an item beside the sidebar, no row of it selected, opens no item" {
+  let list = capture("list", "list", [line("t", "Clouds", [16, 120, 90, 40])])
+  assert_eq(barred([list, mac_editor(sheet=false, chosen=false)]), [])
 }
 
 ///|

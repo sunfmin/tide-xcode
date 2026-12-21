@@ -175,9 +175,12 @@ fn bar(
     // An opened item, at the base text size: more of it fields and controls
     // than what it shows to read.
     // A form in a sheet is none, though a Mac draws it over the window
-    // beside its sidebar: it is the editing the fix asks for.
+    // beside its sidebar: it is the editing the fix asks for. Beside a
+    // sidebar, the item opened is the one its selected row names: a pane
+    // beside none selected (the form that adds a new item) opens none.
     let fields = content.filter(e => e.role == "text_field")
-    let opened = !sidebars.is_empty() || shown.any(e => e.role == "back")
+    let opened = shown.any(e => e.role == "back") ||
+      shown.any(e => e.selected && held(e, sidebars))
     if c.screen != first.screen &&
       c.variant.text_size == "large" &&
       !scrolled &&
