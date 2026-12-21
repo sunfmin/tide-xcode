@@ -6,7 +6,7 @@ Accepted 2026-12-16, Claude for Felix, under [ADR 0008](0008-review-workflow.md)
 
 The reviewer's instructions tell the two severities apart by a test, which `help design` gives: a `warning` breaks what a cited entry itself names, as read off the capture; what someone has to weigh is a `review`.
 
-`review run --last <record>` keeps the last record's findings on captures of the same digest, with their severity and key. A review item on an unchanged capture never comes back as a warning, and a warning there is cleared by an explanation, not by asking again.
+`review run --last <record>` keeps the last record's findings on captures of the same digest, with their severity and key. That digest covers the picture and the elements: a corrected label changes no pixel. A review item on an unchanged capture never comes back as a warning, and a warning there is cleared by an explanation, not by asking again.
 
 The reviewer stays fresh: it is told nothing of the last record, and its own answer stays whole in the new one. Findings are one fault by platform, screen, state, element and a shared guidance id, as reviewers kept those and not the order of the ids or the words.
 

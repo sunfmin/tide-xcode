@@ -1373,6 +1373,12 @@ source = "docs/adr/0049-a-fault-stands-on-its-picture.md:9"
 check = ["test a fault on an unchanged capture stands as first judged, whatever the next reviewer calls it", "test review run --last: a review item stands when the next reviewer calls it a warning; an edited last record is refused"]
 
 [[promise]]
+name = "corrected-label-judged-anew"
+says = "That digest covers the picture and the elements: a corrected label changes no pixel."
+source = "docs/adr/0049-a-fault-stands-on-its-picture.md:9"
+check = ["test a finding is judged anew once an element of its capture says something else, on the same picture, and stands while picture and elements are the same"]
+
+[[promise]]
 name = "changed-capture-judged-anew"
 says = "A capture redrawn one color level apart has another digest and is judged anew."
 source = "docs/adr/0049-a-fault-stands-on-its-picture.md:38"
