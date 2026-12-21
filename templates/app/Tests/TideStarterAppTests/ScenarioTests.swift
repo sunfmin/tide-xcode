@@ -198,23 +198,32 @@ final class ScenarioTests: XCTestCase, ReadsTheSample {
     }
 
     /// The stack shows its empty list as it shows a failure: alone, in the
-    /// middle of the screen. The to-do's empty state, where the items are
-    /// the first screen: a tool of one value, whose empty state is its
+    /// middle of the screen, with a button or without one, as an app whose
+    /// empty list opens nothing to add draws it (ADR 0093). The renderer
+    /// leaves a button out, so the two are not compared where they stand:
+    /// drawn 200 pt taller, a state centred in the stack moves down by half
+    /// that, as the failure does, and one drawn from the top, or under a row
+    /// that stays there, moves less. The to-do's empty state, where the items
+    /// are the first screen: a tool of one value, whose empty state is its
     /// readout at zero under the title, deletes this test
     /// (`tide-xcode help screens`).
     @MainActor
     func testTheStackCentresAnEmptyListAsAFailure() throws {
-        let failed = try Self.stateInk(.failed(TideStarter.failure))
-        let empty = try Self.stateInk(.loaded([]))
+        let failure = ListPhase.failed(TideStarter.failure), none = ListPhase.loaded([])
+        let failed = try Self.stateInk(failure), empty = try Self.stateInk(none)
+        let failedMoves = try Self.stateInk(failure, height: 600).midY - failed.midY
+        let emptyMoves = try Self.stateInk(none, height: 600).midY - empty.midY
         XCTAssertEqual(empty.midX, failed.midX, accuracy: 4)
-        XCTAssertEqual(empty.midY, failed.midY, accuracy: 4)
+        XCTAssertEqual(failedMoves, 100, accuracy: 4, "the failure is centred in the stack")
+        XCTAssertEqual(emptyMoves, failedMoves, accuracy: 4, "drawn 200 pt taller, the empty list moves \(emptyMoves) pt, the failure \(failedMoves): centred, it moves as far")
     }
 
-    /// Where the list screen in that state draws anything at 300 × 400.
+    /// Where the list screen in that state draws anything at 300 × 400, or
+    /// at 300 wide and that height.
     @MainActor
-    static func stateInk(_ list: ListPhase) throws -> CGRect {
+    static func stateInk(_ list: ListPhase, height: CGFloat = 400) throws -> CGRect {
         let screen = ItemListScreen(list: list) { _ in }
-        let drawn = try ink(screen, width: 300, height: 400)
+        let drawn = try ink(screen, width: 300, height: height)
         let why = try drawn == nil ? unfit(screen) : ""
         return try XCTUnwrap(drawn, "\(list) \(why)")
     }
