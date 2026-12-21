@@ -89,6 +89,19 @@ extension TideStarter {
                 .shows(StarterID.edit), .shows(StarterID.delete), .hides(StarterID.titleField),
             ]
         ),
+        Scenario(
+            "detail-end", "An item with a note longer than the screen, scrolled to its end",
+            state: AppState(path: [.detail(longNote.id)], list: .loaded(sample + [longNote])),
+            fixtures: loadsSample,
+            expect: [.screen("detail"), .shows(StarterID.note)], scroll: StarterID.note
+        ),
+        Scenario(
+            "edit-item-end", "The editor on that item, scrolled to its end",
+            state: AppState(path: [.detail(longNote.id)], list: .loaded(sample + [longNote])),
+            fixtures: loadsSample,
+            steps: [.send(.edit)],
+            expect: [.screen("editor"), .shows(StarterID.noteField)], scroll: StarterID.noteField
+        ),
     ] }
 
     /// The view a scenario shows after its steps: what a preview draws.

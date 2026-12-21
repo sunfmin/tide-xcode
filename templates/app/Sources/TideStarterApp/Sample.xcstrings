@@ -232,6 +232,28 @@
         }
       }
     },
+    "Pack for Lisbon": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收拾去里斯本的行李"
+          }
+        }
+      }
+    },
+    "Passports and the train tickets\nTravel insurance letter\nPhone chargers and the adapter\nHeadphones\nTwo paperbacks\nReading glasses\nSunglasses\nSun hats\nSun cream\nToothbrushes and toothpaste\nShampoo\nRazor\nPlasters and painkillers\nHay fever tablets\nSeven T-shirts\nTwo jumpers\nLinen trousers\nShorts\nSwimming things\nBeach towels\nPyjamas\nSocks and underwear\nWalking shoes\nSandals\nLight raincoats\nFolding umbrella\nWater bottles\nSnacks for the train\nPlaying cards\nCamera and its spare battery\nHouse keys for Sam\nLaundry bag\nEmpty tote for the market\nAddress of the flat, on paper": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "护照和火车票\n旅行保险单\n手机充电器和转换插头\n耳机\n两本小说\n老花镜\n太阳镜\n遮阳帽\n防晒霜\n牙刷和牙膏\n洗发水\n剃须刀\n创可贴和止痛药\n过敏药\n七件T恤\n两件毛衣\n亚麻长裤\n短裤\n泳衣\n沙滩巾\n睡衣\n袜子和内衣\n徒步鞋\n凉鞋\n薄雨衣\n折叠伞\n水壶\n路上吃的零食\n扑克牌\n相机和备用电池\n留给小陈的家门钥匙\n洗衣袋\n去市场用的空布袋\n写在纸上的住处地址"
+          }
+        }
+      }
+    },
     "Pay the electricity bill": {
       "extractionState": "manual",
       "localizations": {

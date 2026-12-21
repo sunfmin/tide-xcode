@@ -1225,8 +1225,8 @@ async test "measure times the budget on a fresh generated app with its samples a
     let screens = "\{dir}/Sources/MacApp/Screens.swift"
     let drawn = @fs.read_text(screens)
     let slow = drawn.replace(
-      old="        GeometryReader { pane in\n            Form {\n",
-      new="        GeometryReader { pane in\n            let _ = usleep(250_000)\n            Form {\n",
+      old="        GeometryReader { pane in ScrollViewReader { proxy in\n            Form {\n",
+      new="        GeometryReader { pane in ScrollViewReader { proxy in\n            let _ = usleep(250_000)\n            Form {\n",
     )
     assert_true(
       slow != drawn,
