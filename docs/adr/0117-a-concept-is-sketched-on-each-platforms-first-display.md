@@ -1,6 +1,6 @@
 # 0117 · A concept is sketched on each platform's first display
 
-Accepted 2026-12-22, Claude for Felix, amending [ADR 0115](0115-each-concept-is-judged-on-a-sketch-of-its-first-screen.md), after tide-xcode#739: Sele (0.1.178) and Kumys (0.1.185), both tools of one value on iPad and Mac, built their first screen as the phone's column scaled up, inking 16% and 22% of the 13-inch iPad's tiles, where Takt, of the same kind, inks 35% with its figure and value side by side. The sketch judged was one display's, and nothing showed the concept at the other widths it ships at.
+Accepted 2026-12-22, Claude for Felix, amending [ADR 0115](0115-each-concept-is-judged-on-a-sketch-of-its-first-screen.md), after the QA trials of 0.1.178 and 0.1.185: Sele (0.1.178) and Kumys (0.1.185), both tools of one value on iPad and Mac, built their first screen as the phone's column scaled up, inking 16% and 22% of the 13-inch iPad's tiles, where Takt, of the same kind, inks 35% with its figure and value side by side. The sketch judged was one display's, and nothing showed the concept at the other widths it ships at.
 
 ## Decision
 
