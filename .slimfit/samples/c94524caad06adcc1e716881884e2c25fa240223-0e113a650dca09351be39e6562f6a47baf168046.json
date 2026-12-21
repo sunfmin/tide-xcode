@@ -1,0 +1,36 @@
+{
+  "tip": "c94524caad06adcc1e716881884e2c25fa240223",
+  "from": "0e113a650dca09351be39e6562f6a47baf168046",
+  "pool": 53,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "service/review.mbt:242:14: replace == with != in objects [m-6af845f26236e701]",
+        "outcome": "killed",
+        "at": "242:14"
+      },
+      {
+        "name": "project/concepts.mbt:144:13: replace sketched && !judge_saw && concepts.iter().any(c => c.1.contains(sketch_field)) with true in concept_problems [m-35a6081e8bc323bd]",
+        "outcome": "killed",
+        "at": "144:13"
+      },
+      {
+        "name": "service/review.mbt:242:19: replace && with || in objects [m-eec8544b4eeb3452]",
+        "outcome": "killed",
+        "at": "242:19"
+      },
+      {
+        "name": "project/concepts.mbt:129:48: replace || with && in concept_problems [m-a2fe424825953283]",
+        "outcome": "killed",
+        "at": "129:48"
+      }
+    ],
+    "runtime": [
+      {
+        "name": "Sources/TideHost/Evidence.swift:380:76: replace && with || in Evidence.withoutSelectionEchoes",
+        "outcome": "killed",
+        "at": "380:76"
+      }
+    ]
+  }
+}

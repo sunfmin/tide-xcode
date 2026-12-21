@@ -1,0 +1,40 @@
+{
+  "tree": "c94524caad06adcc1e716881884e2c25fa240223+d1fba762150c532c",
+  "picker": "codex:01a2982d-22df-7f70-a38e-53ae87fa9d2c:default",
+  "author": "claude-code:d927e979-324b-5a66-9ab2-d4fcb5b14fc2:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "service/check.mbt:137:20: replace @fs.exists(at(dir, @project.sketches_dir)) with false in check [m-5726b0d93b100519]",
+        "why": "The concept tests inject filenames directly, so they may miss check ignoring a populated sketches directory.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "review/taste.mbt:357:64: replace == with != in Capture::pane [m-72b921e909647309]",
+        "why": "The sidebar-only fixture leaves trailing columns empty, so it cannot detect incorrect pane recognition when both columns exist.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "service/review.mbt:249:40: replace true with false in objects [m-ffb0a60aef82228f]",
+        "why": "The repeated verdict fixtures contain no escaped quotes that could make the scanner misinterpret braces inside strings.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "service/review.mbt:262:6: replace depth == 0 with true in objects [m-af9c4a4494fd50a3]",
+        "why": "Two identical complete verdicts followed by an unfinished third could be accepted despite malformed stdout.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "service/review.mbt:200:13: replace text.length() <= said_limit with true in quoted [m-29c47638de28f343]",
+        "why": "The differing-verdict assertions check quotation prefixes only, so unbounded diagnostic output could pass.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 138
+}
