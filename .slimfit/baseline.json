@@ -793,12 +793,6 @@
   ],
   "kept_levels": [
     {
-      "suite": "moonbit",
-      "metric": "test_seconds",
-      "level": 765.457,
-      "reason": "the rise bought the end-to-end tests of the real binary: the WebdriverIO conformance and webdriver cases, swift builds of the hosts and generated projects, real xcodebuild archives; their time is the real programs they check"
-    },
-    {
       "suite": "starter",
       "metric": "uncovered_lines",
       "level": 609.0,
@@ -845,6 +839,12 @@
       "metric": "uncovered_lines",
       "level": 2658.0,
       "reason": "the rise from 2572 is service/review.mbt: a first review of hundreds of captures asked in parts, an answer that does not read asked once more, a finding on the design plan judged anew once the plan changes; run through the built program by cmd/main/review_wbtest.mbt with a fixture reviewer, and kept by span. The rest of the level is the effect package's spans already kept by name"
+    },
+    {
+      "suite": "moonbit",
+      "metric": "test_seconds",
+      "level": 1273.34,
+      "reason": "the rise from 765 is the CPU of the real programs cmd/main's tests start through the built binary (swift builds of the hosts and generated projects, check, evidence, review run with a fixture reviewer, live and release), counted over moon test's whole process tree: 377 s of wall for 1218 s of CPU, apportioned evenly per package (1.65 s a test), so no one test carries it"
     }
   ],
   "measured": {
