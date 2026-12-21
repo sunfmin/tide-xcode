@@ -496,3 +496,57 @@ test "list selection: the system's grey is iOS's, in its own appearance only" {
   // The same grey on a Mac row is not the system's selection there.
   assert_false(@tokens.list_selection_fill(grey("#D1D1D6"), MacOS, "light"))
 }
+
+///|
+test "system colors: a List's selection, `systemGray4`, is judged on each ground iOS draws it on, the Duo's sidebar glass among them" {
+  // The trial Peal: on the unfolded iPhone Duo's sidebar,
+  // `fault` (#FF7E71 as drawn) on the selected row's #4C5154 is 3.24:1,
+  // though on the iPad List's #3A3A3C it is 4.58:1.
+  let s = system()
+  s["colors"] = {
+    "text.primary": { "light": "#1C1C1E", "dark": "#F2F2F7" },
+    "surface.base": { "light": "#FFFFFF", "dark": "#000000" },
+    "fault": { "light": "#B3261E", "dark": "#FF7E71" },
+    "surface.selection": { "light": "systemGray4", "dark": "systemGray4" },
+  }
+  s["contrast"] = [{ "foreground": "fault", "background": "surface.selection" }]
+  let checked = @tokens.read(Json::object(s)).check()
+  // In light, #B3261E on the iPad's #D1D1D6 is 4.30:1: no ground passes it.
+  assert_eq(checked.map(f => f.key()), [
+    "token_contrast:contrast.fault/surface.selection@light", "token_contrast:contrast.fault/surface.selection@dark",
+  ])
+  guard ToJson::to_json(checked[1]) is Object(o) &&
+    o.get("message") is Some(String(m)) else {
+    fail("no message")
+  }
+  assert_eq(
+    m, "`fault` on `surface.selection` is 3.24:1 in dark on iOS, below 4.50:1",
+  )
+  // The measured ground is named the token, on the iPad and on the glass.
+  let system = @tokens.read(Json::object(s))
+  for ground in ["#3A3A3C", "#4C5154"] {
+    assert_eq(
+      system.names_of(@tokens.Rgb::parse(ground).unwrap(), "dark", IOS),
+      ["surface.selection"],
+    )
+  }
+  // A dark value that reads 4.5:1 on the glass's grey, and a light one on
+  // the iPad's, pass.
+  s["colors"] = {
+    "text.primary": { "light": "#1C1C1E", "dark": "#F2F2F7" },
+    "surface.base": { "light": "#FFFFFF", "dark": "#000000" },
+    "fault": { "light": "#A0221B", "dark": "#FFB3AD" },
+    "surface.selection": { "light": "systemGray4", "dark": "systemGray4" },
+  }
+  assert_eq(found(s), [])
+  // The Swift names the system's colour, AppKit's unemphasized selection on
+  // the Mac.
+  s["platforms"] = ["iOS", "macOS"]
+  let swift = @tokens.read(Json::object(s)).swift()
+  for
+    line in [
+      "    public static let surfaceSelection = Color(uiColor: .systemGray4)", "    public static let surfaceSelection = Color(nsColor: .unemphasizedSelectedContentBackgroundColor)",
+    ] {
+    assert_true(swift.contains(line + "\n"), msg=line)
+  }
+}

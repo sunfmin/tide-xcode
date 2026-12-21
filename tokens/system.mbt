@@ -35,14 +35,16 @@ pub fn base(appearance : String) -> Rgb {
 
 ///|
 /// One of Apple's semantic system colors: its name in UIKit, which a design
-/// system writes, its name in AppKit, and its value in light and dark on
-/// iOS and iPadOS, then on macOS.
+/// system writes, its name in AppKit, its value in light and dark on iOS
+/// and iPadOS, then on macOS, and each other value a platform draws it as
+/// in an appearance, where a material under it shows through.
 #derive(Eq, Debug)
 struct SystemColor {
   name : String
   appkit : String
   ios : (Rgba, Rgba)
   macos : (Rgba, Rgba)
+  also : FixedArray[(@design.Platform, String, Rgb)]
 }
 
 ///|
@@ -53,8 +55,9 @@ fn sys(
   ios : (Rgba, Rgba),
   appkit~ : String = name,
   macos~ : (Rgba, Rgba) = ios,
+  also~ : FixedArray[(@design.Platform, String, Rgb)] = [],
 ) -> SystemColor {
-  { name, appkit, ios, macos, }
+  { name, appkit, ios, macos, also, }
 }
 
 ///|
@@ -146,6 +149,21 @@ let system_colors : FixedArray[SystemColor] = [
     (rgba(142, 142, 147), rgba(142, 142, 147)),
     macos=(rgba(142, 142, 147), rgba(152, 152, 157)),
   ),
+  // The grey iOS selects a List's row in (ADR 0076); on the unfolded iPhone
+  // Duo's sidebar, at regular width, it is drawn over the sidebar's glass,
+  // lighter in dark, read from the iOS 27.2 simulator's captures of the
+  // trial Peal, 2026-12. On the Mac, AppKit's
+  // unemphasized selection, read from macOS 27.3.
+  sys(
+    "systemGray4",
+    (rgba(209, 209, 214), rgba(58, 58, 60)),
+    appkit="unemphasizedSelectedContentBackgroundColor",
+    macos=(rgba(220, 220, 220), rgba(70, 70, 70)),
+    also=[
+      (IOS, "light", { r: 235, g: 235, b: 235, }),
+      (IOS, "dark", { r: 76, g: 81, b: 84, }),
+    ],
+  ),
 ]
 
 ///|
@@ -164,6 +182,22 @@ fn SystemColor::uikit(self : SystemColor) -> String {
   } else {
     ".\{self.name}"
   }
+}
+
+///|
+/// Every value it is drawn as on `platform` in `appearance`: its own, then
+/// those over a material.
+fn SystemColor::drawn_as(
+  self : SystemColor,
+  platform : @design.Platform,
+  appearance : String,
+) -> Array[Rgba] {
+  [self.on(platform, appearance)] +
+  self.also
+  .iter()
+  .filter(a => a.0 == platform.host() && a.1 == appearance)
+  .map(a => { rgb: a.2, alpha: 1.0, })
+  .collect()
 }
 
 ///|
@@ -222,6 +256,20 @@ pub fn ColorValue::resolve(
   match self {
     Hex(rgb) => { rgb, alpha: 1.0, }
     System(c) => c.on(platform, appearance)
+  }
+}
+
+///|
+/// Every value it is drawn as on `platform` in `appearance`: a fixed color
+/// its one, a system color its own and those over a material.
+pub fn ColorValue::drawn_as(
+  self : ColorValue,
+  platform : @design.Platform,
+  appearance : String,
+) -> Array[Rgba] {
+  match self {
+    Hex(rgb) => [{ rgb, alpha: 1.0, }]
+    System(c) => c.drawn_as(platform, appearance)
   }
 }
 
@@ -285,26 +333,20 @@ let stock_drawn : FixedArray[(@design.Platform, String, Rgb)] = [
 ]
 
 ///|
-/// What iOS fills a List's selected row with, where the app keeps the
-/// system's selection (systemGray4), read from the iPadOS 27.2 simulator's
-/// captures of the trial Phsar, 2026-12: on a regular-width iPad the row runs
-/// on under an inspector's glass to the window's edge.
-let list_selection : FixedArray[(@design.Platform, String, Rgb)] = [
-  (IOS, "light", { r: 209, g: 209, b: 214, }),
-  (IOS, "dark", { r: 58, g: 58, b: 60, }),
-]
-
-///|
-/// Whether `rgb` is the fill `platform` gives a List's selected row in
-/// `appearance`: the system's selection, a fill the app did not choose.
+/// Whether `rgb` is the fill iOS gives a List's selected row in
+/// `appearance`, where the app keeps the system's selection (systemGray4's
+/// own value, read from the iPadOS 27.2 simulator's captures of the trial
+/// Phsar, 2026-12: on a regular-width iPad the row runs on under an
+/// inspector's glass to the window's edge): a fill the app did not choose.
 pub fn list_selection_fill(
   rgb : Rgb,
   platform : @design.Platform,
   appearance : String,
 ) -> Bool {
-  list_selection
+  platform.host() is IOS &&
+  system_colors
   .iter()
-  .any(s => s.0 == platform.host() && s.1 == appearance && s.2 == rgb)
+  .any(c => c.name == "systemGray4" && c.on(platform, appearance).rgb == rgb)
 }
 
 ///|

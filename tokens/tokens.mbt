@@ -380,7 +380,10 @@ pub fn DesignSystem::names_of(
     }
     role &&
     token.value(appearance) is Some(value) &&
-    drawn(color, value.resolve(platform, appearance), appearance, on)
+    value
+    .drawn_as(platform, appearance)
+    .iter()
+    .any(v => drawn(color, v, appearance, on))
   })
   .map(token => token.name)
   .collect()
@@ -879,15 +882,22 @@ fn DesignSystem::hosts(self : DesignSystem) -> Array[@design.Platform] {
 
 ///|
 /// The contrast of `fg` drawn over `bg` on `platform` in `appearance`, a
-/// translucent `bg` over the window's base.
+/// translucent `bg` over the window's base: on a system color drawn on
+/// several grounds, the least.
 fn drawn_contrast(
   fg : ColorValue,
   bg : ColorValue,
   platform : @design.Platform,
   appearance : String,
 ) -> Double {
-  let back = bg.resolve(platform, appearance).over(base(appearance))
-  contrast(fg.resolve(platform, appearance).over(back), back)
+  bg
+  .drawn_as(platform, appearance)
+  .iter()
+  .map(b => {
+    let back = b.over(base(appearance))
+    contrast(fg.resolve(platform, appearance).over(back), back)
+  })
+  .fold(init=1.0e300, @cmp.minimum)
 }
 
 ///|
