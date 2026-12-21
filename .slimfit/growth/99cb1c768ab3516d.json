@@ -1,0 +1,10 @@
+{
+  "tree": "a399c3765b6b7c391f87e766212fca88489118db+516c5c651a7c830c",
+  "lines": 51,
+  "serves": "tide-xcode#694",
+  "considered": "Drawings' existing clip walk (reused: the cut edge is a second rect beside its clip), Covering's scroll detection (reused for the scroll view), Evidence.elements' lettering (reused to tie words to elements); the existing truncated flag and rule (reused, a cut edge added rather than a new rule)",
+  "reviewer": "codex:01a296ec-a131-7711-9cee-ebd4437c15a2:default",
+  "author": "claude-code:a86d1313-660f-5757-8501-f96dd8961115:opus",
+  "cut": "In review/rules.mbt, match e.cut to select the message and remedy, then call Truncated.finding once. In runtime/Sources/TideHost/Covering.swift, compute content and port sizes in each platform branch, including UIKit insets, and share the two axis comparisons. In runtime/Tests/TideHostTests/ClippedWords.swift, extract the source-file slicing repeated by CoveredWords into a shared fixture helper.",
+  "answer": "All three made: one Truncated.finding call on a (message, fix) match; one shared axis comparison in Covering.scrolls; the source slicing moved to Declared.swift's declared(_:), used by all six fixtures that repeated it"
+}

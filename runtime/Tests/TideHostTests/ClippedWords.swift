@@ -47,13 +47,7 @@ struct ClippedWords: View {
     }
 
     /// This view, as a file of an app declares it.
-    static var source: String {
-        get throws {
-            let file = try String(contentsOfFile: #filePath, encoding: .utf8)
-            let start = try XCTUnwrap(file.range(of: "struct ClippedWords")), end = try XCTUnwrap(file.range(of: "    /// This view, as"))
-            return "\n" + file[start.lowerBound..<end.lowerBound] + "}\n"
-        }
-    }
+    static var source: String { get throws { try declared("ClippedWords") } }
 
     /// The words past the room's trailing edge are cut there and
     /// `truncated`; none whole inside it, nor a page or a row past a scroll

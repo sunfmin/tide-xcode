@@ -1156,25 +1156,21 @@ pub fn run(
         )
       }
       if e.truncated {
-        gather.add(
-          match e.cut {
-            // A view that clips it cuts it where no scroll shows the rest:
-            // the room's edge beside an inspector.
-            Some(edge) =>
-              Truncated.finding(
-                at,
-                "`\{e.id}` runs past the \{c.edge_named(edge)} edge of the view that clips it: its words there are cut off",
-                "place its words where the room holds them (on a mark's other side, or wrapped in the width left), or size the room by its words; or explain why it may stay",
-              )
-            None =>
-              Truncated.finding(
-                at,
-                "`\{e.id}` does not fit its width: it is cut off",
-                "give it the width it needs at large text sizes (in a Form row, its name over its control), or explain why it may stay",
-              )
-          },
-          id,
-        )
+        // A view that clips it cuts it where no scroll shows the rest: the
+        // room's edge beside an inspector.
+        let (message, fix) = match e.cut {
+          Some(edge) =>
+            (
+              "`\{e.id}` runs past the \{c.edge_named(edge)} edge of the view that clips it: its words there are cut off",
+              "place its words where the room holds them (on a mark's other side, or wrapped in the width left), or size the room by its words; or explain why it may stay",
+            )
+          None =>
+            (
+              "`\{e.id}` does not fit its width: it is cut off",
+              "give it the width it needs at large text sizes (in a Form row, its name over its control), or explain why it may stay",
+            )
+        }
+        gather.add(Truncated.finding(at, message, fix), id)
       }
       // Keyed apart from a cut of the same element: an explanation of a
       // row's cut never clears its name broken inside a word.
