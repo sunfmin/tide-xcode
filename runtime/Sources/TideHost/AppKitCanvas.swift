@@ -744,7 +744,7 @@ final class Canvas {
                     overflows: misfit.overflows, needs: Canvas.oneFont(typeset.words) ? misfit.needs : nil, wraps: misfit.wraps, drawnTexts: misfit.drawnTexts,
                     rowOfLines: mapped != "text" && Accessibility.fillsARow(element),
                     hit: acted ? Accessibility.selectingRow(element).map(inScene) : nil,
-                    font: typeset.font,
+                    font: typeset.font?.drawing(typeset.words),
                     indicator: mapped == "progress" ? indicators.map(inScene).first { Evidence.holds(frame, $0) } : nil,
                     words: Canvas.words(of: element, in: frame), scrolls: scrolls, port: port
                 ))

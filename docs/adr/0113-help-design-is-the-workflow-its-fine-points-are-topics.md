@@ -9,7 +9,8 @@ Accepted 2026-12-21, Claude for Felix, from the QA trial of 0.1.174. `help desig
 - `taste`: the catalog's taste entries by platform, their basis and sources.
 - `layout`: a chart and its list, an opened item, the wide layout (`wide`, the Mac's Close, `Fit`) and iPhone Duo.
 - `captures`: the evidence element by element, a long screen, a map, what a Mac screen presents.
-- `rules`: every rule's conditions, and Scripts that read small.
+- `rules`: every rule's conditions.
+- `scripts`: the scripts the system's text styles do not suit ([ADR 0121](0121-a-script-of-one-face-is-told-apart-by-size.md)).
 - `verdicts`: a finding across reviews, the owner's critiques, a reviewer program.
 
 Every finding a rule makes ends its `fix` with the topic and the rule, `(the rule: `tide-xcode help rules`, `<code>`)`, written once in `Rule::finding`, so a finding leads to its fine points.

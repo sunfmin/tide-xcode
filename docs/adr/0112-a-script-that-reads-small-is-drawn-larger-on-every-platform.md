@@ -4,7 +4,7 @@ Accepted 2026-12-21, Claude for Felix, from the QA trial of 0.1.174 (Bangchung, 
 
 ## Decision
 
-`script_size` judges captures of every platform, and compares the smallest size of the script's texts with the smallest of the other locale's, not the medians; where that is 28 pt or more it judges none. `help rules`' `ScriptSized` draws Tibetan 1.3 times larger at each text style under 28 pt, the platform's size at the default text size, on iOS and iPadOS scaled with Dynamic Type (`@ScaledMetric(relativeTo:)`). Every Mac style is under 28 pt, so the Mac draws as before.
+`script_size` judges captures of every platform, and compares the smallest size of the script's texts with the smallest of the other locale's, not the medians; where that is 28 pt or more it judges none. `help scripts`' `ScriptSized` draws Tibetan 1.3 times larger at each text style under 28 pt, the platform's size at the default text size, on iOS and iPadOS scaled with Dynamic Type (`@ScaledMetric(relativeTo:)`). Every Mac style is under 28 pt, so the Mac draws as before.
 
 ## Measured
 

@@ -132,7 +132,7 @@ async test "help design is the workflow a newcomer reads whole, under 40 KB: the
     ] {
     assert_true(out.contains(line), msg=line)
   }
-  for topic in ["taste", "layout", "captures", "rules", "verdicts"] {
+  for topic in ["taste", "layout", "captures", "rules", "scripts", "verdicts"] {
     assert_true(out.contains("`tide-xcode help \{topic}`"), msg=topic)
     let (code, page, err) = run(["help", topic])
     assert_eq((code, err), (0, ""))
@@ -2166,7 +2166,7 @@ async test "help design says where a state's own picture goes, in the starter's 
 
 ///|
 async test "help design says how a Tibetan locale is drawn larger under 28 pt on every platform, which script_size holds it to" {
-  let (code, out, err) = run(["help", "rules"])
+  let (code, out, err) = run(["help", "scripts"])
   assert_eq((code, err), (0, ""))
   for
     line in [
@@ -2176,10 +2176,32 @@ async test "help design says how a Tibetan locale is drawn larger under 28 pt on
       "struct ScriptSized: ViewModifier {", "_size = ScaledMetric(wrappedValue: Self.sizes[style] ?? 17, relativeTo: style)",
       "if locale.language.script == .tibetan, (Self.sizes[style] ?? 17) < 28 {",
       "return content.font(.system(size: (size * 1.3).rounded(), weight: weight))",
-      "The root view ends `.scriptSized()`", "- `script_size`: Warning. Text in a script that reads small at the system's sizes (Tibetan) drawn at less than 1.3 times",
+      "The root view ends `.scriptSized()`",
     ] {
     assert_true(out.contains(line), msg=line)
   }
+  let (_, rules, _) = run(["help", "rules"])
+  assert_true(
+    rules.contains(
+      "- `script_size`: Warning. Text in a script that reads small at the system's sizes (Tibetan) drawn at less than 1.3 times",
+    ),
+  )
+}
+
+///|
+async test "help scripts names the scripts the system draws in one weight, the command that reads them and the heading a step larger" {
+  let (code, out, err) = run(["help", "scripts"])
+  assert_eq((code, err), (0, ""))
+  for
+    line in [
+      "## Scripts drawn in one weight", "Khmer", "Lao", "N'Ko", "Thaana", "Tifinagh",
+      "Tibetan has a bold on iOS and iPadOS and none on the Mac", "`swift weights.swift | sort`",
+      "xcrun simctl spawn <udid>", "struct HeadingSized: ViewModifier {", ".headline: .title3",
+    ] {
+    assert_true(out.contains(line), msg=line)
+  }
+  let (_, design, _) = run(["help", "design"])
+  assert_true(design.contains("`tide-xcode help scripts`"))
 }
 
 ///|

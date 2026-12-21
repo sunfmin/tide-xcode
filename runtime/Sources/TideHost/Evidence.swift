@@ -103,7 +103,9 @@ public struct Element: Codable, Equatable {
     /// what that text is drawn on.
     public var background: String?
     /// The size of its text in points and its weight (`semibold`), as its
-    /// view says; the smallest text's, where a control's label sets several.
+    /// view says, and `regular` where the system has no bold of its script
+    /// (`TextFont.drawing`); the smallest text's, where a control's label
+    /// sets several.
     public var points: Double?
     public var weight: String?
     /// The color of its text, `#RRGGBB`, read off the frame's pixels
@@ -184,7 +186,7 @@ struct Found {
     var hit: CGRect?
     /// A bar's button in its confirmation placement (`Evidence.confirms`).
     var confirmation = false
-    /// Its text's font, as its view says.
+    /// Its text's font, as its view says, at the weight it is drawn in.
     var font: TextFont?
     /// Where the system draws a `progress`'s spinner or bar, none of its
     /// text's ink; nil where no view says.
@@ -215,6 +217,25 @@ struct TextFont: Equatable {
         let said = name.split(separator: "-").dropFirst().joined().lowercased()
         // `ultralight` before `light`, `semibold` before `bold`.
         weight = ["ultralight", "thin", "light", "medium", "semibold", "bold", "heavy", "black"].first(where: said.contains) ?? "regular"
+    }
+
+    /// This font as `words`, set in it, are drawn: regular where each letter
+    /// is in the face the system draws it in at regular, as it draws a
+    /// script it has one face of, whatever weight the view asks (Tifinagh,
+    /// Khmer: `tide-xcode help scripts`).
+    func drawing(_ words: NSAttributedString?) -> TextFont {
+        guard weight != "regular", let words, let system = CTFontCreateUIFontForLanguage(.system, points, nil),
+              let runs = CTLineGetGlyphRuns(CTLineCreateWithAttributedString(words)) as? [CTRun] else { return self }
+        let plain = runs.compactMap { run -> Bool? in
+            let range = CTRunGetStringRange(run)
+            let letters = (words.string as NSString).substring(with: NSRange(location: range.location, length: range.length))
+            guard letters.contains(where: \.isLetter), let font = (CTRunGetAttributes(run) as NSDictionary)[kCTFontAttributeName] else { return nil }
+            let regular = CTFontCreateForString(system, letters as CFString, CFRange(location: 0, length: range.length))
+            return CTFontCopyPostScriptName(font as! CTFont) == CTFontCopyPostScriptName(regular)
+        }
+        var drawn = self
+        if !plain.isEmpty, plain.allSatisfy({ $0 }) { drawn.weight = "regular" }
+        return drawn
     }
 
     /// Whether text in this font is bold, and whether large, asked 3:1

@@ -552,7 +552,7 @@ final class Canvas {
                             weights: (element as? UIView).map(Canvas.labelWeights)
                                 ?? barItems.first { $0.frame.contains(CGPoint(x: frame.midX, y: frame.midY)) }?.weights ?? []
                         ),
-                        font: Canvas.font(of: element, said: said, input: prompt ?? input),
+                        font: Canvas.font(of: element, said: said, input: prompt ?? input)?.drawing(words),
                         indicator: indicator?.frame,
                         words: shown, scrolls: scrolls, port: port
                     ))
