@@ -536,6 +536,11 @@
       "finding": "target_size:new-habit/new-habit-filled#text_field",
       "reason": "a text field in a Form row, whose row is its 44 pt hit area",
       "by": "bench"
+    },
+    {
+      "finding": "truncated:new-habit/new-habit-filled#navigation-title",
+      "reason": "the sheet's title, Nuevo hábito, is cut between Cancelar and Añadir at accessibility3 on the unfolded Duo",
+      "by": "bench"
     }
   ]
 }
