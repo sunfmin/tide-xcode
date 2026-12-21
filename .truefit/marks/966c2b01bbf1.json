@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "While any does, the bar says none, so the name is never said twice.",
+  "source": "docs/adr/0118-a-bar-takes-its-pages-name-once-the-heading-is-gone.md:7",
+  "why": "ADR 0118: the last two are rejected alternatives"
+}

@@ -809,7 +809,8 @@ final class HostTests: XCTestCase {
     /// one whose label joins its texts. One wrapped between its words, and a
     /// button whose long name it draws none of, are not. The Mac says a
     /// label set by `.accessibilityLabel` in its system font, whatever the
-    /// button draws: the bed draws it so.
+    /// button draws: the bed draws it so. Nor is a figure drawn whole and
+    /// labelled with longer words (`count.total` of a QA trial of 0.1.186).
     func testAMacTextBrokenInsideAWordIsTruncated() throws {
         Accessibility.enable()
         let canvas = Canvas(Variant("mac", platform: "Mac", width: 600, height: 400), whole: false)
@@ -826,12 +827,18 @@ final class HostTests: XCTestCase {
                     .frame(width: 87, height: 70, alignment: .topLeading).contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityIdentifier("joined")
             Text("Tomatid kilekasvuhoones").frame(width: 200, alignment: .leading).accessibilityIdentifier("whole")
+            HStack {
+                Text(verbatim: "66").font(.largeTitle.bold()).monospacedDigit().contentTransition(.numericText(value: 66))
+                    .accessibilityLabel(Text(verbatim: "67-manta 66")).accessibilityIdentifier("figure")
+                Text(verbatim: "66").font(.largeTitle.bold()).monospacedDigit().contentTransition(.numericText(value: 66))
+                    .accessibilityLabel(Text(verbatim: "Count Tonight")).accessibilityIdentifier("total")
+            }
             Button {} label: { Image(systemName: "trash") }
                 .accessibilityLabel("Remove every bed of the plan").accessibilityIdentifier("icon")
         }.frame(width: 600, height: 400)))
         for _ in 0..<5 { canvas.turn() }
         let found = canvas.found()
-        let ids = ["name", "bed", "joined", "whole", "icon"]
+        let ids = ["name", "bed", "joined", "whole", "figure", "total", "icon"]
         let elements = Evidence.elements(found, png: try canvas.png(opaque: true).png, scale: 2, window: CGSize(width: 600, height: 400), drawings: canvas.drawings)
         XCTAssertEqual(elements.filter { ids.contains($0.id) }.map(\.id), ids, "\(found)")
         XCTAssertEqual(elements.filter(\.misfits).map(\.id), ["name", "bed", "joined"], "\(elements.filter { ids.contains($0.id) })")

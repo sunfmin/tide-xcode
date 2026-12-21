@@ -682,17 +682,14 @@ struct TickableRow: View {
 /// One item, opened, to be read: its typed input is the item. It shows its
 /// title once, whether it is done, and its note, which its row does not; its
 /// editing waits behind Edit, in the editor's sheet. On the iPhone and iPad
-/// the title heads the page and the bar says none, as Notes' does: an
-/// inline bar between Back, Edit and the trash holds about 20 characters
-/// and would draw a longer title cut, with an ellipsis; on the Mac the
-/// window's title, over the pane, says it.
+/// the title heads the page, whole however long, and the bar takes it once
+/// the heading has scrolled out (`PageHeading`); on the Mac the window's
+/// title, over the pane, says it.
 public struct ItemDetailScreen: View {
     let item: Item
     let send: (AppAction) -> Void
     #if !os(macOS)
-    /// Whether the title is wholly below the bar: not until it appears, as
-    /// it does not in a page opened scrolled past it.
-    @State private var headed = false
+    @State private var heading = PageHeading()
     #endif
 
     public init(item: Item, send: @escaping (AppAction) -> Void) {
@@ -705,7 +702,7 @@ public struct ItemDetailScreen: View {
     /// centred column of that width, the pane's background around them, as
     /// a reading pane keeps its lines a readable length.
     public var body: some View {
-        GeometryReader { pane in
+        GeometryReader { pane in ScrollViewReader { proxy in
             Form {
                 #if os(macOS)
                 // Its commands under the last box, at its two ends, as System
@@ -725,7 +722,9 @@ public struct ItemDetailScreen: View {
                     }
                 }
                 #else
-                Section { toggle } header: { heading(under: pane.frame(in: .global).minY) }
+                Section { toggle } header: {
+                    Text(verbatim: item.title).pageHeading($heading).semantic(StarterID.detailTitle)
+                }
                 Section { note } header: { noteHeader }
                 #endif
             }
@@ -737,12 +736,12 @@ public struct ItemDetailScreen: View {
             // glass: past what it covers, the safe area's insets.
             .contentMargins(.leading, Self.margin(pane.size.width).map { $0 + pane.safeAreaInsets.leading }, for: .scrollContent)
             .contentMargins(.trailing, Self.margin(pane.size.width).map { $0 + pane.safeAreaInsets.trailing }, for: .scrollContent)
-            .hardTopEdge(!headed)
+            .named(Text(verbatim: item.title), once: $heading)
             #endif
-        }
+            // The note, the last thing in it, may be taller than the screen.
+            .scrolls(proxy, anchor: .bottom)
+        } }
         #if !os(macOS)
-        .navigationTitle(Text(verbatim: ""))
-        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) { edit }
             // The trash in a capsule of its own, apart from Edit: one
@@ -752,22 +751,6 @@ public struct ItemDetailScreen: View {
         }
         #endif
     }
-
-    #if !os(macOS)
-    /// The title, on the page's ground above the boxes, as Contacts heads a
-    /// card: the first section's header, not a row, whose box would read as
-    /// a field. It says whether it is below the bar, whose lower edge is at
-    /// `bar`. A List drops a header scrolled far off, which then reports no
-    /// place, only that it disappeared.
-    private func heading(under bar: CGFloat) -> some View {
-        Text(verbatim: item.title)
-            .pageHeading()
-            .semantic(StarterID.detailTitle)
-            .onGeometryChange(for: Bool.self) { $0.frame(in: .global).minY > bar } action: { headed = $0 }
-            .onAppear { headed = true }
-            .onDisappear { headed = false }
-    }
-    #endif
 
     private var noteHeader: some View {
         Text("Note", bundle: .module).foregroundStyle(DesignTokens.Colors.textSecondary)
@@ -875,12 +858,15 @@ public struct ItemDetailScreen: View {
 /// by Cancel. Add and Save are enabled at rest: pressed with no title, the
 /// sheet stays and says what it lacks. A new item's opens with the cursor in
 /// its title. On the iPhone and iPad its name ("New Item") heads the form,
-/// not the bar: between Cancel and Add an inline title is cut at the
-/// accessibility sizes (be's "Новая…"); on the Mac the sheet's title says it.
+/// whole at any size, and the bar takes it once that has scrolled out
+/// (`PageHeading`); on the Mac the sheet's title says it.
 public struct ItemEditorScreen: View {
     let draft: Draft
     let send: (AppAction) -> Void
     @FocusState private var naming: Bool
+    #if !os(macOS)
+    @State private var heading = PageHeading()
+    #endif
 
     public init(draft: Draft, send: @escaping (AppAction) -> Void) {
         self.draft = draft
@@ -888,7 +874,7 @@ public struct ItemEditorScreen: View {
     }
 
     public var body: some View {
-        NavigationStack {
+        NavigationStack { ScrollViewReader { proxy in
             Form {
                 Section {
                     field("Title", draft.title) { .editTitle(text: $0) }
@@ -897,7 +883,7 @@ public struct ItemEditorScreen: View {
                     .task { if draft.title.isEmpty { await askForTheCursor() } }
                 } header: {
                     #if !os(macOS)
-                    Text(sheetName).pageHeading().semantic(StarterID.editorTitle)
+                    Text(sheetName).pageHeading($heading).semantic(StarterID.editorTitle)
                     #endif
                 } footer: {
                     if draft.untitled {
@@ -916,8 +902,10 @@ public struct ItemEditorScreen: View {
             #if os(macOS)
             .navigationTitle(Text(sheetName))
             #else
-            .navigationBarTitleDisplayMode(.inline)
+            .named(Text(sheetName), once: $heading)
             #endif
+            // The note, the last thing in it, may be taller than the screen.
+            .scrolls(proxy, anchor: .bottom)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button { send(.cancel) } label: { Text("Cancel", bundle: .module) }
@@ -937,7 +925,7 @@ public struct ItemEditorScreen: View {
                         .semantic(StarterID.save)
                 }
             }
-        }
+        } }
         #if os(macOS)
         .frame(minWidth: ItemDetailScreen.readable * 0.75, minHeight: 280)
         #endif
@@ -1003,14 +991,46 @@ struct WrappingLabelStyle: LabelStyle {
 }
 
 #if !os(macOS)
+/// Where a page's or a sheet's heading is, against the bar over it: the
+/// heading, which `Text.pageHeading(_:)` draws, says its name while any of
+/// it shows, and the bar, by `View.named(_:once:)`, once none does, as
+/// Contacts and the App Store name a page. Never both, and a name too long
+/// for the bar is whole in the heading.
+struct PageHeading: Equatable {
+    enum Place { case below, crossing, gone }
+
+    /// The bar's lower edge, in the window.
+    fileprivate var bar: CGFloat = 0
+    /// Where the heading last was, laid out.
+    fileprivate var laid = Place.below
+    /// Whether the Form holds it: a List drops a header scrolled far off,
+    /// which then reports no place, and never makes one a page opens past.
+    fileprivate var held = false
+
+    var place: Place { held ? laid : .gone }
+
+    /// Where a heading from `top` to `bottom` is, under a bar down to `bar`.
+    static func place(_ top: CGFloat, _ bottom: CGFloat, under bar: CGFloat) -> Place {
+        if top > bar { .below } else if bottom > bar { .crossing } else { .gone }
+    }
+}
+
 extension Text {
     /// A page's or a sheet's heading, on the ground above its first box, as
-    /// Contacts heads a card: bold, wrapped whole at any size.
-    fileprivate func pageHeading() -> some View {
-        font(.title2.weight(.bold))
+    /// Contacts heads a card: its first section's header, not a row, whose
+    /// box would read as a field. Bold, wrapped whole at any size.
+    fileprivate func pageHeading(_ heading: Binding<PageHeading>) -> some View {
+        let bar = heading.wrappedValue.bar
+        return font(.title2.weight(.bold))
             .foregroundStyle(DesignTokens.Colors.textPrimary)
             .textCase(nil)
             .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: PageHeading.Place.self) {
+                let words = $0.frame(in: .global)
+                return PageHeading.place(words.minY, words.maxY, under: bar)
+            } action: { heading.wrappedValue.laid = $0 }
+            .onAppear { heading.wrappedValue.held = true }
+            .onDisappear { heading.wrappedValue.held = false }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.bottom, DesignTokens.Spacing.s)
             .accessibilityAddTraits(.isHeader)
@@ -1018,11 +1038,18 @@ extension Text {
 }
 
 extension View {
-    /// Rows end at the bar rather than fade under it, where iOS draws its
-    /// bars in glass: through the back button they would be read. Only once
-    /// `scrolled`: at rest it would draw the bar as a band of its own.
-    @ViewBuilder fileprivate func hardTopEdge(_ scrolled: Bool) -> some View {
-        if #available(iOS 26.0, *) { scrollEdgeEffectStyle(scrolled ? .hard : .automatic, for: .top) } else { self }
+    /// Names the bar over this Form `name` once its `heading` has scrolled
+    /// out, and nothing before. Once scrolled the bar has the Form's own
+    /// ground, opaque, so what passes under it is read through none of its
+    /// buttons nor its title: iOS's hard scroll edge only blurs it. Not at
+    /// rest, where the bar would be a band of its own.
+    fileprivate func named(_ name: Text, once heading: Binding<PageHeading>) -> some View {
+        let place = heading.wrappedValue.place
+        return onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { heading.wrappedValue.bar = $0 }
+            .toolbarBackground(DesignTokens.Colors.surfaceGrouped, for: .navigationBar)
+            .toolbarBackground(place == .below ? .automatic : .visible, for: .navigationBar)
+            .navigationTitle(place == .gone ? name : Text(verbatim: ""))
+            .navigationBarTitleDisplayMode(.inline)
     }
 }
 #endif

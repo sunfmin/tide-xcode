@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "The name in the bar always: said twice at rest, and cut there with a long name or at an accessibility size.",
+  "source": "docs/adr/0118-a-bar-takes-its-pages-name-once-the-heading-is-gone.md:17",
+  "why": "ADR 0118: the last two are rejected alternatives"
+}

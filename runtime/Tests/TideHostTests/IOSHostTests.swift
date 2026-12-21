@@ -364,7 +364,7 @@ final class IOSHostTests: XCTestCase {
         let app = copy.appendingPathComponent("Sources/TideStarterApp")
         let screens = app.appendingPathComponent("Screens.swift")
         let text = try String(contentsOf: screens, encoding: .utf8)
-        let after = "        #if !os(macOS)\n        .navigationTitle(Text(verbatim: \"\"))\n"
+        let after = "        #if !os(macOS)\n        .toolbar {\n            ToolbarItem(placement: .primaryAction) { edit }\n"
         XCTAssertTrue(text.contains(after), after)
         try (text.replacingOccurrences(of: after, with: """
                 .safeAreaInset(edge: .bottom) {

@@ -2012,6 +2012,18 @@ source = "docs/adr/0114-words-a-clipped-room-cuts-are-truncated.md:7"
 check = ["test truncated: words a clipped room cuts are a warning naming its edge; whole inside it, or scrolled, none", "test MacCanvasInkTests/testWordsAClippedRoomCutsAreTruncated, SimulatorTests/testWordsAClippedRoomCutsAreTruncated"]
 
 [[promise]]
+name = "a-line-short-by-any-width-is-cut"
+says = "A line too narrow for its words by any width, whose pixels show an ellipsis, is cut"
+source = "docs/adr/0119-only-the-words-a-text-draws-cut-or-break-it.md:7"
+check = ["test EvidenceTests/testATextIsCutWhenItsWordsAreWiderThanItsLineAndItDrawsAnEllipsis, SimulatorTests/testASheetsTitleHalfAPointShortOfItsWordsSaysSoAndOneWholeDoesNot"]
+
+[[promise]]
+name = "a-text-is-broken-by-the-lines-it-draws"
+says = "A text is broken inside a word by the lines it draws, not by its label."
+source = "docs/adr/0119-only-the-words-a-text-draws-cut-or-break-it.md:9"
+check = ["test EvidenceTests/testATextLabelledWithWordsItDoesNotDrawIsNotBrokenByThem, HostTests/testAMacTextBrokenInsideAWordIsTruncated, SimulatorTests/testAnIPadFormsCutLabelSaysSoAndNoTextDrawnWholeDoes"]
+
+[[promise]]
 name = "an-unsketched-concept-is-refused"
 says = "`tide-xcode check` refuses with `bad_project`, before it builds, a plan whose Brief is the app's own and whose concept names no `Sketch:`, names one that is no PNG under the project's design/sketches, or whose `Judged by:` does not say the call saw the sketches"
 source = "docs/adr/0115-each-concept-is-judged-on-a-sketch-of-its-first-screen.md:13"
@@ -2026,11 +2038,24 @@ check = ["test a concept of a project of several platforms names a sketch on the
 [[promise]]
 name = "words-cut-from-view-have-no-color"
 says = "Words more than half of whose box a view that clips them cuts, and words that scroll under the glass of a sidebar or an inspector on iOS, wholly or partly, give their element no color."
-source = "docs/adr/0118-words-cut-from-view-have-no-color.md:7"
+source = "docs/adr/0120-words-cut-from-view-have-no-color.md:7"
 check = ["test MacCanvasInkTests/testWordsARoomCutsToLessThanHalfHaveNoColor, SimulatorTests/testWordsCutBesideOrUnderAnInspectorHaveNoColor"]
 
 [[promise]]
 name = "words-a-glass-column-scrolls-itself-are-read"
 says = "Words are under a column's glass where the outermost scroll view they are in is not within that column: those a column scrolls itself are its own, and are read."
-source = "docs/adr/0118-words-cut-from-view-have-no-color.md:9"
+source = "docs/adr/0120-words-cut-from-view-have-no-color.md:9"
 check = ["test SimulatorTests/testWordsCutBesideOrUnderAnInspectorHaveNoColor"]
+
+[[promise]]
+name = "a-bar-says-its-pages-name-only-once-the-heading-is-gone"
+says = "While any does, the bar says none, so the name is never said twice."
+source = "docs/adr/0118-a-bar-takes-its-pages-name-once-the-heading-is-gone.md:7"
+check = ["test SimulatorTests/testTheStartersBarsTakeTheNameOnceItsHeadingHasScrolledOut"]
+why = "Nothing runs at once: where the heading lies against the bar, read on the main actor, alone decides whether the bar says the name."
+
+[[promise]]
+name = "a-scrolled-bars-title-is-not-truncated"
+says = "`truncated` does not mark a bar's title on iOS or iPadOS in a capture scrolled down its page, as the heading or the large title said it whole."
+source = "docs/adr/0118-a-bar-takes-its-pages-name-once-the-heading-is-gone.md:9"
+check = ["test truncated: a bar's title the system ends once its heading has scrolled out is no cut; one at rest is, and so is any other text"]

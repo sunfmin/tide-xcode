@@ -49,19 +49,8 @@ final class MacHostTests: XCTestCase {
         }
         // Beside it a grid that holds more than the window, more than the Form does, as the trial's.
         try edit("Screens.swift", "NavigationStack { Color.white }", "NavigationStack { ScrollView { Color.white.frame(height: 2000) } }")
-        try edit("Screens.swift", "        GeometryReader { pane in\n            Form {", "        GeometryReader { pane in ScrollViewReader { proxy in\n            Form {")
         // A drawing over its rows, as the trial's piece is: more than the window holds.
         try edit("Screens.swift", "                Section {\n                    doneness(item)", "                Section { Color.clear.frame(height: 400) }\n                Section {\n                    doneness(item)")
-        try edit("Screens.swift", "            .hardTopEdge(!headed)\n            #endif\n        }\n", "            .hardTopEdge(!headed)\n            #endif\n            .scrolls(proxy)\n        } }\n")
-        try edit("Scenarios.swift", "    ] }\n\n    /// The view a scenario shows", """
-                    Scenario(
-                        "detail-end", "An item opened, scrolled to its note", state: AppState(path: [.detail("item-first")], list: .loaded(sample)),
-                        fixtures: loadsSample, expect: [.screen("detail"), .shows(StarterID.note)], scroll: StarterID.note
-                    ),
-                ] }
-
-                /// The view a scenario shows
-            """)
         let executable = Bundle(for: MacHostTests.self).bundleURL.deletingLastPathComponent().appendingPathComponent("tide-host")
         let host = try MacHost(Builder(package: copy, product: "TideStarterScenes"), executable: executable,
                                scratch: out.appendingPathComponent("scratch"))

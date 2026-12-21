@@ -43,6 +43,46 @@ extension TideStarter {
         )
     }
 
+    /// A note longer than an iPhone's screen: its page and its editor scroll.
+    static var longNote: Item {
+        Item("item-packing", words("Pack for Lisbon"), note: words("""
+        Passports and the train tickets
+        Travel insurance letter
+        Phone chargers and the adapter
+        Headphones
+        Two paperbacks
+        Reading glasses
+        Sunglasses
+        Sun hats
+        Sun cream
+        Toothbrushes and toothpaste
+        Shampoo
+        Razor
+        Plasters and painkillers
+        Hay fever tablets
+        Seven T-shirts
+        Two jumpers
+        Linen trousers
+        Shorts
+        Swimming things
+        Beach towels
+        Pyjamas
+        Socks and underwear
+        Walking shoes
+        Sandals
+        Light raincoats
+        Folding umbrella
+        Water bottles
+        Snacks for the train
+        Playing cards
+        Camera and its spare battery
+        House keys for Sam
+        Laundry bag
+        Empty tote for the market
+        Address of the flat, on paper
+        """))
+    }
+
     /// More items than the largest screen holds at the base text size: a
     /// 13-inch iPad's sidebar holds about 22 rows, a Mac window 15, so
     /// every capture of `list-many` scrolls (`many_fits`).
