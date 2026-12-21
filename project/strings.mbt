@@ -108,7 +108,8 @@ pub(all) struct MissingString {
 
 ///|
 /// A string the app's sources use, with no catalog entry, that holds an
-/// interpolation whose type the sources do not tell: its key cannot be
+/// interpolation whose type the sources do not tell, or tell two of
+/// different specifiers: its key cannot be
 /// read, as the build looks up the one of that type's specifier, until its
 /// author writes the type (`let total: Int = …`).
 #derive(Eq, Debug, ToJson)
@@ -814,8 +815,10 @@ fn used(
 /// name is of the type its declaration in scope at
 /// `scope` (a file's text and the literal's place in it) says, or its
 /// value's, before any declaration of the name the sources write (see
-/// `in_scope`). None where the sources do not tell its type: the app may
-/// look up any specifier.
+/// `in_scope`); of those, where their types have different specifiers, the
+/// ones the expression tells (see `told_apart`). None where the sources do
+/// not tell its type, or tell two of different specifiers: the app may look
+/// up any specifier.
 fn specifier(
   value : String,
   sources : Array[(String, String)],
@@ -832,11 +835,7 @@ fn specifier(
   // `a ?? b` is of `a`'s type; a `??` inside a call's arguments is the
   // call's (`Text(verbatim: a ?? "")`).
   // `a?.b` is read as `a.b`: the binding that unwraps it takes `b`'s type.
-  let v = coalesced(v)
-    .trim()
-    .trim_end(chars="!?")
-    .replace_all(old="?.", new=".")
-    .to_owned()
+  let v = unwrapped(v)
   if v.has_suffix(".count") || literal(v) == "Int" {
     return Some("%lld")
   }
@@ -873,55 +872,238 @@ fn specifier(
   if parts.length() > 1 {
     return agreed(parts.map(p => p.to_owned()), sources, bound, scope)
   }
-  let parameter = v.has_prefix("$") &&
-    v.length() > 1 &&
-    v.iter().drop(1).all(c => c.is_ascii_digit())
-  let (v, element) = match bound {
-    Some((name, over)) if parameter || (name != "" && v == name) => (over, true)
-    _ => (v, false)
-  }
-  guard v.iter().all(c => word(c) || c == '.') &&
-    v.split(".").collect().last() is Some(name) &&
-    name != "" else {
+  let (v, bound, element) = mapped(v, bound)
+  let name = last_part(v)
+  guard v.iter().all(c => word(c) || c == '.') && name != "" else {
     return None
   }
   let (cs, at) = scope
-  let t = match (if v.contains(".") { None } else { in_scope(cs, at, v) }) {
+  let t = match in_scope(cs, at, v) {
     Some((d, _)) if d.has_prefix(":") => typed(d[1:])
     // A value's type, unless what is taken is its elements'.
-    Some((d, k)) => {
-      let e = d
-        .split("\n")
-        .next()
-        .unwrap_or("")
-        .strip_prefix("=")
-        .map(e => {
-          if condition(cs, k) is Some(_) {
-            bound_value(e.to_owned())
-          } else {
-            e.to_owned()
-          }
-        })
+    Some((d, k)) =>
       return if element {
         None
       } else {
-        e.bind(e => specifier(e, sources, None, (cs, k)))
+        value_of(cs, d, k).bind(e => specifier(e, sources, None, (cs, k)))
+      }
+    None => {
+      let all = declared(name, sources)
+      return match one(all.map(d => kind_of(d.written, element))) {
+        Some(k) => k
+        None => {
+          let seen = told_apart(all, v, sources, bound, scope)
+          one(seen.map(d => kind_of(d.written, element))).unwrap_or(None)
+        }
+      }
+    }
+  }
+  kind_of(t, element)
+}
+
+///|
+/// The format specifier of a value of the type written `t`, or of its
+/// elements where `element`.
+fn kind_of(t : String, element : Bool) -> String? {
+  kind(
+    if element {
+      element_of(t)
+    } else if t.has_prefix("[") {
+      "[]"
+    } else {
+      String::from_array(t.iter().take_while(word).collect())
+    },
+  )
+}
+
+///|
+/// The one value all of `values` are; none where there is none or two
+/// differ.
+fn[T : Eq] one(values : Array[T]) -> T? {
+  guard values is [first, .. rest] && rest.iter().all(v => v == first) else {
+    return None
+  }
+  Some(first)
+}
+
+///|
+/// The value the declaration `d`, what follows its name, at `k` in `cs`
+/// (see `in_scope`) gives the name; none where it gives none on its line.
+fn value_of(cs : Array[Char], d : String, k : Int32) -> String? {
+  d
+  .split("\n")
+  .next()
+  .unwrap_or("")
+  .strip_prefix("=")
+  .map(e => {
+    if condition(cs, k) is Some(_) {
+      bound_value(e.to_owned())
+    } else {
+      e.to_owned()
+    }
+  })
+}
+
+///|
+/// Those of `all`, the declarations of the last name of `v` (a name, or a
+/// member `a.b`), that `v` may name: the members of the type of what it is a
+/// member of; for a name alone, those of the type the code at `scope` is in
+/// and those that are no type's (a parameter hides a member). All of them
+/// where that type is not told or declares none.
+fn told_apart(
+  all : Array[Declaration],
+  v : String,
+  sources : Array[(String, String)],
+  bound : (String, String)?,
+  scope : (Array[Char], Int32),
+) -> Array[Declaration] {
+  let owner = match v.rev_find(".") {
+    Some(dot) => type_of(v[:dot].to_owned(), sources, bound, scope)
+    None => type_around(scope)
+  }
+  guard owner is Some(_) && all.iter().any(d => d.owner == owner) else {
+    return all
+  }
+  all.filter(d => d.owner == owner || (d.owner is None && !v.contains(".")))
+}
+
+///|
+/// The name of the type of `v`, a name or a member `a.b` in code at `scope`
+/// (see `specifier`): `Tally` of `tally` in `let tally: Tally?`, in `let
+/// tally = Tally()` and in `ForEach(tallies) { tally in`, and of `Tally`
+/// itself. None where the sources do not tell one.
+fn type_of(
+  v : String,
+  sources : Array[(String, String)],
+  bound : (String, String)?,
+  scope : (Array[Char], Int32),
+) -> String? {
+  guard v != "" && v.iter().all(c => word(c) || c == '.') else { return None }
+  let name = last_part(v)
+  if name.iter().take(1).any(c => c.is_ascii_uppercase()) {
+    return Some(name)
+  }
+  if v == "self" {
+    return type_around(scope)
+  }
+  let (v, bound, element) = mapped(v, bound)
+  guard v.iter().all(c => word(c) || c == '.') else { return None }
+  let (cs, at) = scope
+  let written = match in_scope(cs, at, v) {
+    Some((d, _)) if d.has_prefix(":") => [typed(d[1:])]
+    Some((d, k)) => {
+      guard !element && value_of(cs, d, k) is Some(e) else { return None }
+      let e = unwrapped(e)
+      return match called(e) {
+        // A function's call, else an initializer's (`Tally(tens: 1)`).
+        Some(f) =>
+          match returned(f, sources) {
+            None if f.iter().take(1).any(c => c.is_ascii_uppercase()) => Some(f)
+            t => t
+          }
+        None => type_of(e, sources, None, (cs, k))
       }
     }
     None =>
-      match declared(name.to_owned(), sources) {
-        Some(t) => t
-        None => return None
+      told_apart(declared(last_part(v), sources), v, sources, bound, scope).map(d => {
+          d.written
+        },
+      )
+  }
+  let names = written.map(t => {
+    if element {
+      element_of(t)
+    } else {
+      last_part(
+        String::from_iter(t.iter().take_while(c => word(c) || c == '.')),
+      )
+    }
+  })
+  one(names).filter(n => n != "")
+}
+
+///|
+/// `v` before its `??`, its unwrapping marks dropped (`a?.b!` is `a.b`).
+fn unwrapped(v : String) -> String {
+  coalesced(v)
+  .trim()
+  .trim_end(chars="!?")
+  .replace_all(old="?.", new=".")
+  .to_owned()
+}
+
+///|
+/// What `v` is in the closure `bound` (see `closure_of`): for its parameter
+/// (`$0`, or the name it binds) what it maps over, outside any closure, and
+/// that `v` is one of its elements; else `v` as it is.
+fn mapped(
+  v : String,
+  bound : (String, String)?,
+) -> (String, (String, String)?, Bool) {
+  let parameter = v.has_prefix("$") &&
+    v.length() > 1 &&
+    v.iter().drop(1).all(c => c.is_ascii_digit())
+  match bound {
+    Some((name, over)) if parameter || (name != "" && v == name) =>
+      (over, None, true)
+    _ => (v, bound, false)
+  }
+}
+
+///|
+/// What follows the last `.` of `v`; all of it where it has none.
+fn last_part(v : String) -> String {
+  match v.rev_find(".") {
+    Some(dot) => v[dot + 1:].to_owned()
+    None => v
+  }
+}
+
+///|
+/// The type whose body or extension the code at `scope` is in, the
+/// innermost; None where it is in none.
+fn type_around(scope : (Array[Char], Int32)) -> String? {
+  let (cs, at) = scope
+  let code = code_of(String::from_array(cs[:at]))
+  let mut before = code[:]
+  while opening(before, "{", "}") is Some(open) {
+    before = before[:open]
+    if type_headed(before) is Some(t) {
+      return Some(t)
+    }
+  }
+  None
+}
+
+///|
+/// The type whose declaration or extension `head`, the code before a `{`,
+/// ends in the header of (`Tally` of `struct Tally: Sendable`, `extension
+/// Khipu.Tally`); None where that `{` opens anything else.
+fn type_headed(head : StringView) -> String? {
+  let line = head
+    .rev_iter()
+    .take_while(c => !"{};".contains_char(c))
+    .collect()
+    .rev()
+  let words = String::from_array(
+      line.map(c => if word(c) || c == '.' { c } else { ' ' }),
+    )
+    .split(" ")
+    .filter(w => w != "")
+    .map(w => w.to_owned())
+    .collect()
+  for i = words.length() - 2; i >= 0; i = i - 1 {
+    if words[i]
+      is ("struct" | "class" | "enum" | "actor" | "extension" | "protocol") {
+      // `class func`, `class var`: a member's.
+      return if words[i + 1] is ("func" | "var" | "let" | "subscript") {
+        None
+      } else {
+        Some(last_part(words[i + 1]))
       }
+    }
   }
-  let t = if element {
-    element_of(t)
-  } else if t.has_prefix("[") {
-    "[]"
-  } else {
-    String::from_array(t.iter().take_while(word).collect())
-  }
-  kind(t)
+  None
 }
 
 ///|
@@ -1225,14 +1407,24 @@ fn word(c : Char) -> Bool {
 }
 
 ///|
-/// The type of the first `name: Type` the sources write, `name` a whole
-/// name and no argument's label (see `labels_argument`), as written
-/// (`Int?`, `[Double]`), else the type of the literal a
-/// `let` or `var` of it is (`let n = 108`, `Int`); none where they write
-/// neither.
-fn declared(name : String, sources : Array[(String, String)]) -> String? {
-  // The type of the first `let n = 108`, where none is written.
-  let mut inferred = None
+/// One declaration of a name: its type as written (`Int?`, `[Double]`), or
+/// that of the number literal it is (`let n = 108`, `Int`), and the type it
+/// is a member of; none for a parameter, a local or a global.
+priv struct Declaration {
+  written : String
+  owner : String?
+}
+
+///|
+/// Each declaration of `name` in the sources, in their order: each `name:
+/// Type`, `name` a whole name and no argument's label (see
+/// `labels_argument`), and each `let` or `var` of it that is a number
+/// literal.
+fn declared(
+  name : String,
+  sources : Array[(String, String)],
+) -> Array[Declaration] {
+  let found = []
   for s in sources {
     let mut before = ""
     // Where `part` starts.
@@ -1240,24 +1432,34 @@ fn declared(name : String, sources : Array[(String, String)]) -> String? {
     for part in s.1.split(name) {
       let whole = before != "" &&
         !before.rev_iter().take(1).any(c => word(c) || c == '.')
-      let t = typed(part.strip_prefix(": ").unwrap_or(""))
-      if whole && t != "" && !labels_argument(s.1[:at - name.length()]) {
-        return Some(t)
-      }
-      let value = part.trim_start(chars=" ").strip_prefix("=")
-      if whole &&
-        inferred is None &&
-        (before.has_suffix("let ") || before.has_suffix("var ")) &&
-        value is Some(value) {
-        let line = value.iter().take_while(c => !";\n".contains_char(c))
-        let t = literal(String::from_iter(line).trim())
-        inferred = if t != "" { Some(t) } else { None }
+      if whole {
+        let head = s.1[:at - name.length()]
+        // Whole: `part` ends where the name is next in a type (`n: Int`).
+        let after = s.1[at:]
+        let t = typed(after.strip_prefix(": ").unwrap_or(""))
+        let written = if t != "" && !labels_argument(head) {
+          t
+        } else if (before.has_suffix("let ") || before.has_suffix("var ")) &&
+          after.trim_start(chars=" ").strip_prefix("=") is Some(value) {
+          let line = value.iter().take_while(c => !";\n".contains_char(c))
+          literal(String::from_iter(line).trim())
+        } else {
+          ""
+        }
+        if written != "" {
+          let owner = match opening(head, "([{", ")]}") {
+            Some(open) if head[open:].has_prefix("{") =>
+              type_headed(head[:open])
+            _ => None
+          }
+          found.push({ written, owner, })
+        }
       }
       before = part.to_owned()
       at += part.length() + name.length()
     }
   }
-  inferred
+  found
 }
 
 ///|
