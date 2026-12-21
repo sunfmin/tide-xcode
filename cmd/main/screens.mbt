@@ -81,6 +81,10 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|
     #|Things known by their names more than their pictures, and a thing of parts: songs, a pantry's staples, a bike's parts, a kit, an instrument's strings. On the iPhone rows led by a picture or symbol, 60 to 64 pt with a grey line under the name (Apple Music's 48 pt art on a 56 pt pitch); the symbol may carry the thing's own state (a part's wear as a ring, a string's age). The one thing to act on first may stand over the rows as a figure, in an element of its own or alone in the list's first section, at least 1.3 times the rows' height or in a larger type (a part due to be replaced).
     #|
+    #|The first screen may instead lead with what only the subject has: a thing of parts drawn whole, its parts marked on it (as Swurd drew its barge on the iPad, QA trial of 0.1.164), or the place where the things are kept (a yard of vats sunk in the earth, a rack, a shelf), each thing a mark on it, its rows under it or in the pane.
+    #|
+    $|The fallback, for a subject whose rows are its own form, is \{@review.Kind::Words.shape().unwrap()}. It is the shape any collection of words takes filled in with other words, whatever is drawn in the card, and the reviewer is given it: a first screen that is only it is a `review` under AD-148, unless the plan's `## Reference` says why a list is that subject's own form (a songbook read down by title) and the reason holds. Three trials of the kind in a row drew it, a knife's blade, a bell with a cracked stay and an indigo vat's liquor in the card (QA trials of 0.1.156, 0.1.173 and 0.1.179).
+    #|
     #|Wide: the rows keep the starter's sidebar, the opened thing in the pane. Why: what is known by its name is found by reading down one column, and a thing of parts is read as which part needs a hand next.
     #|
     #|## A plan of a place

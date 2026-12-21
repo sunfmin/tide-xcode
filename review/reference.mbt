@@ -57,6 +57,10 @@ pub fn Kind::shape(self : Kind) -> String? {
       Some(
         "one figure in large bold digits, a bar chart of the period under it, a segmented range control under the chart, then rows of a day and its value",
       )
+    Words =>
+      Some(
+        "a section header naming what is next over an inset card holding the one thing to act on, drawn, then a grouped list of rows, each a small drawing of the thing, its name, a grey line of its state and a chevron",
+      )
     _ => None
   }
 }
