@@ -154,6 +154,12 @@ fn Bitmap::clip(
 }
 
 ///|
+/// How far apart two colors are, summed over red, green and blue of 255.
+fn apart(a : (Int32, Int32, Int32), b : (Int32, Int32, Int32)) -> Int32 {
+  (a.0 - b.0).abs() + (a.1 - b.1).abs() + (a.2 - b.2).abs()
+}
+
+///|
 /// How far around a mark, in points, its ground is read: past its frame,
 /// as a symbol may fill its frame whole.
 let ground_ring : Double = 4.0
@@ -179,16 +185,16 @@ fn Bitmap::fill(
     self.clip(around, window) is Some((_, ax0, ay0, ax1, ay1)) else {
     return None
   }
-  let (gr, gg, gb) = self.background(ax0, ay0, ax1, ay1)
+  let ground = self.background(ax0, ay0, ax1, ay1)
   let mut best = None
   let mut far = 0
   for y in y0..<y1 {
     for x in x0..<x1 {
-      let (r, g, b) = self.rgb(x, y)
-      let d = (r - gr).abs() + (g - gg).abs() + (b - gb).abs()
+      let p = self.rgb(x, y)
+      let d = apart(p, ground)
       if d > far {
         far = d
-        best = Some((r, g, b))
+        best = Some(p)
       }
     }
   }

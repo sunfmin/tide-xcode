@@ -87,14 +87,20 @@ fn rows(
 }
 
 ///|
+/// The capture's elements shown and framed.
+fn Capture::shown(self : Capture) -> Array[Element] {
+  Array::from_fixed_array(self.elements).filter(e => {
+    !e.hidden && e.box() is Some(_)
+  })
+}
+
+///|
 /// The marks leading rows in the capture: its first run of three or more
 /// shown `toggle`s or `image`s (no stock control's `part`) of one height,
 /// leading edge and width, stacked as rows, each with nothing before it on
 /// its row; none where it has no such run.
 fn Capture::leading_marks(self : Capture) -> Array[Element]? {
-  let shown = Array::from_fixed_array(self.elements).filter(e => {
-    !e.hidden && e.box() is Some(_)
-  })
+  let shown = self.shown()
   let marks = shown.filter(e => ["toggle", "image"].contains(e.role) && !e.part)
   let led = (m : Element) => {
     guard m.box() is Some(mb) else { false }
@@ -129,10 +135,8 @@ fn repeated(run : Array[Element]) -> Bool {
   let alike = (a : Element, b : Element) => {
     a.label == b.label &&
     (match (a.fill, b.fill) {
-      (Some((r, g, b1)), Some((r2, g2, b2))) =>
-        (r - r2).abs() + (g - g2).abs() + (b1 - b2).abs() <= fill_apart
-      (None, None) => true
-      _ => false
+      (Some(f), Some(g)) => apart(f, g) <= fill_apart
+      _ => a.fill == b.fill
     })
   }
   run[0].role == "toggle" ||
@@ -168,9 +172,7 @@ fn bar(
     let add = (rule : Rule, message : String, fix : String) => {
       gather.add(rule.finding(c.screen, message, fix), id)
     }
-    let shown = Array::from_fixed_array(c.elements).filter(e => {
-      !e.hidden && e.box() is Some(_)
-    })
+    let shown = c.shown()
     let bars = shown.filter(e => e.role == "toolbar" || e.role == "sidebar")
     let sidebars = shown.filter(e => e.role == "sidebar")
     let chrome = (e : Element) => {

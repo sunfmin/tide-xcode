@@ -106,16 +106,10 @@ pub fn Evidence::pictured(self : Evidence) -> Array[Capture] {
     (
       c.elements.iter().any(e => e.role == "chart" && !e.hidden) ||
       c.measured() ||
-      c.pictures_lead()
+      (c.leading_marks() is Some(run) && run[0].role == "image")
     )
   })
   .collect()
-}
-
-///|
-/// Whether `image`s lead the capture's rows, as `leading_marks` finds them.
-fn Capture::pictures_lead(self : Capture) -> Bool {
-  self.leading_marks() is Some(run) && run[0].role == "image"
 }
 
 ///|
