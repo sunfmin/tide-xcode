@@ -80,7 +80,7 @@ fn small_script(captures : Array[Capture], gather : Gather) -> Unit {
           ScriptSize.finding(
             "\{c.screen}/\{c.state}",
             "`\{locale}` text, in \{name}, is drawn on the Mac at \{drawn} pt, where `\{other}` draws \{base} pt at the same text styles: \{name} stacks its vowel signs and subjoined letters into a Latin x-height, and reads small at the Mac's sizes",
-            "draw `\{locale}`'s text \{script_scale} times larger on the Mac, each text style's size by the locale's script, as `ScriptSized` in `tide-xcode help design` (Scripts that read small) does",
+            "draw `\{locale}`'s text \{script_scale} times larger on the Mac, each text style's size by the locale's script, as `ScriptSized` in `tide-xcode help rules` (Scripts that read small) does",
           ),
           c.id(),
         )

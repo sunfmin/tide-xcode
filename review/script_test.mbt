@@ -62,15 +62,15 @@ test "script_size: Metok's Tibetan on the Mac at the English's 13 pt warns, nami
   for
     words in [
       "\"severity\":\"warning\"", "`bo`", "Tibetan", "13 pt", "`en`", "1.3 times",
-      "tide-xcode help design",
+      "tide-xcode help rules",
     ] {
     assert_true(said.contains(words), msg=said)
   }
 }
 
 ///|
-test "script_size: Tibetan drawn 1.3 times larger on the Mac, as help design says, is no finding, nor English, nor the iPhone" {
-  // Body 13 pt at 1.3 times, rounded, as help design's `ScriptSized` draws it.
+test "script_size: Tibetan drawn 1.3 times larger on the Mac, as help rules says, is no finding, nor English, nor the iPhone" {
+  // Body 13 pt at 1.3 times, rounded, as help rules' `ScriptSized` draws it.
   assert_eq(script_size(17.0), [])
   // Short of the scale by more than its rounding still warns.
   assert_eq(script_size(14.0).length(), 1)

@@ -2344,7 +2344,7 @@ test "off_token: a List's system selection on an iPhone Duo unfolded is the syst
 
 ///|
 test "primary_action: the item opened in an iPhone Duo's inner display's inspector asks for none, as an iPad's; a compact width's sheet does" {
-  // help design's `wide` on the inner display (iOS, 951 pt wide): the plan's
+  // help layout's `wide` on the inner display (iOS, 951 pt wide): the plan's
   // beds across the window, the opened bed's form in the inspector.
   let duo = [
     section("window", [0, 0, 951, 669], background="#FFFFFF"),

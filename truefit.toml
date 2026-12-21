@@ -1968,3 +1968,15 @@ name = "a-reviewers-fix-never-caps-dynamic-type"
 says = "The reviewer is told a `fix` names no remedy another entry it is given makes a fault: capping Dynamic Type is never the fix for text a person reads (AD-074); labels that crowd are moved apart, or the layout grows with the text."
 source = "docs/adr/0111-texts-drawn-over-each-other-overlap.md:11"
 check = ["test the reviewer is told a fix never caps Dynamic Type, which AD-074 makes the next reviewer's warning"]
+
+[[promise]]
+name = "help-design-is-the-workflow-under-40-kb"
+says = "What a step needs only now and then is a topic of its own, which the workflow names where it needs it:"
+source = "docs/adr/0112-help-design-is-the-workflow-its-fine-points-are-topics.md:7"
+check = ["test help design is the workflow a newcomer reads whole, under 40 KB: the plan, the design system, evidence and the review, each fine point a topic it names"]
+
+[[promise]]
+name = "a-rule-findings-fix-names-its-fine-points"
+says = "Every finding a rule makes ends its `fix` with the topic and the rule, `(the rule: `tide-xcode help rules`, `<code>`)`, written once in `Rule::finding`, so a finding leads to its fine points."
+source = "docs/adr/0112-help-design-is-the-workflow-its-fine-points-are-topics.md:15"
+check = ["test every rule's finding names in its fix the topic that holds the rule's fine points, and the rule"]

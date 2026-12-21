@@ -2404,7 +2404,7 @@ test "a redrawn capture's warning is numbered after the standing ones and marked
 }
 
 ///|
-test "the reviewer is told the `wide` Mac's Hide Inspector, disabled with no item open, is by design, as help design gives it" {
+test "the reviewer is told the `wide` Mac's Hide Inspector, disabled with no item open, is by design, as help layout gives it" {
   let told = @review.instructions
   assert_true(told.contains(@review.inspector_rule))
   for
@@ -2429,7 +2429,7 @@ test "the reviewer is told the starter's Mac detail, commands under the last box
 }
 
 ///|
-test "the reviewer is told iPhone Duo keeps an 84 pt column for its bars, empty on a top-level screen, as help design gives it" {
+test "the reviewer is told iPhone Duo keeps an 84 pt column for its bars, empty on a top-level screen, as help layout gives it" {
   let told = @review.instructions
   assert_true(told.contains(@review.duo_column_rule))
   for
@@ -2442,7 +2442,7 @@ test "the reviewer is told iPhone Duo keeps an 84 pt column for its bars, empty 
 }
 
 ///|
-test "the reviewer is told a folded iPhone Duo's pushed screen draws Back alone in the side column and the bar's items across the top, as help design gives it" {
+test "the reviewer is told a folded iPhone Duo's pushed screen draws Back alone in the side column and the bar's items across the top, as help layout gives it" {
   let told = @review.instructions
   assert_true(told.contains(@review.duo_pushed_rule))
   for
@@ -2690,7 +2690,7 @@ test "contrast: the message names the colors it measured, their tokens, and the 
 }
 
 ///|
-test "the reviewer is told the `wide` inspector's Edit takes the label's colour where the iPhone's pushed detail keeps the accent, as help design gives it" {
+test "the reviewer is told the `wide` inspector's Edit takes the label's colour where the iPhone's pushed detail keeps the accent, as help layout gives it" {
   let told = @review.instructions
   assert_true(told.contains(@review.edit_tint_rule))
   for
@@ -3275,4 +3275,26 @@ test "beyond names its width where a sideways scroll leaves some left of it alon
     "left": 4800,
     "right": 0,
   })
+}
+
+///|
+test "every rule's finding names in its fix the topic that holds the rule's fine points, and the rule" {
+  let faint = text("hint")
+  faint["foreground"] = "#8E8E93"
+  let unnamed = button("close")
+  unnamed.remove("label")
+  let image : Map[String, Json] = { "id": "hero", "role": "image" }
+  let e = evidence("r1", [capture("S", "s", [faint, unnamed, image])])
+  let fixes = @review.run(e.captures(), e.captures().map(c => c.id()), system()).map(f => {
+      let finding = f.finding()
+      (finding.rule(), finding.fix())
+    },
+  )
+  assert_true(fixes.length() >= 3)
+  for f in fixes {
+    assert_true(
+      f.1.contains("`tide-xcode help rules`, `\{f.0}`"),
+      msg="\{f.0}: \{f.1}",
+    )
+  }
 }

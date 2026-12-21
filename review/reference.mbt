@@ -467,9 +467,9 @@ fn followed(
       // A grid grows already: a `Fit` at its `most` leaves the room under
       // it to what the plan's Layout says it holds.
       let fix = if grid {
-        "put in the room under the grid what the plan's Layout says it holds (the opened item, a summary the items add up to: `tide-xcode help design`, of short content), or \{departs}"
+        "put in the room under the grid what the plan's Layout says it holds (the opened item, a summary the items add up to: `tide-xcode help layout`, of short content), or \{departs}"
       } else {
-        "let the content grow with the window (`tide-xcode help design`, Fit), or \{departs}"
+        "let the content grow with the window (`tide-xcode help layout`, Fit), or \{departs}"
       }
       gather.add(
         Referenced.finding(
