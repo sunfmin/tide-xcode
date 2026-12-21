@@ -1386,12 +1386,12 @@ pub fn run(
 }
 
 ///|
-/// The months of CLDR's fallback pattern `text` holds, `M01` to `M12`, each
-/// a word of its own (no letter or digit beside it): what a date formatter
-/// draws for a month in a locale whose calendar data the system lacks, iOS
-/// 27.2's Dhivehi `M04 10`, seen in a QA trial of 0.1.180.
-fn fallback_months(text : String) -> Array[String] {
-  let cs = text.to_array()
+/// The months of CLDR's fallback pattern `e`'s text and label hold, `M01` to
+/// `M12`, each a word of its own: what a date formatter draws for a month in
+/// a locale whose calendar data the system lacks (iOS 27.2's Dhivehi draws
+/// April 10 `M04 10`, seen in a QA trial of 0.1.180).
+fn fallback_months(e : Element) -> Array[String] {
+  let cs = "\{e.text.unwrap_or("")} \{e.label.unwrap_or("")}".to_array()
   let word = (i : Int32) => {
     i >= 0 &&
     i < cs.length() &&
@@ -1399,18 +1399,17 @@ fn fallback_months(text : String) -> Array[String] {
   }
   let months = []
   for i in 0..<(cs.length() - 2) {
+    let n = (cs[i + 1].to_int() - 48) * 10 + cs[i + 2].to_int() - 48
+    let month = "M\{cs[i + 1]}\{cs[i + 2]}"
     if cs[i] == 'M' &&
       !word(i - 1) &&
       !word(i + 3) &&
       cs[i + 1].is_ascii_digit() &&
-      cs[i + 2].is_ascii_digit() {
-      let n = (cs[i + 1].to_int() - '0'.to_int()) * 10 +
-        cs[i + 2].to_int() -
-        '0'.to_int()
-      let month = "M\{cs[i + 1]}\{cs[i + 2]}"
-      if n >= 1 && n <= 12 && !months.contains(month) {
-        months.push(month)
-      }
+      cs[i + 2].is_ascii_digit() &&
+      n >= 1 &&
+      n <= 12 &&
+      !months.contains(month) {
+      months.push(month)
     }
   }
   months
@@ -1425,16 +1424,7 @@ fn fallen_back(
   e : Element,
   captures : Array[Capture],
 ) -> Array[String] {
-  let words = (e : Element) => [e.text, e.label].filter_map(w => w)
-  let months = []
-  for w in words(e) {
-    for m in fallback_months(w) {
-      if !months.contains(m) {
-        months.push(m)
-      }
-    }
-  }
-  months.filter(m => {
+  fallback_months(e).filter(m => {
     captures
     .iter()
     .any(o => {
@@ -1442,9 +1432,7 @@ fn fallen_back(
       o.state == c.state &&
       o.variant.platform == c.variant.platform &&
       o.variant.locale != c.variant.locale &&
-      !o.elements
-      .iter()
-      .any(x => words(x).iter().any(w => fallback_months(w).contains(m)))
+      !o.elements.iter().any(x => fallback_months(x).contains(m))
     })
   })
 }
