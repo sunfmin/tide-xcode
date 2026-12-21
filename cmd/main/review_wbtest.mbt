@@ -129,12 +129,11 @@ async test "help design is the workflow a newcomer reads whole, under 40 KB: the
       "## The design plan", "## The design system", "## Evidence", "## The review of a change",
       "1. `tide-xcode tokens check design/design-system.json`", "2. `tide-xcode evidence .`",
       "3. `tide-xcode review request", "4. `tide-xcode review run", "5. `tide-xcode review check",
-      "`tide-xcode help layout`", "`tide-xcode help captures`", "`tide-xcode help rules`",
-      "`tide-xcode help verdicts`", "`tide-xcode help taste`",
     ] {
     assert_true(out.contains(line), msg=line)
   }
   for topic in ["taste", "layout", "captures", "rules", "verdicts"] {
+    assert_true(out.contains("`tide-xcode help \{topic}`"), msg=topic)
     let (code, page, err) = run(["help", topic])
     assert_eq((code, err), (0, ""))
     assert_true(page.length() < 40000, msg="\{topic}: \{page.length()}")

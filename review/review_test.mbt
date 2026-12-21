@@ -3285,16 +3285,13 @@ test "every rule's finding names in its fix the topic that holds the rule's fine
   unnamed.remove("label")
   let image : Map[String, Json] = { "id": "hero", "role": "image" }
   let e = evidence("r1", [capture("S", "s", [faint, unnamed, image])])
-  let fixes = @review.run(e.captures(), e.captures().map(c => c.id()), system()).map(f => {
-      let finding = f.finding()
-      (finding.rule(), finding.fix())
-    },
-  )
-  assert_true(fixes.length() >= 3)
-  for f in fixes {
+  let found = @review.run(e.captures(), e.captures().map(c => c.id()), system())
+  assert_true(found.length() >= 3)
+  for f in found {
+    let f = f.finding()
     assert_true(
-      f.1.contains("`tide-xcode help rules`, `\{f.0}`"),
-      msg="\{f.0}: \{f.1}",
+      f.fix().contains("`tide-xcode help rules`, `\{f.rule()}`"),
+      msg=f.fix(),
     )
   }
 }
