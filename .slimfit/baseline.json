@@ -361,14 +361,6 @@
     },
     {
       "suite": "moonbit",
-      "file": "review/workflow.mbt",
-      "prod_lines": 904,
-      "commits_90d": 32,
-      "commits_total": 32,
-      "reason": "the review workflow's one concept, request, verdict and record, and the digests that bind them, behind a small interface (request, Verdict::read, Record and their seals); its churn is the review's rules and messages changing, each tested in review_test.mbt; no shallow layer or pass-through to remove"
-    },
-    {
-      "suite": "moonbit",
       "file": "project/files.mbt",
       "prod_lines": 556,
       "commits_90d": 24,
@@ -462,6 +454,14 @@
       "commits_90d": 287,
       "commits_total": 287,
       "reason": "the binary's entry: two thirds is the manual's text (its topics, beside the commands they describe), the rest one request() from arguments to core's Request and one call into service; its churn is each command's help and flag, which belongs here, and nothing behind it is shallow"
+    },
+    {
+      "suite": "moonbit",
+      "file": "review/workflow.mbt",
+      "prod_lines": 1281,
+      "commits_90d": 80,
+      "commits_total": 80,
+      "reason": "the review workflow's one concept, request, verdict and record and the digests that bind them, behind request, Verdict::read, Verdict::joined and Record's seals; its growth is the reviewer's instructions as data and the parts and recurring findings a large review needs, all inside that interface"
     }
   ],
   "kept_spans": [
