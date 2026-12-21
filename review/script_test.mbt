@@ -69,20 +69,18 @@ test "script_size: Metok's Tibetan on the Mac at the English's 13 pt warns, nami
 }
 
 ///|
-test "script_size: Tibetan drawn 1.3 times larger on the Mac, as help design says, is no finding, nor English, nor the iPhone" {
+test "script_size: Tibetan drawn 1.3 times larger on the Mac, as help design says, is no finding, nor English" {
   // Body 13 pt at 1.3 times, rounded, as help design's `ScriptSized` draws it.
   assert_eq(script_size(17.0), [])
   // Short of the scale by more than its rounding still warns.
   assert_eq(script_size(14.0).length(), 1)
-  // The iPhone's 17 pt body reads well in Tibetan: not judged.
-  assert_eq(script_size(13.0, platform="iOS"), [])
   // No capture of Latin text to hold it to: not judged.
   assert_eq(script_size(13.0, english=false), [])
 }
 
 ///|
-test "script_size: the median of a capture's sizes, not its largest, is the size it draws" {
-  // Tibetan at 12, 13 and 20 pt draws 13 pt, short of 1.3 times English's 13.
+test "script_size: the smallest of a capture's sizes, not its largest, is the size it draws" {
+  // Tibetan at 12, 13 and 20 pt draws 12 pt at the least, short of 1.3 times English's 13.
   let bo : Array[Map[String, Json]] = [12.0, 13.0, 20.0].mapi((i, p) => {
     "id": Json::string("text-\{i}"),
     "role": "text",
@@ -113,4 +111,61 @@ test "script_size: the median of a capture's sizes, not its largest, is the size
     f.finding().key().has_prefix("script_size:")
   })
   assert_eq(found.length(), 1)
+}
+
+///|
+/// The `script_size` findings on Bangchung's list on the iPhone, in
+/// English and in Dzongkha: its title at 34 pt and its subtitle at 15 pt in
+/// English, at `title` and `subtitle` in Dzongkha.
+fn bangchung(title : Double, subtitle : Double) -> Array[@review.Found] raise {
+  fn texts(words : String, title : Double, subtitle : Double) {
+    [("navigation-title", title), ("list.subtitle", subtitle)].map(t => {
+      let (id, points) = t
+      let text : Map[String, Json] = {
+        "id": Json::string(id),
+        "role": "text",
+        "text": Json::string(words),
+        "points": Json::number(points),
+      }
+      text
+    })
+  }
+  let size = "393x852"
+  let e = evidence("r1", [
+    capture("list", "list-loaded", texts("Baskets", 34.0, 15.0), size~),
+    capture(
+      "list",
+      "list-loaded",
+      texts(
+        "ཚེས་བཅུའི་ཧེ་མ་ ཁ་ཐག་ ༢ ལོག་བསྒྲིགས་དགོ།",
+        title, subtitle,
+      ),
+      locale="dz",
+      size~,
+    ),
+  ])
+  @review.run(e.captures(), [], system()).filter(f => {
+    f.finding().key().has_prefix("script_size:")
+  })
+}
+
+///|
+test "script_size: Bangchung's Dzongkha on the iPhone at the English's sizes warns; its subtitle 1.3 times larger, its title kept, is no finding" {
+  let found = bangchung(34.0, 15.0)
+  assert_eq(found.map(f => (f.finding().key(), f.captures())), [
+    (
+      "script_size:list/list-loaded",
+      ["list/list-loaded@iOS,393x852,light,dz,large"],
+    ),
+  ])
+  let said = ToJson::to_json(found[0].finding()).stringify()
+  for words in ["`dz`", "15 pt", "on iOS"] {
+    assert_true(said.contains(words), msg=said)
+  }
+  // help design's `ScriptSized`: a subheadline's 15 pt at 1.3 times, rounded;
+  // a title of 28 pt or more as Latin's.
+  assert_eq(bangchung(34.0, 20.0), [])
+  // A screen whose smallest text is a title, 28 pt or more, as Metok's list:
+  // not judged.
+  assert_eq(bangchung(34.0, 34.0), [])
 }

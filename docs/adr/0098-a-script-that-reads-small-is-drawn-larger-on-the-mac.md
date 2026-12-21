@@ -1,6 +1,6 @@
 # 0098 · A script that reads small is drawn larger on the Mac
 
-Accepted 2026-12-20, Claude for Felix, from the QA trial of 0.1.151 (Metok, iPhone and Mac, `en` and `bo`). The reviewer raised Metok's Tibetan text on the Mac as small and thin at the system's 13 pt body (AD-072). On the iPhone, at 17 pt, it reads well. No rule raised it, and no help said how to draw it larger.
+Accepted 2026-12-20, Claude for Felix, from the QA trial of 0.1.151 (Metok, iPhone and Mac, `en` and `bo`). The reviewer raised Metok's Tibetan text on the Mac as small and thin at the system's 13 pt body (AD-072). On the iPhone, at 17 pt, it reads well. No rule raised it, and no help said how to draw it larger. Amended 2026-12-21 by [ADR 0112](0112-a-script-that-reads-small-is-drawn-larger-on-every-platform.md): every platform's text styles under 28 pt, by the smallest size.
 
 ## Decision
 

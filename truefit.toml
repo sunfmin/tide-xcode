@@ -1968,3 +1968,15 @@ name = "a-reviewers-fix-never-caps-dynamic-type"
 says = "The reviewer is told a `fix` names no remedy another entry it is given makes a fault: capping Dynamic Type is never the fix for text a person reads (AD-074); labels that crowd are moved apart, or the layout grows with the text."
 source = "docs/adr/0111-texts-drawn-over-each-other-overlap.md:11"
 check = ["test the reviewer is told a fix never caps Dynamic Type, which AD-074 makes the next reviewer's warning"]
+
+[[promise]]
+name = "a-script-that-reads-small-is-judged-on-every-platform"
+says = "`script_size` judges captures of every platform, and compares the smallest size of the script's texts with the smallest of the other locale's, not the medians; where that is 28 pt or more it judges none."
+source = "docs/adr/0112-a-script-that-reads-small-is-drawn-larger-on-every-platform.md:7"
+check = ["test script_size: Bangchung's Dzongkha on the iPhone at the English's sizes warns; its subtitle 1.3 times larger, its title kept, is no finding", "test script_size: the smallest of a capture's sizes, not its largest, is the size it draws"]
+
+[[promise]]
+name = "help-design-draws-a-script-that-reads-small-larger-under-28-pt"
+says = "`help design`'s `ScriptSized` draws Tibetan 1.3 times larger at each text style under 28 pt, the platform's size at the default text size, on iOS and iPadOS scaled with Dynamic Type (`@ScaledMetric(relativeTo:)`)."
+source = "docs/adr/0112-a-script-that-reads-small-is-drawn-larger-on-every-platform.md:7"
+check = ["test help design says how a Tibetan locale is drawn larger under 28 pt on every platform, which script_size holds it to"]

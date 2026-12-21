@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "Amended 2026-12-21 by [ADR 0112](0112-a-script-that-reads-small-is-drawn-larger-on-every-platform.md): every platform's text styles under 28 pt, by the smallest size.",
+  "source": "docs/adr/0098-a-script-that-reads-small-is-drawn-larger-on-the-mac.md:3"
+}
