@@ -4,12 +4,12 @@
 
 ///|
 /// This process's id.
-extern "c" fn getpid() -> Int32 = "getpid"
+extern "c" fn getpid() -> Int32 = "tide_xcode_pid"
 
 ///|
 /// Sends `signal` to the process `pid`, 0 to send none: 0 when the process
 /// is there and this user's.
-extern "c" fn kill(pid : Int32, signal : Int32) -> Int32 = "kill"
+extern "c" fn kill(pid : Int32, signal : Int32) -> Int32 = "tide_xcode_kill"
 
 ///|
 /// Whether the process `pid` runs and is this user's, as every provider in

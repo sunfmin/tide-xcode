@@ -4,7 +4,7 @@
 
 ///|
 /// This user's id.
-extern "c" fn getuid() -> Int32 = "getuid"
+extern "c" fn getuid() -> Int32 = "tide_xcode_uid"
 
 ///|
 /// How long launchd may take to unload the agent, its service ending every
