@@ -273,14 +273,6 @@
     },
     {
       "suite": "moonbit",
-      "file": "cmd/main/main.mbt",
-      "prod_lines": 1224,
-      "commits_90d": 119,
-      "commits_total": 119,
-      "reason": "two thirds is the manual's text, the rest one request() from arguments to core's Request, then one call into service; its churn is each command's help, which belongs beside the command it describes"
-    },
-    {
-      "suite": "moonbit",
       "file": "review/evidence.mbt",
       "prod_lines": 541,
       "commits_90d": 40,
@@ -342,14 +334,6 @@
       "commits_90d": 7,
       "commits_total": 7,
       "reason": "what every module shares: the four fixtures it must have, and one screen that draws any flow's semantic items, so no module writes its own layout"
-    },
-    {
-      "suite": "moonbit",
-      "file": "cmd/main/main.mbt",
-      "prod_lines": 1053,
-      "commits_90d": 41,
-      "commits_total": 41,
-      "reason": "the binary's entry: mostly the manual's text and argument parsing into core's Request, then one call into service; its churn is each new command's help, and it hides the parsing behind one request() already"
     },
     {
       "suite": "runtime",
@@ -470,6 +454,14 @@
       "commits_90d": 7,
       "commits_total": 7,
       "reason": "the prototype's C ABI as data: four symbols and their request and reply, one home both the module and the hosts read; its size is the ops' count, nothing behind it to deepen"
+    },
+    {
+      "suite": "moonbit",
+      "file": "cmd/main/main.mbt",
+      "prod_lines": 1598,
+      "commits_90d": 287,
+      "commits_total": 287,
+      "reason": "the binary's entry: two thirds is the manual's text (its topics, beside the commands they describe), the rest one request() from arguments to core's Request and one call into service; its churn is each command's help and flag, which belongs here, and nothing behind it is shallow"
     }
   ],
   "kept_spans": [
