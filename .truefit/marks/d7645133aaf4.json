@@ -1,0 +1,6 @@
+{
+  "kind": "fixed-often",
+  "mark": "not",
+  "summary": "runtime/Sources/TideHost/Evidence.swift was changed by 5 fixes in 180 days, and no registered promise's check covers it",
+  "why": "each fix refines how a frame's elements are read (overlap, a clipped line's ellipsis, a Mac row's truncation, a control's words inside their own layers, a bar's prominent action): readings each kept by EvidenceTests, no order or concurrency to model"
+}
