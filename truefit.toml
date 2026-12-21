@@ -2012,6 +2012,18 @@ source = "docs/adr/0114-words-a-clipped-room-cuts-are-truncated.md:7"
 check = ["test truncated: words a clipped room cuts are a warning naming its edge; whole inside it, or scrolled, none", "test MacCanvasInkTests/testWordsAClippedRoomCutsAreTruncated, SimulatorTests/testWordsAClippedRoomCutsAreTruncated"]
 
 [[promise]]
+name = "a-line-short-by-any-width-is-cut"
+says = "A line too narrow for its words by any width, whose pixels show an ellipsis, is cut"
+source = "docs/adr/0119-only-the-words-a-text-draws-cut-or-break-it.md:7"
+check = ["test EvidenceTests/testATextIsCutWhenItsWordsAreWiderThanItsLineAndItDrawsAnEllipsis, SimulatorTests/testASheetsTitleHalfAPointShortOfItsWordsSaysSoAndOneWholeDoesNot"]
+
+[[promise]]
+name = "a-text-is-broken-by-the-lines-it-draws"
+says = "A text is broken inside a word by the lines it draws, not by its label."
+source = "docs/adr/0119-only-the-words-a-text-draws-cut-or-break-it.md:9"
+check = ["test EvidenceTests/testATextLabelledWithWordsItDoesNotDrawIsNotBrokenByThem, HostTests/testAMacTextBrokenInsideAWordIsTruncated, SimulatorTests/testAnIPadFormsCutLabelSaysSoAndNoTextDrawnWholeDoes"]
+
+[[promise]]
 name = "an-unsketched-concept-is-refused"
 says = "`tide-xcode check` refuses with `bad_project`, before it builds, a plan whose Brief is the app's own and whose concept names no `Sketch:`, names one that is no PNG under the project's design/sketches, or whose `Judged by:` does not say the call saw the sketches"
 source = "docs/adr/0115-each-concept-is-judged-on-a-sketch-of-its-first-screen.md:13"
