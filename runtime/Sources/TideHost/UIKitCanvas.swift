@@ -252,8 +252,8 @@ final class Canvas {
     /// window narrowed shows it, and a closed one stays closed
     /// (`SimulatorTests`).
     private func openInspector(_ variant: Variant) {
-        guard !variant.regularWidth, container.presentedViewController == nil,
-              splitViews().contains(where: { $0.isCollapsed && Self.inspects($0) }) else { return }
+        guard #available(iOS 26, *), !variant.regularWidth, container.presentedViewController == nil,
+              splitViews().contains(where: { $0.isCollapsed && $0.viewController(for: .inspector) != nil }) else { return }
         for width in [UIUserInterfaceSizeClass.regular, .compact] {
             window.traitOverrides.horizontalSizeClass = width
             for _ in 0..<3 {
@@ -262,12 +262,6 @@ final class Canvas {
             }
         }
         settle()
-    }
-
-    /// Whether `split` has an inspector column, as SwiftUI's `.inspector` makes.
-    private static func inspects(_ split: UISplitViewController) -> Bool {
-        if #available(iOS 26, *) { return split.viewController(for: .inspector) != nil }
-        return false
     }
 
     /// How long the controllers shown hold still before a frame is drawn:

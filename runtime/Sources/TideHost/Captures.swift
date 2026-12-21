@@ -244,9 +244,9 @@ public enum Captures {
         var found: [(scenario: String, ids: [String], variants: [String])] = []
         for capture in captures where capture.beyond == nil {
             guard let entry = catalog.scenarios.first(where: { $0.id == capture.scenario }) else { continue }
-            let shown = Set(capture.elements.map(\.id))
+            var shown = Set(capture.elements.map(\.id))
             var ids: [String] = []
-            for case .shows(let id) in entry.expect where id != capture.presentation.scroll && !shown.contains(id) && !ids.contains(id) { ids.append(id) }
+            for case .shows(let id) in entry.expect where id != capture.presentation.scroll && shown.insert(id).inserted { ids.append(id) }
             guard !ids.isEmpty else { continue }
             if let at = found.firstIndex(where: { $0.scenario == capture.scenario && $0.ids == ids }) {
                 if !found[at].variants.contains(capture.variant) { found[at].variants.append(capture.variant) }
