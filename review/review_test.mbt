@@ -3374,6 +3374,34 @@ test "a collection of words' request carries its next-card-over-rows shape, and 
 }
 
 ///|
+test "localization: CLDR's fallback month in one locale, not in another's capture of the state, is an error" {
+  // iOS 27.2 has no month names for Dhivehi: a formatter draws `M04 10`
+  // where English draws `Apr 10`.
+  let day = text("row.day", label="Apr 10 · 14 days")
+  let fallback = text("row.day", label="M04 10 · 14 ދުވަސް")
+  // A part's name holding the token in every locale is the app's own.
+  let part = text("part", label="M10 bolt")
+  // Not a month: `M13`, `M4`, `AM04`, `M045`.
+  let others = text("others", label="M13 M4 AM04 M045")
+  let rtl = capture(
+    "S",
+    "s",
+    [fallback, part, others],
+    locale="dv",
+    digest="d3",
+    right_to_left=true,
+  )
+  assert_eq(
+    found(covered("S", "s", [day, part, others]) + [rtl]).filter(f => {
+      !f.0.has_prefix("coverage")
+    }),
+    [("localized:S/s#row.day", "error")],
+  )
+  // Alone, with no capture of another locale to tell it by, it is not judged.
+  assert_eq(found([rtl]).filter(f => f.0.has_prefix("localized")), [])
+}
+
+///|
 test "the reviewer is told what the elements leave out and what a progress with a value and no label is, as help captures says" {
   let told = @review.instructions
   assert_true(told.contains(@review.elements_limits))
