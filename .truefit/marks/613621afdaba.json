@@ -1,0 +1,6 @@
+{
+  "kind": "fixed-often",
+  "mark": "not",
+  "summary": "review/evidence.mbt was changed by 3 fixes in 180 days, and no registered promise's check covers it",
+  "why": "the evidence file's fields: its fixes add what the hosts learned to read (overlaps, draft evidence, a bar's prominent action), each kept by its tests; no order or concurrency"
+}

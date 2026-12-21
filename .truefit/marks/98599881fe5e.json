@@ -1,0 +1,6 @@
+{
+  "kind": "fixed-often",
+  "mark": "not",
+  "summary": "review/reference.mbt was changed by 3 fixes in 180 days, and no registered promise's check covers it",
+  "why": "its fixes refine how reference reads a text (one thing whatever blank its words leave, a list kind's plan) and help design's split: per-rule readings kept by review/reference_test.mbt"
+}

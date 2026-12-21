@@ -1,0 +1,6 @@
+{
+  "kind": "fixed-often",
+  "mark": "not",
+  "summary": "cmd/main/review_wbtest.mbt was changed by 4 fixes in 180 days, and no registered promise's check covers it",
+  "why": "a test file: its fixes add the end-to-end tests of help design, review run on a rule's error (no reviewer started), script_size and axis labels; it is the test rung itself"
+}

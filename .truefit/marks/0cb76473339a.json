@@ -1,0 +1,6 @@
+{
+  "kind": "fixed-often",
+  "mark": "not",
+  "summary": "service/review.mbt was changed by 4 fixes in 180 days, and no registered promise's check covers it",
+  "why": "its fixes are review run's effects: no reviewer started on a rule's error, a comparison told the change's ask, a plan-based finding asked again, one keep_earlier call: each kept by cmd/main/review_wbtest.mbt through the built program; the bounded pool of reviewers is tested there too ('never more reviewers at once than it holds')"
+}

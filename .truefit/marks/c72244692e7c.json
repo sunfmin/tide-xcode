@@ -1,0 +1,6 @@
+{
+  "kind": "fixed-often",
+  "mark": "not",
+  "summary": "cmd/main/main.mbt was changed by 12 fixes in 180 days, and no registered promise's check covers it",
+  "why": "its fixes are help text (the manual under 40 KB, how to draw axis labels, Tibetan's size), usage refusals naming their --help, and requests wired to rules each tested on its own (check's catalog and starter refusals, review's comparisons): messages and per-rule behaviour, each kept by its test in cmd/main, no order, at-most-once or state to model"
+}

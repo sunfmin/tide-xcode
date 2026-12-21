@@ -1,0 +1,6 @@
+{
+  "kind": "fixed-often",
+  "mark": "not",
+  "summary": "review/rules.mbt was changed by 12 fixes in 180 days, and no registered promise's check covers it",
+  "why": "each fix refines one design rule's reading of a capture (overlap, truncated, mac_sizing, target_size, spacing, contrast's layers, off_token's selection, script_size): what a rule judges, each kept by its own test in review/, no order or concurrency a model or sim could check"
+}

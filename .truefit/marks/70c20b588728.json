@@ -1,0 +1,6 @@
+{
+  "kind": "fixed-often",
+  "mark": "not",
+  "summary": "review/workflow.mbt was changed by 5 fixes in 180 days, and no registered promise's check covers it",
+  "why": "its fixes are what a review request carries (the change's ask, the plan, the rules' findings) and that a finding resting on the plan is judged anew once the plan changes: promises of content kept by tests (cmd/main/review_wbtest.mbt, review/review_test.mbt), no order or concurrency"
+}

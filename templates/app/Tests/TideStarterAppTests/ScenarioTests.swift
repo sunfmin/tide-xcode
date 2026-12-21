@@ -311,9 +311,8 @@ final class ScenarioTests: XCTestCase, ReadsTheSample {
             try brightness(placed(ListStatus(list: .loading, loading: text) { _ in }), width: width, height: height)
         }
         let text = Text(verbatim: message)
-        return try runs(zip(drawn(text), drawn(text.foregroundStyle(.clear))).map { shown, clear in
-            zip(shown, clear).map { abs($0 - $1) > 0.2 }
-        })
+        let (shown, clear) = (try drawn(text), try drawn(text.foregroundStyle(.clear)))
+        return runs(width: shown.first?.count ?? 0, height: shown.count) { x, y in abs(shown[y][x] - clear[y][x]) > 0.2 }
     }
 
     /// Where `view` draws anything in a frame of that size, from its top
@@ -326,18 +325,24 @@ final class ScenarioTests: XCTestCase, ReadsTheSample {
     #endif
 
     /// A rectangle for each run of rows of `view` with ink, in a frame of
-    /// that size, from the top: a line of text is one.
+    /// that size, from the top: a line of text is one. Read row by row from
+    /// the bitmap, with no array of its pixels: the taller frames `unfit`
+    /// draws cost their drawing alone.
     @MainActor
     static func lines(_ view: some View, width: CGFloat, height: CGFloat) throws -> [CGRect] {
-        try runs(brightness(view, width: width, height: height).map { $0.map { $0 < 0.8 } })
+        try drawn(view, width: width, height: height) { width, height, brightness in
+            runs(width: width, height: height) { x, y in brightness(y * width + x) < 0.8 }
+        }
     }
 
-    /// A rectangle for each run of rows with ink, from the top.
-    private static func runs(_ ink: [[Bool]]) -> [CGRect] {
+    /// A rectangle for each run of rows with a pixel `inked`, from the top,
+    /// each row read from its ends.
+    private static func runs(width: Int, height: Int, _ inked: (Int, Int) -> Bool) -> [CGRect] {
         var lines: [CGRect] = []
-        for (y, pixels) in ink.enumerated() {
-            let inked = pixels.indices.filter { pixels[$0] }
-            guard let left = inked.first, let right = inked.last else { continue }
+        for y in 0..<height {
+            guard let left = (0..<width).first(where: { inked($0, y) }),
+                  let right = (left..<width).last(where: { inked($0, y) })
+            else { continue }
             let row = CGRect(x: left, y: y, width: right - left + 1, height: 1)
             if let line = lines.last, line.maxY == row.minY {
                 lines[lines.count - 1] = line.union(row)
@@ -352,6 +357,16 @@ final class ScenarioTests: XCTestCase, ReadsTheSample {
     /// in the light scheme: its rows from the top, each from the left.
     @MainActor
     static func brightness(_ view: some View, width: CGFloat, height: CGFloat) throws -> [[CGFloat]] {
+        try drawn(view, width: width, height: height) { width, height, brightness in
+            (0..<height).map { y in (0..<width).map { x in brightness(y * width + x) } }
+        }
+    }
+
+    /// What `read` makes of `view` drawn in a frame of that size on white in
+    /// the light scheme, given the bitmap's width and height and the
+    /// brightness of its `n`th pixel, counted by rows from the top.
+    @MainActor
+    private static func drawn<T>(_ view: some View, width: CGFloat, height: CGFloat, _ read: (Int, Int, (Int) -> CGFloat) -> T) throws -> T {
         let framed = view.frame(width: width, height: height).background(Color.white).environment(\.colorScheme, .light)
         let image = try XCTUnwrap(ImageRenderer(content: framed).cgImage)
         // Read from the bytes of one sRGB bitmap: a color object for each
@@ -362,11 +377,9 @@ final class ScenarioTests: XCTestCase, ReadsTheSample {
         ))
         context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
         let bytes = UnsafeRawBufferPointer(start: try XCTUnwrap(context.data), count: image.width * image.height * 4)
-        return (0..<image.height).map { y in
-            (0..<image.width).map { x in
-                let pixel = (y * image.width + x) * 4
-                return CGFloat(max(bytes[pixel], bytes[pixel + 1], bytes[pixel + 2])) / 255
-            }
+        return read(image.width, image.height) { n in
+            let pixel = n * 4
+            return CGFloat(max(bytes[pixel], bytes[pixel + 1], bytes[pixel + 2])) / 255
         }
     }
 

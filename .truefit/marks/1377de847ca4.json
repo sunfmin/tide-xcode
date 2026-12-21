@@ -1,0 +1,6 @@
+{
+  "kind": "fixed-often",
+  "mark": "not",
+  "summary": "review/pkg.generated.mbti was changed by 6 fixes in 180 days, and no registered promise's check covers it",
+  "why": "the generated interface of review/, rewritten by moon on each change to its pub items: its fixes are the fixes of the package's rules and workflow, kept by their tests; nothing of its own to promise"
+}
