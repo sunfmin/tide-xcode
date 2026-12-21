@@ -5,7 +5,7 @@
 
 ///|
 /// The process that started this one; 1 once that has ended.
-extern "c" fn getppid() -> Int32 = "getppid"
+extern "c" fn getppid() -> Int32 = "tide_xcode_parent"
 
 ///|
 /// What `tide-xcode webdriver` serves: the port on 127.0.0.1 (0 takes a

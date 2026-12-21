@@ -36,7 +36,7 @@ import {
 }
 
 options(
-  "native-stub": [ "become.c" ],
+  "native-stub": [ "process.c" ],
   "pre-build": [
     {
       "input": "reviewer.sh",
