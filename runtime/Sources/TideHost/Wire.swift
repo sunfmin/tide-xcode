@@ -319,6 +319,12 @@ public struct Capture: Codable, Equatable {
     /// True when a map the screen draws live got no tiles in time: the frame
     /// shows a blank or a bare grid in its place. None otherwise.
     public var mapless: Bool?
+    /// The IDs of the elements the frame draws with a label and neither a
+    /// role nor a value, which `elements` leaves out: an ID a scenario
+    /// expects shown that is one of them is drawn, and wants a role
+    /// (`Captures.failing`). None where the host cannot tell (the Mac's),
+    /// or in a capture recorded before captures carried it.
+    public var roleless: [String]?
 }
 
 /// How much of a scroll container's content its frame does not show, in

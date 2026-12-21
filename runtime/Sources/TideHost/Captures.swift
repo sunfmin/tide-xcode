@@ -224,34 +224,64 @@ public enum Captures {
                 if failing[capture.scenario]?.contains(fault) != true { failing[capture.scenario, default: []].append(fault) }
             }
         }
-        for (scenario, ids, variants) in unshown(catalog, captures) {
+        for (scenario, ids, cause, variants) in unshown(catalog, captures) {
             failing[scenario, default: []].append(
-                "\(scenario) expects \(ids.joined(separator: ", ")) shown, which its capture in \(variants.joined(separator: ", ")) does not show: \(unshownMend)")
+                "\(scenario) expects \(ids.joined(separator: ", ")) shown, which its capture in \(variants.joined(separator: ", ")) does not show: \(cause.mend(ids))")
         }
         return failing
     }
 
+    /// Why a capture's elements leave out an ID its scenario expects shown.
+    enum Unshown: Equatable {
+        /// The host read a view of it drawn with a label and no role or
+        /// value, an element it leaves out of `elements`.
+        case roleless
+        /// The host read none of it: the screen was drawn without it.
+        case undrawn
+        /// The host does not tell (`Capture.roleless` is none).
+        case untold
+
+        /// What the scenario is told of `ids`.
+        func mend(_ ids: [String]) -> String {
+            switch self {
+            case .roleless: Unshown.roleMend(ids)
+            case .undrawn: Captures.unshownMend
+            case .untold: "if \(ids.count == 1 ? "it is" : "they are") drawn, \(Unshown.roleMend(ids)); if not, \(Captures.unshownMend)"
+            }
+        }
+
+        static func roleMend(_ ids: [String]) -> String {
+            let one = ids.count == 1
+            return "\(ids.map { "`\($0)`" }.joined(separator: ", ")) \(one ? "is" : "are") drawn but \(one ? "has" : "have") no role: give \(one ? "it one" : "each one") (`.accessibilityAddTraits(.isImage)` for a drawing, `.isButton`, …), as `tide-xcode help captures` says an element with a label and no role is in no evidence"
+        }
+    }
+
     /// What a scenario whose capture leaves out what it expects shown is
-    /// told.
+    /// told, when its screen was drawn without it.
     static let unshownMend = "the screen was drawn without it there, so no review sees it: show it in that variant too (an opened item at compact width in an `.inspector`, presented as a sheet, or a `.sheet` of its own), or have the scenario expect it only where its screen shows it (`tide-xcode help layout`)"
 
     /// Each scenario's IDs its expectations say are shown (`.shows`) that a
-    /// capture's elements leave out, with the variants that leave out just
-    /// those, in the order drawn. A capture whose screen holds more than its
-    /// frame (`beyond`) may hold them past the frame, and is not counted;
-    /// nor is the scroll target, whose own fault says more.
-    static func unshown(_ catalog: Catalog, _ captures: [Capture]) -> [(scenario: String, ids: [String], variants: [String])] {
-        var found: [(scenario: String, ids: [String], variants: [String])] = []
+    /// capture's elements leave out, by why (`Unshown`), with the variants
+    /// that leave out just those for that why, in the order drawn. A capture
+    /// whose screen holds more than its frame (`beyond`) may hold them past
+    /// the frame, and is not counted; nor is the scroll target, whose own
+    /// fault says more.
+    static func unshown(_ catalog: Catalog, _ captures: [Capture]) -> [(scenario: String, ids: [String], cause: Unshown, variants: [String])] {
+        var found: [(scenario: String, ids: [String], cause: Unshown, variants: [String])] = []
         for capture in captures where capture.beyond == nil {
             guard let entry = catalog.scenarios.first(where: { $0.id == capture.scenario }) else { continue }
             var shown = Set(capture.elements.map(\.id))
             var ids: [String] = []
             for case .shows(let id) in entry.expect where id != capture.presentation.scroll && shown.insert(id).inserted { ids.append(id) }
-            guard !ids.isEmpty else { continue }
-            if let at = found.firstIndex(where: { $0.scenario == capture.scenario && $0.ids == ids }) {
-                if !found[at].variants.contains(capture.variant) { found[at].variants.append(capture.variant) }
-            } else {
-                found.append((capture.scenario, ids, [capture.variant]))
+            let causes: [(Unshown, [String])] = capture.roleless.map { roleless in
+                [(.roleless, ids.filter(roleless.contains)), (.undrawn, ids.filter { !roleless.contains($0) })]
+            } ?? [(.untold, ids)]
+            for (cause, ids) in causes where !ids.isEmpty {
+                if let at = found.firstIndex(where: { $0.scenario == capture.scenario && $0.ids == ids && $0.cause == cause }) {
+                    if !found[at].variants.contains(capture.variant) { found[at].variants.append(capture.variant) }
+                } else {
+                    found.append((capture.scenario, ids, cause, [capture.variant]))
+                }
             }
         }
         return found
