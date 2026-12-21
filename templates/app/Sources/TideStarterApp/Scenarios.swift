@@ -9,6 +9,16 @@ extension TideStarter {
     /// The item whose note is longer than an iPhone's screen, opened.
     static var longNoteOpened: AppState { AppState(path: [.detail(longNote.id)], list: .loaded([longNote] + sample)) }
 
+    /// The opened item's title, expected where a view draws it: the page's
+    /// heading on the iPhone and iPad. The Mac's is its window's title.
+    static var titleDrawn: [Expectation] {
+        #if os(macOS)
+        []
+        #else
+        [.shows(StarterID.detailTitle)]
+        #endif
+    }
+
     /// The scenarios: every state a screen shows, and the flows between
     /// them. Previews, tests, the native host and store screenshots all
     /// read these, and nothing else. Built anew each time it is read, in
@@ -86,8 +96,8 @@ extension TideStarter {
             "detail", "An item opened",
             state: AppState(path: [.detail("item-first")], list: .loaded(sample)),
             fixtures: loadsSample,
-            expect: [
-                .screen("detail"), .shows(StarterID.detailTitle), .shows(StarterID.note), .shows(StarterID.toggle),
+            expect: titleDrawn + [
+                .screen("detail"), .shows(StarterID.note), .shows(StarterID.toggle),
                 .shows(StarterID.edit), .shows(StarterID.delete), .hides(StarterID.titleField),
             ]
         ),
