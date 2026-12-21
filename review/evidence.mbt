@@ -65,6 +65,11 @@ pub struct Element {
   /// field's prompt), or held to one line (a field of a vertical axis);
   /// `false` where its host does not read it.
   truncated : Bool
+  /// The window's edge, `left`, `right`, `top` or `bottom`, past which a
+  /// view that clips its words (`.clipped()`, a scroll view) cuts them in a
+  /// direction none scrolls them into view; such an element is `truncated`.
+  /// None where its host does not read it.
+  cut : String?
   /// A text of it broken inside a word ("La/st/do/ne"), a fault of its own
   /// beside a cut (`truncated`); `false` where its host does not read it.
   broken : Bool
@@ -482,7 +487,7 @@ fn element(json : Json, path : String) -> Element raise @input.InputError {
   let o = @input.Obj::new(json, path, [
     "id", "role", "text", "label", "prompt", "value", "localized", "passed_over",
     "verbatim", "points", "weight", "foreground", "background", "frame", "truncated",
-    "broken", "covered", "overlaps", "hidden", "enabled", "prominent", "heading",
+    "cut", "broken", "covered", "overlaps", "hidden", "enabled", "prominent", "heading",
     "selected", "part", "multiline", "hit", "measured",
   ])
   let role = o.string("role")
@@ -513,6 +518,7 @@ fn element(json : Json, path : String) -> Element raise @input.InputError {
     height: frame.map(b => b.h),
     hit: box_or_none(o, "hit"),
     truncated: o.flag("truncated", false),
+    cut: o.string_or_none("cut"),
     broken: o.flag("broken", false),
     covered: o.flag("covered", false),
     overlaps: o
@@ -717,6 +723,7 @@ pub impl ToJson for Element with fn to_json(self) {
       None => Json::null()
     },
     "truncated": Json::boolean(self.truncated),
+    "cut": opt(self.cut),
     "broken": Json::boolean(self.broken),
     "covered": Json::boolean(self.covered),
     "overlaps": ToJson::to_json(self.overlaps),
@@ -809,6 +816,8 @@ pub(all) struct DrawnElement {
   multiline : Bool
   /// Cut short of its width, as `Element.truncated`.
   truncated : Bool
+  /// The edge a view that clips it cuts it at, as `Element.cut`.
+  cut : String?
   /// Broken inside a word, as `Element.broken`.
   broken : Bool
   /// Its words drawn over, as `Element.covered`.
@@ -851,6 +860,7 @@ fn DrawnElement::to_json(self : DrawnElement) -> Json {
     ("background", self.background),
     ("weight", self.weight),
     ("foreground", self.foreground),
+    ("cut", self.cut),
   ]
   for pair in optional {
     if pair.1 is Some(v) {

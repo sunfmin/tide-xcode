@@ -159,6 +159,7 @@ pub(all) struct Element {
   part : Bool
   multiline : Bool
   truncated : Bool
+  cut : String?
   broken : Bool?
   covered : Bool?
   overlaps : Array[Overlap]?

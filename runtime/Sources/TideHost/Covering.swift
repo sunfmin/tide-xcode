@@ -80,6 +80,24 @@ struct Covering {
         return own
     }
 
+    /// Along which axes `layer` scrolls, if it is a scroll view's (on the
+    /// Mac, or its clip view's): those its content is longer than it along,
+    /// insets and all. Along another, what it draws past itself never
+    /// scrolls into view, however it bounces: a vertical `ScrollView`
+    /// `.clipped()` cuts what runs past its sides.
+    static func scrolls(_ layer: CALayer) -> (x: Bool, y: Bool)? {
+        #if os(macOS)
+        guard let clip = (layer.delegate as? NSClipView) ?? (layer.delegate as? NSScrollView)?.contentView else { return nil }
+        let content = clip.documentView?.frame.size ?? .zero, port = clip.bounds.size
+        return (content.width > port.width + 0.5, content.height > port.height + 0.5)
+        #else
+        guard let scroll = layer.delegate as? UIScrollView else { return nil }
+        let inset = scroll.adjustedContentInset, port = scroll.bounds.size
+        return (scroll.contentSize.width + inset.left + inset.right > port.width + 0.5,
+                scroll.contentSize.height + inset.top + inset.bottom > port.height + 0.5)
+        #endif
+    }
+
     /// Takes `layer`, `shown` of it drawn after every layer before it: words
     /// of its own, or what it hides of theirs. Words that scroll under what
     /// does not scroll with them (a row under a bar the app insets) are not
