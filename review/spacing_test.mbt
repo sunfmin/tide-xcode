@@ -395,3 +395,20 @@ test "spacing: the gaps between a Mac radio group's buttons are the system's; wh
   // The same buttons 6 pt apart, as no radio buttons, are the app's.
   assert_eq(mac(stack(["a", "b", "c"], 6)), ["spacing:S/s#b", "spacing:S/s#c"])
 }
+
+///|
+test "spacing: a leading edge is judged against what starts a row, not a control in the middle of one" {
+  // takt's metronome: the tempo's word over a row of three discs, − Start +.
+  let row = (word : Array[Double]) => {
+    [
+      line("word", "Largo", word),
+      el("minus", "button", [32, 128, 64, 64], fields={ "label": "Slower" }),
+      el("start", "button", [104, 128, 64, 64], fields={ "label": "Start" }),
+      el("plus", "button", [176, 128, 64, 64], fields={ "label": "Faster" }),
+    ]
+  }
+  // Over the first disc, 4 pt off its edge, it warns.
+  assert_eq(spaced(_ => row([28, 100, 60, 20])), ["spacing:S/s#minus"])
+  // Over the middle disc, which the row places, the 4 pt are chance.
+  assert_eq(spaced(_ => row([100, 100, 60, 20])), [])
+}

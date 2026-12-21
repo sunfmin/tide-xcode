@@ -233,6 +233,23 @@ fn spacing(
     false
   })
   let judged = (i : Int32) => mine[i] && !covered[i]
+  // Starts its row: no sibling on its row ends before its leading edge. One
+  // in the middle of a row is placed by the row, not aligned to an edge.
+  let first = boxes.mapi((i, a) => {
+    guard led(a) is Some(ab) else { return false }
+    for j, b in boxes {
+      if i != j &&
+        judged(j) &&
+        sibling(i, j) &&
+        led(b) is Some(bb) &&
+        ab.y < bb.y + bb.h &&
+        bb.y < ab.y + ab.h &&
+        bb.x + bb.w <= ab.x + 0.5 {
+        return false
+      }
+    }
+    true
+  })
   let segment = segments(boxes)
   // Each of the app's elements and its nearest sibling below it and after
   // it on its row: the gaps a stack's spacing sets.
@@ -303,10 +320,15 @@ fn spacing(
     let (i, j, gap, down) = g
     let a = boxes[i]
     let b = boxes[j]
-    // Edges: one stacked over the other, within the scale's largest step,
-    // their leading edges a point or a few apart, neither centred on the
-    // other nor sharing its trailing edge.
-    if down && gap <= biggest + 0.5 && led(a) is Some(ab) && led(b) is Some(bb) {
+    // Edges: one stacked over the other, each the first of its row, within
+    // the scale's largest step, their leading edges a point or a few apart,
+    // neither centred on the other nor sharing its trailing edge.
+    if down &&
+      first[i] &&
+      first[j] &&
+      gap <= biggest + 0.5 &&
+      led(a) is Some(ab) &&
+      led(b) is Some(bb) {
       let edge = (ab.x - bb.x).abs()
       let centred = (ab.x + ab.w / 2.0 - (bb.x + bb.w / 2.0)).abs() <= 0.5
       let ended = (ab.x + ab.w - (bb.x + bb.w)).abs() <= 0.5
