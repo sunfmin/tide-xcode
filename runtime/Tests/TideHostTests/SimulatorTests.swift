@@ -1670,6 +1670,62 @@ final class SimulatorTests: XCTestCase {
         }
     }
 
+    /// A Form whose notes field lies past the foot of iPhone Duo's outer
+    /// display at accessibility3: the List keeps its row in a hidden cell
+    /// laid over the rows above (iOS 27.2), which is drawn nowhere, so the
+    /// button and the header there are no field and hold none of its text
+    /// (tide-xcode#731). Opt in as the tests above.
+    func testAFieldInAHiddenCellOfAFormIsNoneOfTheRowsItLiesOver() throws {
+        try optIn()
+        let copy = try IOSHostTests.copyOfTasks()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let screens = copy.appendingPathComponent("Sources/TasksApp/Screens.swift")
+        let text = try String(contentsOf: screens, encoding: .utf8)
+        let old = "        Form {\n            Text(item.title).font(.title2)"
+        XCTAssertTrue(text.contains(old), old)
+        try text.replacingOccurrences(of: old, with: """
+                Form {
+                    Section {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(verbatim: "Due today").font(.title2.weight(.semibold))
+                            Text(verbatim: "Living room · watered 7 days ago").foregroundStyle(.secondary)
+                        }
+                        Button {} label: {
+                            Label { Text(verbatim: "Watered Today") } icon: { Image(systemName: "drop.fill") }.frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent).controlSize(.large).accessibilityIdentifier("water")
+                    }
+                    Section {
+                        Stepper(value: .constant(7), in: 1...60) { Text(verbatim: "Every 7 days") }
+                    } header: {
+                        Text(verbatim: "Watering")
+                    }
+                    Section {
+                        TextField(text: .constant("Likes a soak, then let the top few centimetres dry out."), axis: .vertical) { Text(verbatim: "Note") }
+                            .lineLimit(3...).accessibilityIdentifier("note")
+                    } header: {
+                        Text(verbatim: "Note")
+                    }
+                }
+                .navigationTitle(item.title)
+            }
+
+            private var plain: some View {
+        \(old)
+        """).write(to: screens, atomically: true, encoding: .utf8)
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try leased(copy, scratch)
+        defer { hosts.close() }
+        let outer = Variant("iphone-duo-outer-light", platform: "iPhone Duo", width: 466, height: 678, textSize: "accessibility3")
+        let drawn = try Captures.capture(hosts, "detail", store: outer, to: scratch.appendingPathComponent("outer.png").path)
+        let water = try XCTUnwrap(drawn.elements.first { $0.id == "water" }, "\(drawn.elements)")
+        XCTAssertEqual([water.role, water.label, water.text], ["button", "Watered Today", nil], "\(water)")
+        XCTAssertFalse(water.multiline, "\(water)")
+        let fields = drawn.elements.filter { $0.role == "text_field" }
+        XCTAssertTrue(fields.allSatisfy { $0.id == "note" }, "only the note's own field: \(drawn.elements)")
+        XCTAssertFalse(drawn.elements.contains { $0.id != "note" && $0.text?.hasPrefix("Likes a soak") == true }, "\(drawn.elements)")
+    }
+
     /// The starter's iPad sidebar, as drawn: one colour with items and with
     /// none, 280 pt at Large, and at accessibility3 the 420 its code
     /// asks for, so a long name stays whole, as tall as a short one. The
