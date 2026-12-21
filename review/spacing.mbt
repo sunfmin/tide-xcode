@@ -162,12 +162,14 @@ fn gap_between(c : Capture, a : Element, b : Element, down : Bool) -> Double? {
 
 ///|
 /// What the spacing rule finds in the capture `c`, against `system`;
-/// `captures` holds its other variants.
+/// `captures` holds its other variants; `place`, whether the design plan
+/// follows a plan of a place, whose marks are its drawing's.
 fn spacing(
   c : Capture,
   captures : Array[Capture],
   system : @tokens.DesignSystem,
   gather : Gather,
+  place~ : Bool,
 ) -> Unit {
   let id = c.id()
   let led = (e : Element) => e.box().map(b => b.led(c.right_to_left))
@@ -194,7 +196,7 @@ fn spacing(
   // their values left beside it, are no stack).
   let form = columns_form(c, boxes)
   let sheet = c.sheet().map(s => [s])
-  let drawing = c.drawing()
+  let drawing = c.drawing(place~)
   let inspectors = c.inspectors()
   let section = (s : Element) => {
     grouping(s.role) &&
