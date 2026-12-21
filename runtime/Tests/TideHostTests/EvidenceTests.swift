@@ -1746,6 +1746,33 @@ final class MacCanvasInkTests: XCTestCase {
         XCTAssertEqual(drawn.filter { $0.overlaps != nil }.map(\.id).sorted(), ["pa", "wheel"], "\(overlaps)")
     }
 
+    /// A 96 pt number stacked over a 20 pt word with no spacing draws no
+    /// `overlaps`: their glyphs are far apart, though the large text's
+    /// layer reaches under the word (a QA trial of 0.1.172, takt's
+    /// readout); two labels moved over each other with `.offset` still do.
+    func testAStackedLargeNumberIsNoOverlapOfTheWordUnderIt() throws {
+        let drawn = try elements(VStack(spacing: 30) {
+            VStack(spacing: 0) {
+                Text(verbatim: "54").font(.system(size: 96, weight: .semibold, design: .rounded)).accessibilityIdentifier("tempo")
+                Text(verbatim: "Largo").font(.title3).accessibilityIdentifier("word")
+            }
+            // Their line boxes 12 pt into each other, the digits' ink still
+            // clear of the word's: the box iOS draws the number in reaches
+            // under the word.
+            VStack(spacing: -12) {
+                Text(verbatim: "60").font(.system(size: 96, weight: .semibold, design: .rounded)).accessibilityIdentifier("tempo-2")
+                Text(verbatim: "Adagio").font(.title3).accessibilityIdentifier("word-2")
+            }
+            ZStack {
+                Text(verbatim: "Pa").accessibilityIdentifier("pa")
+                Text(verbatim: "Ma").accessibilityIdentifier("ma").offset(x: 6, y: 4)
+            }
+        }, height: 500)
+        let overlaps = drawn.filter { $0.overlaps != nil }.map { "\($0.id): \($0.overlaps!)" }
+        XCTAssertTrue(drawn.contains { $0.id == "tempo" } && drawn.contains { $0.id == "word" }, "\(drawn)")
+        XCTAssertEqual(drawn.filter { $0.overlaps != nil }.map(\.id), ["pa"], "\(overlaps)")
+    }
+
     /// A bar on a ground of its own over a Mac sidebar's list: the glass the
     /// system lays its column on, in layers drawn after it, hides none of it.
     func testWordsInAMacSidebarsBarAreNotCovered() throws {
@@ -1837,3 +1864,4 @@ final class MacCanvasApproximationTests: XCTestCase {
         XCTAssertFalse(Canvas.approximations(of: variant).contains { $0.hasPrefix("a sheet is drawn in the host's locale") }, "\(Canvas.approximations(of: variant))")
     }
 }
+
