@@ -2791,3 +2791,66 @@ test "type_scale: a Mac's heading under the screen's figure may be drawn as a se
   row["points"] = 14.0
   assert_eq(scale(log), ["type_scale:S/s#text"])
 }
+
+///|
+test "card: on the Mac a drawing of the subject's container round its marks is no card; a filled card round a form, a list or worded buttons is" {
+  // Kuiki's chest in the trial of 0.1.181: a koa container holding the
+  // quilts' folds, each a button drawn, whose label the host reads no words off.
+  let window = el("pane", "container", [0, 52, 1100, 668], fields={
+    "background": "#FFFFFF",
+  })
+  let chest = el("chest", "container", [182, 146, 720, 553], fields={
+    "background": "#7A4A2A",
+  })
+  let fold = (id : String, y : Double) => {
+    el(id, "button", [194, y, 696, 78], fields={
+      "label": "Ulu no Kaʻiulani, Malia Kealoha, 2019",
+      "points": 10,
+    })
+  }
+  let folds = [fold("q-a", 156), fold("q-b", 238), fold("q-c", 320)]
+  assert_eq(
+    finds("card", [window, chest, ..folds], platform="macOS", size="1100x720"),
+    [],
+  )
+  // A chest of many quilts runs on under the window's foot, larger than
+  // the pane it scrolls in: still the folds' container.
+  let tall = el("chest", "container", [182, 146, 720, 3044], fields={
+    "background": "#7A4A2A",
+  })
+  assert_eq(
+    finds("card", [window, tall, ..folds], platform="macOS", size="1100x720"),
+    [],
+  )
+  // The same fill round a form's field and its label is a shell.
+  let form = [
+    line("label", "Name", [194, 156, 200, 20]),
+    el("field", "text_field", [194, 180, 400, 22], fields={ "label": "Name" }),
+  ]
+  assert_eq(
+    finds("card", [window, chest, ..form], platform="macOS", size="1100x720"),
+    ["card:S/s#chest"],
+  )
+  // Round a list, or round buttons whose words the host reads, still a card.
+  let list = el("list", "container", [194, 156, 696, 400])
+  assert_eq(
+    finds(
+      "card",
+      [window, chest, list, ..folds],
+      platform="macOS",
+      size="1100x720",
+    ),
+    ["card:S/s#chest"],
+  )
+  let worded = folds.map(f => {
+    let w = f.copy()
+    w["foreground"] = Json::string("#171717")
+    w["background"] = Json::string("#7A4A2A")
+    w["measured"] = Json::boolean(true)
+    w
+  })
+  assert_eq(
+    finds("card", [window, chest, ..worded], platform="macOS", size="1100x720"),
+    ["card:S/s#chest"],
+  )
+}

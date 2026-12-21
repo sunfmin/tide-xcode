@@ -228,7 +228,7 @@ pub impl @help.Table for Rule with fn help(self) {
     Readable =>
       "Warning, taste. In a wide window (macOS, or iPadOS at least \{regular_least} pt wide, an iPad at regular width): a `text_field` wider than \{field_most} pt or \{field_share * 100.0}% of the window, or a control row whose stock `part` (an iOS Toggle's switch) sits further than that from the row's leading edge, its label; on any platform, text long enough to fill a line holding more than \{line_most} characters, counted as its width over half its points (AD-168, AD-169)."
     Card =>
-      "Warning, taste. A `container` with its own `background`, inset from the window's sides, inside another such card; on macOS any such card, a shell the window does not need. A fill a stock container draws (a grouped List's or Form's sections, a split view's columns, a Mac sheet, a Mac `Table`'s rows) makes no card. An inset card the app draws in a sheet or a Table's cell still counts (AD-170, AD-161, AD-150)."
+      "Warning, taste. A `container` with its own `background`, inset from the window's sides, in another such card; on macOS any. No card: a stock container's fill (a grouped List's or Form's sections, a split view's columns, a Mac sheet or `Table`'s rows); the subject's drawing (a chest) of 2+ `button`s alone, none `measured`. The app's own in a sheet or a Table's cell counts (AD-170, AD-161, AD-150)."
     Backgrounds =>
       "Warning, taste. Full-width `container`s of one capture with more than one `background`, a band of one fill over another (toolbars, sidebars, a Mac `Table`'s rows and a List's row in the system's selection, the system's, are not counted) (AD-162, AD-171)."
     Spacing =>

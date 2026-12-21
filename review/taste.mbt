@@ -965,12 +965,39 @@ fn taste(c : Capture, gather : Gather, tool~ : Bool, place~ : Bool) -> Unit {
   let filled = shown.filter(e => {
     e.role == "container" && e.background is Some(_) && e.box() is Some(_)
   })
+  // A drawing of the subject's own container (a chest, a shelf, a rack)
+  // round its marks: it holds two or more buttons and nothing else, each
+  // a drawing whose words the host reads none of (not `measured`). A card
+  // round a form, a list or worded buttons holds more. What it holds is
+  // what lies in it and in no container within it, by their whole boxes:
+  // a chest of many quilts runs on under the window's foot.
+  let holds_marks = (e : Element) => {
+    guard e.box() is Some(eb) else { false }
+    let inside = shown.filter(x => {
+      x.id != e.id && x.box() is Some(xb) && xb.within(eb)
+    })
+    let held = inside.filter(x => {
+      let xb = x.box().unwrap()
+      !inside
+      .iter()
+      .any(g => {
+        grouping(g.role) &&
+        g.id != x.id &&
+        g.box() is Some(gb) &&
+        xb.within(gb) &&
+        !gb.within(xb)
+      })
+    })
+    held.length() >= 2 &&
+    held.all(x => x.role == "button" && !x.part && !x.measured)
+  }
   let card = (e : Element) => {
     guard e.box() is Some(b) && win is Some(wb) else { false }
     let inset = b.x >= 1.0 && b.x + b.w <= wb.w - 1.0
     let around = parent(filled, e, window=win)
     inset &&
     !c.stock(e, sheet~) &&
+    !holds_marks(e) &&
     (match around {
       Some(a) => a.background != e.background
       None => true
