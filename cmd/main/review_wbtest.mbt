@@ -1731,7 +1731,8 @@ async test "help design says which side of a wide window the content takes, with
       "the Mac (macOS 27.3), in a 900 pt window, reads 540", "Never subtract the inspector's width from that room",
       "size it by the width too", "`.clipped()` on its `ScrollView(.horizontal)` ends it at the room's edge",
       ".inspectorColumnWidth(min: Self.inspectorLeast", "or its item opens in a sheet",
-      "it cannot tell a `least` that leaves the inspector out", "if beside, case .loaded(let items) = list, let item = items.first(where: { $0.id == selected }) { return Text(verbatim: name(item)) }",
+      "it cannot tell a `least` that leaves the inspector out", "if let windowTitle { return Text(verbatim: windowTitle) }",
+      "windowTitle: Self.windowTitle(in: state)", "changes the function, never the test",
       "The undo bar, `beside` or not, stands at the top on the Mac", "never in a scroll view's top inset",
       "Raise nothing about its name or its disabled state", "ToolbarItem(placement: .primaryAction) { edit.tint(closes ? DesignTokens.Colors.textPrimary : DesignTokens.Colors.accent) }",
       "the accent does not reach 4.5:1 there in dark", "if #available(iOS 26.0, *) { ToolbarSpacer(.fixed, placement: .primaryAction) }",
@@ -2153,4 +2154,20 @@ async test "help screens gives a log's layout as its fallback, the lead the subj
   // No longer the one layout: the chart and its range are where one is drawn.
   assert_true(!said.contains("under it at most one chart"))
   assert_true(!said.contains("its range as a segmented control right under it"))
+}
+
+///|
+async test "help screens titles a one-thread conversation's Mac window by its thread with a turn open, through AppRoot.windowTitle(in:)" {
+  let (code, out, err) = run(["help", "screens"])
+  assert_eq((code, err), (0, ""))
+  let at = out.find("## A conversation").unwrap()
+  let end = out.find("## An opened item").unwrap()
+  let said = out[at:end]
+  for
+    line in [
+      "on the Mac its title is the thread's, the other voice's name, in every state, a turn open in the inspector or not",
+      "`AppRoot.windowTitle(in:)` answers `state.items.first.map(name)`", "the starter's title test, which reads that function, passes unedited",
+    ] {
+    assert_true(said.contains(line), msg=line)
+  }
 }

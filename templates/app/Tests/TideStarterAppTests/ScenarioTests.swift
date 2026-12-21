@@ -131,8 +131,8 @@ final class ScenarioTests: XCTestCase, ReadsTheSample {
     }
 
     #if os(macOS)
-    /// The Mac window is titled by the item beside the list
-    /// (`AppRoot.opened(in:)`), and by the list with none; its toolbar holds the same items in every scenario, the +
+    /// The Mac window is titled as the root says (`AppRoot.windowTitle(in:)`,
+    /// the starter's the item beside the list), and by the list with nil; its toolbar holds the same items in every scenario, the +
     /// among them: none comes or goes as loading ends.
     @MainActor
     func testEveryScenariosWindowIsTitledByWhatItShowsUnderOneToolbar() {
@@ -140,11 +140,11 @@ final class ScenarioTests: XCTestCase, ReadsTheSample {
         var toolbars: [String: Int] = [:]
         for (id, state) in shown {
             // Derived from what the scenario ends on, not from its id, by the
-            // root's own notion of the item beside the list: one an app adds
-            // that ends on an opened item, or an app that opens its first
-            // item first, is held to that item's name, as the module's
-            // `name(_:)` says it (in a test case, `name` is the test's).
-            let title = AppRoot.opened(in: state).map(TideStarterApp.name) ?? String(localized: StarterWord.items)
+            // root's own notion of the window's title: a scenario an app adds
+            // that ends on an opened item, an app that opens its first item
+            // first, or a one-thread conversation titled by its thread, is
+            // held to what `AppRoot.windowTitle(in:)` answers.
+            let title = AppRoot.windowTitle(in: state) ?? String(localized: StarterWord.items)
             let window = NSWindow(
                 contentRect: NSRect(x: -20_000, y: -20_000, width: 1024, height: 720),
                 styleMask: [.titled], backing: .buffered, defer: false
