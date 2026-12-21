@@ -25,6 +25,17 @@ final class AccountTests: XCTestCase {
         }
     }
 
+    /// The account another module is handed is the signed-in one, and
+    /// there is none in any other phase.
+    func testOnlyASignedInStateHasAnAccount() {
+        let account = AccountFixtures.chinaAccount
+        XCTAssertEqual(AccountFlow.State(phase: .signedIn(account)).account, account)
+        let others: [AccountFlow.State.Phase] = [.signedOut, .signingIn(.apple), .cancelled, .denied("revoked"), .failed(.china, reason: "offline")]
+        for phase in others {
+            XCTAssertNil(AccountFlow.State(phase: phase).account, "\(phase)")
+        }
+    }
+
     func testBothProvidersHaveDeniedAndCancelledFixtures() async {
         for provider in LoginProvider.allCases {
             let cancelled = await FixtureAccountClient(.cancellation).signIn(with: provider)
