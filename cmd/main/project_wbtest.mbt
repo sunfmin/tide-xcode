@@ -420,6 +420,26 @@ async test "check refuses an app of its own Brief that keeps the starter's tasks
     // Its five of tasks and scenarios, then each of the starter's three
     // concepts with no sketch of its first screen (ADR 0115).
     assert_eq(faults.length(), 8, msg=out.stringify())
+    // Concept A sketched, its PNG under design/sketches: read from there,
+    // it is no fault, the other two still are.
+    @fs.write_text(
+      plan,
+      @fs.read_text(plan).replace(
+        old="- Follows: Reminders, its inset grouped rows and the one `+` in the bar.\n",
+        new="- Follows: Reminders, its inset grouped rows and the one `+` in the bar.\n- Sketch: `design/sketches/a.png`\n",
+      ),
+      create_mode=CreateOrTruncate,
+    )
+    @fs.mkdir("\{dir}/design/sketches", recursive=true, allow_existing=true)
+    @fs.write_text(
+      "\{dir}/design/sketches/a.png",
+      "png",
+      create_mode=CreateOrTruncate,
+    )
+    let (_, sketched) = tide(exe, ["check", dir])
+    let said = sketched.stringify()
+    assert_false(said.contains("concept A"), msg=said)
+    assert_true(said.contains("concept B names no `Sketch:`"), msg=said)
     assert_true(
       field(faults[0], "message") is String(m) &&
       m.contains("core tasks are still the starter's"),
