@@ -321,18 +321,35 @@ public struct Capture: Codable, Equatable {
     public var mapless: Bool?
 }
 
-/// The height of a scroll container's content its frame does not show, in
-/// points: above what it shows, and below.
+/// How much of a scroll container's content its frame does not show, in
+/// points: the height above what it shows and below, and the width a
+/// sideways scroll leaves left of it and right (a row of pages past the
+/// screen's edge).
 public struct Beyond: Codable, Equatable {
     public var above: Int
     public var below: Int
+    /// None, both, where no container scrolls sideways past the frame.
+    public var left: Int?
+    public var right: Int?
 
     /// Of the containers a frame shows, what the one that leaves out most
-    /// does; nil when each shows all, to within a point.
+    /// height does, and the one that leaves out most width; nil when each
+    /// shows all, to within a point.
+    init?(_ containers: [Left]) {
+        let clamped = containers.map {
+            Left(shown: $0.shown, above: max($0.above, 0), below: max($0.below, 0), left: max($0.left, 0), right: max($0.right, 0))
+        }
+        let high = clamped.max { $0.above + $0.below < $1.above + $1.below }.flatMap { $0.above + $0.below >= 1 ? $0 : nil }
+        let wide = clamped.max { $0.left + $0.right < $1.left + $1.right }.flatMap { $0.left + $0.right >= 1 ? $0 : nil }
+        guard high != nil || wide != nil else { return nil }
+        (above, below) = (Int((high?.above ?? 0).rounded()), Int((high?.below ?? 0).rounded()))
+        (left, right) = (wide.map { Int($0.left.rounded()) }, wide.map { Int($0.right.rounded()) })
+    }
+
+    /// Of containers that scroll only up and down, what the one that leaves
+    /// out most does.
     init?(_ containers: [(above: CGFloat, below: CGFloat)]) {
-        let left = containers.map { (above: max($0.above, 0), below: max($0.below, 0)) }
-        guard let most = left.max(by: { $0.above + $0.below < $1.above + $1.below }), most.above + most.below >= 1 else { return nil }
-        (above, below) = (Int(most.above.rounded()), Int(most.below.rounded()))
+        self.init(containers.map { Left(shown: .zero, above: $0.above, below: $0.below) })
     }
 
     /// What one scroll container of a frame leaves out of it, and where the
@@ -341,6 +358,8 @@ public struct Beyond: Codable, Equatable {
         var shown: CGRect
         var above: CGFloat
         var below: CGFloat
+        var left: CGFloat = 0
+        var right: CGFloat = 0
     }
 
     /// Of a frame scrolled to the item drawn at `target`, what the innermost
@@ -348,12 +367,11 @@ public struct Beyond: Codable, Equatable {
     /// Form scrolled to its end beside a longer grid at its top.
     /// Otherwise, or with no target shown, what the one that leaves out most does.
     init?(_ containers: [Left], showing target: CGRect?) {
-        let all = containers.map { (above: $0.above, below: $0.below) }
         let holding = target.flatMap { item in
             containers.filter { $0.shown.contains(CGPoint(x: item.midX, y: item.midY)) }
                 .min { $0.shown.width * $0.shown.height < $1.shown.width * $1.shown.height }
         }
-        guard let holding, let own = Beyond([(holding.above, holding.below)]) else { self.init(all); return }
+        guard let holding, let own = Beyond([holding]) else { self.init(containers); return }
         self = own
     }
 }

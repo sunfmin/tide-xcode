@@ -158,7 +158,7 @@ enum Samples {
                     prominent: false, heading: false, selected: false, part: false, multiline: false, truncated: false, hit: nil, background: "#F2F2F7"),
         ],
         approximations: ["text drawn at the Mac's text size"], runtime: runtime, undrawn: ["an alert"],
-        beyond: Beyond([(above: 0, below: 10), (above: 12.4, below: 640)]), mapless: true
+        beyond: Beyond([.init(shown: .zero, above: 0, below: 10, right: 2400), .init(shown: .zero, above: 12.4, below: 640)]), mapless: true
     )
     static let uncovered = Uncovered(variant: "mac-light", platform: "Mac", reason: "only a macOS host renders macOS")
 

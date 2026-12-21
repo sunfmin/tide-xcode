@@ -21,6 +21,13 @@ final class CapturesTests: XCTestCase {
         whole.above = 0
         XCTAssertEqual(Beyond([grid, whole], showing: note), Beyond([(above: 0, below: 486)]))
         XCTAssertNil(Beyond([whole], showing: note))
+        // Takt's score pages, a sideways row under a list that fits: the
+        // width past the right edge is named, the height none.
+        let pages = Beyond.Left(shown: CGRect(x: 0, y: 600, width: 1032, height: 400), above: 0, below: 0, left: 0, right: 4800.4)
+        let beyond = Beyond([whole, pages], showing: nil)
+        XCTAssertEqual(beyond.map { [$0.above, $0.below, $0.left, $0.right] }, [0, 0, 0, 4800])
+        XCTAssertEqual(Beyond([grid, pages], showing: nil).map { [$0.above, $0.below, $0.left, $0.right] }, [0, 486, 0, 4800])
+        XCTAssertNil(Beyond([grid], showing: nil)?.left, "a list that scrolls only down names no width")
     }
 
     /// A host drawing two scenarios in two iPhone variants, a third left out

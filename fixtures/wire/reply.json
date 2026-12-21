@@ -21,7 +21,9 @@
     ],
     "beyond" : {
       "above" : 12,
-      "below" : 640
+      "below" : 640,
+      "left" : 0,
+      "right" : 2400
     },
     "elements" : [
       {

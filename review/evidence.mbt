@@ -159,12 +159,30 @@ fn Element::table_part(self : Element) -> Bool {
 }
 
 ///|
-/// The height of a screen's content its capture does not show, in points:
-/// above what it shows, and below.
-#derive(Eq, Debug, ToJson)
+/// How much of a screen's content its capture does not show, in points:
+/// the height above what it shows and below, and the width a sideways
+/// scroll leaves left of it and right (a row of pages past the edge).
+#derive(Eq, Debug)
 pub(all) struct Beyond {
   above : Double
   below : Double
+  left : Double
+  right : Double
+}
+
+///|
+/// Its height always, its width only where a sideways scroll leaves some,
+/// as the host writes it.
+pub impl ToJson for Beyond with fn to_json(self) {
+  let beyond : Map[String, Json] = {
+    "above": Json::number(self.above),
+    "below": Json::number(self.below),
+  }
+  if self.left > 0.0 || self.right > 0.0 {
+    beyond["left"] = Json::number(self.left)
+    beyond["right"] = Json::number(self.right)
+  }
+  Json::object(beyond)
 }
 
 ///|
@@ -554,10 +572,14 @@ fn capture(json : Json, path : String) -> Capture raise @input.InputError {
     image: o.string_or_none("image"),
     beyond: match o.get("beyond") {
       Some(b) => {
-        let b = @input.Obj::new(b, o.at("beyond"), ["above", "below"])
+        let b = @input.Obj::new(b, o.at("beyond"), [
+          "above", "below", "left", "right",
+        ])
         Some({
           above: b.number_or_none("above").unwrap_or(0),
           below: b.number_or_none("below").unwrap_or(0),
+          left: b.number_or_none("left").unwrap_or(0),
+          right: b.number_or_none("right").unwrap_or(0),
         })
       }
       None => None
