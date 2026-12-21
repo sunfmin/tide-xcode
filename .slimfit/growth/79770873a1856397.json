@@ -1,0 +1,10 @@
+{
+  "tree": "49fe3004b8d1c2f7b754eb3059de80b5de60507e+d1fba762150c532c",
+  "lines": 49,
+  "serves": "tide-xcode#699",
+  "considered": "Reusing primary_action's docked_reply (taste.mbt) for which field is the reply, and Evidence's existing one-line measure (line) for the field's cut, rather than new geometry; a rule-side width estimate (wrapped_row's) instead of the host's measure, dropped as a 44 pt field cannot tell one line from two at the large size",
+  "reviewer": "codex:01a29732-3ae6-7b93-aca0-55dc89edaa1a:default",
+  "author": "claude-code:486d8b72-d91a-5e6c-be0b-2894a37d458a:opus",
+  "cut": "In runtime/Sources/TideHost/Evidence.swift expose the existing line measurement and in UIKitCanvas.swift compare its width directly, deleting outruns. In review/rules.mbt and review/taste.mbt compute the visible fields and docked reply once per capture and pass them into taste, removing its repeated filtering and docked_reply call. In cmd/main/screens.mbt remove the coordinator's duplicate prompt visibility update and let updateUIView handle it from the binding.",
+  "answer": "Made the first (outruns deleted, Evidence.line exposed and compared in place) and the third (textViewDidChange only sets the binding). Not the second: run's per-element rules loop and taste are separate passes over the captures (rules.mbt run, then the taste loop), so carrying the fields and reply from one to the other adds a per-capture map and parameters, more lines than the one c.fields() call it saves; the one-use Capture::reply helper was already inlined."
+}
