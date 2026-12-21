@@ -241,11 +241,14 @@ pub(all) struct Capture {
 }
 
 ///|
-/// The points of content a frame leaves out, above and below (`Beyond`).
+/// The points of content a frame leaves out, above and below, and left and
+/// right where a sideways scroll leaves some (`Beyond`).
 #derive(Eq, Debug, ToJson, FromJson)
 pub(all) struct Beyond {
   above : Int32
   below : Int32
+  left : Int32?
+  right : Int32?
 }
 
 ///|

@@ -35,6 +35,8 @@ pub impl @json.ToJson for Asked
 pub(all) struct Beyond {
   above : Int32
   below : Int32
+  left : Int32?
+  right : Int32?
 }
 
 #derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)

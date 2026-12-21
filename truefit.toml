@@ -1224,9 +1224,9 @@ check = ["test HostTests/testAMacTitleAndAPromptAreInTheFaceOfTheVariantsLanguag
 
 [[promise]]
 name = "capture-says-what-it-leaves-out"
-says = "Where one holds more than it shows, the capture carries `beyond`, the points of content above and below."
+says = "Where one holds more than it shows, the capture carries `beyond`, the points of content above and below, and left and right of a container that scrolls sideways past the screen's edge."
 source = "docs/adr/0040-a-capture-is-one-screen.md:7"
-check = ["test HostTests/testACaptureSaysWhatItsScreenHoldsBeyondItAndAScenarioScrollsToTheRest, SimulatorTests/testAFormsLowerHalfIsNamedAndCapturedWhereItsCutPickerSaysSo"]
+check = ["test HostTests/testACaptureSaysWhatItsScreenHoldsBeyondItAndAScenarioScrollsToTheRest, SimulatorTests/testAFormsLowerHalfIsNamedAndCapturedWhereItsCutPickerSaysSo, CapturesTests/testAFrameScrolledToAnItemSaysWhatItsContainerLeavesOut"]
 
 [[promise]]
 name = "evidence-and-reviewer-told-what-runs-past"

@@ -858,7 +858,9 @@ final class Canvas {
         return scrollViews { $0.isHidden || $0 is UITextView || $0 is UIDatePicker || $0 is UIPickerView || covered.contains($0) }.map { scroll in
             let inset = scroll.adjustedContentInset
             return Beyond.Left(shown: scroll.convert(scroll.bounds, to: window), above: scroll.contentOffset.y + inset.top,
-                               below: scroll.contentSize.height + inset.bottom - scroll.contentOffset.y - scroll.bounds.height)
+                               below: scroll.contentSize.height + inset.bottom - scroll.contentOffset.y - scroll.bounds.height,
+                               left: scroll.contentOffset.x + inset.left,
+                               right: scroll.contentSize.width + inset.right - scroll.contentOffset.x - scroll.bounds.width)
         }
     }
 

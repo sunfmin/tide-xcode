@@ -121,11 +121,14 @@ pub struct Agreement {
 }
 pub impl @json.ToJson for Agreement
 
-#derive(Eq, @debug.Debug, @json.ToJson)
+#derive(Eq, @debug.Debug)
 pub(all) struct Beyond {
   above : Double
   below : Double
+  left : Double
+  right : Double
 }
+pub impl @json.ToJson for Beyond
 
 #derive(Eq, @debug.Debug)
 type Box

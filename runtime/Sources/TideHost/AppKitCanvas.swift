@@ -987,7 +987,9 @@ final class Canvas {
                 let shown = scroll.contentView.bounds, inset = scroll.contentView.contentInsets
                 let top = shown.minY + inset.top - content.frame.minY, bottom = content.frame.maxY - shown.maxY + inset.bottom
                 let (above, below) = scroll.contentView.isFlipped ? (top, bottom) : (bottom, top)
-                return Beyond.Left(shown: inScene(window.convertToScreen(scroll.convert(scroll.bounds, to: nil))), above: above, below: below)
+                let left = shown.minX + inset.left - content.frame.minX, right = content.frame.maxX - shown.maxX + inset.right
+                return Beyond.Left(shown: inScene(window.convertToScreen(scroll.convert(scroll.bounds, to: nil))), above: above, below: below,
+                                   left: left, right: right)
             }
         }
     }

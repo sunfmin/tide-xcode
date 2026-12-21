@@ -151,6 +151,8 @@ pub fn evidence(
         beyond: c.beyond.map(b => {
           above: b.above.to_double(),
           below: b.below.to_double(),
+          left: b.left.unwrap_or(0).to_double(),
+          right: b.right.unwrap_or(0).to_double(),
         }),
         mapless: c.mapless.unwrap_or(false),
         elements: elements.map(e => {

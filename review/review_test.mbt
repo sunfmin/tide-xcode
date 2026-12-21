@@ -1321,15 +1321,22 @@ test "a capture whose screen runs past it says how far, the evidence names its s
     }
     Json::object(o)
   }
+  // A sideways row of pages names what lies past its edge, left and right.
+  guard capture("Jar", "pages", [button("save")]) is Object(pages) else {
+    fail("no capture")
+  }
+  pages["beyond"] = { "above": 0, "below": 0, "left": 0, "right": 4800 }
   let read = evidence("r1", [
     long("large", 40),
     long("accessibility3", 812),
     capture("Jar", "empty", [button("save")]),
+    Json::object(pages),
   ])
   assert_eq(read.captures().map(c => c.beyond), [
-    Some({ above: 0, below: 40, }),
-    Some({ above: 0, below: 812, }),
+    Some({ above: 0, below: 40, left: 0, right: 0, }),
+    Some({ above: 0, below: 812, left: 0, right: 0, }),
     None,
+    Some({ above: 0, below: 0, left: 0, right: 4800, }),
   ])
   assert_eq(read.beyond(), [
     {
@@ -1338,6 +1345,7 @@ test "a capture whose screen runs past it says how far, the evidence names its s
         "iOS,390x844,light,en,large", "iOS,390x844,light,en,accessibility3",
       ],
     },
+    { state: "pages", variants: ["iOS,390x844,light,en,large"], },
   ])
   // A live map without its tiles is named the same way.
   assert_eq(read.mapless(), [
@@ -1354,6 +1362,7 @@ test "a capture whose screen runs past it says how far, the evidence names its s
         Object(mapped),
         { "beyond": beyond, "mapless": True, .. },
         Object(whole),
+        { "beyond": sideways, .. },
       ],
       "instructions": String(told),
       ..
@@ -1361,6 +1370,7 @@ test "a capture whose screen runs past it says how far, the evidence names its s
     fail("no scope")
   }
   assert_eq(beyond, { "above": 0, "below": 812 })
+  assert_eq(sideways, { "above": 0, "below": 0, "left": 0, "right": 4800 })
   assert_eq(whole.get("beyond"), None)
   assert_eq(mapped.get("mapless"), None)
   assert_true(told.contains("`beyond`") && told.contains("`mapless`"), msg=told)
@@ -2224,6 +2234,15 @@ test "many_fits: `list-many` with nothing beyond its capture at `large` warns, p
     ]),
     [],
   )
+  // Takt's score pages, a sideways row of 30 of which five show at
+  // `large`: what lies past the right edge is beyond it too. One that
+  // shows every page, in either direction, has no `beyond` from its host
+  // and still warns, as Darak's shelves above.
+  guard many("iPadOS", "1032x1376", "large", None) is Object(pages) else {
+    fail("no capture")
+  }
+  pages["beyond"] = { "above": 0, "below": 0, "left": 0, "right": 4800 }
+  assert_eq(fits([Json::object(pages)]), [])
   // Another state that holds all it has is no list of many.
   guard capture("list", "list-loaded", [text("item-1")]) is loaded
   assert_eq(fits([loaded]), [])

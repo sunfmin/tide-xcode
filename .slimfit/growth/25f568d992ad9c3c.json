@@ -1,0 +1,10 @@
+{
+  "tree": "3726b3e3e99b072dab4e6c396f907545b1fe5c60+de905793c7009687",
+  "lines": 33,
+  "serves": "tide-xcode#681",
+  "considered": "Reusing Beyond's above/below for sideways overflow (would mislabel width as height for every reader: bar, record list, reviewer); counting any Some(beyond) without new fields (evidence would not name the overflow, as the issue asks)",
+  "reviewer": "codex:01a29614-e568-7b71-baf3-444080d275ea:default",
+  "author": "claude-code:b640ff8f-520a-52e5-9ad5-073c5c3c9e20:opus",
+  "cut": "runtime/Sources/TideHost/Wire.swift: delete the vertical-only tuple initializer and use Beyond.Left directly in runtime/Tests/TideHostTests/CapturesTests.swift, as WireFixtureTests.swift already does. review/review_test.mbt: replace the single-use sideways closure with a direct many capture mutation and the literal 4800.",
+  "answer": "Made both cuts: the tuple initializer is gone (tests build Beyond from Beyond.Left), and the test mutates the many capture directly."
+}

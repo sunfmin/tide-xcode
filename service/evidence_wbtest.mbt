@@ -76,7 +76,7 @@ async fn todo(
     approximations: [],
     runtime: None,
     undrawn: None,
-    beyond: Some({ above: 0, below: 812, }),
+    beyond: Some({ above: 0, below: 812, left: None, right: None, }),
     mapless: Some(true),
   }
   let drawn : @hostwire.CapturesManifest = {
