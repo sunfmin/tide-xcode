@@ -644,6 +644,14 @@
       "end": 649,
       "hash": "e3955c41c0c7e8af",
       "reason": "run through the built program by cmd/main/review_wbtest.mbt's 'review run asks the reviewer its verdict and comparisons at once, in a bounded pool, saying how far it is', 'one comparison answered badly costs that comparison alone...' and 'a fresh reviewer's record lets the change pass with warnings explained or corrected and review items carried', with a fixture reviewer program"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/calibrate.mbt",
+      "start": 8,
+      "end": 111,
+      "hash": "54b426fdbe029158",
+      "reason": "bench calibrate's effects: reads the known set and kept evidence, asks the reviewer program in use each pair in both orders and appends the score to the record; it runs only against a real reviewer (an agent per comparison), and what it decides from the answers is the pure @review.calibrate's, asserted in review/calibration_test.mbt"
     }
   ],
   "kept_mutants": [
