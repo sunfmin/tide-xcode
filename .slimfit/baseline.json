@@ -1,21 +1,21 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 28523,
-      "test_lines": 23828,
-      "tests": 738,
+      "prod_lines": 28821,
+      "test_lines": 24152,
+      "tests": 749,
       "failures": 0,
       "test_seconds": 0.948,
-      "covered_lines": 8391,
+      "covered_lines": 8556,
       "uncovered_lines": 195
     },
     "runtime": {
-      "prod_lines": 7449,
-      "test_lines": 8355,
-      "tests": 341,
+      "prod_lines": 7486,
+      "test_lines": 8554,
+      "tests": 346,
       "failures": 0,
       "test_seconds": 19.329,
-      "covered_lines": 4226,
+      "covered_lines": 4260,
       "uncovered_lines": 265
     },
     "starter": {
@@ -625,14 +625,6 @@
       "reason": "tide-cli's skeleton's request reader (help/ is written by tide-cli, not edited here): run through the built program by every cmd/main test that starts tide with arguments (cmd/main/review_wbtest.mbt's tide(), project_wbtest.mbt), which assert the requests it reads"
     },
     {
-      "suite": "moonbit",
-      "file": "service/release.mbt",
-      "start": 271,
-      "end": 424,
-      "hash": "44066918216544f1",
-      "reason": "run through the built program by cmd/main/project_wbtest.mbt's 'rehearse archives unsigned and names what it would upload, uploading nothing; submit and publish are the owner's', which reads the archive's plist through plutil and asserts rehearse's answer and the owner_only refusal"
-    },
-    {
       "suite": "runtime",
       "file": "runtime/Sources/TideHost/IOSHost.swift",
       "start": 253,
@@ -701,14 +693,6 @@
       "reason": "run through the built program by cmd/main/project_wbtest.mbt's 'rollback puts back the last upgrade: replaced files, created ones and the ledger' and 'rollback of an upgrade left in conflict removes the text it offered beside', and modules_wbtest.mbt's 'an edited module file survives upgrade, and rollback undoes an add, manifest and all'"
     },
     {
-      "suite": "moonbit",
-      "file": "service/release.mbt",
-      "start": 4,
-      "end": 100,
-      "hash": "c8a41ad34c1e2413",
-      "reason": "run through the built program by cmd/main/project_wbtest.mbt's 'readiness answers each target's signing and every gap: blocked until the team and listing are written, device checks pending' and 'release screenshots draws each display on its own platform's host...'; the gaps it reads are project/'s pure readiness, tested there"
-    },
-    {
       "suite": "runtime",
       "file": "runtime/Sources/TideHost/IOSHost.swift",
       "start": 668,
@@ -734,15 +718,6 @@
       "function": "$s8TideHost7IOSHostC3pids5Int32VSgvg",
       "hash": "67659a457e325b37",
       "reason": "the running app's pid and assemble's build, signing and bundle for iOS: runs only against a real iOS host: a device (devicectl, a signed build) or a leased simulator (simctl), which the runtime suite's macOS swift test does not start; the opt-in IOSHostTests and SimulatorTests (TIDE_SIMULATOR_TESTS=1) run it, so a fast test could only run it, not assert what it decides"
-    },
-    {
-      "suite": "runtime",
-      "file": "runtime/Sources/TideHost/Wire.swift",
-      "start": 520,
-      "end": 535,
-      "function": "$s8TideHost11CommandLoopO5start5inbox_y10Foundation3URLV_AA0B5ReplyVAA0bC0VScMYcctFZ",
-      "hash": "77299b8f4707ab89",
-      "reason": "CommandLoop.start runs inside the iOS host's app on a device, a detached thread reading the inbox devicectl copies commands into: only a device run starts it, so a fast test could only run it, not assert what it decides; the inbox line it reads is inboxLine's, which IOSHostTests asserts"
     },
     {
       "suite": "runtime",
@@ -864,20 +839,20 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 2656,
-      "test_seconds": 1458.909
+      "uncovered_lines": 2616,
+      "test_seconds": 1324.574
     },
     "runtime": {
       "uncovered_lines": 799,
-      "test_seconds": 569.956
+      "test_seconds": 478.47
     },
     "starter": {
       "uncovered_lines": 287,
-      "test_seconds": 14.934
+      "test_seconds": 11.781
     },
     "tasks": {
       "uncovered_lines": 186,
-      "test_seconds": 0.567
+      "test_seconds": 0.624
     }
   }
 }

@@ -2188,6 +2188,8 @@ final class HostTests: XCTestCase {
         func told(_ capture: Capture) -> String { Captures.failing(host.catalog, [capture])["detail"]?.joined() ?? "" }
         XCTAssertTrue(told(long).contains("`scroll: \"detail.toggle\"`"), told(long))
         XCTAssertFalse(told(long).contains("drawn without it"), told(long))
+        XCTAssertTrue(told(long).contains("so it may lie there"), told(long))
+        XCTAssertTrue(Captures.Unshown.unmade.mend(["a", "b"]).contains("so each may lie there"))
         var roleless = long, whole = long, mac = long
         roleless.roleless = ["detail.toggle"]
         XCTAssertTrue(told(roleless).contains("has no role"), told(roleless))

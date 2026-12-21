@@ -1,0 +1,34 @@
+{
+  "tip": "dd84d84376a6e1d13db530180d784ed647adefa1",
+  "from": "f5e6b18db5e8780225f51f6fcb3c080c1b461824",
+  "pool": 82,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "project/strings.mbt:939:8: replace condition(cs, k) is Some(_) with false in value_of [m-48fb696bae769134]",
+        "outcome": "killed",
+        "at": "939:8"
+      },
+      {
+        "name": "project/strings.mbt:939:8: replace condition(cs, k) is Some(_) with true in value_of [m-ae12afcea02fead7]",
+        "outcome": "killed",
+        "at": "939:8"
+      },
+      {
+        "name": "project/strings.mbt:1044:16: replace > with < in mapped [m-00fddb3ce01382da]",
+        "outcome": "killed",
+        "at": "1044:16"
+      },
+      {
+        "name": "project/strings.mbt:1071:8: replace type_headed(before) is Some(t) with true in type_around [m-c6b84875f4469700]",
+        "outcome": "unviable",
+        "at": "1071:8"
+      },
+      {
+        "name": "project/strings.mbt:1442:19: replace (before.has_suffix(\"let \") || before.has_suffix(\"var \")) && after.trim_start(chars=\" \").strip_prefix(\"=\") is Some(value) with false in declared [m-16df91f67c490bc7]",
+        "outcome": "unviable",
+        "at": "1442:19"
+      }
+    ]
+  }
+}
