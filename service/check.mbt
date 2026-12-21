@@ -116,7 +116,9 @@ async fn step(
 /// each, and stops at the first that fails; answers with each string the
 /// sources use that a locale of the manifest lacks, and what its sample
 /// lacks there, and warns of a signature interaction whose state changes
-/// with no haptic or motion of its own (ADR 0096). With `no_build`, it stops before the first check: what it
+/// with no haptic or motion of its own (ADR 0096), and of each screenshot the
+/// listing names that no scenario of the app declares. With `no_build`, it
+/// stops before the first check: what it
 /// refuses then reads only the sources, so it runs in seconds outside any
 /// queue.
 async fn check(dir : String, no_build~ : Bool) -> @core.Answer {
@@ -146,6 +148,16 @@ async fn check(dir : String, no_build~ : Bool) -> @core.Answer {
   let warnings = match plan {
     Some(plan) => @project.signature_warnings(plan, sources)
     None => []
+  }
+  // Each screenshot the listing names that no scenario declares, which
+  // `release screenshots` cannot draw.
+  for
+    gap in @project.unnamed_screenshots(
+      seen.manifest,
+      listing(dir, seen.manifest).1,
+      sources,
+    ) {
+    warnings.push("\{gap.message}; \{gap.fix}")
   }
   if behind_seen(dir, seen) is Some(behind) {
     warnings.insert(0, behind)

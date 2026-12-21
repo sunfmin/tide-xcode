@@ -793,6 +793,63 @@ test "screenshots: each scenario the listing names, in each edition and locale, 
 }
 
 ///|
+test "a listing screenshot naming no scenario the app declares blocks, once for each edition and locale, its fix the core tasks' scenarios first" {
+  let m = { ..manifest(), platforms: [MacOS], }
+  let text : Json = {
+    "name": "Kumys",
+    "description": "A list.",
+    "screenshots": ["add-item", "list-loaded", "edit-item"],
+  }
+  let listing : Json = {
+    "kind": "tide-xcode.listing",
+    "version": 1,
+    "privacy_url": "https://example.com/p",
+    "support_url": "https://example.com/s",
+    "editions": { "main": { "en": text, "zh-Hans": text } },
+  }
+  let shots = @project.read_listing(m, listing).1
+  let scenarios = (ids : Array[String]) => {
+    [
+      (
+        "Sources/KumysApp/Scenarios.swift",
+        ids.map(id => "Scenario(\"\{id}\")").join("\n"),
+      ),
+    ]
+  }
+  let core = {
+    ..m,
+    core_flows: [{ ..@project.starter_flows()[0], scenarios: ["list-loaded"], }],
+  }
+  let gaps = @project.unnamed_screenshots(
+    core,
+    shots,
+    scenarios(["detail", "list-loaded"]),
+  )
+  assert_eq(gaps.map(g => g.key), [
+    "listing.main.en.screenshots.add-item", "listing.main.en.screenshots.edit-item",
+    "listing.main.zh-Hans.screenshots.add-item", "listing.main.zh-Hans.screenshots.edit-item",
+  ])
+  assert_true(gaps.iter().all(g => g.weight is Blocking))
+  assert_eq(
+    gaps[0].message,
+    "the listing of `main` in `en` names the screenshot `add-item`, which no scenario of the app declares: `release screenshots` cannot draw it",
+  )
+  assert_eq(
+    gaps[0].fix,
+    "name a scenario the app has under `screenshots` in store/listing.json, its core tasks' first: `list-loaded`, `detail`",
+  )
+  // A listing naming the app's own scenarios has no such gap.
+  assert_eq(
+    @project.unnamed_screenshots(
+      core,
+      shots,
+      scenarios(["add-item", "edit-item", "list-loaded"]),
+    ),
+    [],
+  )
+}
+
+///|
 test "a screenshot missing, of a size App Store Connect does not take, with alpha, or drawn by another platform's host blocks; none taken yet is pending" {
   let m = { ..manifest(), platforms: [MacOS], locales: ["en"], }
   let text : Json = {

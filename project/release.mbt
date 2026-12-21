@@ -346,6 +346,44 @@ pub fn read_listing(
 }
 
 ///|
+/// Each scenario the listing's `shots` name that the app's Swift `sources`,
+/// by path, do not declare: `release screenshots` cannot draw it, so it
+/// blocks, once for each edition and locale. Its fix names the scenarios
+/// the app has, those of `m`'s core flows, its core tasks', first.
+pub fn unnamed_screenshots(
+  m : Manifest,
+  shots : Array[Shot],
+  sources : Array[(String, String)],
+) -> Array[Gap] {
+  let declared = declared_scenarios(sources)
+  let core = []
+  for flow in m.core_flows {
+    for s in flow.scenarios {
+      if declared.contains(s) && !core.contains(s) {
+        core.push(s)
+      }
+    }
+  }
+  let has = (core + declared.filter(s => !core.contains(s)))
+    .map(s => "`\{s}`")
+    .join(", ")
+  let fix = "name a scenario the app has under `screenshots` in \{listing_path}, its core tasks' first: \{has}"
+  let gaps : Array[Gap] = []
+  for shot in shots {
+    let key = "listing.\{shot.edition}.\{shot.locale}.screenshots.\{shot.scenario}"
+    if !declared.contains(shot.scenario) && !gaps.iter().any(g => g.key == key) {
+      gaps.push({
+        key,
+        weight: Blocking,
+        message: "the listing of `\{shot.edition}` in `\{shot.locale}` names the screenshot `\{shot.scenario}`, which no scenario of the app declares: `release screenshots` cannot draw it",
+        fix,
+      })
+    }
+  }
+  gaps
+}
+
+///|
 /// What only a physical device, or the owner's account, can verify: it
 /// stays pending whatever the project declares.
 let device_pending : Array[(String, String)] = [
