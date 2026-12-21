@@ -1,0 +1,6 @@
+{
+  "kind": "fixed-often",
+  "mark": "not",
+  "summary": "service/service.mbt was changed by 3 fixes in 180 days, and no registered promise's check covers it",
+  "why": "its fixes route review's requests (the change's ask, draft evidence) and the growth review's cuts: wiring kept by cmd/main's tests through the built program; no promise of order or concurrency"
+}
