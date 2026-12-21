@@ -835,11 +835,7 @@ fn specifier(
   // `a ?? b` is of `a`'s type; a `??` inside a call's arguments is the
   // call's (`Text(verbatim: a ?? "")`).
   // `a?.b` is read as `a.b`: the binding that unwraps it takes `b`'s type.
-  let v = coalesced(v)
-    .trim()
-    .trim_end(chars="!?")
-    .replace_all(old="?.", new=".")
-    .to_owned()
+  let v = unwrapped(v)
   if v.has_suffix(".count") || literal(v) == "Int" {
     return Some("%lld")
   }
@@ -876,20 +872,13 @@ fn specifier(
   if parts.length() > 1 {
     return agreed(parts.map(p => p.to_owned()), sources, bound, scope)
   }
-  let parameter = v.has_prefix("$") &&
-    v.length() > 1 &&
-    v.iter().drop(1).all(c => c.is_ascii_digit())
-  let (v, element) = match bound {
-    Some((name, over)) if parameter || (name != "" && v == name) => (over, true)
-    _ => (v, false)
-  }
-  guard v.iter().all(c => word(c) || c == '.') &&
-    v.split(".").collect().last() is Some(name) &&
-    name != "" else {
+  let (v, bound, element) = mapped(v, bound)
+  let name = last_part(v)
+  guard v.iter().all(c => word(c) || c == '.') && name != "" else {
     return None
   }
   let (cs, at) = scope
-  let t = match (if v.contains(".") { None } else { in_scope(cs, at, v) }) {
+  let t = match in_scope(cs, at, v) {
     Some((d, _)) if d.has_prefix(":") => typed(d[1:])
     // A value's type, unless what is taken is its elements'.
     Some((d, k)) =>
@@ -899,11 +888,10 @@ fn specifier(
         value_of(cs, d, k).bind(e => specifier(e, sources, None, (cs, k)))
       }
     None => {
-      let all = declared(name.to_owned(), sources)
+      let all = declared(name, sources)
       return match one(all.map(d => kind_of(d.written, element))) {
         Some(k) => k
         None => {
-          let bound = if element { None } else { bound }
           let seen = told_apart(all, v, sources, bound, scope)
           one(seen.map(d => kind_of(d.written, element))).unwrap_or(None)
         }
@@ -998,22 +986,14 @@ fn type_of(
   if v == "self" {
     return type_around(scope)
   }
-  let (v, bound, element) = match bound {
-    Some((parameter, over)) if v == parameter => (over, None, true)
-    _ => (v, bound, false)
-  }
+  let (v, bound, element) = mapped(v, bound)
   guard v.iter().all(c => word(c) || c == '.') else { return None }
   let (cs, at) = scope
-  let written = match
-    (if v.contains(".") { None } else { in_scope(cs, at, v) }) {
+  let written = match in_scope(cs, at, v) {
     Some((d, _)) if d.has_prefix(":") => [typed(d[1:])]
     Some((d, k)) => {
       guard !element && value_of(cs, d, k) is Some(e) else { return None }
-      let e = coalesced(e)
-        .trim()
-        .trim_end(chars="!?")
-        .replace_all(old="?.", new=".")
-        .to_owned()
+      let e = unwrapped(e)
       return match called(e) {
         // A function's call, else an initializer's (`Tally(tens: 1)`).
         Some(f) =>
@@ -1040,6 +1020,34 @@ fn type_of(
     }
   })
   one(names).filter(n => n != "")
+}
+
+///|
+/// `v` before its `??`, its unwrapping marks dropped (`a?.b!` is `a.b`).
+fn unwrapped(v : String) -> String {
+  coalesced(v)
+  .trim()
+  .trim_end(chars="!?")
+  .replace_all(old="?.", new=".")
+  .to_owned()
+}
+
+///|
+/// What `v` is in the closure `bound` (see `closure_of`): for its parameter
+/// (`$0`, or the name it binds) what it maps over, outside any closure, and
+/// that `v` is one of its elements; else `v` as it is.
+fn mapped(
+  v : String,
+  bound : (String, String)?,
+) -> (String, (String, String)?, Bool) {
+  let parameter = v.has_prefix("$") &&
+    v.length() > 1 &&
+    v.iter().drop(1).all(c => c.is_ascii_digit())
+  match bound {
+    Some((name, over)) if parameter || (name != "" && v == name) =>
+      (over, None, true)
+    _ => (v, bound, false)
+  }
 }
 
 ///|
@@ -1429,12 +1437,8 @@ fn declared(
         // Whole: `part` ends where the name is next in a type (`n: Int`).
         let after = s.1[at:]
         let t = typed(after.strip_prefix(": ").unwrap_or(""))
-        let written = if t != "" {
-          if labels_argument(head) {
-            ""
-          } else {
-            t
-          }
+        let written = if t != "" && !labels_argument(head) {
+          t
         } else if (before.has_suffix("let ") || before.has_suffix("var ")) &&
           after.trim_start(chars=" ").strip_prefix("=") is Some(value) {
           let line = value.iter().take_while(c => !";\n".contains_char(c))
