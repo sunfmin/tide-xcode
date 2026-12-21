@@ -273,8 +273,11 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|    Label { Text("Ridden", bundle: .module) } icon: {
     #|        Image(systemName: "road.lanes").foregroundStyle(DesignTokens.Colors.textSecondary)
     #|    }
+    #|    .labelStyle(WrappingLabelStyle())
     #|}
     #|```
+    #|
+    #|`WrappingLabelStyle` is the starter's, in `Screens.swift`: at the accessibility sizes the symbol stands over the words. Left to the system, iOS wraps a `Label`'s title back under its icon, its second line starting left of the title's frame, so a label of two words ("Hīkinga Whakamutunga", Last Lift in te reo Māori) reads in its frame as a word broken inside, the `truncated` warning at accessibility3 (QA trial of 0.1.175, iPad).
     #|
     #|Left to the system, `LabeledContent` draws its value in the system's grey, `secondaryLabel`: `review check` measured it at 3.98:1 on the iPhone's rows and 3.43:1 on the iPad's pane (`#7C7C81` on white), below the 4.50:1 it asks, a `contrast` error on every value (QA trial of 0.1.127). `text.secondary` is 4.5:1 and more on every surface, light and dark, the sidebar's glass among them, as the starter's plan says of quiet text. A value that warns (worn, overdue) takes the app's colour for it in its place, held to the same 4.5:1.
     #|
