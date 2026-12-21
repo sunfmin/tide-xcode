@@ -16,12 +16,6 @@ let sketch_field : String = "Sketch"
 pub let sketches_dir : String = "design/sketches"
 
 ///|
-/// The path a concept's `Sketch:` names, its backticks taken off.
-fn sketch_path(text : String) -> String {
-  text.trim(chars=" `.").to_owned()
-}
-
-///|
 /// The fewest words a concept's field or a pair's reason holds: fewer is a
 /// stub, written to lose, and counts as missing.
 let fewest_words = 5
@@ -71,10 +65,8 @@ fn pair_record(
 /// `concept_fields` in five words or more, then a `Judged by:` line and, for
 /// each pair, `- X against Y: <winner shown X first>, then <winner shown Y
 /// first>. <reason>`. Once the Brief is the app's own (ADR 0115), each
-/// concept names too a line `- Sketch: `<png>``, the capture of its first
-/// screen sketched, one of `drawn`, the paths of the files the project
-/// holds under `sketches_dir`, and the
-/// `Judged by:` line says the call saw the sketches.
+/// concept names `- Sketch: `<png>``, one of `drawn` (the files under
+/// `sketches_dir`), and `Judged by:` says the call saw the sketches.
 pub fn concept_problems(plan : String, drawn~ : Array[String]) -> Array[String] {
   let how = "`tide-xcode help design`, \"Concepts\""
   guard section(plan, "## Concepts") is Some(lines) else {
@@ -128,7 +120,8 @@ pub fn concept_problems(plan : String, drawn~ : Array[String]) -> Array[String] 
   if sketched {
     for concept in concepts {
       let (letter, fields) = concept
-      match fields.get(sketch_field).map(sketch_path) {
+      // The path the field names, its backticks taken off.
+      match fields.get(sketch_field).map(t => t.trim(chars=" `.").to_owned()) {
         None =>
           found.push(
             "concept \{letter} names no `\{sketch_field}:`: sketch each concept's first screen, `list-loaded`, as throwaway SwiftUI, draw it in a draft of one variant, and name its capture, a line `- \{sketch_field}: `\{sketches_dir}/\{letter.to_lower()}.png`` (\{how})",
