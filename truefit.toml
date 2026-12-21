@@ -1762,7 +1762,7 @@ check = ["test reference: a row carrying four things, or holding four lines, war
 name = "a-concept-missing-a-field-is-refused"
 says = "`tide-xcode check` refuses with `bad_project`, before it builds, a plan whose `## Concepts` holds other than 3 to 5 concepts, a concept missing a field, or a field under five words"
 source = "docs/adr/0089-concepts-are-equal-and-judged-by-another.md:9"
-check = ["test a concept missing a field is refused, naming the concept and the field", "test a field of fewer than five words is a sketch, refused as missing", "test fewer than three concepts, or no Concepts, is refused"]
+check = ["test a concept missing a field is refused, naming the concept and the field", "test a field of fewer than five words is a stub, refused as missing", "test fewer than three concepts, or no Concepts, is refused"]
 
 [[promise]]
 name = "an-unjudged-pair-is-refused"
@@ -1998,3 +1998,9 @@ name = "words-a-clipped-room-cuts-are-truncated"
 says = "A text, or a control's label text, whose glyphs run more than a point past the edge of a view that clips them (a `.clipped()` container, a scroll view), along an axis no scroll view between that view and the text scrolls, marks its element `truncated` and names the window's edge it runs past, `cut` (`right`)."
 source = "docs/adr/0114-words-a-clipped-room-cuts-are-truncated.md:7"
 check = ["test truncated: words a clipped room cuts are a warning naming its edge; whole inside it, or scrolled, none", "test MacCanvasInkTests/testWordsAClippedRoomCutsAreTruncated, SimulatorTests/testWordsAClippedRoomCutsAreTruncated"]
+
+[[promise]]
+name = "an-unsketched-concept-is-refused"
+says = "`tide-xcode check` refuses with `bad_project`, before it builds, a plan whose Brief is the app's own and whose concept names no `Sketch:`, names one that is no PNG under the project's design/sketches, or whose `Judged by:` does not say the call saw the sketches"
+source = "docs/adr/0115-each-concept-is-judged-on-a-sketch-of-its-first-screen.md:13"
+check = ["test an app's own concepts with no sketch of their first screens are refused, each concept named", "test a sketch the project does not hold, or not a PNG, is refused, naming its path", "test a judge's record that does not say it saw the sketches is refused", "test check refuses an app of its own Brief that keeps the starter's tasks and scenarios, before building anything"]

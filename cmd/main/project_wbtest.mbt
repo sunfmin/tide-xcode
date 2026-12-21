@@ -396,7 +396,7 @@ async test "check runs a fresh project's checks green, timing each; a broken Swi
 }
 
 ///|
-async test "check refuses an app of its own Brief that keeps the starter's tasks and scenarios, or sketches no concept, before building anything" {
+async test "check refuses an app of its own Brief that keeps the starter's tasks and scenarios, before building anything" {
   let exe = binary()
   @scratch.with_dir("project", async fn(scratch) {
     let dir = "\{scratch}/Guide"

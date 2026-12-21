@@ -952,7 +952,7 @@ async test "help design lists the taste entries by platform, each with its metho
 }
 
 ///|
-async test "help design asks for the design plan before any screen is built, its concepts sketched, reviewed against the taste entries" {
+async test "help design asks for the design plan before any screen is built, reviewed against the taste entries" {
   let (code, out, err) = run(["help", "design"])
   assert_eq((code, err), (0, ""))
   for
