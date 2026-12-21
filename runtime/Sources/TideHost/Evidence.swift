@@ -472,6 +472,18 @@ enum Evidence {
     /// `glass` is the columns the system draws over glass: where what they
     /// draw is clear, the glass shows.
     /// `drawings` is where the window draws its pictures and words.
+    /// The IDs of what `found` lays out wholly past the window, none of it
+    /// shown, in the order found: what a frame that scrolls holds that
+    /// `elements` leaves out (`Capture.past`).
+    static func past(_ found: [Found], window: CGSize) -> [String] {
+        let scene = CGRect(origin: .zero, size: window)
+        var ids: [String] = []
+        for item in found where item.shown(item.frame).intersection(scene).isEmpty {
+            if let id = item.id, !ids.contains(id) { ids.append(id) }
+        }
+        return ids
+    }
+
     static func elements(_ found: [Found], png: Data, scale: Int, window: CGSize, glass: Glass? = nil, drawings: Drawings = Drawings()) -> [Element] {
         let scene = CGRect(origin: .zero, size: window)
         func seen(_ item: Found) -> CGRect { item.shown(item.frame).intersection(scene) }

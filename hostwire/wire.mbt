@@ -246,6 +246,10 @@ pub(all) struct Capture {
   /// role nor a value, which `elements` leaves out; none where the host
   /// cannot tell, or in a capture recorded before captures carried it.
   roleless : Array[String]?
+  /// The IDs of the elements the screen lays out past the frame, which
+  /// `elements` leaves out; set whenever `beyond` is, none when the frame
+  /// holds it all, or in a capture recorded before captures carried it.
+  past : Array[String]?
 }
 
 ///|

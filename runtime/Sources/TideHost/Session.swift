@@ -126,7 +126,7 @@ public final class Session {
             elements: Evidence.elements(found, png: png, scale: scale, window: canvas.size, glass: canvas.glass, drawings: canvas.drawings),
             approximations: Canvas.approximations(of: variant) + (mapless ? ["a live map is drawn without its tiles, a blank or a bare grid: none came within \(Int(LiveMap.bound)) s"] : []), runtime: .current,
             undrawn: undrawn.isEmpty ? nil : undrawn, beyond: beyond, mapless: mapless ? true : nil,
-            roleless: canvas.roleless
+            roleless: canvas.roleless, past: beyond.map { _ in Evidence.past(found, window: canvas.size) }
         )
         return (capture, png)
     }

@@ -70,6 +70,7 @@ final class MacHostTests: XCTestCase {
         let top = try Captures.capture(host, "detail", store: mac, to: out.appendingPathComponent("detail.png").path)
         let end = try Captures.capture(host, "detail-end", store: mac, to: out.appendingPathComponent("detail-end.png").path)
         XCTAssertEqual(top.beyond?.above, 0, "the inspector's Form at its top: \(String(describing: top.beyond))")
+        XCTAssertTrue(top.past?.contains("detail.note") == true, "the note laid out below the top's frame: \(String(describing: top.past))")
         XCTAssertGreaterThan(try XCTUnwrap(end.beyond, "the Form holds more than the window").above, 0)
         XCTAssertTrue(end.elements.contains { $0.id == "detail.note" }, "\(end.elements.compactMap(\.id))")
         XCTAssertEqual(Captures.failing(host.catalog, [end]), [:])

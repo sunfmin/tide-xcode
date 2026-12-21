@@ -80,6 +80,7 @@ async fn todo(
     beyond: Some({ above: 0, below: 812, left: None, right: None, }),
     mapless: Some(true),
     roleless: None,
+    past: Some([]),
   }
   let drawn : @hostwire.CapturesManifest = {
     host_build: None,
