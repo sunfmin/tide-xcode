@@ -843,8 +843,8 @@
     {
       "suite": "moonbit",
       "metric": "uncovered_lines",
-      "level": 2572.0,
-      "reason": "the rise is project/strings.mbt's reading of the type a called function returns (tide-xcode#560: a call to a function the sources declare takes the type it returns), whose defensive branches (a generic head, a call with no closing bracket, two declarations that disagree) no fixture's sources hold; the level is back to 2566 now"
+      "level": 2658.0,
+      "reason": "the rise from 2572 is service/review.mbt: a first review of hundreds of captures asked in parts, an answer that does not read asked once more, a finding on the design plan judged anew once the plan changes; run through the built program by cmd/main/review_wbtest.mbt with a fixture reviewer, and kept by span. The rest of the level is the effect package's spans already kept by name"
     }
   ],
   "measured": {
