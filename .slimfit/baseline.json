@@ -470,6 +470,14 @@
       "commits_90d": 18,
       "commits_total": 18,
       "reason": "where SwiftUI draws pictures and words, read from its layers in one walk: cut, overlap and the words' and pictures' ink behind one value the canvases and Covering read; its churn is the layer classes each OS draws, nothing to deepen"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/Vibrancy.swift",
+      "prod_lines": 132,
+      "commits_90d": 7,
+      "commits_total": 7,
+      "reason": "the vibrant layers of a sidebar or inspector painted as the window server paints them, behind passes, hiding and paint: one concept, already small; its churn is the filters macOS changed"
     }
   ],
   "kept_spans": [
