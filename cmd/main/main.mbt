@@ -307,7 +307,7 @@ let layout_topic : @help.Topic = @help.Topic::new(
     #|
     #|Some content is short: a few items reach `most` and stop, centred in the width, with room under them. The plan says what the room left holds, in its Layout: the opened item (the first opened beside it), a summary the items add up to (a week's totals, the month's rain), or nothing, blank on purpose, as a short list keeps its size and the window may open smaller (the design system's `window`). It is not left blank by default, nor filled by a drawing set larger than the pictures bear.
     #|
-    #|`closes` is a parameter the detail screen gains, `false` unless `wide` sets it: the inspector has no Back, and without a Close its bar's only button is the trash, which a person wanting the full width back may press looking for the way out. With it, the iPhone's and iPad's bar draws a Close at the bar's cancellation side (the Mac's is the toolbar's Hide Inspector, above), sending `.back`, a 44 pt target in the label's color as the trash is, its word "Close" added to the string catalog in every locale the app has:
+    #|`closes` is a parameter the detail screen gains, `false` unless `wide` sets it: the inspector has no Back, and without a Close its bar's only button is the trash, which a person wanting the full width back may press looking for the way out. With it, the iPhone's and iPad's bar draws a Close at the bar's cancellation side (the Mac's is the toolbar's Hide Inspector, above), sending `.back`, a 44 pt target in the label's color as the trash is (the bar of a sheet with detents draws it 42 pt wide whatever its frame, a width `target_size` takes as the bar's), its word "Close" added to the string catalog in every locale the app has:
     #|
     #|```swift
     #|.toolbar {
