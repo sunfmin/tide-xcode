@@ -1474,14 +1474,46 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual(try cut("settings", "large", 440), [], "inline")
     }
 
+    /// A sheet's inline title half a point short of its words, between two
+    /// buttons of its bar, is drawn "Count Tonig…" and says so; the same
+    /// title whole on a wider iPhone does not (Khipu, a QA trial of 0.1.186,
+    /// iPhone Duo's outer display at large). Opt in as the tests above.
+    func testASheetsTitleHalfAPointShortOfItsWordsSaysSoAndOneWholeDoesNot() throws {
+        try optIn()
+        let copy = try IOSHostTests.copyOfTasks()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let screens = copy.appendingPathComponent("Sources/TasksApp/Screens.swift")
+        var text = try String(contentsOf: screens, encoding: .utf8)
+        for (old, new) in [
+            (".navigationTitle(\"New Task\")", ".navigationTitle(\"Count Tonight\").navigationBarTitleDisplayMode(.inline)"),
+            ("label: { Text(\"Done\") }", "label: { Text(\"Tie the Knots\") }.buttonStyle(.borderedProminent)"),
+        ] {
+            XCTAssertTrue(text.contains(old), old)
+            text = text.replacingOccurrences(of: old, with: new)
+        }
+        try text.write(to: screens, atomically: true, encoding: .utf8)
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try leased(copy, scratch)
+        defer { hosts.close() }
+        func title(_ variant: Variant) throws -> Element {
+            let elements = try Captures.capture(hosts, "compose", store: variant, to: scratch.appendingPathComponent("\(variant.id).png").path).elements
+            return try XCTUnwrap(elements.first { $0.label == "Count Tonight" }, "\(elements)")
+        }
+        let short = try title(Variant("outer", platform: "iPhone Duo", width: 466, height: 678))
+        XCTAssertEqual(short.frame[2], 111.5, "half a point short: \(short)")
+        XCTAssertTrue(short.truncated, "\(short)")
+        let whole = try title(Variant("iphone", platform: "iPhone", width: 402, height: 874))
+        XCTAssertFalse(whole.truncated, "\(whole)")
+    }
+
     /// On an iPad at accessibility3 a `LabeledContent`'s label cut with an
-    /// ellipsis says so, as does one cut in its middle and a field of a
-    /// vertical axis held to one line its words do not fit; the same label
+    /// ellipsis says so, as does one cut in its middle and a field held to
+    /// one line its words do not fit, of a vertical axis or not; the same label
     /// whole or wrapped does not, nor does a text drawn whole though its
     /// label's words in its font are wider than it: one read by another
     /// name, tracked, narrower, scaled, or holding a symbol, nor a numeral
     /// drawing "0" in 160 pt and saying "0 lengths" (Krog, a 2026-12-19 QA
-    /// trial). Opt in as the tests above.
+    /// trial), nor a "66" labelled "67-manta 66". Opt in as the tests above.
     func testAnIPadFormsCutLabelSaysSoAndNoTextDrawnWholeDoes() throws {
         try optIn()
         let copy = try IOSHostTests.copyOfTasks()
@@ -1501,6 +1533,7 @@ final class SimulatorTests: XCTestCase {
                     }
                     Group {
                         HStack { Text("3/4").accessibilityLabel(Text("3 of 4 done")).accessibilityIdentifier("renamed"); Spacer(); Text("z") }
+                        HStack { Text(verbatim: "66").font(.system(size: 80, weight: .bold)).contentTransition(.numericText(value: 66)).accessibilityLabel(Text(verbatim: "67-manta 66")).accessibilityIdentifier("figure"); Spacer(); Text("z") }
                         HStack { Text("Tracked closely").tracking(-2).accessibilityIdentifier("tracked"); Spacer(); Text("z") }
                         HStack { Text("Compressed").fontWidth(.compressed).accessibilityIdentifier("compressed"); Spacer(); Text("z") }
                         HStack { Text("Scaled down to fit").lineLimit(1).minimumScaleFactor(0.3).accessibilityIdentifier("scaled").frame(width: 290); Spacer(); Text("z") }
@@ -1525,7 +1558,8 @@ final class SimulatorTests: XCTestCase {
         let variant = Variant("ipad", platform: "iPad", width: 1032, height: 1376, textSize: "accessibility3")
         let elements = try Captures.capture(hosts, "detail", store: variant, to: scratch.appendingPathComponent("cut.png").path).elements
         XCTAssertTrue(elements.contains { $0.id == "numeral" }, "the last of them is captured: \(elements)")
-        XCTAssertEqual(elements.filter(\.misfits).map(\.id), ["cut", "middle", "line"], "\(elements)")
+        XCTAssertEqual(elements.first { $0.id == "figure" }?.text, "67-manta 66", "\(elements)")
+        XCTAssertEqual(elements.filter(\.misfits).map(\.id), ["cut", "middle", "line", "scrolls"], "\(elements)")
     }
 
     /// A Form taller than an iPhone's screen at accessibility3 says what its

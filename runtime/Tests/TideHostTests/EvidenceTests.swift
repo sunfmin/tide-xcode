@@ -536,6 +536,30 @@ final class EvidenceTests: XCTestCase {
         XCTAssertEqual(Evidence.elements(found, png: png, scale: 2, window: CGSize(width: 500, height: 200), drawings: Drawings(words: [frame])).map(\.truncated), [true])
     }
 
+    /// A text is broken by the lines it draws, never by the words of a
+    /// label it does not draw: "66" on one line, labelled "67-manta 66" or
+    /// "Count Tonight" (Khipu, a QA trial of 0.1.186, macOS), and other
+    /// words on two. One whose lines are its label's is broken, hyphenated
+    /// or cut, and so is one whose letters do not read back as said.
+    func testATextLabelledWithWordsItDoesNotDrawIsNotBrokenByThem() {
+        func broken(_ said: String, drawing lines: [String], height: CGFloat = 31) -> Bool {
+            let words = NSAttributedString(string: said, attributes: [.font: NSFont.systemFont(ofSize: 13)])
+            let frame = CGRect(x: 100, y: 100, width: 35, height: height)
+            let misfit = Evidence.misfit(role: "text", words, prompt: false, in: frame.size)
+            XCTAssertTrue(misfit.broken, "\(said) is broken as said in \(frame.size)")
+            let found = [Found(id: "count.total", role: "text", label: said, text: said, frame: frame, broken: misfit.broken, wraps: misfit.wraps,
+                               drawnTexts: misfit.drawnTexts, font: TextFont(name: ".SFNS-Regular", points: 13))]
+            let drawings = Drawings(texts: [Drawings.Words(shown: frame, whole: frame, lines: lines)])
+            return Evidence.elements(found, png: Data(), scale: 1, window: CGSize(width: 600, height: 400), drawings: drawings)[0].broken == true
+        }
+        XCTAssertFalse(broken("67-manta 66", drawing: ["66"]))
+        XCTAssertFalse(broken("Count Tonight", drawing: ["66"]))
+        XCTAssertFalse(broken("Count Tonight", drawing: ["66", "knots"]))
+        XCTAssertTrue(broken("Count Tonight", drawing: ["Count", "Tonig", "ht"], height: 47))
+        XCTAssertTrue(broken("Count Tonight", drawing: ["Count", "To-", "nig…"], height: 47), "hyphenated, and cut")
+        XCTAssertTrue(broken("نۇرمۇھەممەدنىڭ", drawing: ["ﻧﯘﺭ", "ﺪﻤﻣ"]), "joined letters, not read back as said")
+    }
+
     /// Three dots alike, 6 pixels square, on one level and evenly apart, are
     /// an ellipsis; so are two and the third cut by a clip, the line's last
     /// glyph, half as wide, its last column inked its height (a timer's
@@ -574,12 +598,15 @@ final class EvidenceTests: XCTestCase {
     /// as they are drawn ("3/4", read as "3 of 4 done"), are not, nor are
     /// three dots of an app's own text that fits, its frame rounded to the
     /// pixel under its width or not, or three marks alike taller than dots.
+    /// Half a point too little is enough for iOS to cut a bar's title:
+    /// "Count Tonight", 111.95 pt wide, drawn "Count Tonig…" in 111.5 (a QA
+    /// trial of 0.1.186, iPhone Duo's outer display at large).
     func testATextIsCutWhenItsWordsAreWiderThanItsLineAndItDrawsAnEllipsis() throws {
         func cut(_ said: String, drawn: String, _ width: CGFloat, lines: CGFloat = 1) throws -> Bool {
             let font = NSFont.systemFont(ofSize: 40)
             let frame = CGRect(x: 10, y: 10, width: width, height: lines * 48)
-            let overflows = Evidence.overflows(NSAttributedString(string: said, attributes: [.font: font]), in: frame.size)
-            let found = [Found(id: "said", role: "text", text: said, frame: frame, overflows: overflows)]
+            let misfit = Evidence.misfit(role: "text", NSAttributedString(string: said, attributes: [.font: font]), prompt: false, in: frame.size)
+            let found = [Found(id: "said", role: "text", text: said, frame: frame, overflows: misfit.overflows)]
             let png = try EvidenceTests.png(drawing: NSAttributedString(string: drawn, attributes: [.font: font, .foregroundColor: NSColor.black]), in: frame)
             return try XCTUnwrap(Evidence.elements(found, png: png, scale: 2, window: CGSize(width: 500, height: 200)).first).truncated
         }
@@ -590,8 +617,10 @@ final class EvidenceTests: XCTestCase {
         XCTAssertFalse(try cut("3 of 4 done", drawn: "3/4", 60.5))
         XCTAssertFalse(try cut("Iiii.. illi", drawn: "Iii:..", 90), "dots, but not three alike")
         XCTAssertFalse(try cut("Loading…", drawn: "Loading…", 200))
-        let hugged = NSAttributedString(string: "Loading…", attributes: [.font: NSFont.systemFont(ofSize: 40)]).size().width
-        XCTAssertFalse(try cut("Loading…", drawn: "Loading…", hugged - 0.5))
+        func hugged(_ text: String) -> CGFloat { NSAttributedString(string: text, attributes: [.font: NSFont.systemFont(ofSize: 40)]).size().width }
+        XCTAssertFalse(try cut("Loading…", drawn: "Loading…", hugged("Loading…") - 0.5))
+        XCTAssertTrue(try cut("Count Tonight", drawn: "Count Tonig…", hugged("Count Tonight") - 0.45), "under half a point short")
+        XCTAssertFalse(try cut("Count Tonight", drawn: "Count Tonight", hugged("Count Tonight") - 0.45), "drawn whole")
         XCTAssertFalse(try cut("3 of 3 done", drawn: "● ● ●", 150))
     }
 

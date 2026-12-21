@@ -592,16 +592,18 @@ enum Evidence {
             // draws other words than it says (a numeral drawing "0" in
             // 160 pt and saying "0 lengths", `.accessibilityLabel`, a
             // 2026-12-19 QA trial, iPad at accessibility3). Drawn shorter,
-            // its words may be cut by a line limit, and still are.
+            // its words may be cut by a line limit, and still are. Nor is one
+            // whose every line read is none of its label's.
+            let seenWords = drawings.texts.filter { judged.contains($0.shown) }
             let renamed = !lettering.isEmpty && item.wraps.map { said in
                 item.font.map { lettering.reduce(CGRect.null) { $0.union($1) }.height >= said + Evidence.lineHeight($0.points) / 2 } == true
-            } == true
+            } == true || ["text", "progress"].contains(item.role) && !seenWords.isEmpty
+                && seenWords.allSatisfy { Evidence.drawsUnbroken($0.lines, saying: item.text ?? "") }
             // A label is broken where it is drawn, whatever its frame: words
             // drawn on several lines narrower than their widest word (the
             // starter's bar Edit, its 44 pt frame holding "Editar", drawn
             // "Edita" over "r" in the width "Edit" took, a 2026-12-19 QA
             // trial, iPhone at large, gl).
-            let seenWords = drawings.texts.filter { judged.contains($0.shown) }
             let drawnBroken = !renamed && Evidence.drawnBroken(item.drawnTexts, in: seenWords)
             // Nor is one whose every text is read in the lines it is drawn
             // in, whole there: its frame may be narrower than its lines. A
@@ -755,7 +757,10 @@ enum Evidence {
         let drawsThem = said || (brokenControls.contains(role) && drawn(texts, in: size))
         let broken = said ? breaksAWord(words, in: size)
             : drawsThem && texts.contains { breaksAWord($0, in: size) }
-        return (broken, (role == "text" || prompt) && overflows(words, in: size), brokenControls.contains(role) ? texts.map { line($0).width }.max() : nil,
+        // An ellipsis of its own reads as a cut: its frame may be rounded to
+        // the pixel under its width.
+        let slack: CGFloat = ["…", "..."].contains(where: words.string.contains) ? 1 : 0
+        return (broken, (role == "text" || prompt) && overflows(words, in: size, slack: slack), brokenControls.contains(role) ? texts.map { line($0).width }.max() : nil,
                 said && broken ? wrapped(words, in: size.width) : nil,
                 drawsThem ? (said ? [words] : texts) : [])
     }
@@ -802,6 +807,23 @@ enum Evidence {
             return zip(texts, stacked).contains { broken($0, in: $1) }
         }
         return texts.contains { text in unread.contains { broken(text, in: $0) } }
+    }
+
+    /// Whether `lines`, those a text is drawn in, break no word of `said`,
+    /// its label: there is one (a figure "66" labelled "67-manta 66", a QA
+    /// trial of 0.1.186, macOS), or one of several holds words the label
+    /// does not. Letters from Hebrew's to Georgian's, joined or stacked, do
+    /// not all read back as said (`DrawnFonts.lines`), and tell nothing.
+    static func drawsUnbroken(_ lines: [String], saying said: String) -> Bool {
+        func letters(_ text: some StringProtocol) -> String {
+            String(String.UnicodeScalarView(String(text).precomposedStringWithCompatibilityMapping.lowercased().unicodeScalars.filter {
+                $0.properties.isAlphabetic || $0.properties.numericType != nil
+            }))
+        }
+        guard lines.count > 1 else { return lines.count == 1 }
+        let label = letters(said)
+        guard !label.unicodeScalars.contains(where: { (0x590..<0x1100).contains($0.value) }) else { return false }
+        return lines.flatMap { $0.split(separator: "…") }.map(letters).contains { !$0.isEmpty && !label.contains($0) }
     }
 
     /// Whether each of `texts` is read in a box of `lettering`, its lines
@@ -894,11 +916,12 @@ enum Evidence {
     }
 
     /// Whether `text`, set in its `.font`s, has one line in `size` and needs
-    /// a wider one. Of an accessibility label that is not yet a cut: the
-    /// words said may be drawn narrower (tracked, scaled) or not at all.
-    static func overflows(_ text: NSAttributedString, in size: CGSize) -> Bool {
+    /// one wider by more than `slack`. Of an accessibility label that is not
+    /// yet a cut: the words said may be drawn narrower (tracked, scaled) or
+    /// not at all.
+    static func overflows(_ text: NSAttributedString, in size: CGSize, slack: CGFloat = 1) -> Bool {
         let needed = line(text)
-        return size.height <= 1.5 * needed.height && needed.width > size.width + 1
+        return size.height <= 1.5 * needed.height && needed.width > size.width + slack
     }
 
     /// The size of `text` set in its `.font`s on one line, the spaces at its
