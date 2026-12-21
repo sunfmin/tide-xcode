@@ -26,6 +26,24 @@ fn words(text : String) -> Int32 {
 }
 
 ///|
+/// The text inside each pair of backticks of `text`, in order; with none,
+/// the whole of it, but a closing full stop.
+fn backticked(text : String) -> Array[String] {
+  let parts = text.split("`").map(p => p.to_owned()).collect()
+  if parts.length() == 1 {
+    let whole = text.trim(chars=" .").to_owned()
+    return if whole == "" { [] } else { [whole] }
+  }
+  let found = []
+  for i in 0..<parts.length() {
+    if i % 2 == 1 && i + 1 < parts.length() && parts[i].trim() != "" {
+      found.push(parts[i].trim().to_owned())
+    }
+  }
+  found
+}
+
+///|
 /// A concept heading's letter, `A. The kettle's thermometer.` gives `A`.
 fn concept_letter(line : String) -> String? {
   let chars = line.to_array()
@@ -66,8 +84,14 @@ fn pair_record(
 /// each pair, `- X against Y: <winner shown X first>, then <winner shown Y
 /// first>. <reason>`. Once the Brief is the app's own (ADR 0115), each
 /// concept names `- Sketch: `<png>``, one of `drawn` (the files under
-/// `sketches_dir`), and `Judged by:` says the call saw the sketches.
-pub fn concept_problems(plan : String, drawn~ : Array[String]) -> Array[String] {
+/// `sketches_dir`), one apiece for each of `platforms`, the project's, its
+/// first screen on that platform's first display (ADR 0117), and `Judged
+/// by:` says the call saw the sketches.
+pub fn concept_problems(
+  plan : String,
+  drawn~ : Array[String],
+  platforms~ : Array[@design.Platform] = [],
+) -> Array[String] {
   let how = "`tide-xcode help design`, \"Concepts\""
   guard section(plan, "## Concepts") is Some(lines) else {
     return [
@@ -120,17 +144,27 @@ pub fn concept_problems(plan : String, drawn~ : Array[String]) -> Array[String] 
   if sketched {
     for concept in concepts {
       let (letter, fields) = concept
-      // The path the field names, its backticks taken off.
-      match fields.get(sketch_field).map(t => t.trim(chars=" `.").to_owned()) {
-        None =>
+      // The paths the field names, each in backticks.
+      match fields.get(sketch_field).map(backticked) {
+        None | Some([]) =>
           found.push(
-            "concept \{letter} names no `\{sketch_field}:`: sketch each concept's first screen, `list-loaded`, as throwaway SwiftUI, draw it in a draft of one variant, and name its capture, a line `- \{sketch_field}: `\{sketches_dir}/\{letter.to_lower()}.png`` (\{how})",
+            "concept \{letter} names no `\{sketch_field}:`: sketch each concept's first screen, `list-loaded`, as throwaway SwiftUI, draw it in a draft on the first display of each platform the project targets, and name each capture, a line `- \{sketch_field}: `\{sketches_dir}/\{letter.to_lower()}.png`` (\{how})",
           )
-        Some(path) if !path.has_suffix(".png") || !drawn.contains(path) =>
-          found.push(
-            "concept \{letter}'s sketch `\{path}` is no PNG the project holds under `\{sketches_dir}/`: copy the draft's capture of its first screen there, or name the one it is (\{how})",
-          )
-        Some(_) => ()
+        Some(paths) => {
+          for path in paths {
+            if !path.has_suffix(".png") || !drawn.contains(path) {
+              found.push(
+                "concept \{letter}'s sketch `\{path}` is no PNG the project holds under `\{sketches_dir}/`: copy the draft's capture of its first screen there, or name the one it is (\{how})",
+              )
+            }
+          }
+          if paths.length() < platforms.length() {
+            let names = platforms.map(p => p.name()).join(", ")
+            found.push(
+              "concept \{letter} names \{paths.length()} sketch of its first screen for the project's \{platforms.length()} platforms (\{names}): draw it on the first display of each, in one draft, and name every capture on its `\{sketch_field}:` line, so it is judged at each width it ships at (\{how})",
+            )
+          }
+        }
       }
     }
   }
