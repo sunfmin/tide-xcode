@@ -369,6 +369,18 @@ enum Evidence {
         }
     }
 
+    /// `found` without the element a selectable `Text`
+    /// (`.textSelection(.enabled)`) adds on iOS beside the text's own: its
+    /// words as its value, no label and no indicator, inside the text's
+    /// frame. It has no trait, so it reads as a `progress` (iOS 27.2); it is
+    /// the text's, which VoiceOver reads as words, not a bar.
+    static func withoutSelectionEchoes(_ found: [Found]) -> [Found] {
+        found.filter { item in
+            guard item.role == "progress", item.label == nil, item.indicator == nil, let value = item.value else { return true }
+            return !found.contains { $0.role == "text" && $0.text == value && $0.frame.insetBy(dx: -1, dy: -1).contains(item.frame) }
+        }
+    }
+
     /// Whether a found element is a bar's button in its confirmation
     /// placement, the form's prominent action though iOS draws it
     /// unfilled: its label's `weights` (`UIFont.Weight`) semibold or

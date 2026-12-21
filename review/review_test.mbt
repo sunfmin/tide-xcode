@@ -3372,3 +3372,16 @@ test "a collection of words' request carries its next-card-over-rows shape, and 
     assert_true(told.contains(line), msg=line)
   }
 }
+
+///|
+test "the reviewer is told what the elements leave out and what a progress with a value and no label is, as help captures says" {
+  let told = @review.instructions
+  assert_true(told.contains(@review.elements_limits))
+  for
+    line in [
+      "an element the app gives a value and no role reads as a `progress` too", "an element the app makes with a label and neither a role nor a value",
+      "it is no sign that VoiceOver misses it", "never from an element's absence",
+    ] {
+    assert_true(told.contains(line), msg=line)
+  }
+}

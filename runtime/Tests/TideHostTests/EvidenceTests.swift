@@ -1252,6 +1252,26 @@ final class EvidenceTests: XCTestCase {
         XCTAssertEqual(nested.map(\.part), [true, false])
     }
 
+    /// The element a selectable `Text` adds on iOS, its words as its value,
+    /// no label and nothing drawn of its own, is the text's: one `text`, no
+    /// `progress` (a 2026-12-21 QA trial read the starter's note as both).
+    /// A `progress` that draws an indicator, has a label or says other
+    /// words, or lies outside the text, stays.
+    func testASelectableTextsValueIsThatTextAndNoProgress() {
+        let note = "Cool mornings and steady breeze."
+        let text = Found(id: "detail.note", role: "text", label: note, text: note, frame: CGRect(x: 16, y: 384, width: 361, height: 72))
+        let inside = CGRect(x: 36, y: 399, width: 315, height: 42)
+        let echo = Found(id: nil, role: "progress", value: note, frame: inside)
+        let kept = [
+            Found(id: "bar", role: "progress", value: note, frame: inside, indicator: inside),
+            Found(id: "named", role: "progress", label: "Copying", value: note, frame: inside),
+            Found(id: "other", role: "progress", value: "40%", frame: inside),
+            Found(id: "apart", role: "progress", value: note, frame: CGRect(x: 0, y: 600, width: 100, height: 20)),
+        ]
+        XCTAssertEqual(Evidence.withoutSelectionEchoes([echo, text] + kept).map { $0.id ?? "-" }, ["detail.note", "bar", "named", "other", "apart"])
+        XCTAssertEqual(Evidence.withoutSelectionEchoes([text, echo]).map(\.role), ["text"])
+    }
+
     func testAPrimaryColumnIsASidebarOnlyWhenShownNarrowerThanTheWindow() {
         let window = CGRect(x: 0, y: 0, width: 1000, height: 700)
         XCTAssertEqual(

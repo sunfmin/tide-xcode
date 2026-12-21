@@ -47,6 +47,8 @@ pub let duo_pushed_rule : String
 
 pub let edit_tint_rule : String
 
+pub let elements_limits : String
+
 pub let evidence_kind : String
 
 pub fn expected(Int32) -> Taste
