@@ -15,11 +15,11 @@ final class CapturesTests: XCTestCase {
         let grid = Beyond.Left(shown: CGRect(x: 0, y: 0, width: 880, height: 560), above: 0, below: 486)
         let form = Beyond.Left(shown: CGRect(x: 520, y: 0, width: 360, height: 560), above: 208, below: 0)
         let note = CGRect(x: 540, y: 400, width: 320, height: 80)
-        XCTAssertEqual(Beyond([grid, form], showing: note), Beyond([(above: 208, below: 0)]))
-        XCTAssertEqual(Beyond([grid, form], showing: nil), Beyond([(above: 0, below: 486)]))
+        XCTAssertEqual(Beyond([grid, form], showing: note), Beyond([form]))
+        XCTAssertEqual(Beyond([grid, form], showing: nil), Beyond([grid]))
         var whole = form
         whole.above = 0
-        XCTAssertEqual(Beyond([grid, whole], showing: note), Beyond([(above: 0, below: 486)]))
+        XCTAssertEqual(Beyond([grid, whole], showing: note), Beyond([grid]))
         XCTAssertNil(Beyond([whole], showing: note))
         // Takt's score pages, a sideways row under a list that fits: the
         // width past the right edge is named, the height none.

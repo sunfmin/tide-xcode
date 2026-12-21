@@ -2032,7 +2032,7 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(top.beyond?.above, 0)
         XCTAssertGreaterThan(try XCTUnwrap(top.beyond).below, 100)
         XCTAssertFalse(top.elements.contains { $0.id == "task-40" })
-        XCTAssertEqual(end.beyond, top.beyond.map { Beyond([(above: CGFloat($0.below), below: 0)])! })
+        XCTAssertEqual(end.beyond, top.beyond.map { Beyond([.init(shown: .zero, above: CGFloat($0.below), below: 0)])! })
         XCTAssertTrue(end.elements.contains { $0.id == "task-40" })
         for whole in ["list-loaded", "list-empty", "detail", "settings", "compose"] { XCTAssertNil(try drawn(whole).beyond, whole) }
         XCTAssertNil(Captures.failing(host.catalog, [end])["list-end"])

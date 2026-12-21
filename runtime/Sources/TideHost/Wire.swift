@@ -346,12 +346,6 @@ public struct Beyond: Codable, Equatable {
         (left, right) = (wide.map { Int($0.left.rounded()) }, wide.map { Int($0.right.rounded()) })
     }
 
-    /// Of containers that scroll only up and down, what the one that leaves
-    /// out most does.
-    init?(_ containers: [(above: CGFloat, below: CGFloat)]) {
-        self.init(containers.map { Left(shown: .zero, above: $0.above, below: $0.below) })
-    }
-
     /// What one scroll container of a frame leaves out of it, and where the
     /// frame shows its part, in scene points.
     struct Left: Equatable {

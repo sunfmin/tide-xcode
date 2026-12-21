@@ -2238,19 +2238,11 @@ test "many_fits: `list-many` with nothing beyond its capture at `large` warns, p
   // `large`: what lies past the right edge is beyond it too. One that
   // shows every page, in either direction, has no `beyond` from its host
   // and still warns, as Darak's shelves above.
-  let sideways = (right : Double) => {
-    guard many("iPadOS", "1032x1376", "large", None) is Object(o) else {
-      Json::null()
-    }
-    o["beyond"] = {
-      "above": 0,
-      "below": 0,
-      "left": 0,
-      "right": Json::number(right),
-    }
-    Json::object(o)
+  guard many("iPadOS", "1032x1376", "large", None) is Object(pages) else {
+    fail("no capture")
   }
-  assert_eq(fits([sideways(4800)]), [])
+  pages["beyond"] = { "above": 0, "below": 0, "left": 0, "right": 4800 }
+  assert_eq(fits([Json::object(pages)]), [])
   // Another state that holds all it has is no list of many.
   guard capture("list", "list-loaded", [text("item-1")]) is loaded
   assert_eq(fits([loaded]), [])
