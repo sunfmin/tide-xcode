@@ -147,16 +147,8 @@ struct AppRoot: View {
         Group {
             if let item = opened {
                 ItemDetailScreen(item: item, send: send)
-            } else if !state.items.isEmpty {
-                ContentUnavailableView {
-                    stateHeading("checklist", Text("No Item Selected", bundle: .module))
-                } description: {
-                    Text("Select an item to read its note or mark it done.", bundle: .module).foregroundStyle(DesignTokens.Colors.textSecondary)
-                }
             } else {
-                // On the pane's own plain background, as "No Item Selected"
-                // is: the pane keeps its base from state to state.
-                ListStatus(list: state.list, send: send).readable()
+                unopened.background { Self.paneGround?.ignoresSafeArea() }
             }
         }
         #if os(macOS)
@@ -164,6 +156,36 @@ struct AppRoot: View {
         // the Window menu, Mission Control and the Dock.
         .navigationTitle(Self.windowTitle(in: state).map { Text(verbatim: $0) } ?? Text(StarterWord.items))
         #endif
+    }
+}
+
+extension AppRoot {
+    /// The pane's ground with nothing opened. On iOS the grouped grey an
+    /// opened item's form stands on, so the pane keeps its base from state
+    /// to state: the sidebar beside it is white in light, and a white pane
+    /// would leave the window one undivided field, no edge between its
+    /// columns, while the list is empty, loading or failed (AD-011). The
+    /// Mac's sidebar has a ground of its own beside the pane's: none.
+    static var paneGround: Color? {
+        #if os(macOS)
+        nil
+        #else
+        DesignTokens.Colors.surfaceGrouped
+        #endif
+    }
+
+    /// Beside the sidebar with nothing opened: "No Item Selected", or why
+    /// the list shows no items.
+    @ViewBuilder fileprivate var unopened: some View {
+        if !state.items.isEmpty {
+            ContentUnavailableView {
+                stateHeading("checklist", Text("No Item Selected", bundle: .module))
+            } description: {
+                Text("Select an item to read its note or mark it done.", bundle: .module).foregroundStyle(DesignTokens.Colors.textSecondary)
+            }
+        } else {
+            ListStatus(list: state.list, send: send).readable()
+        }
     }
 }
 
@@ -490,8 +512,8 @@ struct ListStatus: View {
     /// Shown alone in the stack, in place of the list: centred on the grouped
     /// background the list and the opened item sit on, so the screen keeps
     /// its base from state to state, its lines a readable length in a window
-    /// as wide as an iPad's (AD-169). A split view's pane shows it on its
-    /// own plain background, `readable()` alone.
+    /// as wide as an iPad's (AD-169). A split view's pane shows it on the
+    /// pane's own ground (`AppRoot.paneGround`), `readable()` alone.
     /// Content on another ground (a drawing or a grid on `surfaceBase`)
     /// passes it as `ground`, so the states keep that one instead.
     func alone(on ground: Color? = nil) -> some View {
