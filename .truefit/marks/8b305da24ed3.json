@@ -1,0 +1,6 @@
+{
+  "kind": "fixed-often",
+  "mark": "not",
+  "summary": "runtime/Sources/TideHost/AppKitCanvas.swift was changed by 4 fixes in 180 days, and no registered promise's check covers it",
+  "why": "each fix refines what the macOS canvas reads of a drawn control (overlap, a Mac row's truncation, a control's own layers, a Stepper's arrows within range): readings kept by MacHostTests and EvidenceTests, no order or concurrency"
+}
