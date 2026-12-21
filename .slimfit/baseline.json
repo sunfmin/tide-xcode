@@ -712,6 +712,15 @@
       "function": "$s8TideHost11CommandLoopO5start5inbox_y10Foundation3URLV_AA0B5ReplyVAA0bC0VScMYcctFZ",
       "hash": "77299b8f4707ab89",
       "reason": "CommandLoop.start runs inside the iOS host's app on a device, a detached thread reading the inbox devicectl copies commands into: only a device run starts it, so a fast test could only run it, not assert what it decides; the inbox line it reads is inboxLine's, which IOSHostTests asserts"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/Claims.swift",
+      "start": 155,
+      "end": 180,
+      "function": "$s8TideHost6ClaimsV6endAppyys5Int32V_SStFZ",
+      "hash": "780113a2e5c0ff2c",
+      "reason": "Claims.endApp SIGKILLs a launched app and waits for LaunchServices to drop it: it runs only against a real app process the iOS host launched, so a fast test could only run it, not assert what it decides; the claims' bookkeeping around it is tested in ClaimsTests"
     }
   ],
   "kept_mutants": [
