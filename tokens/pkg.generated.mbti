@@ -63,6 +63,7 @@ pub enum ColorValue {
   Hex(Rgb)
   System(SystemColor)
 }
+pub fn ColorValue::drawn_as(Self, @design.Platform, String) -> Array[Rgba]
 pub fn ColorValue::hex(Self) -> Rgb?
 pub fn ColorValue::parse(String) -> Self?
 pub fn ColorValue::resolve(Self, @design.Platform, String) -> Rgba
