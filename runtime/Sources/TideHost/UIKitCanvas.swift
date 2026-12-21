@@ -366,6 +366,12 @@ final class Canvas {
     /// (`openInspector`); a popover and an alert are not yet measured.
     var undrawn: [String] { [] }
 
+    /// The IDs of the elements the last `found` read that the app draws with
+    /// a label and neither a role nor a value (no trait, as a drawing made
+    /// one element is): none of `found`, as VoiceOver reads them as nothing
+    /// but their label.
+    private(set) var roleless: [String]? = []
+
     /// The maps the window draws live, in sight.
     var maps: [UIView] {
         guard let kind = LiveMap.view else { return [] }
@@ -423,6 +429,7 @@ final class Canvas {
         beApp()
         focusList()
         var found: [Found] = []
+        var roleless: [String] = []
         // The found elements that are stock UIKit controls, by index.
         var stock: [Int] = []
         let covered = self.covered()
@@ -549,6 +556,8 @@ final class Canvas {
                         indicator: indicator?.frame,
                         words: shown, scrolls: scrolls, port: port
                     ))
+                } else if let id, label != nil, !roleless.contains(id) {
+                    roleless.append(id)
                 }
             }
             let scroll = element as? UIScrollView
@@ -561,6 +570,7 @@ final class Canvas {
         Evidence.nameParts(&found, stock: stock)
         found = Evidence.withoutSelectionEchoes(found)
         found += sidebars(besides: covered).map { Found(id: nil, role: "sidebar", frame: $0.frame) }
+        self.roleless = roleless
         return found
     }
 

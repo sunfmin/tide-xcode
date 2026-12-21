@@ -2048,6 +2048,7 @@ final class HostTests: XCTestCase {
         drawn.undrawn = nil
         drawn.beyond = nil
         drawn.presentation.scroll = nil
+        drawn.roleless = []
         var toggle = Samples.capture.elements[0]
         toggle.id = "detail.toggle"
         drawn.elements = [toggle]
@@ -2061,6 +2062,33 @@ final class HostTests: XCTestCase {
         var long = bare
         long.beyond = Beyond([.init(shown: .zero, above: 0, below: 200)])
         XCTAssertNil(Captures.failing(host.catalog, [long])["detail"])
+    }
+
+    /// An ID a scenario expects shown that the host read drawn with a label
+    /// and no role, an element it leaves out of `elements`, fails the
+    /// scenario naming the missing role and the trait that gives it, in
+    /// place of the advice for a screen drawn without it; where the host
+    /// cannot tell, both are named, the role first.
+    func testAnExpectedIDDrawnWithALabelAndNoRoleFailsNamingTheRole() {
+        var drawn = Samples.capture
+        drawn.scenario = "detail"
+        drawn.undrawn = nil
+        drawn.beyond = nil
+        drawn.presentation.scroll = nil
+        drawn.elements = []
+        drawn.roleless = ["detail.toggle"]
+        var hidden = drawn, untold = drawn
+        hidden.variant = "ipad-light"
+        hidden.roleless = []
+        untold.variant = "mac-light"
+        untold.roleless = nil
+        let failing = Captures.failing(host.catalog, [drawn, hidden, untold])["detail"] ?? []
+        let role = "`detail.toggle` is drawn but has no role: give it one (`.accessibilityAddTraits(.isImage)` for a drawing, `.isButton`, …), as `tide-xcode help captures` says an element with a label and no role is in no evidence"
+        XCTAssertEqual(failing, [
+            "detail expects detail.toggle shown, which its capture in \(drawn.variant) does not show: \(role)",
+            "detail expects detail.toggle shown, which its capture in ipad-light does not show: \(Captures.unshownMend)",
+            "detail expects detail.toggle shown, which its capture in mac-light does not show: if it is drawn, \(role); if not, \(Captures.unshownMend)",
+        ])
     }
 
     /// A frame is one screen of its content: its capture says how much lies

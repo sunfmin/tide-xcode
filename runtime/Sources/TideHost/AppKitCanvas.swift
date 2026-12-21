@@ -553,6 +553,10 @@ final class Canvas {
         presented.filter { !Canvas.isSheet($0) }.map { $0 is NSPanel && String(describing: type(of: $0)).contains("Alert") ? "an alert" : "a window (\(type(of: $0)))" }
     }
 
+    /// None: the Mac does not tell an element drawn with a label and no
+    /// role, which SwiftUI may make a group, from one it leaves out.
+    var roleless: [String]? { nil }
+
     /// Where `sheet`'s content is drawn, in the window's points from its
     /// bottom left: as the Mac attaches a sheet, centered, its top at the
     /// bottom of the toolbar.

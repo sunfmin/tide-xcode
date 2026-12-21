@@ -242,6 +242,10 @@ pub(all) struct Capture {
   /// True when a map the screen draws live got no tiles in time; none when
   /// each did.
   mapless : Bool?
+  /// The IDs of the elements the frame draws with a label and neither a
+  /// role nor a value, which `elements` leaves out; none where the host
+  /// cannot tell, or in a capture recorded before captures carried it.
+  roleless : Array[String]?
 }
 
 ///|

@@ -86,6 +86,9 @@
       },
       "revision" : "r1",
       "rightToLeft" : false,
+      "roleless" : [
+        "thread.valley"
+      ],
       "runtime" : {
         "iOSAppOnMac" : true,
         "idiom" : "pad",
