@@ -1355,6 +1355,59 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(canvas.left.map { [$0.left, $0.right] }, [[100, 720]], "\(canvas.left)")
     }
 
+    /// A split view lays its content pane under an inspector's column and a
+    /// sidebar's, and a sideways scroll view in it runs on under them: what
+    /// lies wholly there is past the frame and no element of it, whether the
+    /// scroll view clips or not (a 2026-12-22 QA trial: seven cords under
+    /// the inspector, read in the row of its Form's header). What the
+    /// column cuts short stays, as does what shows in the app's own content
+    /// margin.
+    func testAMacsSidewaysScrollGivesNoElementUnderAColumn() throws {
+        Accessibility.enable()
+        let cords = ScrollView(.horizontal) {
+            HStack(spacing: 48) {
+                ForEach(0..<21, id: \.self) { i in Button("Cord \(i)") {}.accessibilityIdentifier("cord-\(i)") }
+            }
+        }
+        let form = Form { Section { Text(verbatim: "Row") } header: { Text(verbatim: "Note") } }.formStyle(.grouped)
+        func inspected(_ content: some View) -> AnyView {
+            AnyView(NavigationStack { content.inspector(isPresented: .constant(true)) { form.inspectorColumnWidth(360) } })
+        }
+        let split = AnyView(NavigationSplitView {
+            List { Text(verbatim: "Side") }.navigationSplitViewColumnWidth(240)
+        } detail: { cords })
+        let shown: [(String, AnyView, scrolled: Double, room: ClosedRange<CGFloat>)] = [
+            ("clipped", inspected(cords.clipped()), 0, 0...740),
+            ("unclipped", inspected(cords.scrollClipDisabled().clipped()), 0, 0...740),
+            ("margins", inspected(cords.contentMargins(.horizontal, 40)), 100, 0...740),
+            ("sidebar", split, 300, 240...1100),
+        ]
+        for (name, view, scrolled, room) in shown {
+            let canvas = Canvas(Variant("mac", platform: "Mac", width: 1100, height: 680), whole: false)
+            defer { canvas.close() }
+            canvas.place(NSHostingView(rootView: view))
+            for _ in 0..<5 { canvas.turn() }
+            if scrolled > 0 {
+                let cord = try XCTUnwrap(canvas.found().first { $0.id == "cord-5" }, name).frame
+                XCTAssertTrue(canvas.scroll(x: cord.midX, y: cord.midY, dx: scrolled, dy: 0), name)
+                for _ in 0..<5 { canvas.turn() }
+            }
+            let found = canvas.found()
+            let laid = found.filter { $0.id?.hasPrefix("cord-") == true }
+            XCTAssertEqual(laid.count, 21, name)
+            let inRoom = laid.filter { $0.frame.maxX > room.lowerBound && $0.frame.minX < room.upperBound }.compactMap(\.id)
+            let under = laid.filter { $0.frame.minX < 1100 && $0.frame.maxX > 0 }.compactMap(\.id).filter { !inRoom.contains($0) }
+            XCTAssertFalse(under.isEmpty, "\(name): none lies under the column: \(laid.map(\.frame))")
+            let elements = Evidence.elements(found, png: try canvas.png(opaque: true).png, scale: 2, window: canvas.size)
+            XCTAssertEqual(elements.map(\.id).filter { $0.hasPrefix("cord-") }, inRoom, name)
+            let past = Evidence.past(found, window: canvas.size)
+            XCTAssertTrue(Set(under).isSubset(of: past), "\(name): \(under) in \(past)")
+            if name != "sidebar" {
+                XCTAssertTrue(elements.contains { $0.text == "Note" } && elements.contains { $0.text == "Row" }, "\(name): the inspector's own")
+            }
+        }
+    }
+
     /// A whole Mac window is drawn again shorter by the toolbar it measured,
     /// and the thread it draws is laid out at that height from the start, as
     /// a window opened at it is: one opened at its foot

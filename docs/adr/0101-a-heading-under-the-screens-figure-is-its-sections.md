@@ -8,7 +8,7 @@ A heading the app lays out itself, with a figure above it (text no heading, titl
 
 Above and under are read within one split view's column, or the Mac's sheet, by the part of an element the window shows. Content the capture cuts off counts, as `beyond` tells of it: at the largest text a heading may stand last in the window.
 
-A heading with no figure above it, or nothing under it, is the screen's, compared with all its text.
+A heading with no figure above it, or nothing under it, is the screen's, compared with all its text. A Mac sheet is a screen of its own: neither its heading nor the window's is compared with the other's text. (Amended 2026-12-22, Claude for Felix.)
 
 ## Rejected
 

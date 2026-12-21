@@ -779,11 +779,38 @@ final class Canvas {
 
     /// The screen frame the scroll area `element` shows its content in: its
     /// view's, the part under a bar among it, which its accessibility frame
-    /// leaves out; nil for one made not to clip (`.scrollClipDisabled()`),
-    /// which draws past itself.
+    /// leaves out, and none under a column (`room`); for one made not to
+    /// clip (`.scrollClipDisabled()`), which draws past itself, that room
+    /// alone.
     private static func port(of element: NSObject) -> NSRect? {
         guard let scroll = element as? NSScrollView, let window = scroll.window else { return Accessibility.frame(element) }
-        return scroll.contentView.clipsToBounds ? window.convertToScreen(scroll.convert(scroll.bounds, to: nil)) : nil
+        let room = Canvas.room(of: scroll)
+        guard scroll.contentView.clipsToBounds else { return room }
+        let own = window.convertToScreen(scroll.convert(scroll.bounds, to: nil))
+        return room.map(own.intersection) ?? own
+    }
+
+    /// The screen frame of what no column leaves covered of the split view's
+    /// pane `view` is in: a split view lays its content pane on under an
+    /// inspector's column and a sidebar's, and a scroll view in it, inset by
+    /// them, runs on there. Read of the columns' frames, not of the scroll
+    /// view's insets, which hold the app's own content margins too, where
+    /// its content shows. Nil where no column lies over it.
+    private static func room(of view: NSView) -> NSRect? {
+        var room: NSRect?
+        for split in sequence(first: view, next: \.superview).compactMap({ $0 as? NSSplitView }) where split.isVertical {
+            guard let pane = split.arrangedSubviews.first(where: view.isDescendant) else { continue }
+            var (left, right) = (pane.frame.minX, pane.frame.maxX)
+            for column in split.arrangedSubviews where column !== pane && !split.isSubviewCollapsed(column) && column.frame.width < pane.frame.width {
+                if column.frame.minX <= pane.frame.minX { left = max(left, column.frame.maxX) }
+                if column.frame.maxX >= pane.frame.maxX { right = min(right, column.frame.minX) }
+            }
+            guard left > pane.frame.minX || right < pane.frame.maxX, let window = split.window else { continue }
+            let open = NSRect(x: left, y: pane.frame.minY, width: max(0, right - left), height: pane.frame.height)
+            let shown = window.convertToScreen(split.convert(open, to: nil))
+            room = room?.intersection(shown) ?? shown
+        }
+        return room
     }
 
     /// Where the window, and each sheet drawn over it, draws its pictures and

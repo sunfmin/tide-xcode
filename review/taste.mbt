@@ -1097,9 +1097,9 @@ fn taste(c : Capture, gather : Gather, tool~ : Bool, place~ : Bool) -> Unit {
   // section's field is what its header labels: what is typed there is the
   // person's, not the section's hierarchy; its figure is the section's
   // hero, which the header labels too.
-  let largest = (rows : Array[Element]?) => {
+  let largest = (rows : Array[Element]?, surface : Array[Element]) => {
     let mut best : (Element, Double)? = None
-    for e in rows.unwrap_or(shown) {
+    for e in rows.unwrap_or(surface) {
       guard !e.heading &&
         e.text is Some(_) &&
         e.points is Some(p) &&
@@ -1117,6 +1117,9 @@ fn taste(c : Capture, gather : Gather, tool~ : Bool, place~ : Bool) -> Unit {
     best
   }
   let content = shown.filter(e => !chrome(e))
+  // A Mac sheet is a screen of its own over the window's: neither's heading
+  // heads the other's text.
+  let sheets = sheet.map_or([], s => [s])
   for e in content {
     guard e.heading && e.points is Some(p) else { continue }
     // The section of a Mac's grouped Form or List, or of an iOS one.
@@ -1133,7 +1136,8 @@ fn taste(c : Capture, gather : Gather, tool~ : Bool, place~ : Bool) -> Unit {
         Some(shown.filter(r => r.box() is Some(b) && b.within(within)))
       None => c.figure_headed(e, content)
     }
-    guard largest(rows) is Some((l, lp)) else { continue }
+    let surface = shown.filter(o => held(o, sheets) == held(e, sheets))
+    guard largest(rows, surface) is Some((l, lp)) else { continue }
     // As macOS draws a section's header, it heads rows of the body's size.
     let drawn = mac && rows is Some(_) && p >= form_header && lp <= mac_body
     if p < lp && !drawn {
