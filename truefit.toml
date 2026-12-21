@@ -1992,3 +1992,9 @@ name = "help-design-draws-a-script-that-reads-small-larger-under-28-pt"
 says = "`help rules`' `ScriptSized` draws Tibetan 1.3 times larger at each text style under 28 pt, the platform's size at the default text size, on iOS and iPadOS scaled with Dynamic Type (`@ScaledMetric(relativeTo:)`)."
 source = "docs/adr/0112-a-script-that-reads-small-is-drawn-larger-on-every-platform.md:7"
 check = ["test help design says how a Tibetan locale is drawn larger under 28 pt on every platform, which script_size holds it to"]
+
+[[promise]]
+name = "words-a-clipped-room-cuts-are-truncated"
+says = "A text, or a control's label text, whose glyphs run more than a point past the edge of a view that clips them (a `.clipped()` container, a scroll view), along an axis no scroll view between that view and the text scrolls, marks its element `truncated` and names the window's edge it runs past, `cut` (`right`)."
+source = "docs/adr/0114-words-a-clipped-room-cuts-are-truncated.md:7"
+check = ["test truncated: words a clipped room cuts are a warning naming its edge; whole inside it, or scrolled, none", "test MacCanvasInkTests/testWordsAClippedRoomCutsAreTruncated, SimulatorTests/testWordsAClippedRoomCutsAreTruncated"]

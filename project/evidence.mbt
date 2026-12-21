@@ -194,6 +194,7 @@ pub fn evidence(
             part: e.part,
             multiline: e.multiline,
             truncated: e.truncated,
+            cut: e.cut,
             broken: e.broken.unwrap_or(false),
             covered: e.covered.unwrap_or(false),
             overlaps: e.overlaps

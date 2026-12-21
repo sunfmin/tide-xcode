@@ -1214,6 +1214,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         part: false,
         multiline: false,
         truncated: false,
+        cut: None,
         broken: None,
         covered: None,
         overlaps: None,
@@ -1239,6 +1240,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         part: false,
         multiline: false,
         truncated: false,
+        cut: None,
         broken: None,
         covered: None,
         overlaps: None,
@@ -1264,6 +1266,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         part: false,
         multiline: true,
         truncated: true,
+        cut: Some("right"),
         broken: Some(true),
         covered: Some(true),
         overlaps: Some([{ words: "Add", over: "Name", element: Some("text"), }]),
@@ -1289,6 +1292,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         part: false,
         multiline: false,
         truncated: false,
+        cut: None,
         broken: None,
         covered: None,
         overlaps: None,
@@ -1385,6 +1389,8 @@ test "evidence: the hosts' captures manifests read as the evidence `review reque
   // A word broken inside, apart from a cut.
   assert_eq((read[2].broken, read[0].broken), (true, false))
   assert_eq((read[2].covered, read[0].covered), (true, false))
+  // The edge a view that clips its words cuts them at, as its host says.
+  assert_eq((read[2].cut, read[0].cut), (Some("right"), None))
   // Texts drawn over each other, by their words and the other's element.
   assert_eq(read[2].overlaps, [
     { words: "Add", over: "Name", element: Some("text"), },

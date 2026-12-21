@@ -60,13 +60,7 @@ struct PictureButtons: View {
     }
 
     /// This view, as an app's source declares it.
-    static var source: String {
-        get throws {
-            let file = try String(contentsOfFile: #filePath, encoding: .utf8)
-            let start = try XCTUnwrap(file.range(of: "struct PictureButtons")), end = try XCTUnwrap(file.range(of: "    /// This view, as"))
-            return "\n" + file[start.lowerBound..<end.lowerBound] + "}\n"
-        }
-    }
+    static var source: String { get throws { try declared("PictureButtons") } }
 
     /// Asserts what `elements`, a capture of it on white, say of each button.
     static func check(_ elements: [Element], _ said: String, file: StaticString = #filePath, line: UInt = #line) throws {

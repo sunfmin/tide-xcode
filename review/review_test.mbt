@@ -314,6 +314,46 @@ test "truncated: a word broken inside is keyed apart from a cut of the same elem
 }
 
 ///|
+test "truncated: words a clipped room cuts are a warning naming its edge; whole inside it, or scrolled, none" {
+  // Hinaki's river beside an iPad's inspector, a room 592 pt wide: the
+  // trap's words run 40 pt past its trailing edge.
+  let words = text("detail#pipe", label="The black pipe trap")
+  words["frame"] = [452, 300, 180, 22]
+  words["truncated"] = true
+  words["cut"] = "right"
+  let warned = (captures : Array[Json]) => {
+    let e = evidence("r1", captures)
+    @review.run(e.captures(), [], system())
+    .map(f => f.finding())
+    .filter(f => f.key().has_prefix("truncated"))
+    .map(f => (f.key(), f.message()))
+  }
+  assert_eq(warned([capture("detail", "detail", [words], size="1032x1376")]), [
+    (
+      "truncated:detail/detail#detail#pipe", "`detail#pipe` runs past the trailing edge of the view that clips it: its words there are cut off",
+    ),
+  ])
+  // Right to left, the right edge is the leading one.
+  assert_eq(
+    warned([capture("detail", "detail", [words], right_to_left=true)]).map(f => {
+      f.1
+    }),
+    [
+      "`detail#pipe` runs past the leading edge of the view that clips it: its words there are cut off",
+    ],
+  )
+  // The same words whole inside it, a row scrolled under a bar and a page
+  // of a sideways row past the window's edge: its host marks none cut.
+  let whole = text("detail#pipe", label="The black pipe trap")
+  whole["frame"] = [372, 300, 180, 22]
+  let row = text("item-9", label="Row 9 of the list")
+  row["frame"] = [16, 60, 300, 44]
+  let page = text("page-2", label="Page 2 of the row")
+  page["frame"] = [300, 400, 160, 22]
+  assert_eq(warned([capture("detail", "detail", [whole, row, page])]), [])
+}
+
+///|
 test "covered: words more than half under an opaque drawing are a warning, whatever else they pass" {
   // A loading message its picture is drawn over, its host telling no color.
   let loading = text("garden.loading", label="Loading your garden…")

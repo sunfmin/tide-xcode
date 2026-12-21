@@ -999,6 +999,12 @@ final class SimulatorTests: XCTestCase {
         try capture("CoveredWords()", declared: CoveredWords.source, CoveredWords.check)
     }
 
+    /// Words a `.clipped()` room cuts are `truncated` on iPhone and iPad, as
+    /// on the Mac. Opt in as the tests above.
+    func testWordsAClippedRoomCutsAreTruncated() throws {
+        try capture("ClippedWords()", declared: ClippedWords.source, ClippedWords.check)
+    }
+
     /// Has `check` judge a light iPhone's and iPad's capture of `view`,
     /// which the source `declared` declares, in an item's detail.
     private func capture(_ view: String, declared: String, _ check: ([Element], String, StaticString, UInt) throws -> Void) throws {

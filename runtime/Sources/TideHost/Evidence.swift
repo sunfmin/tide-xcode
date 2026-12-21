@@ -65,6 +65,11 @@ public struct Element: Codable, Equatable {
     /// ending in one on its last line is held there by its line limit, not
     /// cut (`Pixels.ellipsisOnALine`).
     public var truncated: Bool
+    /// The edge of the window, `left`, `right`, `top` or `bottom`, past which
+    /// a view that clips its words cuts them where no scroll brings them into
+    /// view (`Drawings.Words.cut`): a `.clipped()` room beside an
+    /// inspector. Such an element is `truncated` too. Written only when so.
+    public var cut: String? = nil
     /// A text, or one of the texts a control's label joins, broken inside a
     /// word ("La/st/do/ne"): a fault of its own beside a cut, as a row's
     /// name broken under its preview cut is. Written only when so.
@@ -643,11 +648,16 @@ enum Evidence {
             let cut = (item.overflows && whole(line) && pixels?.ellipsis(in: line) == true)
                 || item.needs.map { needs in endsCut(judged.filter { $0.width + 1 < needs }) } == true
                 || (item.rowOfLines && endsCut(lettering.isEmpty ? [line] : judged))
+            // Words a view that clips them cuts where no scroll shows the
+            // rest: the room's edge beside an inspector, as an ellipsis is
+            // read in none of them.
+            let edge = texts.union(labelled).contains(item.role)
+                ? lettering.lazy.compactMap { words in drawings.texts.first { $0.shown == words }?.cut }.first : nil
             func points(_ f: CGRect) -> [Double] { [f.minX, f.minY, f.width, f.height].map { (Double($0) * 2).rounded() / 2 } }
             return Element(
                 id: id, role: item.role, label: item.label, text: item.text, prompt: item.prompt, value: item.value,
                 frame: points(item.frame),
-                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, multiline: item.multiline, truncated: item.truncated || cut, broken: (item.broken && !unlettered && !oneLined && !renamed) || drawnBroken ? true : nil, covered: covered ? true : nil, overlaps: overlaps[index], hidden: item.hidden ? true : nil, hit: item.hit.map(points), background: background ?? ink?.on,
+                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, multiline: item.multiline, truncated: item.truncated || cut || edge != nil, cut: edge, broken: (item.broken && !unlettered && !oneLined && !renamed) || drawnBroken ? true : nil, covered: covered ? true : nil, overlaps: overlaps[index], hidden: item.hidden ? true : nil, hit: item.hit.map(points), background: background ?? ink?.on,
                 points: item.font.map { ($0.points * 10).rounded() / 10 }, weight: item.font?.weight, foreground: ink?.text
             )
         }
