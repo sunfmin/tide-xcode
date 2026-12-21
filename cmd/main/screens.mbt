@@ -207,10 +207,7 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|}
     #|
     #|extension ComposerField.Coordinator: UITextViewDelegate {
-    #|    func textViewDidChange(_ field: UITextView) {
-    #|        parent.text = field.text
-    #|        (field as? ReplyView)?.prompt.isHidden = !field.text.isEmpty
-    #|    }
+    #|    func textViewDidChange(_ field: UITextView) { parent.text = field.text }
     #|    func textView(_ field: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String) -> Bool {
     #|        guard text == "\n" else { return true }
     #|        parent.send()

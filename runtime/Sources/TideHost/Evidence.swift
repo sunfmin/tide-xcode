@@ -862,16 +862,9 @@ enum Evidence {
         return size.height <= 1.5 * needed.height && needed.width > size.width + 1
     }
 
-    /// Whether `text`, set in its `.font`s on one line, is wider than
-    /// `width`: a `UITextField`, one line by design, holding only part of
-    /// its value, which the rules judge only in a thread's docked reply.
-    static func outruns(_ text: NSAttributedString, width: CGFloat) -> Bool {
-        line(text).width > width + 1
-    }
-
     /// The size of `text` set in its `.font`s on one line, the spaces at its
     /// end aside.
-    private static func line(_ text: NSAttributedString) -> CGSize {
+    static func line(_ text: NSAttributedString) -> CGSize {
         var (ascent, descent): (CGFloat, CGFloat) = (0, 0)
         let line = CTLineCreateWithAttributedString(text)
         let width = CTLineGetTypographicBounds(line, &ascent, &descent, nil) - CTLineGetTrailingWhitespaceWidth(line)

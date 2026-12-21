@@ -511,8 +511,9 @@ final class Canvas {
                         enabled: !traits.contains(.notEnabled), heading: traits.contains(.header) || title,
                         selected: traits.contains(.selected),
                         part: stepper, multiline: input is UITextView,
+                        // A `UITextField`, one line by design, its value past it: the rules judge it only in a thread's docked reply.
                         truncated: role == "picker" ? (element as? UIView).map(Canvas.cut) ?? false
-                            : (input as? UITextView).map(Canvas.heldToALine) ?? (input as? UITextField).map { Evidence.outruns($0.attributedText ?? NSAttributedString(), width: $0.textRect(forBounds: $0.bounds).width) } ?? false,
+                            : (input as? UITextView).map(Canvas.heldToALine) ?? (input as? UITextField).map { Evidence.line($0.attributedText ?? NSAttributedString()).width > $0.textRect(forBounds: $0.bounds).width + 1 } ?? false,
                         broken: misfit.broken,
                         overflows: misfit.overflows, needs: misfit.needs, wraps: misfit.wraps, drawnTexts: misfit.drawnTexts,
                         hit: Evidence.measuresHit(bar: bar, role: role) ? touched(element, drawn: frame) : nil,
