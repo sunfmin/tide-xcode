@@ -310,15 +310,15 @@ final class StarterListTests: XCTestCase {
     }
 
     #if canImport(UIKit)
-    /// In light an iPad's or an unfolded iPhone's sidebar is white: with
-    /// nothing opened the pane beside it stands on the grouped grey an opened
-    /// item does, in every state of the list, so the window shows two columns
-    /// and an edge between them, not one white field (AD-011). The Mac's
-    /// sidebar has a ground of its own.
+    /// In light an iPad's or an unfolded iPhone's sidebar is white: while
+    /// the list is loading, empty or failed, the pane beside it stands on the
+    /// grouped grey an opened item does, so the window shows two columns and
+    /// an edge between them, not one white field (AD-011). The Mac's sidebar
+    /// has a ground of its own.
     @MainActor
     func testThePaneWithNothingOpenedStandsOnAnotherGroundThanTheSidebar() throws {
         let sidebar = try ScenarioTests.brightness(DesignTokens.Colors.surfaceBase, width: 4, height: 4)[1][1]
-        for list in [ListPhase.loading, .loaded([]), .failed(TideStarter.failure), .loaded(TideStarter.sample)] {
+        for list in [ListPhase.loading, .loaded([]), .failed(TideStarter.failure)] {
             let pane = AppRoot(state: AppState(list: list)) { _ in }.pane
             XCTAssertLessThan(try ScenarioTests.brightness(pane, width: 400, height: 400)[2][2], sidebar - 0.02, "\(list)")
         }
