@@ -325,6 +325,12 @@ public struct Capture: Codable, Equatable {
     /// (`Captures.failing`). None where the host cannot tell (the Mac's),
     /// or in a capture recorded before captures carried it.
     public var roleless: [String]?
+    /// The IDs of the elements the screen lays out past the frame, which
+    /// `elements` leaves out: an ID a scenario expects shown is in one or
+    /// the other, or the screen does not draw it (`Captures.failing`). Set
+    /// whenever `beyond` is; none when the frame holds it all, or in a
+    /// capture recorded before captures carried it.
+    public var past: [String]? = nil
 }
 
 /// How much of a scroll container's content its frame does not show, in

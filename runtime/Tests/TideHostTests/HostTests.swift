@@ -2040,8 +2040,9 @@ final class HostTests: XCTestCase {
 
     /// A capture whose elements leave out what its scenario expects shown
     /// fails the scenario, naming the ID and the variants it is left out
-    /// in; one whose screen holds more than its frame may hold it past
-    /// the frame, and fails nothing.
+    /// in; one whose screen holds more than its frame fails alike, unless
+    /// the ID is laid out past the frame (`past`), and one recorded before
+    /// captures carried that is not judged.
     func testACaptureLeavingOutWhatItsScenarioExpectsShownFailsTheScenario() {
         var drawn = Samples.capture
         drawn.scenario = "detail"
@@ -2061,7 +2062,13 @@ final class HostTests: XCTestCase {
                        ["detail expects detail.toggle shown, which its capture in \(bare.variant), ipad-light does not show: \(Captures.unshownMend)"])
         var long = bare
         long.beyond = Beyond([.init(shown: .zero, above: 0, below: 200)])
-        XCTAssertNil(Captures.failing(host.catalog, [long])["detail"])
+        long.past = []
+        XCTAssertEqual(Captures.failing(host.catalog, [long])["detail"],
+                       ["detail expects detail.toggle shown, which its capture in \(bare.variant) does not show: \(Captures.unshownMend)"])
+        long.past = ["detail.toggle"]
+        XCTAssertNil(Captures.failing(host.catalog, [long])["detail"], "laid out below the frame")
+        long.past = nil
+        XCTAssertNil(Captures.failing(host.catalog, [long])["detail"], "recorded before captures carried past")
         // Variants that leave out other IDs of one scenario are told apart.
         var failure = Samples.capture.elements[0]
         failure.id = "tasks.failure"
@@ -2100,6 +2107,43 @@ final class HostTests: XCTestCase {
             "detail expects detail.toggle shown, which its capture in ipad-light does not show: \(Captures.unshownMend)",
             "detail expects detail.toggle shown, which its capture in mac-light does not show: if it is drawn, \(role); if not, \(Captures.unshownMend)",
         ])
+    }
+
+    /// On the Mac, a scenario expecting its screen's title (the ID its
+    /// semantics gives the role `title`) where no view draws it is told the
+    /// Mac draws that title as the window's, whether its screen scrolls or
+    /// not; another ID it leaves out, or the title on iOS, is told as before.
+    func testAMacCaptureLeavingOutTheScreensTitleNamesTheWindowsTitle() {
+        var drawn = Samples.capture
+        drawn.scenario = "detail"
+        drawn.undrawn = nil
+        drawn.presentation.scroll = nil
+        drawn.elements = []
+        drawn.roleless = nil
+        drawn.host = HostPlatform.macOS.rawValue
+        drawn.semantics = [SemanticItem("detail.toggle", role: "title", label: "Buy milk")]
+        drawn.beyond = nil
+        // Kumys's detail at a9e3b84: the en frames scroll, the ba ones fit.
+        let variants = ["mac-light-en-large", "mac-light-ba-large", "mac-dark-en-large", "mac-dark-ba-large"]
+        let captures = variants.map { variant in
+            var capture = drawn
+            capture.variant = variant
+            if variant.contains("-en-") {
+                capture.beyond = Beyond([.init(shown: .zero, above: 0, below: 200)])
+                capture.past = []
+            }
+            return capture
+        }
+        let window = Captures.Unshown.windowTitle.mend(["detail.toggle"])
+        XCTAssertTrue(window.contains("window's title"), window)
+        XCTAssertEqual(Captures.failing(host.catalog, captures)["detail"],
+                       ["detail expects detail.toggle shown, which its capture in \(variants.joined(separator: ", ")) does not show: \(window)"])
+        drawn.variant = "mac-light"
+        var phone = drawn
+        phone.host = HostPlatform.iOS.rawValue
+        phone.roleless = []
+        XCTAssertEqual(Captures.failing(host.catalog, [phone])["detail"],
+                       ["detail expects detail.toggle shown, which its capture in mac-light does not show: \(Captures.unshownMend)"])
     }
 
     /// A frame is one screen of its content: its capture says how much lies

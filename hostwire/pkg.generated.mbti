@@ -63,6 +63,7 @@ pub(all) struct Capture {
   beyond : Beyond?
   mapless : Bool?
   roleless : Array[String]?
+  past : Array[String]?
 }
 
 #derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)

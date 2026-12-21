@@ -1310,6 +1310,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
     beyond: None,
     mapless: None,
     roleless: None,
+    past: None,
   }
   c
 }

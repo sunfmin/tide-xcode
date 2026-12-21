@@ -240,6 +240,9 @@ public enum Captures {
         case undrawn
         /// The host does not tell (`Capture.roleless` is none).
         case untold
+        /// The screen's title (the ID its semantics gives the role
+        /// `title`), on the Mac: drawn as the window's, by no element.
+        case windowTitle
 
         /// What the scenario is told of `ids`.
         func mend(_ ids: [String]) -> String {
@@ -247,6 +250,7 @@ public enum Captures {
             case .roleless: Unshown.roleMend(ids)
             case .undrawn: Captures.unshownMend
             case .untold: "if \(ids.count == 1 ? "it is" : "they are") drawn, \(Unshown.roleMend(ids)); if not, \(Captures.unshownMend)"
+            case .windowTitle: "the Mac draws the screen's title as its window's title (`navigation-title`), not as an element, so no view carries \(ids.map { "`\($0)`" }.joined(separator: ", ")) there: have the scenario expect it only where a view draws it (`tide-xcode help layout`)"
             }
         }
 
@@ -263,19 +267,24 @@ public enum Captures {
     /// Each scenario's IDs its expectations say are shown (`.shows`) that a
     /// capture's elements leave out, by why (`Unshown`), with the variants
     /// that leave out just those for that why, in the order drawn. A capture
-    /// whose screen holds more than its frame (`beyond`) may hold them past
-    /// the frame, and is not counted; nor is the scroll target, whose own
-    /// fault says more.
+    /// whose screen holds more than its frame (`beyond`) is judged with what
+    /// it lays out past the frame (`past`) as shown; one recorded before
+    /// captures carried that is not counted. Nor is the scroll target, whose
+    /// own fault says more.
     static func unshown(_ catalog: Catalog, _ captures: [Capture]) -> [(scenario: String, ids: [String], cause: Unshown, variants: [String])] {
         var found: [(scenario: String, ids: [String], cause: Unshown, variants: [String])] = []
-        for capture in captures where capture.beyond == nil {
+        for capture in captures where capture.beyond == nil || capture.past != nil {
             guard let entry = catalog.scenarios.first(where: { $0.id == capture.scenario }) else { continue }
-            var shown = Set(capture.elements.map(\.id))
+            var shown = Set(capture.elements.map(\.id) + (capture.past ?? []))
             var ids: [String] = []
             for case .shows(let id) in entry.expect where id != capture.presentation.scroll && shown.insert(id).inserted { ids.append(id) }
-            let causes: [(Unshown, [String])] = capture.roleless.map { roleless in
+            // On the Mac the screen's title is the window's, which no element carries.
+            let titles = capture.host == HostPlatform.macOS.rawValue ? Set(capture.semantics.filter { $0.role == "title" }.map(\.id)) : []
+            let titled = ids.filter(titles.contains)
+            ids.removeAll(where: titles.contains)
+            let causes: [(Unshown, [String])] = [(.windowTitle, titled)] + (capture.roleless.map { roleless in
                 [(.roleless, ids.filter(roleless.contains)), (.undrawn, ids.filter { !roleless.contains($0) })]
-            } ?? [(.untold, ids)]
+            } ?? [(.untold, ids)])
             for (cause, ids) in causes where !ids.isEmpty {
                 if let at = found.firstIndex(where: { $0.scenario == capture.scenario && $0.ids == ids && $0.cause == cause }) {
                     if !found[at].variants.contains(capture.variant) { found[at].variants.append(capture.variant) }
