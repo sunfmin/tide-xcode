@@ -281,14 +281,6 @@
     },
     {
       "suite": "runtime",
-      "file": "runtime/Sources/TideHost/Evidence.swift",
-      "prod_lines": 417,
-      "commits_90d": 42,
-      "commits_total": 42,
-      "reason": "both hosts' one reading of a frame: elements(found, png) hides how names, prominence, colors, backgrounds and cuts are read, and Pixels is its reader of the picture; its churn is what captures taught"
-    },
-    {
-      "suite": "runtime",
       "file": "runtime/Sources/tide-host/main.swift",
       "prod_lines": 267,
       "commits_90d": 26,
@@ -462,6 +454,14 @@
       "commits_90d": 58,
       "commits_total": 58,
       "reason": "the binary's vocabulary as data, its verbs, refusals with their exit codes, faults and Answer's constructors, shared by cmd and service: its size is the commands' and refusals' count, each a table row; splitting it would spread one concept"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/Evidence.swift",
+      "prod_lines": 742,
+      "commits_90d": 102,
+      "commits_total": 102,
+      "reason": "both hosts' one reading of a frame: elements(found, png, ...) hides how names, prominence, colors, backgrounds, overlaps and cut or broken words are read; its churn is what captures taught the rules, each helper a step of that one reading, tested in EvidenceTests"
     }
   ],
   "kept_spans": [
