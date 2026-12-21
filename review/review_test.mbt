@@ -2304,7 +2304,7 @@ test "many_fits: `list-many` with nothing beyond its capture at `large` warns, p
 }
 
 ///|
-test "an explained warning follows its fault onto a redrawn capture, named on another element; a new fault of the entry on another state stays new" {
+test "an explained warning follows its fault onto a redrawn capture, named on another element; one of the entry on another state is the reviewer's to join" {
   // Kvasek's three reviews in the trial of 0.1.86: the Mac window's 16 pt margin,
   // AD-183, named on the chart, then on a text, then on a container, each
   // time on a capture the revision redrew.
@@ -2368,7 +2368,8 @@ test "an explained warning follows its fault onto a redrawn capture, named on an
       [(c.1, Json::string(c.2))],
     )
   }
-  // The same entry on another state is no candidate: a new warning.
+  // The same entry on another state is a candidate; answered a fault of
+  // its own state, it is a new warning, and open.
   let empty = on(
     v3b,
     v3b.scope().ids()[1],
@@ -2376,16 +2377,64 @@ test "an explained warning follows its fault onto a redrawn capture, named on an
     "AD-183",
     severity="warning",
   )
-  let (_, _, captures) = @review.Request::read(ToJson::to_json(v3b))
-  assert_true(
-    @review.Restatement::new(
-      verdict(v3b, [empty]),
-      captures~,
-      inputs=@review.inputs(ToJson::to_json(v3b)),
-      last~,
-    )
-    is None,
+  let (question, record) = restating(v3b, [empty], last, [])
+  assert_eq(candidates(question), [Some([0])])
+  let fresh = "reviewer:AD-183:list/list-empty#text"
+  assert_eq(record.findings.map(f => f.key()), [fresh])
+  assert_eq(
+    judged_warnings(outcome(v3b, Some(record), explanations=explained)),
+    [(fresh, Json::string("open"))],
   )
+}
+
+///|
+test "an explained warning follows its fault onto another scenario of its screen, its picture redrawn or not; another screen's is no candidate" {
+  // Iglu's r3 and r4 in the trial of 0.1.182: AD-074, the plan's labels
+  // capped at xLarge, explained on the loaded list, then raised on the long
+  // list and on the detail, the plan drawn the same in all three.
+  let request = (loaded : String, long : String) => {
+    @review.request(
+      evidence("r", [
+        capture("list", "list-loaded", [text("plan")], digest=loaded),
+        capture("list", "list-long", [text("item-skins")], digest=long),
+        capture("detail", "detail", [text("item-lamp")]),
+      ]),
+      None,
+      system(),
+      @design.catalog(),
+    )
+  }
+  let capped = (r : @review.Request, n : Int32, element : String) => {
+    on(r, r.scope().ids()[n], Some(element), "AD-074", severity="warning")
+  }
+  let first = "reviewer:AD-074:list/list-loaded#plan"
+  let explained = [explanation(first)]
+  let r3 = request("d1", "d1")
+  let last = reviewed(r3, [capped(r3, 0, "plan")])
+  let warned = (o : Map[String, Json]) => {
+    guard o.get("warnings") is Some(Array(warnings)) else { [] }
+    warnings.filter_map(w => {
+      guard w is Object({ "key": String(key), "resolution": r, .. }) &&
+        key.has_prefix("reviewer:") else {
+        None
+      }
+      Some((key, r))
+    })
+  }
+  // The loaded list redrawn, its warning past; or unchanged, standing, and
+  // the long list redrawn.
+  for digests in [("d2", "d1"), ("d2", "d2"), ("d1", "d2")] {
+    let r4 = request(digests.0, digests.1)
+    let found = [capped(r4, 1, "item-skins"), capped(r4, 2, "item-lamp")]
+    let (question, record) = restating(r4, found, last, [(0, 0)])
+    assert_eq(candidates(question), [Some([0])])
+    let o = outcome(r4, Some(record), explanations=explained)
+    assert_eq(warned(o), [
+      (first, Json::string("explained")),
+      ("reviewer:AD-074:detail/detail#item-lamp", Json::string("open")),
+    ])
+    assert_eq(o.get("unused_explanations"), Some([]))
+  }
 }
 
 ///|
@@ -2427,7 +2476,7 @@ test "a redrawn capture's warning is numbered after the standing ones and marked
     last,
     [(0, 1)],
   )
-  assert_eq(candidates(question), [Some([1])])
+  assert_eq(candidates(question), [Some([0, 1])])
   guard question is Object({ "standing": Array(standing), .. }) else {
     fail("no standing")
   }
@@ -2436,7 +2485,7 @@ test "a redrawn capture's warning is numbered after the standing ones and marked
       guard s is Object(s) else { None }
       s.get("redrawn")
     }),
-    [Some(Json::boolean(true))],
+    [None, Some(Json::boolean(true))],
   )
   assert_eq(record.findings.map(f => f.key()), [
     "reviewer:AD-183:list/list-empty#text", "reviewer:AD-183:list/list-loaded#feeds.chart",
