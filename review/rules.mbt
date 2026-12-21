@@ -198,7 +198,7 @@ pub impl @help.Table for Rule with fn help(self) {
     Label =>
       "Error. A visible `button`, `link`, `toggle`, `text_field`, `slider`, `radio`, `tab`, `menu`, `picker` or `back` with no `label` (AD-082). A stock control's `part` (a stepper's arrow or half, a scroller's, the switch of an iOS `Toggle`) carries its control's name: unnamed, its control is."
     Localized =>
-      "Error. Visible text the evidence marks `localized: false`: the locale's strings lack it (`check` names each such key and where the sources use it), or it is a title (`navigation-title`) or an empty field's `prompt`, drawn in the source language though the locale's strings have it (a Mac's prompt is not read: look at the image), or it holds inside it, as a whole word run, the source words of a string the locale has in other words (`passed_over`, which the message names: a word a view looked up as a `String`, `String(localized:)`, which resolves in the process's language, and drew in a translated sentence; draw it as a `Text` interpolated into the `Text`). Text marked `verbatim` (a name, a number the user typed) is not judged, nor is text that reads the same in two locales (AD-097, AD-122)."
+      "Error. Visible text the evidence marks `localized: false`: the locale's strings lack it (`check` names each such key and where the sources use it), or it is a title (`navigation-title`) or an empty field's `prompt`, drawn in the source language though the locale's strings have it (a Mac's prompt is not read: look at the image), or it holds inside it, as a whole word run, the source words of a string the locale has in other words (`passed_over`, which the message names: a word a view looked up as a `String`, `String(localized:)`, which resolves in the process's language, and drew in a translated sentence; draw it as a `Text` interpolated into the `Text`). Text marked `verbatim` (a name, a number the user typed) is not judged, nor is text that reads the same in two locales. Whatever `localized` says, visible text holding, as a word of its own, CLDR's fallback for a month, `M01` to `M12` (`M04 10`), that a capture of the same screen and state in another locale holds nowhere, is one too: a date formatter draws it in a locale whose calendar data the system lacks (iOS 27.2's Dhivehi, `dv`); name the month from the string catalog there (AD-097, AD-122)."
     Coverage =>
       "Error. A screen and state in scope lacking a capture in `light` or `dark`, in one of the design system's locales, or at one of its text sizes on iOS and iPadOS, macOS having no Dynamic Type (AD-024, AD-074, AD-122)."
     Truncated =>
@@ -1161,6 +1161,20 @@ pub fn run(
           id,
         )
       }
+      // A month the system names by CLDR's fallback, its locale's calendar
+      // data missing: whatever `localized` says, as no catalog wrote it.
+      let months = fallen_back(c, e, captures)
+      if !months.is_empty() {
+        let named = months.map(m => "`\{m}`").join(", ")
+        gather.add(
+          Localized.finding(
+            at,
+            "`\{e.id}` draws \{named}, the placeholder CLDR gives for a month the system has no name for in `\{c.variant.locale}`, where another locale's capture of the state names it",
+            "name the month from the string catalog in this locale (a key per month, `Text(\"Apr\", bundle: .module)` beside the day the formatter draws), not with a `Date.FormatStyle` or `DateFormatter` month the system lacks data for",
+          ),
+          id,
+        )
+      }
       if e.role == "text" &&
         e.text is Some(t) &&
         starter.contains(t.trim().to_owned()) {
@@ -1369,4 +1383,68 @@ pub fn run(
     }
   }
   gather.found()
+}
+
+///|
+/// The months of CLDR's fallback pattern `text` holds, `M01` to `M12`, each
+/// a word of its own (no letter or digit beside it): what a date formatter
+/// draws for a month in a locale whose calendar data the system lacks, iOS
+/// 27.2's Dhivehi `M04 10`, seen in a QA trial of 0.1.180.
+fn fallback_months(text : String) -> Array[String] {
+  let cs = text.to_array()
+  let word = (i : Int32) => {
+    i >= 0 &&
+    i < cs.length() &&
+    (cs[i].is_ascii_alphabetic() || cs[i].is_ascii_digit())
+  }
+  let months = []
+  for i in 0..<(cs.length() - 2) {
+    if cs[i] == 'M' &&
+      !word(i - 1) &&
+      !word(i + 3) &&
+      cs[i + 1].is_ascii_digit() &&
+      cs[i + 2].is_ascii_digit() {
+      let n = (cs[i + 1].to_int() - '0'.to_int()) * 10 +
+        cs[i + 2].to_int() -
+        '0'.to_int()
+      let month = "M\{cs[i + 1]}\{cs[i + 2]}"
+      if n >= 1 && n <= 12 && !months.contains(month) {
+        months.push(month)
+      }
+    }
+  }
+  months
+}
+
+///|
+/// The fallback months `e` draws that a capture of `c`'s screen and state in
+/// another locale, on its platform, holds nowhere: the app's own words (a
+/// part's `M10`) read the same in every locale, a formatter's month does not.
+fn fallen_back(
+  c : Capture,
+  e : Element,
+  captures : Array[Capture],
+) -> Array[String] {
+  let words = (e : Element) => [e.text, e.label].filter_map(w => w)
+  let months = []
+  for w in words(e) {
+    for m in fallback_months(w) {
+      if !months.contains(m) {
+        months.push(m)
+      }
+    }
+  }
+  months.filter(m => {
+    captures
+    .iter()
+    .any(o => {
+      o.screen == c.screen &&
+      o.state == c.state &&
+      o.variant.platform == c.variant.platform &&
+      o.variant.locale != c.variant.locale &&
+      !o.elements
+      .iter()
+      .any(x => words(x).iter().any(w => fallback_months(w).contains(m)))
+    })
+  })
 }
