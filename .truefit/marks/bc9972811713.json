@@ -1,0 +1,6 @@
+{
+  "kind": "fixed-often",
+  "mark": "not",
+  "summary": "review/review_test.mbt was changed by 5 fixes in 180 days, and no registered promise's check covers it",
+  "why": "a test file: its fixes add the tests of overlap, a plan-based finding judged anew, a comparison told the change's ask and contrast's layers; it is itself the test rung of those behaviours"
+}
