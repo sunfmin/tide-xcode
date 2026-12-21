@@ -6,6 +6,7 @@ fn spaced(
   platform~ : String = "iOS",
   right_to_left~ : Bool = false,
   size~ : String = "393x852",
+  plan? : String,
 ) -> Array[String] raise {
   let at = (big : Bool) => {
     capture(
@@ -20,7 +21,7 @@ fn spaced(
       right_to_left~,
     )
   }
-  found([at(false), at(true)])
+  found([at(false), at(true)], plan?)
   .filter(f => f.0.has_prefix("spacing:"))
   .map(f => f.0)
 }
@@ -424,4 +425,55 @@ test "spacing: a control whose row sibling ends at its edge, touching it, is in 
     el("plus", "button", [160, 128, 64, 64], fields={ "label": "Faster" }),
   ]
   assert_eq(spaced(_ => row), [])
+}
+
+///|
+/// Hinaki's twelve traps down its river bend in `list-many`, as the Mac's
+/// host captured them at `large`: each a `Button` placed by `.position`
+/// where the trap lies, over a `Canvas` of the river the host reads no
+/// element of, in the window's content.
+fn traps() -> Array[Map[String, Json]] {
+  let marks = [
+    ("trap-1", [653.0, 60, 116, 40]),
+    ("koro", [684.0, 117, 113, 40]),
+    ("trap-2", [743.0, 184, 116, 40]),
+    ("aroha", [768.0, 251, 111, 40]),
+    ("trap-3", [760.0, 308, 144, 40]),
+    ("pipe", [519.0, 365, 145, 40]),
+    ("trap-4", [406.0, 414, 128, 40]),
+    ("raupo", [530.0, 464, 140, 40]),
+    ("trap-5", [326.0, 524, 157, 40]),
+    ("nanny", [222.0, 584, 143, 40]),
+    ("trap-6", [252.0, 634, 106, 40]),
+    ("tamariki", [453.0, 683, 118, 40]),
+  ]
+  [
+    el("container", "container", [0, 52, 1100, 708]),
+    ..marks.map(m => {
+      el(m.0, "button", m.1, fields={ "label": Json::string(m.0) })
+    }),
+  ]
+}
+
+///|
+test "spacing: a plan of a place's marks, placed where each lies, are its drawing's; a stack of the same buttons is judged" {
+  let place = Some(
+    "## Reference\n\nFollows: a plan of a place (`tide-xcode help screens`).",
+  )
+  let mac = (elements : Array[Map[String, Json]], plan : String?) => {
+    spaced(_ => elements, platform="macOS", size="1100x760", plan?)
+  }
+  assert_eq(mac(traps(), place), [])
+  // Twelve marks at equal gaps, 17 pt apart, each where it lies on the bend.
+  let ids = (1).until(13).map(i => "trap-\{i}").collect()
+  let bend = ids.mapi((i, id) => {
+    let x = 300.0 + 40.0 * (i % 4).to_double()
+    let y = 100.0 + i.to_double() * 57.0
+    el(id, "button", [x, y, 120, 40], fields={ "label": Json::string(id) })
+  })
+  assert_eq(mac(bend, place), [])
+  // A stack of the same buttons, 17 pt apart, sets its gaps: judged.
+  assert_true(mac(stack(ids, 17, wide=120), place).length() > 0)
+  // Where the plan follows no plan of a place, its marks are judged.
+  assert_true(mac(traps(), None).length() > 0)
 }

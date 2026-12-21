@@ -180,8 +180,12 @@ let drawing_least : Int32 = 4
 /// buttons framed to `ios_target` when they are all of one width, are
 /// controls wherever they stand, as are a List's row (`hit`) and a stock
 /// control's `part`; a plan's marks that its scale makes as tall on one
-/// display vary in width (a boat's length), and stay a drawing.
-fn Capture::drawing(self : Capture) -> Array[String] {
+/// display vary in width (a boat's length), and stay a drawing. Where the
+/// design plan follows `a plan of a place` (`place`), `drawing_least` or more
+/// such buttons of one container are its marks too, wherever they lie, as
+/// `.position` sets each where its thing is (a trap down a river's bend),
+/// unless they share an edge or a centre, as a stack aligns what it holds.
+fn Capture::drawing(self : Capture, place~ : Bool = false) -> Array[String] {
   let boxes = self.elements
     .iter()
     .filter(e => !e.hidden && e.box() is Some(_))
@@ -222,7 +226,18 @@ fn Capture::drawing(self : Capture) -> Array[String] {
     }
     let paired = boxed.filter(p => boxed.iter().any(q => beside(p, q))).length()
     let stacked = boxed.iter().any(p => boxed.iter().any(q => over(p, q)))
-    if paired >= drawing_least && stacked {
+    let aligned = (at : (Box) -> Double) => {
+      boxed.all(b => (at(b) - at(boxed[0])).abs() <= 0.5)
+    }
+    let placed = place &&
+      group.length() >= drawing_least &&
+      !aligned(b => b.x) &&
+      !aligned(b => b.x + b.w) &&
+      !aligned(b => b.x + b.w / 2.0) &&
+      !aligned(b => b.y) &&
+      !aligned(b => b.y + b.h) &&
+      !aligned(b => b.y + b.h / 2.0)
+    if (paired >= drawing_least && stacked) || placed {
       group.each(e => drawn.push(e.id))
     }
   }
@@ -617,7 +632,7 @@ fn Capture::sheet(self : Capture) -> Element? {
 ///|
 /// What the taste rules find in the capture `c`; `tool` where the design
 /// plan's `## Reference` follows a tool of one value.
-fn taste(c : Capture, gather : Gather, tool~ : Bool) -> Unit {
+fn taste(c : Capture, gather : Gather, tool~ : Bool, place~ : Bool) -> Unit {
   let id = c.id()
   let screen = "\{c.screen}/\{c.state}"
   let shown = Array::from_fixed_array(c.elements).filter(e => !e.hidden)
@@ -815,7 +830,7 @@ fn taste(c : Capture, gather : Gather, tool~ : Bool) -> Unit {
         "put the window's actions in its toolbar (`.toolbar`), leaving the content to the content",
       )
     }
-    let drawing = c.drawing()
+    let drawing = c.drawing(place~)
     for e in shown {
       if interactive_role(e.role) &&
         !e.part &&
