@@ -1,12 +1,12 @@
 ///|
 /// The `wide` Mac's Hide Inspector with no item open: the reviewer is told
-/// it, and `help design` gives it.
+/// it, and `help layout` gives it.
 pub let inspector_rule : String =
   #|A Mac window whose item opens in an inspector (the `wide` layout) keeps the inspector's button, Hide Inspector in the app's language, in its toolbar whether or not an item is open, disabled while no item is open: its name is the one command it gives, as the Mac's own apps draw an inspector's toggle that cannot act, and the window's toolbar stays the same in every state. Raise nothing about its name or its disabled state when no item is open.
 
 ///|
 /// The `wide` inspector's Edit in the label's colour, the iPhone's pushed
-/// Edit in the accent: the reviewer is told it, and `help design` gives it.
+/// Edit in the accent: the reviewer is told it, and `help layout` gives it.
 pub let edit_tint_rule : String =
   #|An item opened in a `wide` layout's inspector (an iPad's, the unfolded iPhone Duo's) draws its bar's Edit, the trash and Close in the label's colour, while the iPhone's pushed detail of the same item keeps Edit in the accent: on the inspector's grey glass pill, which iPadOS draws behind the bar's trailing buttons, no accent reads 4.5:1 in dark, so Edit there takes the label's colour as the trash and Close do. Raise nothing about Edit's colour differing between the iPhone's pushed detail and the inspector (AD-004); tinting Edit the accent in the inspector is what `contrast` fails.
 
@@ -33,14 +33,14 @@ pub let mac_detail_rule : String =
 
 ///|
 /// iPhone Duo's column for the system's bars, empty on a top-level screen:
-/// the reviewer is told it, as `help design` tells the author.
+/// the reviewer is told it, as `help layout` tells the author.
 pub let duo_column_rule : String =
   #|iPhone Duo keeps a column for the system's bars where they stand on the side: on its outer display, 466 × 678 points, and on its inner one in landscape, the system keeps about 84 points at the display's trailing edge, the right one in either writing direction, clear of the app's content even when the app's bars stand across. On a screen with no Back and no bar item there (a top-level screen) that column is empty, and the content stops 84 points short of the edge. The column is the system's, which the app can neither take nor move: raise nothing about the empty strip, nor about the content's being off-centre for it (AD-211, AD-212).
 
 ///|
 /// A folded iPhone Duo's pushed screen, Back alone in the side column and
 /// the bar's items across the top: the reviewer is told it is the system's
-/// layout, as `help design` tells the author to keep it.
+/// layout, as `help layout` tells the author to keep it.
 pub let duo_pushed_rule : String =
   #|On iPhone Duo's outer display, folded, a pushed screen draws its Back alone in the system's column down the side, below the top, while the navigation bar's items (an opened item's trash or Edit in `.primaryAction`) stay in a bar across the top of the content: that is the system's layout, the one Apple asks an app to keep, and an app could move those items beside the Back only with a bar drawn by hand or a forced placement (AD-211). Raise nothing about Back and the bar's items standing in two places, nor about Back not being first or topmost on the screen; judge the items themselves (their words, size and contrast) as anywhere.
 
@@ -127,7 +127,7 @@ pub fn scope(current : Evidence, base : Evidence?) -> Scope {
 
 ///|
 /// What makes a reviewer's finding a `warning` or a `review`: the reviewer
-/// is told it, and `help design` gives it.
+/// is told it, and `help layout` gives it.
 pub let severity_rule : String =
   #|It is a `warning` when both hold: the `guidance` of an entry it cites itself names what must be, or must not be, there (a limit, a place, a part, a state); and the capture breaks that by what is read off it, a frame, a measured color or size, a cut word, a missing label, with nothing left to weigh; that its harm is small makes it no `review`. It is a `review` when someone has to weigh it: how clear, faint, crowded, alike, prominent or memorable a thing is, or what a person may think, miss or mistake. The app's signature is a `warning` as the paragraph on `plan` says. Any other no to a question of `rubric`, what no capture shows, and the look of what the platform draws and the author does not set (a Mac sidebar's grey section header) are `review` always. In doubt, it is a `review`.
 

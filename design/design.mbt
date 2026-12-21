@@ -51,7 +51,7 @@ pub impl @help.Table for Kind with fn help(self) {
     TechnicalRestriction =>
       "A restriction of Apple's frameworks or tools (`技术`): what the platform does or does not support."
     Taste =>
-      "Taste (`品味`): what makes a screen good beyond conformance, its hierarchy, redundancy, platform idiom, copy, sample content and motion, from Apple's design principles and sessions and the open sources below. A departure is argued in the review, not forbidden."
+      "Taste (`品味`): what makes a screen good beyond conformance, its hierarchy, redundancy, platform idiom, copy, sample content and motion, from Apple's design principles and sessions and the open sources `tide-xcode help taste` names. A departure is argued in the review, not forbidden."
   }
 }
 

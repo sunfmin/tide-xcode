@@ -1,0 +1,10 @@
+{
+  "tree": "797172c34175f29985d77dc45a6b8326e530be81+d3edc96cdd2b4a31",
+  "lines": 64,
+  "serves": "tide-xcode#692",
+  "considered": "Keeping help design one topic and trimming its text (every condition is still true, and a finding names it); a fix pointer at each finding's call site instead of once in Rule::finding; a hand-written rule list instead of the rule_names constant derived from Rule::all()",
+  "reviewer": "codex:01a296b2-ac1d-7850-8e29-7bb83a9de992:default",
+  "author": "claude-code:1d0e5d32-a999-51e7-b663-8e576306630b:opus",
+  "cut": "In review/script.mbt, drop the repeated `tide-xcode help rules` from the ScriptSized example since Rule::finding appends it. In review/review_test.mbt, iterate the findings directly and remove the intermediate tuple array. In cmd/main/review_wbtest.mbt, check each topic’s workflow link in the existing topic loop and remove the five separately listed links. The omitted cmd/main/main.mbt diff remains unreviewed.",
+  "answer": "review_test and review_wbtest: cut as named (4 lines net). review/script.mbt: kept, as it changes no line (one word, design to rules) and names the section, Scripts that read small, which the appended pointer does not. main.mbt: its growth is the five topics' Topic::new wrappers and the rule_names constant. The topics' text moved out of design_topic and was not added."
+}

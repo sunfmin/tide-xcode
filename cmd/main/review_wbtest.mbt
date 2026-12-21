@@ -101,14 +101,43 @@ async test "help design is the offline manual: the catalog's counts, kinds, seve
       "- `technical_restriction`:", "- `error`: A deterministic violation of a mandatory rule",
       "- `review`: A subjective judgment by the independent reviewer", "- `stale`: The record answers another request",
       "`TIDE_XCODE_REVIEWER` names a program", "It is a `warning` when both hold: the `guidance` of an entry it cites",
-      "It is a `review` when someone has to weigh it", "unfolded, the inner one, 951 × 669 upright, as it opens",
-      "never by the idiom (`userInterfaceIdiom == .pad`), the orientation, a screen size or `UIScreen.main`",
-      "A fold or an unfold keeps the opened item, the scroll place and what was typed (AD-209)",
-      "it keeps their column, about 84 points at the display's right edge in either writing direction",
+      "It is a `review` when someone has to weigh it",
     ] {
     assert_true(out.contains(line), msg=line)
   }
   assert_true(!out.contains("{const:") && !out.contains("{table:"))
+  let (_, verdicts, _) = run(["help", "verdicts"])
+  assert_true(verdicts.contains("`TIDE_XCODE_REVIEWER` names a program"))
+  let (_, layout, _) = run(["help", "layout"])
+  for
+    line in [
+      "unfolded, the inner one, 951 × 669 upright, as it opens", "never by the idiom (`userInterfaceIdiom == .pad`), the orientation, a screen size or `UIScreen.main`",
+      "A fold or an unfold keeps the opened item, the scroll place and what was typed (AD-209)",
+      "it keeps their column, about 84 points at the display's right edge in either writing direction",
+    ] {
+    assert_true(layout.contains(line), msg=line)
+  }
+}
+
+///|
+async test "help design is the workflow a newcomer reads whole, under 40 KB: the plan, the design system, evidence and the review, each fine point a topic it names" {
+  let (code, out, err) = run(["help", "design"])
+  assert_eq((code, err), (0, ""))
+  assert_true(out.length() < 40000, msg="\{out.length()} characters")
+  for
+    line in [
+      "## The design plan", "## The design system", "## Evidence", "## The review of a change",
+      "1. `tide-xcode tokens check design/design-system.json`", "2. `tide-xcode evidence .`",
+      "3. `tide-xcode review request", "4. `tide-xcode review run", "5. `tide-xcode review check",
+    ] {
+    assert_true(out.contains(line), msg=line)
+  }
+  for topic in ["taste", "layout", "captures", "rules", "verdicts"] {
+    assert_true(out.contains("`tide-xcode help \{topic}`"), msg=topic)
+    let (code, page, err) = run(["help", topic])
+    assert_eq((code, err), (0, ""))
+    assert_true(page.length() < 40000, msg="\{topic}: \{page.length()}")
+  }
 }
 
 ///|
@@ -890,16 +919,29 @@ async test "light/dark, text size and localization: the fixtures pass, with no f
 
 ///|
 async test "help design lists the taste entries by platform, each with its method, basis, licence and source" {
-  let (code, out, err) = run(["help", "design"])
+  let (code, design, err) = run(["help", "design"])
   assert_eq((code, err), (0, ""))
   for
     line in [
-      "## Taste", "- `taste`: Taste (`品味`)", "- `captures`: Checkable from the captures and the view tree",
-      "- `mac-design`: bama's mac-design rules", "; MIT, <https://github.com/daveebbelaar/bama/",
-      "; Apache-2.0, <https://github.com/pbakaus/impeccable/>", "### Every platform",
+      "## Taste", "- `taste`: Taste (`品味`)", "`tide-xcode help taste`",
+    ] {
+    assert_true(design.contains(line), msg=line)
+  }
+  let (_, rules, _) = run(["help", "rules"])
+  for
+    line in [
       "Left out: a text that scrolls under a bar or its scroll edge to the window's edge, wholly or partly, as `contrast` leaves it unjudged",
       "; a macOS window's title (`navigation-title`) beside the `text_field` that reads the same",
-      "### iOS and iPadOS", "### iPadOS", "### macOS", "- `AD-143` 一处一说: method `assisted`, basis `captures`, Apple, paraphrased, <https://developer.apple.com/videos/play/wwdc2026/250/>",
+    ] {
+    assert_true(rules.contains(line), msg=line)
+  }
+  let (code, out, err) = run(["help", "taste"])
+  assert_eq((code, err), (0, ""))
+  for
+    line in [
+      "- `captures`: Checkable from the captures and the view tree", "- `mac-design`: bama's mac-design rules",
+      "; MIT, <https://github.com/daveebbelaar/bama/", "; Apache-2.0, <https://github.com/pbakaus/impeccable/>",
+      "### Every platform", "### iOS and iPadOS", "### iPadOS", "### macOS", "- `AD-143` 一处一说: method `assisted`, basis `captures`, Apple, paraphrased, <https://developer.apple.com/videos/play/wwdc2026/250/>",
       "- `AD-166` 不要拉伸 iOS 布局: method `assisted`, basis `captures`, MIT, <https://github.com/daveebbelaar/bama/",
     ] {
     assert_true(out.contains(line), msg=line)
@@ -917,9 +959,10 @@ async test "help design asks for the design plan before any screen is built, rev
     line in [
       "## The design plan", "Before the first screen is built or rebuilt, write the app's design plan in `design/plan.md`",
       "`## The signature`", "\"None, because …\" is a valid answer", "The plan chooses the main screen's shape from the content",
-      "review the plan against the brief and the taste entries above", "what size its window opens at",
-      "what the main content does with more room", "what the first screen shows once it has content",
-      "\"as the starter's\" is none", "a first screen that is the starter's list, with no reason given for keeping it, is a `warning`",
+      "review the plan against the brief and the taste entries (`tide-xcode help taste`)",
+      "what size its window opens at", "what the main content does with more room",
+      "what the first screen shows once it has content", "\"as the starter's\" is none",
+      "a first screen that is the starter's list, with no reason given for keeping it, is a `warning`",
       "read `tide-xcode help screens`", "The plan's `## Reference` names the kind its first screen follows",
       "it writes 3 to 5 concepts under `## Concepts`, which differ in kind, not in look",
       "each pair judged twice, in both orders", "a pair whose two orders disagree is a tie",
@@ -978,7 +1021,7 @@ async test "help design and the reviewer name every kind help screens lays out" 
 
 ///|
 async test "help design and help screens say an opened item is read, more than its row, its editing behind Edit" {
-  let (code, out, err) = run(["help", "design"])
+  let (code, out, err) = run(["help", "layout"])
   assert_eq((code, err), (0, ""))
   for
     line in [
@@ -1011,7 +1054,7 @@ async test "help screens and help design say how a conversation's opened thread 
     ] {
     assert_true(said.contains(line), msg=line)
   }
-  let (code, out, err) = run(["help", "design"])
+  let (code, out, err) = run(["help", "layout"])
   assert_eq((code, err), (0, ""))
   assert_true(
     out.contains(
@@ -1096,13 +1139,13 @@ async test "help screens draws a log's axis labels as a Text given the format, a
     ] {
     assert_true(said.contains(line), msg=line)
   }
-  let (_, design, _) = run(["help", "design"])
+  let (_, design, _) = run(["help", "layout"])
   assert_true(design.contains("never `AxisValueLabel(format:)`"))
 }
 
 ///|
 async test "help design says, beside wide, which starter tests go with the list: StarterListTests.swift" {
-  let (code, out, err) = run(["help", "design"])
+  let (code, out, err) = run(["help", "layout"])
   assert_eq((code, err), (0, ""))
   let at = out.find("`beside` is a parameter the list screen gains").unwrap()
   let said = out[at:]
@@ -1603,7 +1646,7 @@ async test "a review request carries the design plan beside the design system, a
 
 ///|
 async test "help design says a wide grid grows its cells first and its count second, with a fit to copy and what the room left holds" {
-  let (code, out, err) = run(["help", "design"])
+  let (code, out, err) = run(["help", "layout"])
   assert_eq((code, err), (0, ""))
   for
     line in [
@@ -1620,7 +1663,7 @@ async test "help design says a wide grid grows its cells first and its count sec
 
 ///|
 async test "help design's Fit sizes the grid by both dimensions and scrolls at the accessibility minimum" {
-  let (code, out, err) = run(["help", "design"])
+  let (code, out, err) = run(["help", "layout"])
   assert_eq((code, err), (0, ""))
   let start = out.find("struct Fit {").unwrap()
   let end = start + out[start:].find("\n}").unwrap() + 2
@@ -1650,7 +1693,7 @@ async test "help design's Fit sizes the grid by both dimensions and scrolls at t
 
 ///|
 async test "help design says, by `Fit`, how many items `list-many` holds so a Fit grid still scrolls on the 13-inch iPad" {
-  let (code, out, err) = run(["help", "design"])
+  let (code, out, err) = run(["help", "layout"])
   assert_eq((code, err), (0, ""))
   // A `Fit` grows its cells until every item fits, so a
   // `list-many` it can fit shows whole and `many_fits` warns.
@@ -1669,7 +1712,7 @@ async test "help design says, by `Fit`, how many items `list-many` holds so a Fi
 
 ///|
 async test "help design says which side of a wide window the content takes, with the inspector's layout worked from the starter" {
-  let (code, out, err) = run(["help", "design"])
+  let (code, out, err) = run(["help", "layout"])
   assert_eq((code, err), (0, ""))
   for
     line in [
@@ -1701,17 +1744,22 @@ async test "help design says which side of a wide window the content takes, with
 
 ///|
 async test "help design says a chart and its list are not both whole, a chart is read by its labels, and a color means one thing" {
-  let (code, out, err) = run(["help", "design"])
+  let (code, out, err) = run(["help", "layout"])
   assert_eq((code, err), (0, ""))
   for
     line in [
       "A chart and a list of the same items are not both whole on one screen", "Either the chart is the way in, a mark pressed opening its item, and the list is short or a step away",
       "or the list is the screen and the chart a small header over it", "a label at the mark or line it explains, no caption saying how to read it",
       "One color means one thing on a screen", "A chart over a list stays a fair answer",
-      "The check is asked again where a chart or drawing on the screen already marks the same thing",
     ] {
     assert_true(out.contains(line), msg=line)
   }
+  let (_, design, _) = run(["help", "design"])
+  assert_true(
+    design.contains(
+      "The check is asked again where a chart or drawing on the screen already marks the same thing",
+    ),
+  )
 }
 
 ///|
@@ -1750,11 +1798,11 @@ async test "chart_empty: Somn's v1 chart, its grid and rule alone, warns on the 
 
 ///|
 async test "help design's chart_empty names both silent causes: height: on a numeric y, a .ratio width on a numeric scale" {
-  let (code, out, err) = run(["help", "design"])
+  let (code, out, err) = run(["help", "rules"])
   assert_eq((code, err), (0, ""))
   guard out.split("\n").find_first(l => l.contains("`chart_empty`"))
     is Some(line) else {
-    fail("help design has no `chart_empty` paragraph")
+    fail("help rules has no `chart_empty` paragraph")
   }
   let line = line.to_owned()
   assert_true(line.contains("`height:` on a numeric `y`"), msg=line)
@@ -1769,17 +1817,25 @@ async test "help design holds the review to two tiers: craft the gate, the bar m
   for
     line in [
       "The review holds a change to two tiers. The gate is craft", "The bar is excellence",
-      "- `record_list`: Review, the bar.", "- `form_detail`: Review, the bar.", "- `leading_marks`: Review, the bar.",
-      "- `type_styles`: Review, the bar.", "under `bar` in `review check`'s answer",
-      "it blocks nothing", "The plan's `## Preferences` records the choices good designers split on",
+      "`record_list` (review)", "`form_detail` (review)", "`leading_marks` (review)",
+      "`type_styles` (review)", "under `bar` in `review check`'s answer", "it blocks nothing",
+      "The plan's `## Preferences` records the choices good designers split on",
     ] {
     assert_true(out.contains(line), msg=line)
+  }
+  let (_, rules, _) = run(["help", "rules"])
+  for
+    line in [
+      "- `record_list`: Review, the bar.", "- `form_detail`: Review, the bar.", "- `leading_marks`: Review, the bar.",
+      "- `type_styles`: Review, the bar.",
+    ] {
+    assert_true(rules.contains(line), msg=line)
   }
 }
 
 ///|
 async test "help design says `reference` leaves the row `Fit` may leave under its grid uncounted" {
-  let (code, out, err) = run(["help", "design"])
+  let (code, out, err) = run(["help", "layout"])
   assert_eq((code, err), (0, ""))
   assert_true(
     out.contains(
@@ -1999,13 +2055,13 @@ async test "help screens says a tool of one value's empty state is its readout a
   assert_true(file.contains("func testTheStackCentresAFailure()"))
   assert_eq(file.split(".loaded([])").count(), 2)
   // And help design, which says the file passes with no edit, names it.
-  let (_, design, _) = run(["help", "design"])
+  let (_, design, _) = run(["help", "layout"])
   assert_true(design.contains("`testTheStackCentresAnEmptyListAsAFailure`"))
 }
 
 ///|
 async test "help design says where a state's own picture goes, in the starter's ListStatus" {
-  let (code, out, err) = run(["help", "design"])
+  let (code, out, err) = run(["help", "layout"])
   assert_eq((code, err), (0, ""))
   for
     line in [
@@ -2030,11 +2086,11 @@ async test "help design says where a state's own picture goes, in the starter's 
 
 ///|
 async test "help design says how a Tibetan locale is drawn larger under 28 pt on every platform, which script_size holds it to" {
-  let (code, out, err) = run(["help", "design"])
+  let (code, out, err) = run(["help", "rules"])
   assert_eq((code, err), (0, ""))
   for
     line in [
-      "### Scripts that read small", "the open space between its strokes is 2 pt where Latin's is 3 at 15 and 17 pt",
+      "## Scripts that read small", "the open space between its strokes is 2 pt where Latin's is 3 at 15 and 17 pt",
       "the iPhone's and iPad's 15 pt subheadline and 17 pt body", "macOS has no Dynamic Type, so `.dynamicTypeSize` changes no size there",
       "Draw a locale written in such a script 1.3 times the size at each text style under 28 pt",
       "struct ScriptSized: ViewModifier {", "_size = ScaledMetric(wrappedValue: Self.sizes[style] ?? 17, relativeTo: style)",
