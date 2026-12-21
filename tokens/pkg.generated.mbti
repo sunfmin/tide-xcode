@@ -18,6 +18,8 @@ pub fn base(String) -> Rgb
 
 pub fn bold(String) -> Bool
 
+pub let caption_token : String
+
 pub fn contrast(Rgb, Rgb) -> Double
 
 pub fn control_size_names() -> Array[String]

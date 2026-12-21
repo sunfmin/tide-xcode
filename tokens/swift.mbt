@@ -74,6 +74,11 @@ pub fn DesignSystem::swift(self : DesignSystem) -> String {
   line("  }")
   line("")
   line("  public enum Fonts {")
+  if !self.types.iter().any(t => t.name == caption_token) {
+    line(
+      "    public static let \{swift_name(caption_token)} = Font.system(.caption, weight: .regular)",
+    )
+  }
   for t in self.types {
     let weight = ".\{t.weight}"
     match (t.style, t.family, t.size, t.relative_to) {

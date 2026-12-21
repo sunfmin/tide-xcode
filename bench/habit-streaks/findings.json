@@ -717,6 +717,31 @@
       "key": "target_size:new-habit/new-habit-filled#text_field",
       "true": false,
       "why": "a text field in a Form row, whose row is its 44 pt hit area"
+    },
+    {
+      "key": "truncated:new-habit/new-habit-filled#navigation-title",
+      "true": true,
+      "why": "the sheet's title, Nuevo hábito, is cut between Cancelar and Añadir at accessibility3 on the unfolded Duo"
+    },
+    {
+      "key": "record_list:list",
+      "true": true,
+      "why": "the first screen opens on the habits' rows: the app's choice, the rule's intent"
+    },
+    {
+      "key": "leading_marks:list",
+      "true": false,
+      "why": "each sidebar row leads with its own habit's symbol in its own colour, which the rule reads as one mark by its size and edge"
+    },
+    {
+      "key": "leading_marks:detail",
+      "true": false,
+      "why": "each sidebar row leads with its own habit's symbol in its own colour, which the rule reads as one mark by its size and edge"
+    },
+    {
+      "key": "leading_marks:new-habit",
+      "true": false,
+      "why": "each sidebar row leads with its own habit's symbol in its own colour, which the rule reads as one mark by its size and edge"
     }
   ]
 }

@@ -376,6 +376,11 @@
       "finding": "target_size:list/water-plant#plants.add",
       "reason": "a button of the navigation bar, whose system hit area extends past its glyph",
       "by": "bench"
+    },
+    {
+      "finding": "repeated_text:detail/detail#detail.water",
+      "reason": "the host reads the Watered Today button, on the unfolded Duo at accessibility3, as a text field holding the notes' sentence: the capture draws the button alone",
+      "by": "bench"
     }
   ]
 }

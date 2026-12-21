@@ -465,6 +465,30 @@ test "an accent without a fill of its own fills with itself, so views that name 
 }
 
 ///|
+test "a system without a caption font names the system's caption, so views that name it build" {
+  let s = system()
+  let caption = () => {
+    @tokens.read(Json::object(s))
+    .swift()
+    .split("\n")
+    .filter(l => l.contains(" caption "))
+    .map(l => l.to_owned())
+    .collect()
+  }
+  s["typography"] = { "body": { "style": "body" } }
+  assert_eq(caption(), [
+    "    public static let caption = Font.system(.caption, weight: .regular)",
+  ])
+  s["typography"] = {
+    "body": { "style": "body" },
+    "caption": { "style": "caption", "weight": "medium" },
+  }
+  assert_eq(caption(), [
+    "    public static let caption = Font.system(.caption, weight: .medium)",
+  ])
+}
+
+///|
 test "the Mac window's size is declared whole and positive; left out, the Mac display's" {
   let s = system()
   let at = () => {

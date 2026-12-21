@@ -29,14 +29,19 @@ regenerated = [".slimfit/baseline.json", ".docfit/baseline.json", ".truefit/mode
 # scripts/moon-path names. As the tasks line ends, red or by its limit too, it
 # removes the scratch directories its killed tests left (slimfit's
 # mutants are such runs), naming them on stderr alone.
-# The step measures the benchmark's apps with the
-# tip's release build, once a version (bench/README.md); its `next` files
-# that version's regressions against the one before. Timed 2026-12-14 from
-# a cold _build at load 28-37% (start-end): the step 327 s (the benchmark
-# 300 s of it), the tasks line 353 s, 680 s in all; an app measured twice
-# (a step slower) adds its own time, all three about 300 s more. The limit
-# is the hold bound. Every 4 hours: the benchmark measures a version
-# once, so a run with no new version costs its build and the tasks line.
+# The tasks line measures the benchmark's apps with the tip's release
+# build, once a version (bench/README.md), its answer sent to stderr, as it
+# lists no tasks; then its `next` files that version's regressions against
+# the one before. It is no step: a busy host's overdue run skips the steps
+# (`factorium help factorium-toml`), and from 2026-12-17 to 2026-12-21 every
+# run was one, so no version was measured. Timed 2026-12-14 from a cold
+# _build at load 28-37% (start-end): the build and the benchmark 327 s (the
+# benchmark 300 s of it), the rest of the tasks line 353 s, 680 s in all;
+# an app measured twice (a step slower) adds its own time, all three about
+# 300 s more. The overdue runs of 2026-12-18 to 2026-12-21, without the
+# benchmark, took 559-914 s. The limit is the hold bound. Every 4 hours: the
+# benchmark measures a version once, so a run with no new version costs its
+# build and the tasks line.
 # The benchmark draws iPhone and iPad captures in simulators leased from
 # simhangar, which shuts them down once idle. [idle] has no `resources`, so
 # it runs outside the host's simhangar slots, waiting in simhangar's own
@@ -46,8 +51,7 @@ regenerated = [".slimfit/baseline.json", ".docfit/baseline.json", ".truefit/mode
 # (below): it files "QA trial of v<X>" for the version installed, when the
 # cut's did not; it answers no task.
 [idle]
-steps = [". scripts/moon-path && moon build --target native --release && moon run --target native --release cmd/benchmark -- run"]
-tasks = "trap 'scripts/scratch-left.sh sweep' EXIT; trap 'exit 143' TERM; . scripts/moon-path && tide-cli --version && slimfit --version && truefit --version && docfit --version && slimfit next --all --sample 5 && truefit next --all && docfit next --all && tide-cli next --all && moon run --target native --release cmd/benchmark -- next && scripts/qa-trial-next.sh"
+tasks = "trap 'scripts/scratch-left.sh sweep' EXIT; trap 'exit 143' TERM; . scripts/moon-path && tide-cli --version && slimfit --version && truefit --version && docfit --version && slimfit next --all --sample 5 && truefit next --all && docfit next --all && tide-cli next --all && { moon build --target native --release && moon run --target native --release cmd/benchmark -- run; } >&2 && moon run --target native --release cmd/benchmark -- next && scripts/qa-trial-next.sh"
 every = 14400
 limit = 1800
 

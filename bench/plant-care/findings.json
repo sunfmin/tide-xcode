@@ -517,6 +517,16 @@
       "key": "target_size:list/water-plant#plants.add",
       "true": false,
       "why": "a button of the navigation bar, whose system hit area extends past its glyph"
+    },
+    {
+      "key": "repeated_text:detail/detail#detail.water",
+      "true": false,
+      "why": "the host reads the Watered Today button, on the unfolded Duo at accessibility3, as a text field holding the notes' sentence: the capture draws the button alone"
+    },
+    {
+      "key": "record_list:list",
+      "true": true,
+      "why": "the first screen opens on the plants' rows: the app's choice, the rule's intent"
     }
   ]
 }
