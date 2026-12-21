@@ -879,7 +879,7 @@ enum Evidence {
 
     /// The size of `text` set in its `.font`s on one line, the spaces at its
     /// end aside.
-    private static func line(_ text: NSAttributedString) -> CGSize {
+    static func line(_ text: NSAttributedString) -> CGSize {
         var (ascent, descent): (CGFloat, CGFloat) = (0, 0)
         let line = CTLineCreateWithAttributedString(text)
         let width = CTLineGetTypographicBounds(line, &ascent, &descent, nil) - CTLineGetTrailingWhitespaceWidth(line)

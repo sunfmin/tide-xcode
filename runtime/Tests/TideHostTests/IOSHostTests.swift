@@ -348,8 +348,8 @@ final class IOSHostTests: XCTestCase {
     /// conversation docked under its opened item, the code read from the
     /// help itself, only `.semantic` added (`detail.reply`, `detail.send`),
     /// and over it SwiftUI's own field in a pill, `bare`. Its words are in
-    /// the catalog in the starter's two languages.
-    static func copyWithHelpsComposer() throws -> URL {
+    /// the catalog in the starter's two languages. Both hold `draft`.
+    static func copyWithHelpsComposer(draft: String = "") throws -> URL {
         let root = IOSHost.runtimePackage.deletingLastPathComponent()
         let help = try String(contentsOf: root.appendingPathComponent("cmd/main/screens.mbt"), encoding: .utf8)
         let lines = help.components(separatedBy: "\n").map { $0.replacingOccurrences(of: #"^\s*#\|"#, with: "", options: .regularExpression) }
@@ -369,9 +369,9 @@ final class IOSHostTests: XCTestCase {
         try (text.replacingOccurrences(of: after, with: """
                 .safeAreaInset(edge: .bottom) {
                     VStack(spacing: 0) {
-                        TextField("Bare", text: .constant("")).textFieldStyle(.plain).accessibilityIdentifier("bare")
+                        TextField("Bare", text: .constant(\(String(reflecting: draft)))).textFieldStyle(.plain).accessibilityIdentifier("bare")
                             .frame(minHeight: 44).padding(.horizontal, 16).background(Capsule().fill(DesignTokens.Colors.surfaceRow))
-                        Composer(draft: .constant(""), send: {})
+                        Composer(draft: .constant(\(String(reflecting: draft))), send: {})
                     }
                 }
 

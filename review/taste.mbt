@@ -365,6 +365,16 @@ fn Capture::modal(self : Capture, fields : Array[Element]) -> Bool {
 }
 
 ///|
+/// The `text_field`s shown outside the bars and the sidebar: a form's, or a
+/// thread's docked reply. One in a bar or the sidebar (the toolbar's draft,
+/// the sidebar's add row) adds to the list.
+fn Capture::fields(self : Capture) -> Array[Element] {
+  let shown = Array::from_fixed_array(self.elements).filter(e => !e.hidden)
+  let bars = shown.filter(e => e.role == "toolbar" || e.role == "sidebar")
+  shown.filter(e => e.role == "text_field" && !held(e, bars))
+}
+
+///|
 /// Whether `fields` (the `text_field`s outside the bars) are one thread's
 /// docked reply, which takes the next turn and edits nothing: one field,
 /// whole, at the window's foot, every text of its column starting above it
@@ -745,9 +755,7 @@ fn taste(c : Capture, gather : Gather, tool~ : Bool, place~ : Bool) -> Unit {
   // they are made: it asks for none, and a prominent button in its bar is a
   // Save it does not need. A sheet over that window is centred, out of its
   // inspector. A thread's docked reply takes the next turn: no form.
-  let fields = shown.filter(e => {
-    e.role == "text_field" && !held(e, toolbars) && !held(e, sidebars)
-  })
+  let fields = c.fields()
   let form = !fields.is_empty() && !c.docked_reply(fields)
   let columns = c.columns()
   let modal = c.modal(fields)

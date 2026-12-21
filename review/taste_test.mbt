@@ -509,6 +509,41 @@ test "primary_action: a thread's docked reply is no form, on iPad, iPhone and Ma
 }
 
 ///|
+test "truncated: a thread's docked reply of one line cut short of its draft is a warning; a form's one-line field, which scrolls, is not" {
+  // Gambit's thread at accessibility3, the help's one-line `UITextField`
+  // (QA trial of 0.1.176): "Queen to h5. Merry Christmas to you and Ezra!"
+  // drawn "Queen to h5. M…".
+  let draft = "Queen to h5. Merry Christmas to you and Ezra!"
+  let one_line = (id : String, frame : Array[Double]) => {
+    el(id, "text_field", frame, fields={
+      "text": Json::string(draft),
+      "truncated": Json::boolean(true),
+    })
+  }
+  let turn = line("turn", "Your move.", [16, 700, 280, 34])
+  let send = el("send", "button", [330, 758, 44, 44], fields={
+    "label": Json::string("Send"),
+  })
+  let reply = one_line("thread.reply", [16, 758, 310, 52])
+  assert_eq(finds("truncated", [turn, reply, send]), [
+    "truncated:S/s#thread.reply",
+  ])
+  // The help's composer wraps its draft and grows with it: whole, no cut.
+  let grown = el("thread.reply", "text_field", [16, 700, 310, 110], fields={
+    "text": Json::string(draft),
+    "multiline": Json::boolean(true),
+  })
+  assert_eq(finds("truncated", [turn, grown, send]), [])
+  // A form's one-line field scrolls its typed value as it is edited.
+  let bar = el("navigation-bar", "toolbar", [0, 60, 390, 54])
+  let name = one_line("name", [16, 130, 358, 44])
+  assert_eq(finds("truncated", [bar, name]), [])
+  // A field of a vertical axis held to one line is cut wherever it is.
+  name["multiline"] = Json::boolean(true)
+  assert_eq(finds("truncated", [bar, name]), ["truncated:S/s#name"])
+}
+
+///|
 test "primary_action: a list's plain create button and its rows ask for no prominent action" {
   // A list: its create button a plain `+` in the bar, its
   // rows buttons; the native pattern, as Reminders and Notes draw it.

@@ -510,8 +510,10 @@ final class Canvas {
                         frame: frame,
                         enabled: !traits.contains(.notEnabled), heading: traits.contains(.header) || title,
                         selected: traits.contains(.selected),
-                        part: stepper, truncated: role == "picker" ? (element as? UIView).map(Canvas.cut) ?? false
-                            : (input as? UITextView).map(Canvas.heldToALine) ?? false,
+                        part: stepper, multiline: input is UITextView,
+                        // A `UITextField`, one line by design, its value past it: the rules judge it only in a thread's docked reply.
+                        truncated: role == "picker" ? (element as? UIView).map(Canvas.cut) ?? false
+                            : (input as? UITextView).map(Canvas.heldToALine) ?? (input as? UITextField).map { Evidence.line($0.attributedText ?? NSAttributedString()).width > $0.textRect(forBounds: $0.bounds).width + 1 } ?? false,
                         broken: misfit.broken,
                         overflows: misfit.overflows, needs: misfit.needs, wraps: misfit.wraps, drawnTexts: misfit.drawnTexts,
                         hit: Evidence.measuresHit(bar: bar, role: role) ? touched(element, drawn: frame) : nil,
@@ -546,8 +548,7 @@ final class Canvas {
     }
 
     /// Whether a field of a vertical axis, which grows with its lines, is
-    /// held to one its words do not fit. A `UITextField` is one line by
-    /// design, its value scrolled as it is edited, and is not judged.
+    /// held to one its words do not fit.
     private static func heldToALine(_ view: UITextView) -> Bool {
         Evidence.overflows(view.attributedText, in: view.bounds.inset(by: view.textContainerInset).insetBy(dx: view.textContainer.lineFragmentPadding, dy: 0).size)
     }
