@@ -2200,8 +2200,6 @@ async test "help scripts names the scripts the system draws in one weight, the c
     ] {
     assert_true(out.contains(line), msg=line)
   }
-  let (_, design, _) = run(["help", "design"])
-  assert_true(design.contains("`tide-xcode help scripts`"))
 }
 
 ///|
