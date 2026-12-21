@@ -435,6 +435,17 @@ enum Evidence {
         return !words.isEmpty && words.allSatisfy { words in drawings.behind.contains { $0.box == words && $0.shown == nil } }
     }
 
+    /// Whether nobody reads `words` where they are drawn: a view that clips
+    /// them cuts more than half of them, or they scroll under the glass of
+    /// one of `columns`, which blurs them.
+    /// Those a column scrolls itself, in a scroll view it holds, are its own.
+    private static func unread(_ words: Drawings.Words, under columns: [CGRect]) -> Bool {
+        let (shown, whole) = (words.shown, words.whole)
+        return shown.width * shown.height * 2 < whole.width * whole.height || words.scroll.map { scroll in
+            columns.contains { $0.intersects(shown) && !$0.insetBy(dx: -1, dy: -1).contains(scroll) }
+        } == true
+    }
+
     /// The pictures of `drawings` a control drawn in `frame` stands on and
     /// draws no fill of its own over: none of its own fills (`own`) drawn
     /// after them. What shows there is the picture, none of the control's
@@ -622,8 +633,11 @@ enum Evidence {
             // Its color is read in the part of its words shown, above the
             // ground of a bar the app insets that hides the rest; the words
             // there that scroll in nothing are the bar's, none of its own.
-            let behind = lettering.map { words in drawings.behind.first { $0.box == words } }
-            let clear = behind.allSatisfy { $0 == nil } ? lettering : zip(lettering, behind).compactMap { words, behind -> CGRect? in
+            // Of words nobody reads (`unread`), a sideways row's cut by its
+            // room's edge or under an inspector's glass, it is read off none.
+            let legible = lettering.filter { words in drawings.texts.first { $0.shown == words }.map { !unread($0, under: glass?.columns ?? []) } ?? true }
+            let behind = legible.map { words in drawings.behind.first { $0.box == words } }
+            let clear = behind.allSatisfy { $0 == nil } ? legible : zip(legible, behind).compactMap { words, behind -> CGRect? in
                 if let behind { return behind.shown }
                 return !item.scrolls.isEmpty && drawings.texts.first { $0.shown == words }?.scroll == nil ? nil : words
             }

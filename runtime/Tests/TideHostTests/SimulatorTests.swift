@@ -1012,6 +1012,38 @@ final class SimulatorTests: XCTestCase {
         try capture("ClippedWords()", declared: ClippedWords.source, ClippedWords.check)
     }
 
+    /// Beside an open inspector on iPhone Duo's inner display, a sideways
+    /// row's words its `.clipped()` room cuts, or that lie under the
+    /// inspector's glass, have no color to judge; those in the room, and the
+    /// inspector's own that scroll in it, have. Opt in as the tests above.
+    func testWordsCutBesideOrUnderAnInspectorHaveNoColor() throws {
+        try optIn()
+        let copy = try IOSHostTests.copyOfTasks()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let screens = copy.appendingPathComponent("Sources/TasksApp/Screens.swift")
+        let text = try String(contentsOf: screens, encoding: .utf8)
+        let form = "        Form {\n            Text(item.title).font(.title2)"
+        XCTAssertTrue(text.contains(form))
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let inner = Variant("iphone-duo-inner-light", platform: "iPhone Duo", width: 951, height: 669)
+        for clipped in [true, false] {
+            // Below the inspector's rows: a text drawn level with the cut
+            // one, over its frame, leaves it unread whatever cuts it.
+            try (text.replacingOccurrences(of: form, with: """
+                    CutCords(clipped: \(clipped)).padding(.top, 320).inspector(isPresented: .constant(true)) { form }
+                }
+
+                private var form: some View {
+            \(form)
+            """) + CutCords.source).write(to: screens, atomically: true, encoding: .utf8)
+            let hosts = try leased(copy, scratch.appendingPathComponent("\(clipped)"))
+            defer { hosts.close() }
+            let elements = try Captures.capture(hosts, "detail", store: inner, to: scratch.appendingPathComponent("\(clipped).png").path).elements
+            try CutCords.check(elements, "clipped: \(clipped)")
+            XCTAssertNotNil(elements.first { $0.id == "detail.toggle" }?.foreground, "the inspector's own: \(elements)")
+        }
+    }
+
     /// Has `check` judge a light iPhone's and iPad's capture of `view`,
     /// which the source `declared` declares, in an item's detail.
     private func capture(_ view: String, declared: String, _ check: ([Element], String, StaticString, UInt) throws -> Void) throws {
