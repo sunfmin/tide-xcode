@@ -34,7 +34,11 @@ struct Drawings {
     /// Each two of `texts` drawn over each other (`overlap`), the one drawn
     /// first first: labels an app positions round a
     /// wheel crowding at a large text size (a QA trial of 0.1.171, iPhone at
-    /// accessibility3). Their words are read (`Words.said`).
+    /// accessibility3). Their words are read (`Words.said`). Two whose boxes
+    /// meet are judged by their ink (`Words.ink`): the box a 96 pt number is
+    /// drawn in reaches past its digits, on iOS under the word stacked under
+    /// it, its ink 30 pt above the word's (takt's readout, a QA trial of
+    /// 0.1.172, iPad).
     var overlaps: [Overlap] = []
 
     /// A text drawn: the part of its box in view, the box whole, which the
@@ -49,6 +53,9 @@ struct Drawings {
         var scroll: CGRect?
         /// Its words, read only where it is one of `overlaps`.
         var said: String? = nil
+        /// The part of `shown` its glyphs are drawn in, read only where its
+        /// box meets another's (`overlap`); `shown` where it draws none.
+        var ink: CGRect? = nil
     }
 
     /// Two of `texts`, `first` drawn before `second`.
@@ -128,6 +135,33 @@ struct Drawings {
             && parent.bounds.size == layer.frame.size && layer.frame.origin == .zero && isSwiftUIs(parent)
     }
 
+    /// The box, in `layer`'s points, of what it draws: its glyphs' ink, read
+    /// from the layer drawn at 2 pixels a point; nil where it draws nothing.
+    @MainActor
+    static func ink(of layer: CALayer) -> CGRect? {
+        let scale: CGFloat = 2, box = layer.bounds
+        let width = Int((box.width * scale).rounded(.up)), height = Int((box.height * scale).rounded(.up))
+        guard width > 0, height > 0,
+              let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+              let data = context.data else { return nil }
+        context.scaleBy(x: scale, y: scale)
+        context.translateBy(x: -box.minX, y: -box.minY)
+        layer.draw(in: context)
+        let pixels = data.bindMemory(to: UInt8.self, capacity: context.bytesPerRow * height)
+        var (left, right, low, high) = (width, -1, height, -1)
+        for row in 0..<height {
+            for column in 0..<width where pixels[row * context.bytesPerRow + column * 4 + 3] > 0 {
+                left = min(left, column); right = max(right, column)
+                low = min(low, row); high = max(high, row)
+            }
+        }
+        guard right >= 0 else { return nil }
+        // A bitmap's first row in memory is its top, the context's greatest y.
+        return CGRect(x: box.minX + CGFloat(left) / scale, y: box.minY + CGFloat(height - 1 - high) / scale,
+                      width: CGFloat(right - left + 1) / scale, height: CGFloat(high - low + 1) / scale)
+    }
+
     /// Whether a layer of the frame and the color of `layer`, more or less
     /// translucent, is next to it, as SwiftUI draws a Mac's bezel.
     private static func isDoubled(_ layer: CALayer) -> Bool {
@@ -190,8 +224,18 @@ extension Drawings {
             if texts[index].said == nil { texts[index].said = DrawnFonts.lines(of: drawn[index]).joined(separator: " ") }
             return texts[index]
         }
+        func inked(_ index: Int) -> Words {
+            if texts[index].ink == nil {
+                let layer = drawn[index]
+                texts[index].ink = Drawings.ink(of: layer).map { inScene(layer.convert($0, to: root)).intersection(texts[index].shown) }
+                    .flatMap { $0.isNull ? nil : $0 } ?? texts[index].shown
+            }
+            var words = texts[index]
+            words.shown = words.ink!
+            return words
+        }
         for (n, first) in uncovered.enumerated() {
-            for second in uncovered[(n + 1)...] where Drawings.overlap(texts[first], texts[second]) {
+            for second in uncovered[(n + 1)...] where Drawings.overlap(texts[first], texts[second]) && Drawings.overlap(inked(first), inked(second)) {
                 overlaps.append(Overlap(first: said(first), second: said(second)))
             }
         }
