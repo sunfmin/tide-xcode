@@ -1,21 +1,21 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 28410,
-      "test_lines": 23590,
-      "tests": 731,
+      "prod_lines": 28499,
+      "test_lines": 23750,
+      "tests": 735,
       "failures": 0,
       "test_seconds": 0.948,
-      "covered_lines": 8339,
+      "covered_lines": 8381,
       "uncovered_lines": 195
     },
     "runtime": {
-      "prod_lines": 7387,
-      "test_lines": 8279,
-      "tests": 338,
+      "prod_lines": 7421,
+      "test_lines": 8332,
+      "tests": 340,
       "failures": 0,
       "test_seconds": 19.329,
-      "covered_lines": 4189,
+      "covered_lines": 4209,
       "uncovered_lines": 265
     },
     "starter": {
@@ -114,6 +114,13 @@
       "from": 0.0,
       "to": 1.0,
       "reason": "tide-xcode#685: the pick UIKitCanvas.swift:863:78 (replace - with + in Canvas.left) is in a file under #if os(iOS), which the runtime suite's Mac swift test never compiles; only the simulator tests (TIDE_SIMULATOR_TESTS=1, slow) reach it, and its Mac twin, AppKitCanvas.swift:990, is killed by a fast test"
+    },
+    {
+      "suite": "runtime",
+      "metric": "survived_mutants",
+      "from": 0.0,
+      "to": 1.0,
+      "reason": "tide-xcode#724: Canvas.openInspector's && to || differs only for a collapsed split view without an inspector at compact width, a width round trip only the opt-in simulator test could observe"
     }
   ],
   "kept": [
@@ -712,20 +719,20 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 2657,
-      "test_seconds": 1273.34
+      "uncovered_lines": 2656,
+      "test_seconds": 1378.158
     },
     "runtime": {
       "uncovered_lines": 799,
-      "test_seconds": 409.235
+      "test_seconds": 485.719
     },
     "starter": {
       "uncovered_lines": 291,
-      "test_seconds": 11.288
+      "test_seconds": 15.745
     },
     "tasks": {
       "uncovered_lines": 186,
-      "test_seconds": 0.557
+      "test_seconds": 0.598
     }
   }
 }
