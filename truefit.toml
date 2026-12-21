@@ -716,6 +716,12 @@ source = "docs/adr/0063-spacing-judges-what-it-can-know.md:9"
 check = ["test spacing: a leading edge a few points off the one stacked above it warns, where it holds in every variant"]
 
 [[promise]]
+name = "spacing-edge-starts-a-row"
+says = "Each is the first of its row: a control in the middle of a row is placed by the row, so its offset to a text above is chance"
+source = "docs/adr/0063-spacing-judges-what-it-can-know.md:9"
+check = ["test spacing: a leading edge is judged against what starts a row, not a control in the middle of one"]
+
+[[promise]]
 name = "target-picks-host"
 says = "A size, name, label, phase, setting, slow result or available host never moves a variant."
 source = "docs/adr/0016-target-host.md:7"
