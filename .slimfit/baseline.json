@@ -660,6 +660,14 @@
       "end": 120,
       "hash": "a69891cf7e243d5a",
       "reason": "run through the built program by cmd/main/live_wbtest.mbt's 'live starts a project's hosts, each registered and the iOS one signed unasked...' and 'live replaces another version's endpoint, removes a dead one's file, and serves the Mac when the iOS host fails': registration files of real webdriver processes, read by curl and kill(pid, 0)"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/project.mbt",
+      "start": 634,
+      "end": 711,
+      "hash": "211dda216b953e39",
+      "reason": "run through the built program by cmd/main/project_wbtest.mbt's 'rollback puts back the last upgrade: replaced files, created ones and the ledger' and 'rollback of an upgrade left in conflict removes the text it offered beside', and modules_wbtest.mbt's 'an edited module file survives upgrade, and rollback undoes an add, manifest and all'"
     }
   ],
   "kept_mutants": [
