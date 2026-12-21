@@ -1426,7 +1426,9 @@ fn declared(
         !before.rev_iter().take(1).any(c => word(c) || c == '.')
       if whole {
         let head = s.1[:at - name.length()]
-        let t = typed(part.strip_prefix(": ").unwrap_or(""))
+        // Whole: `part` ends where the name is next in a type (`n: Int`).
+        let after = s.1[at:]
+        let t = typed(after.strip_prefix(": ").unwrap_or(""))
         let written = if t != "" {
           if labels_argument(head) {
             ""
@@ -1434,7 +1436,7 @@ fn declared(
             t
           }
         } else if (before.has_suffix("let ") || before.has_suffix("var ")) &&
-          part.trim_start(chars=" ").strip_prefix("=") is Some(value) {
+          after.trim_start(chars=" ").strip_prefix("=") is Some(value) {
           let line = value.iter().take_while(c => !";\n".contains_char(c))
           literal(String::from_iter(line).trim())
         } else {

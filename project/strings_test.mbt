@@ -940,9 +940,9 @@ test "check: a name two types declare with types of two specifiers is of the typ
       "struct A: View { let tally: Tally; var body: some View { \{text} } }",
       "struct A: View { let tally: Khipu.Tally?; var body: some View { \{text} } }",
       "func f(tally: Tally) -> Text { \{text} }",
-      "func f(c: Cord) { let tally = c.tally; \{text} }",
-      "func f(c: Cord) { let tally = Tally(tens: 1); \{text} }",
-      "func f(c: Cord) { let tally = c.counted(); \{text} }",
+      "func f(c: Cord) { let tally = c.tally\n\{text} }",
+      "func f(c: Cord) { let tally = Tally(tens: 1)\n\{text} }",
+      "func f(c: Cord) { let tally = c.counted()\n\{text} }",
       "func f(c: Cord) { if let tally = c.tally.next { \{text} } }",
       "func f(all: [Tally]) { ForEach(all) { tally in \{text} } }",
       "func f(c: Cord) { Text(\"\\(c.tally.next?.tens ?? 0) tens\") }",
@@ -982,7 +982,7 @@ test "check: a name declared with types of two specifiers, its expression tellin
   // A number's literal is a declaration as a written type is.
   assert_eq(
     keys_asked([
-      "enum A { static let tens = 0.5 }\n", tally, "let t = Text(\"\\(x.tens) tens\")",
+      "enum A { static let tens = 0.5\n}\n", tally, "let t = Text(\"\\(x.tens) tens\")",
     ]),
     [],
   )
@@ -992,9 +992,19 @@ test "check: a name declared with types of two specifiers, its expression tellin
 test "check: a name declared twice with types of one specifier is keyed by it" {
   assert_eq(
     keys_asked([
-      "struct A { var tens: Int }\nstruct B { var tens: Int64? }\nlet n = 1; enum C { static let tens = 10 }\n",
+      "struct A { var tens: Int }\nstruct B { var tens: Int64? }\nlet n = 1; enum C { static let tens = 10\n}\n",
       "let t = Text(\"\\(x.tens) tens\", bundle: .module)",
     ]),
     ["%lld tens"],
+  )
+}
+
+///|
+test "check: a type that holds the name's own letters is read whole" {
+  assert_eq(
+    keys_asked([
+      "struct A { var n: Int }\n", "let t = Text(\"\\(x.n) left\", bundle: .module)",
+    ]),
+    ["%lld left"],
   )
 }
