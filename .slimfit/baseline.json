@@ -703,6 +703,15 @@
       "function": "$s8TideHost7IOSHostC3pids5Int32VSgvg",
       "hash": "67659a457e325b37",
       "reason": "the running app's pid and assemble's build, signing and bundle for iOS: runs only against a real iOS host: a device (devicectl, a signed build) or a leased simulator (simctl), which the runtime suite's macOS swift test does not start; the opt-in IOSHostTests and SimulatorTests (TIDE_SIMULATOR_TESTS=1) run it, so a fast test could only run it, not assert what it decides"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/Wire.swift",
+      "start": 520,
+      "end": 535,
+      "function": "$s8TideHost11CommandLoopO5start5inbox_y10Foundation3URLV_AA0B5ReplyVAA0bC0VScMYcctFZ",
+      "hash": "77299b8f4707ab89",
+      "reason": "CommandLoop.start runs inside the iOS host's app on a device, a detached thread reading the inbox devicectl copies commands into: only a device run starts it, so a fast test could only run it, not assert what it decides; the inbox line it reads is inboxLine's, which IOSHostTests asserts"
     }
   ],
   "kept_mutants": [
