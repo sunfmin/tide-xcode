@@ -1507,6 +1507,29 @@ test "type_scale: the header macOS draws over a grouped Form's section is its se
 }
 
 ///|
+test "type_scale: a Mac window's heading is compared with the window's text, a sheet's with the sheet's" {
+  let scale = (elements : Array[Map[String, Json]]) => {
+    finds("type_scale", elements, platform="macOS", size="1100x680")
+  }
+  // A count tied in a sheet over the window that lists the evenings.
+  let standing = line("standing", "21 evenings", [20, 70, 100, 21], points=17.0)
+  standing["heading"] = true
+  let bar = el("bar", "toolbar", [0, 0, 1100, 52])
+  let sheet = el("sheet", "container", [315, 52, 470, 585])
+  let title = line("title", "Tonight", [335, 72, 80, 21], points=17.0)
+  title["heading"] = true
+  let total = line("total", "38", [335, 300, 40, 32], points=26.0)
+  assert_eq(scale([standing, bar, sheet, total]), [])
+  // Beside it in the window, or in the sheet under its own heading, it is.
+  let beside = line("beside", "38", [20, 300, 40, 32], points=26.0)
+  assert_eq(scale([standing, beside, bar, sheet]), ["type_scale:S/s#standing"])
+  assert_eq(scale([standing, bar, sheet, title, total]), [
+    "type_scale:S/s#title",
+  ])
+  assert_eq(scale([standing, bar, total]), ["type_scale:S/s#standing"])
+}
+
+///|
 test "type_scale: a Mac List's section header is its section's heading, not the inspector's or an undo bar's" {
   // Kvasek's feeds under their header, the opened feed's form in the
   // inspector beside them, the undo bar over them (macOS 27.2, 880 pt wide).
