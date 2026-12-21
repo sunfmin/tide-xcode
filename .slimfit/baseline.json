@@ -1,30 +1,30 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 28200,
-      "test_lines": 23159,
-      "tests": 714,
+      "prod_lines": 28234,
+      "test_lines": 23277,
+      "tests": 718,
       "failures": 0,
       "test_seconds": 0.948,
-      "covered_lines": 8258,
+      "covered_lines": 8273,
       "uncovered_lines": 195
     },
     "runtime": {
-      "prod_lines": 7342,
-      "test_lines": 8168,
-      "tests": 332,
+      "prod_lines": 7379,
+      "test_lines": 8219,
+      "tests": 335,
       "failures": 0,
       "test_seconds": 19.329,
-      "covered_lines": 4153,
+      "covered_lines": 4183,
       "uncovered_lines": 265
     },
     "starter": {
-      "prod_lines": 3542,
+      "prod_lines": 3545,
       "test_lines": 1639,
       "tests": 105,
       "failures": 0,
       "test_seconds": 0.368,
-      "covered_lines": 1688,
+      "covered_lines": 1691,
       "uncovered_lines": 117
     },
     "tasks": {
@@ -630,15 +630,6 @@
     },
     {
       "suite": "starter",
-      "file": "templates/app/Sources/TideStarterApp/Screens.swift",
-      "start": 245,
-      "end": 269,
-      "function": "$s14TideStarterApp0aB0O8commands_4sendQrAA0C5StateV_yAA0C6ActionOctFZ",
-      "hash": "77964d201625cd0d",
-      "reason": "the app's menu Commands, a SwiftUI CommandsBuilder: only a running app's menu bar builds them, and SwiftUI gives no way to read a Commands' buttons or their disabled state in a test, so a fast test could only run it"
-    },
-    {
-      "suite": "starter",
       "file": "templates/app/Sources/TideStarterApp/API/APIFlow.swift",
       "start": 78,
       "end": 82,
@@ -721,20 +712,20 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 2658,
-      "test_seconds": 1401.828
+      "uncovered_lines": 2660,
+      "test_seconds": 1181.194
     },
     "runtime": {
-      "uncovered_lines": 798,
-      "test_seconds": 515.612
+      "uncovered_lines": 799,
+      "test_seconds": 382.225
     },
     "starter": {
       "uncovered_lines": 291,
-      "test_seconds": 12.698
+      "test_seconds": 10.151
     },
     "tasks": {
       "uncovered_lines": 186,
-      "test_seconds": 0.56
+      "test_seconds": 0.46
     }
   }
 }

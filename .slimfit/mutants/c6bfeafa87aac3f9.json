@@ -1,0 +1,22 @@
+{
+  "tree": "24a99fee5e257df5473e98de840dec0e0d484404+d1fba762150c532c",
+  "picker": "codex:01a29743-3105-7902-bed2-40523aecd350:default",
+  "author": "claude-code:15cb8716-1168-5189-8171-aba614fd25fd:opus",
+  "picks": {
+    "runtime": [
+      {
+        "name": "Sources/TideHost/Evidence.swift:787:24: replace && with || in Evidence.readWhole",
+        "why": "The new test supplies matching lettering in both cases, so it may miss suppression of genuine frame-based breaks when lettering is absent or incomplete.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:581:40: replace && with || in Evidence.elements",
+        "why": "A renamed control whose drawing breaks inside a word could regain a false warning despite the accessibility-label exemption.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 20
+}
