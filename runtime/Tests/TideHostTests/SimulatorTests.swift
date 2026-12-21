@@ -1882,6 +1882,35 @@ final class SimulatorTests: XCTestCase {
         }
     }
 
+    /// An `.inspector` iOS presents as a sheet at compact width is drawn as
+    /// a `.sheet` is: the iPhone's capture of the opened item shows it, its
+    /// elements read where the sheet is drawn (a 2026-12-21 QA trial's plan
+    /// showed the list alone, `detail.note` in no element). Opt in as above.
+    func testAnInspectorPresentedAsASheetAtCompactWidthIsDrawnIntoAnIPhoneCapture() throws {
+        try optIn()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let copy = try IOSHostTests.copyWithDetailInspector()
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try SimulatorHosts(targets: ["iOS"]) { device in
+            try Simulator.leased(device) { simulator in
+                try IOSHost(package: copy, product: "TideStarterScenes", scratch: scratch.appendingPathComponent(device), simulator: simulator)
+            }
+        }
+        defer { hosts.close() }
+        let iPhone = Variant("iphone-6.3", platform: "iPhone", width: 393, height: 852, locale: "en")
+        let captured = try Captures.capture(hosts, "detail", store: iPhone, to: scratch.appendingPathComponent("detail.png").path)
+        let ids = captured.elements.map(\.id)
+        XCTAssertTrue(ids.contains("detail.note"), "\(ids)")
+        XCTAssertNil(Captures.failing(hosts.catalog, [captured])["detail"], "\(ids)")
+        // One the state keeps closed stays closed.
+        let screens = copy.appendingPathComponent("Sources/TideStarterApp/Screens.swift")
+        let text = try String(contentsOf: screens, encoding: .utf8)
+        try text.replacingOccurrences(of: ".inspector(isPresented: .constant(true))", with: ".inspector(isPresented: .constant(false))").write(to: screens, atomically: true, encoding: .utf8)
+        XCTAssertNil(hosts.handle(HostCommand(.reload)).reload?.error)
+        let closed = try Captures.capture(hosts, "detail", store: iPhone, to: scratch.appendingPathComponent("closed.png").path)
+        XCTAssertEqual(closed.elements.map(\.id), ["container"])
+    }
+
     /// An iPad's inspector is glass the system draws, and so are the
     /// sections of a stock grouped Form on it: neither has a `background`.
     /// What the app fills there, a row or the whole column, has the color it
