@@ -1130,7 +1130,8 @@ async test "help screens sets an opened item's property label in the starter's W
   for
     line in [
       "    .labelStyle(WrappingLabelStyle())\n}\n```", "the symbol stands over the words",
-      "iOS wraps a `Label`'s title back under its icon", "the `truncated` warning at accessibility3",
+      "the symbols share one column", "iOS wraps a `Label`'s title back under its icon",
+      "the `truncated` warning at accessibility3",
     ] {
     assert_true(said.contains(line), msg=line)
   }

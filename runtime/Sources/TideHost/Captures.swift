@@ -238,6 +238,10 @@ public enum Captures {
         case roleless
         /// The host read none of it: the screen was drawn without it.
         case undrawn
+        /// The host read none of it in a frame of iOS that leaves out some
+        /// of its content: a `Form` or `List` there makes no row far out of
+        /// its frame, so it may lie there.
+        case unmade
         /// The host does not tell (`Capture.roleless` is none).
         case untold
         /// The screen's title (the ID its semantics gives the role
@@ -249,6 +253,7 @@ public enum Captures {
             switch self {
             case .roleless: Unshown.roleMend(ids)
             case .undrawn: Captures.unshownMend
+            case .unmade: "its content runs past its frame, and an iOS `Form` or `List` makes no row far out of it, so \(ids.count == 1 ? "it" : "each") may lie there: have a scenario of its own scrolled to it (\(ids.map { "`scroll: \"\($0)\"`" }.joined(separator: ", "))) expect it, and this one only what it shows unscrolled; where that scroll finds none, no view carries the ID (`tide-xcode help captures`)"
             case .untold: "if \(ids.count == 1 ? "it is" : "they are") drawn, \(Unshown.roleMend(ids)); if not, \(Captures.unshownMend)"
             case .windowTitle: "the Mac draws the screen's title as its window's title (`navigation-title`), not as an element, so no view carries \(ids.map { "`\($0)`" }.joined(separator: ", ")) there: have the scenario expect it only where a view draws it (`tide-xcode help layout`)"
             }
@@ -282,8 +287,9 @@ public enum Captures {
             let titles = capture.host == HostPlatform.macOS.rawValue ? Set(capture.semantics.filter { $0.role == "title" }.map(\.id)) : []
             let titled = ids.filter(titles.contains)
             ids.removeAll(where: titles.contains)
+            let unread = capture.beyond != nil && capture.host == HostPlatform.iOS.rawValue ? Unshown.unmade : .undrawn
             let causes: [(Unshown, [String])] = [(.windowTitle, titled)] + (capture.roleless.map { roleless in
-                [(.roleless, ids.filter(roleless.contains)), (.undrawn, ids.filter { !roleless.contains($0) })]
+                [(.roleless, ids.filter(roleless.contains)), (unread, ids.filter { !roleless.contains($0) })]
             } ?? [(.untold, ids)])
             for (cause, ids) in causes where !ids.isEmpty {
                 if let at = found.firstIndex(where: { $0.scenario == capture.scenario && $0.ids == ids && $0.cause == cause }) {

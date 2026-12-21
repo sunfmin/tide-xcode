@@ -838,7 +838,11 @@ public struct ItemDetailScreen: View {
             } icon: {
                 Image(systemName: item.done ? "arrow.uturn.backward.circle" : "checkmark.circle")
             }
+            // The Mac's is a button in the box's footer, no row: it keeps
+            // the system's label, with no column in it.
+            #if !os(macOS)
             .labelStyle(WrappingLabelStyle())
+            #endif
         }
         .accessibilityValue(doneness(item))
         .semantic(StarterID.toggle)
@@ -971,9 +975,17 @@ public struct ItemEditorScreen: View {
 
 /// A Form row's label, as `TickableRow` lays out its own: at the
 /// accessibility sizes the symbol stands above the words, which the system
-/// would wrap back under it, their lines starting at two edges.
+/// would wrap back under it, their lines starting at two edges. Below those
+/// the symbols share one column, so the words of rows whose symbols differ
+/// in width start at one edge.
 struct WrappingLabelStyle: LabelStyle {
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// Holds a wide symbol (`mountain.2`) at the body size, and grows with it.
+    #if os(macOS)
+    @ScaledMetric private var column: CGFloat = 26
+    #else
+    @ScaledMetric private var column: CGFloat = 32
+    #endif
 
     func makeBody(configuration: Configuration) -> some View {
         if typeSize.isAccessibilitySize {
@@ -982,7 +994,10 @@ struct WrappingLabelStyle: LabelStyle {
                 configuration.title
             }
         } else {
-            Label(configuration)
+            HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.s) {
+                configuration.icon.frame(width: column, alignment: .leading)
+                configuration.title
+            }
         }
     }
 }

@@ -12,6 +12,8 @@ A list scrolls by the heights it estimates for rows not yet laid out, so one scr
 
 An element scrolled out of its scroll view is none of the capture, though the window holds its frame, as over a drawing a Form stands under. One an edge cuts keeps its whole frame, the window's edge or a scroll view's; its pixels are read in the part shown.
 
+On the Mac a scroll view runs on under a split view's inspector or sidebar: what lies wholly there is none of the capture either, whether the view clips or not. Read of the columns' frames, not the view's insets, which hold the app's margins too. (Amended 2026-12-22, Claude for Felix.)
+
 ## Rejected
 
 - Capturing the rest of every long screen unasked: each needs an id of its own in coverage, scope and approval, no live session shows it, and a list of forty rows makes pages nobody reviews. A scenario costs one capture a variant, only where the app's author wants it.

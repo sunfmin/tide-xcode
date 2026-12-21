@@ -1759,6 +1759,54 @@ final class SimulatorTests: XCTestCase {
         XCTAssertFalse(drawn.elements.contains { $0.id != "note" && $0.text?.hasPrefix("Likes a soak") == true }, "\(drawn.elements)")
     }
 
+    /// A Form's last row more than a screen below the fold, which iOS has
+    /// not made, is told apart from a screen drawn without it, and a scenario
+    /// scrolled to it shows it. An ID no view carries fails in both. Opt in
+    /// as the tests above.
+    func testAFormsRowIOSHasNotMadeIsNotToldUndrawn() throws {
+        try optIn()
+        let copy = try IOSHostTests.copyOfTasks()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        for (file, old, new) in [
+            ("Screens.swift", "        Form {\n            Text(item.title).font(.title2)", """
+                    ScrollViewReader { proxy in Form {
+                        ForEach(0..<60) { Text(verbatim: "Row \\($0)") }
+                        Text(verbatim: "The last").semantic("last")
+                        Text(item.title).font(.title2)
+            """),
+            ("Screens.swift", "        .navigationTitle(item.title)", "        .scrolls(proxy) }.navigationTitle(item.title)"),
+            ("Scenarios.swift", "expect: [.screen(\"detail\"), .shows(TasksID.toggle)]\n        ),", """
+                expect: [.shows("last")]
+                    ),
+                    Scenario(
+                        "detail-end", "A task opened, its end", state: TasksState(path: [.detail("task-groceries")], list: .loaded(sample)),
+                        fixtures: loadsSample, expect: [.shows("last"), .shows("nowhere")], scroll: "last"
+                    ),
+            """),
+        ] {
+            let url = copy.appendingPathComponent("Sources/TasksApp/\(file)")
+            let text = try String(contentsOf: url, encoding: .utf8)
+            XCTAssertTrue(text.contains(old), old)
+            try text.replacingOccurrences(of: old, with: new).write(to: url, atomically: true, encoding: .utf8)
+        }
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try leased(copy, scratch)
+        defer { hosts.close() }
+        let phone = Variant("iphone", platform: "iPhone", width: 402, height: 874)
+        func drawn(_ scenario: String) throws -> Capture {
+            try Captures.capture(hosts, scenario, store: phone, to: scratch.appendingPathComponent("\(scenario).png").path)
+        }
+        let top = try drawn("detail"), end = try drawn("detail-end")
+        XCTAssertGreaterThan(try XCTUnwrap(top.beyond).below, 874)
+        XCTAssertEqual(top.past?.contains("last"), false, "iOS made it: \(String(describing: top.past))")
+        XCTAssertTrue(end.elements.contains { $0.id == "last" }, "\(end.elements)")
+        func unshown(_ capture: Capture) -> [String] {
+            Captures.unshown(hosts.catalog, [capture]).flatMap { found in found.ids.map { "\($0): \(found.cause)" } }
+        }
+        XCTAssertEqual(unshown(top), ["last: unmade"])
+        XCTAssertEqual(unshown(end), ["nowhere: unmade"])
+    }
+
     /// The starter's iPad sidebar, as drawn: one colour with items and with
     /// none, 280 pt at Large, and at accessibility3 the 420 its code
     /// asks for, so a long name stays whole, as tall as a short one. The

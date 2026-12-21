@@ -1,0 +1,10 @@
+{
+  "tree": "8aa8cc763996d418d5eb75d0e106f6b811bbb735+a46e88e86eb680ec",
+  "lines": 148,
+  "serves": "tide-xcode#742",
+  "considered": "in_scope, returned, closure_of, opening and element_of are reused; declared is rewritten in place, its first-match and inferred fallbacks deleted; in_scope's value reading is shared as value_of",
+  "reviewer": "codex:01a29a4d-04ff-7041-8223-71c71d5410e0:default",
+  "author": "claude-code:e8f85f61-7f3a-5602-b12a-b4e003510f1a:opus",
+  "cut": "project/strings.mbt: share the repeated bound-parameter substitution, scoped declaration lookup and initializer normalization in specifier and type_of, reuse last_part for specifier’s final name, and simplify declared by combining the nonempty type and !labels_argument(head) checks.",
+  "answer": "Done: mapped and unwrapped are shared by specifier and type_of, in_scope is asked directly in both, last_part gives specifier's name, declared's two checks are one. The two matches on in_scope's answer stay apart: one answers a specifier, the other a type's name."
+}
