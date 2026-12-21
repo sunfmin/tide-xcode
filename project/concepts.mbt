@@ -7,8 +7,23 @@ let concept_fields : Array[String] = [
 ]
 
 ///|
+/// The field of a concept naming the capture of its sketched first screen, a
+/// PNG the project holds under `sketches_dir` (ADR 0115).
+let sketch_field : String = "Sketch"
+
+///|
+/// Where a project keeps its concepts' sketches, each a PNG.
+pub let sketches_dir : String = "design/sketches"
+
+///|
+/// The path a concept's `Sketch:` names, its backticks taken off.
+fn sketch_path(text : String) -> String {
+  text.trim(chars=" `.").to_owned()
+}
+
+///|
 /// The fewest words a concept's field or a pair's reason holds: fewer is a
-/// sketch, written to lose, and counts as missing.
+/// stub, written to lose, and counts as missing.
 let fewest_words = 5
 
 ///|
@@ -55,8 +70,12 @@ fn pair_record(
 /// and what it may be (ADR 0089): 3 to 5 concepts, each naming every one of
 /// `concept_fields` in five words or more, then a `Judged by:` line and, for
 /// each pair, `- X against Y: <winner shown X first>, then <winner shown Y
-/// first>. <reason>`.
-pub fn concept_problems(plan : String) -> Array[String] {
+/// first>. <reason>`. Once the Brief is the app's own (ADR 0115), each
+/// concept names too a line `- Sketch: `<png>``, the capture of its first
+/// screen sketched, one of `drawn`, the paths of the files the project
+/// holds under `sketches_dir`, and the
+/// `Judged by:` line says the call saw the sketches.
+pub fn concept_problems(plan : String, drawn~ : Array[String]) -> Array[String] {
   let how = "`tide-xcode help design`, \"Concepts\""
   guard section(plan, "## Concepts") is Some(lines) else {
     return [
@@ -68,11 +87,13 @@ pub fn concept_problems(plan : String) -> Array[String] {
   let concepts : Array[(String, Map[String, String])] = []
   let judged : Array[String] = []
   let mut judge = false
+  let mut judge_saw = false
   for line in lines {
     if concept_letter(line) is Some(letter) {
       concepts.push((letter, {}))
     } else if line.has_prefix("Judged by:") {
       judge = words(line[10:].to_owned()) >= fewest_words
+      judge_saw = line.to_lower().contains("sketch")
     } else if line.has_prefix("- ") {
       let bullet = line[2:].to_owned()
       judged.push(bullet)
@@ -97,7 +118,24 @@ pub fn concept_problems(plan : String) -> Array[String] {
           )
         Some(text) if words(text) < fewest_words =>
           found.push(
-            "concept \{letter}'s `\{field}:` is \{words(text)} words, a sketch: say it in \{fewest_words} or more, as fully as the concept you prefer",
+            "concept \{letter}'s `\{field}:` is \{words(text)} words, a stub: say it in \{fewest_words} or more, as fully as the concept you prefer",
+          )
+        Some(_) => ()
+      }
+    }
+  }
+  let sketched = own_brief(plan)
+  if sketched {
+    for concept in concepts {
+      let (letter, fields) = concept
+      match fields.get(sketch_field).map(sketch_path) {
+        None =>
+          found.push(
+            "concept \{letter} names no `\{sketch_field}:`: sketch each concept's first screen, `list-loaded`, as throwaway SwiftUI, draw it in a draft of one variant, and name its capture, a line `- \{sketch_field}: `\{sketches_dir}/\{letter.to_lower()}.png`` (\{how})",
+          )
+        Some(path) if !path.has_suffix(".png") || !drawn.contains(path) =>
+          found.push(
+            "concept \{letter}'s sketch `\{path}` is no PNG the project holds under `\{sketches_dir}/`: copy the draft's capture of its first screen there, or name the one it is (\{how})",
           )
         Some(_) => ()
       }
@@ -109,6 +147,12 @@ pub fn concept_problems(plan : String) -> Array[String] {
   if !judge {
     found.push(
       "the design plan's concepts name no `Judged by:`: the pairs are judged by a fresh call that wrote none of them, its labels shuffled, in both orders, and the line names that call (\{how})",
+    )
+  } else if sketched &&
+    !judge_saw &&
+    concepts.iter().any(c => c.1.contains(sketch_field)) {
+    found.push(
+      "the design plan's `Judged by:` does not say the call saw the sketches: give it each pair's sketches beside their words, and say so on the line (\{how})",
     )
   }
   for i in 0..<concepts.length() {
