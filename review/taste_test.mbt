@@ -42,6 +42,7 @@ fn finds(
   platform~ : String = "iOS",
   appearance~ : String = "light",
   size~ : String = "390x844",
+  text_size~ : String = "large",
   right_to_left~ : Bool = false,
   plan? : String,
   below? : Double,
@@ -57,6 +58,7 @@ fn finds(
         host~,
         appearance~,
         size~,
+        text_size~,
         right_to_left~,
         below?,
       ),
@@ -280,6 +282,39 @@ test "repeated_text: a row's label in a wide layout's inspector may read as a wo
   assert_eq(judge([..opened, ..again], "iPadOS", "1032x1376"), judged)
   // An iPhone at compact width has no inspector: the column is no inspector.
   assert_eq(judge(opened, "iOS", "390x844"), judged)
+}
+
+///|
+test "repeated_text: a row iOS stacks at an accessibility size, its label over its value, is a row in an inspector; a heading there, a value out of line or one at large may not" {
+  let judge = (elements, text_size) => {
+    finds(
+      "repeated_text",
+      elements,
+      platform="iPadOS",
+      size="1032x1376",
+      text_size~,
+    )
+  }
+  // The turn opened in the inspector beside its list, as the iOS host reads
+  // it on iPadOS at accessibility3 in a trial of 0.1.184 (Atumpan).
+  let title = line("navigation-title", "Nana Kwabena", [380, 16, 120, 22])
+  let inspector = el("inspector", "container", [672, 0, 360, 1376])
+  let row = el("row", "container", [688, 400.5, 328, 132])
+  let label = line("label", "Drummed by", [708, 416.5, 220.5, 48])
+  let value = (x : Double) => line("value", "Nana Kwabena", [x, 468.5, 257, 48])
+  let opened = [title, inspector, row, label, value(708)]
+  assert_eq(judge(opened, "accessibility3"), [])
+  let judged = ["repeated_text:S/s#navigation-title"]
+  // A heading in the inspector saying the name again still repeats it.
+  let heading = line("heading", "Nana Kwabena", [688, 86, 328, 108], points=44)
+  assert_eq(judge([..opened, heading], "accessibility3"), judged)
+  // A value not aligned under its label is no stacked row's.
+  assert_eq(
+    judge([title, inspector, row, label, value(740)], "accessibility3"),
+    judged,
+  )
+  // At large iOS draws the row on one line: two texts stacked are no row.
+  assert_eq(judge(opened, "large"), judged)
 }
 
 ///|
