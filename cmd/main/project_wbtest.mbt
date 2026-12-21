@@ -1161,7 +1161,7 @@ async test "a replay around a version that keeps every scenario passes; a templa
     assert_eq(field(field(out, "replay"), "changed"), [])
     assert_eq(
       field(field(out, "replay"), "scenarios"),
-      @project.starter_scenarios().length(),
+      Json::number(@project.starter_scenarios().length().to_double()),
     )
     // An older template added another item in `add-item`: this build's
     // template changes what that scenario reaches.
