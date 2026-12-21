@@ -1,0 +1,42 @@
+{
+  "tree": "dd84d84376a6e1d13db530180d784ed647adefa1+a3d1a51de7f9a65d",
+  "picker": "codex:01a29a7b-1e60-7752-8f50-314ff9652a8b:default",
+  "author": "claude-code:46d2dcae-43bb-54e5-99ac-932c8f084187:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "project/strings.mbt:967:56: replace && with || in told_apart [m-2b162d521b4c1c81]",
+        "why": "A qualified member could inherit a conflicting ownerless declaration, a collision the parameter-shadowing test exercises only for bare names.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "project/strings.mbt:1099:17: replace words[i + 1] is (\"func\" | \"var\" | \"let\" | \"subscript\") with false in type_headed [m-27ee3c13dc24f164]",
+        "why": "A class method or property could be mistaken for an enclosing type, losing the actual owner's member resolution.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "project/strings.mbt:1047:52: replace && with || in mapped [m-cb46287481df8e0e]",
+        "why": "A named closure could substitute its collection for an unrelated captured variable, while tests that reference only the bound parameter still pass.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ],
+    "runtime": [
+      {
+        "name": "Sources/TideHost/AppKitCanvas.swift:804:109: replace && with || in Canvas.room",
+        "why": "A collapsed narrow column could still reduce the visible room, whereas the new capture tests keep their columns open.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "Sources/TideHost/Captures.swift:256:132: replace == with != in Captures.Unshown.mend",
+        "why": "The tests check the scroll instruction and diagnosis but could miss reversed singular and plural wording for missing IDs.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 238
+}

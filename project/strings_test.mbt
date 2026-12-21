@@ -958,6 +958,13 @@ test "check: a name two types declare with types of two specifiers is of the typ
     ]),
     ["%@ tens"],
   )
+  // `class func` opens a member's body, not a type's.
+  assert_eq(
+    keys_asked([
+      shelf, "class Quipu { static let tens: Int = 10 }\n", "extension Quipu { class func label() -> Text { Text(\"\\(tens) tens\") } }",
+    ]),
+    ["%lld tens"],
+  )
 }
 
 ///|
