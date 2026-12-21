@@ -636,6 +636,14 @@
       "function": "$s14TideStarterApp7APIFlowO4view_4sendQrAC5StateV_yAC6ActionOctFZ",
       "hash": "a72fda5f4987573d",
       "reason": "APIFlow.view, the one line that hands the host CapabilityScreen with the flow's semantics: only a host calls it, drawing it; what it shows is semantics(of:)'s, asserted in APITests, and its tap mapping is a closure inside a SwiftUI view no fast test can press"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/review.mbt",
+      "start": 286,
+      "end": 649,
+      "hash": "e3955c41c0c7e8af",
+      "reason": "run through the built program by cmd/main/review_wbtest.mbt's 'review run asks the reviewer its verdict and comparisons at once, in a bounded pool, saying how far it is', 'one comparison answered badly costs that comparison alone...' and 'a fresh reviewer's record lets the change pass with warnings explained or corrected and review items carried', with a fixture reviewer program"
     }
   ],
   "kept_mutants": [
