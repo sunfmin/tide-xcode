@@ -1904,6 +1904,12 @@ source = "docs/adr/0094-a-failing-scenario-blocks-review-check.md:9"
 check = ["test a scenario whose capture does not show what it expects is failing: the evidence names it with the host's reason, and the check is blocked", "test evidence: the hosts' captures manifests read as the evidence `review request` reads"]
 
 [[promise]]
+name = "a-row-ios-has-not-made-is-not-told-undrawn"
+says = "On iOS a `Form` or `List` makes no row far out of its frame: an ID left out of a capture that scrolls fails as one that may lie there, its mend a scenario scrolled to it, never as undrawn."
+source = "docs/adr/0094-a-failing-scenario-blocks-review-check.md:7"
+check = ["test HostTests/testAnIOSCaptureThatScrollsTellsAnIDItLeavesOutMayLieOutOfTheFrame"]
+
+[[promise]]
 name = "a-broken-word-is-keyed-apart-from-a-cut"
 says = "The rule stays one, `truncated`, and keys a broken word by the element and `:broken` (`truncated:list/list-loaded#item-6:broken`), so an explanation of an element's cut never clears a word broken in it, nor the reverse."
 source = "docs/adr/0097-a-rows-line-limit-is-no-cut-and-a-broken-word-is-keyed-apart.md:11"
