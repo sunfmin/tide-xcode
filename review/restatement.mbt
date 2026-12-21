@@ -22,7 +22,7 @@ let answered_so : String =
 ///|
 /// What the reviewer is told of a restatement, before its data.
 pub let restatement_instructions : String =
-  #|Two reviewers, one after the other, judged the same captures of an app, neither knowing of the other. `standing` holds the first one's findings, `findings` the second one's, each with the `candidates` of `standing`, by number, on the same screen, in any of its states. A candidate marked `redrawn` was found on an earlier picture of a capture the app has drawn anew since, of the same state and platform as the finding: the finding restates it when it complains of the same fault, still there in the new picture, whatever element it points at. For each of `findings`, say which one candidate it states again, if any. It does when both complain of one thing, so that one correction settles both, though their words, the element they point at, the guidance they cite, or the state or platform they saw it on differ: a fault of a screen shows in most of its states, and each reviewer cites one. Two faults on one capture or one element are not one for that: a label VoiceOver reads badly and a box that looks empty are two. Nor are two faults one that each lie in what only their own state shows, such as an empty list's message and a full list's row. A finding that states a candidate's fault and another one beside it, or that you are in doubt of, restates none: leave it out.
+  #|Two reviewers, one after the other, judged the same captures of an app, neither knowing of the other. `standing` holds the first one's findings, `findings` the second one's, each with the `candidates` of `standing`, by number, on the same screen, in any of its states. A candidate marked `redrawn` was found on an earlier picture of a capture the app has drawn anew since, of the same screen as the finding: the finding restates it when it complains of the same fault, still there in the new picture, whatever element or state it points at. For each of `findings`, say which one candidate it states again, if any. It does when both complain of one thing, so that one correction settles both, though their words, the element they point at, the guidance they cite, or the state or platform they saw it on differ: a fault of a screen shows in most of its states, and each reviewer cites one. Two faults on one capture or one element are not one for that: a label VoiceOver reads badly and a box that looks empty are two. Nor are two faults one that each lie in what only their own state shows, such as an empty list's message and a full list's row. A finding that states a candidate's fault and another one beside it, or that you are in doubt of, restates none: leave it out.
 
 ///|
 /// What the reviewer is told of a restatement between the parts of one
@@ -73,10 +73,11 @@ fn numbered(name : String, n : Int32, finding : Judged) -> Map[String, Json] {
 /// The question to ask of `verdict`, given on the `captures` and `inputs` of
 /// its request, when `last` is the record before it: each of its findings
 /// that may stand (`Record::stands`) and names no standing fault by its
-/// parts, with the standing ones of its screen, in any state; and each of its warnings, with the last record's warnings of
-/// the same screen, state and platform, on a capture drawn anew since, that
-/// share a guidance id and are keyed otherwise, numbered after the standing
-/// ones. None when no finding has such a candidate.
+/// parts, with the standing ones of its screen, in any state; and each of
+/// its warnings, with the last record's warnings of the same screen, in any
+/// state or platform, that share a guidance id and are keyed otherwise: the
+/// standing ones, and those on a capture drawn anew since, numbered after
+/// the standing ones. None when no finding has such a candidate.
 pub fn Restatement::new(
   verdict : Verdict,
   captures~ : Array[(String, String)],
@@ -89,20 +90,26 @@ pub fn Restatement::new(
   for other in carried.others {
     let (n, finding) = other
     let candidates = []
-    if last.stands(finding, captures, inputs) {
-      for i, standing in carried.standing {
-        if standing.screen() == finding.screen() {
-          candidates.push(i)
-        }
+    // A warning of the last record that its explanation may still clear:
+    // of the same screen, in any state, on a picture redrawn or not, with a
+    // guidance id in common, keyed otherwise.
+    let explained = (p : Judged) => {
+      finding.severity == Warning &&
+      p.severity == Warning &&
+      p.screen() == finding.screen() &&
+      p.key() != finding.key() &&
+      p.guidance.iter().any(g => finding.guidance.contains(g))
+    }
+    let stands = last.stands(finding, captures, inputs)
+    for i, standing in carried.standing {
+      if standing.screen() == finding.screen() &&
+        (stands || explained(standing)) {
+        candidates.push(i)
       }
     }
-    if finding.severity == Warning {
-      for i, p in carried.past {
-        if p.place() == finding.place() &&
-          p.key() != finding.key() &&
-          p.guidance.iter().any(g => finding.guidance.contains(g)) {
-          candidates.push(s + i)
-        }
+    for i, p in carried.past {
+      if explained(p) {
+        candidates.push(s + i)
       }
     }
     if !candidates.is_empty() {

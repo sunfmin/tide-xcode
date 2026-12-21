@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "An explanation naming a pattern (`reviewer:AD-074:list/*`): one explanation would clear every fault of the entry on the screen, a new one too, with no judgment.",
+  "source": "docs/adr/0116-an-explanation-follows-its-fault-across-the-states-of-its-screen.md:13"
+}
