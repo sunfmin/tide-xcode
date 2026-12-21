@@ -1,0 +1,10 @@
+{
+  "tree": "3bfd793acdcc70d4ce075d1974713628bb06699a+d1fba762150c532c",
+  "lines": 34,
+  "serves": "tide-xcode#721",
+  "considered": "Captures.failing's existing per-capture fault loop (kept apart: .shows faults group IDs and variants across captures, the scroll fault does not); UIKitCanvas.settle and show(_:) for the width bounce (settle is reused; show resets every trait, too broad)",
+  "reviewer": "codex:01a298b5-2682-7cb3-94cb-e5e36543a840:default",
+  "author": "claude-code:cd3f4d77-5b99-5872-a765-8c2dbf497acb:opus",
+  "cut": "runtime/Sources/TideHost/UIKitCanvas.swift fold the iOS 26 availability check into openInspector’s guard and inline the inspector-column lookup in splitViews().contains, deleting inspects. runtime/Sources/TideHost/Captures.swift make shown mutable and use shown.insert(id).inserted to exclude both visible and repeated expectation IDs in one check.",
+  "answer": "Made both cuts: inspects deleted, its check inlined in openInspector's guard under #available; shown made mutable, shown.insert(id).inserted excludes shown and repeated IDs. Simulator test and capture tests green after."
+}
