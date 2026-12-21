@@ -926,3 +926,75 @@ test "check: a local summed by reduce from an integer seed, counted or the max o
     },
   ])
 }
+
+///|
+test "check: a name two types declare with types of two specifiers is of the type the expression names" {
+  let shelf = "enum Shelf { static let tens: ClosedRange<CGFloat> = 0...1 }\n"
+  let tally =
+    #|public struct Tally: Sendable { public var tens: Int; var next: Tally? }
+    #|struct Cord { var tally: Tally; func counted() -> Tally { tally } }
+    #|
+  let text = "Text(\"\\(tally.tens) tens\", bundle: .module)"
+  for
+    use_ in [
+      "struct A: View { let tally: Tally; var body: some View { \{text} } }",
+      "struct A: View { let tally: Khipu.Tally?; var body: some View { \{text} } }",
+      "func f(tally: Tally) -> Text { \{text} }",
+      "func f(c: Cord) { let tally = c.tally; \{text} }",
+      "func f(c: Cord) { let tally = Tally(tens: 1); \{text} }",
+      "func f(c: Cord) { let tally = c.counted(); \{text} }",
+      "func f(c: Cord) { if let tally = c.tally.next { \{text} } }",
+      "func f(all: [Tally]) { ForEach(all) { tally in \{text} } }",
+      "func f(c: Cord) { Text(\"\\(c.tally.next?.tens ?? 0) tens\") }",
+      "extension Tally { var text: Text { Text(\"\\(self.tens) tens\") } }",
+      "extension Tally { var text: Text { Text(\"\\(tens) tens\") } }",
+    ] {
+    assert_eq(keys_asked([shelf, tally, use_]), ["%lld tens"], msg=use_)
+    assert_eq(keys_asked([tally, use_, shelf]), ["%lld tens"], msg=use_)
+  }
+  assert_eq(
+    keys_asked([
+      tally, shelf, "let t = Text(\"\\(Shelf.tens) tens\", bundle: .module)",
+    ]),
+    ["%@ tens"],
+  )
+}
+
+///|
+test "check: a name declared with types of two specifiers, its expression telling neither, is untyped until the catalog holds its key" {
+  let shelf = "enum Shelf { static let tens: ClosedRange<CGFloat> = 0...1 }\n"
+  let tally = "struct Tally { var tens: Int }\n"
+  let strings = (use_ : String, de : Array[String]) => {
+    @project.Strings::new(
+      catalog=Some(catalog(de.map(k => (k, "translated", k)))),
+      sources=[shelf, tally, use_].mapi((i, s) => ("Sources/AApp/\{i}.swift", s)),
+    )
+  }
+  let unknown = "let t = Text(\"\\(made().tally.tens) \\(x.tens) tens\", bundle: .module)"
+  assert_eq(strings(unknown, []).missing(["de"]), [])
+  let use_ = "let t = Text(\"\\(x.tens) tens\", bundle: .module)"
+  assert_eq(strings(use_, []).missing(["de"]), [])
+  assert_eq(strings(use_, []).untyped().map(u => u.values), [["x.tens"]])
+  assert_eq(strings(use_, ["%lld tens"]).named(), [])
+  // A parameter hides the member of the type it is written in.
+  let hidden = "extension Shelf { func f(tens: Int) -> Text { Text(\"\\(tens) tens\") } }"
+  assert_eq(strings(hidden, []).missing(["de"]), [])
+  // A number's literal is a declaration as a written type is.
+  assert_eq(
+    keys_asked([
+      "enum A { static let tens = 0.5 }\n", tally, "let t = Text(\"\\(x.tens) tens\")",
+    ]),
+    [],
+  )
+}
+
+///|
+test "check: a name declared twice with types of one specifier is keyed by it" {
+  assert_eq(
+    keys_asked([
+      "struct A { var tens: Int }\nstruct B { var tens: Int64? }\nlet n = 1; enum C { static let tens = 10 }\n",
+      "let t = Text(\"\\(x.tens) tens\", bundle: .module)",
+    ]),
+    ["%lld tens"],
+  )
+}
