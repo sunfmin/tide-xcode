@@ -10,7 +10,7 @@ A personal to-do list: see what is left, add a thing in a few keystrokes with a 
 
 ## Concepts
 
-Before the layout, 3 to 5 concepts that differ in kind, each built around another thing, each naming the same eight fields, compared in pairs, each pair in both orders by a call that wrote none of them (`tide-xcode help design`). An app of another subject writes its own: these are a to-do's.
+Before the layout, 3 to 5 concepts that differ in kind, each built around another thing, each naming the same eight fields, compared in pairs, each pair in both orders by a call that wrote none of them (`tide-xcode help design`). An app of another subject writes its own: these are a to-do's. Once the Brief is your app's, each concept also names `- Sketch: `design/sketches/<letter>.png``, its first screen sketched and drawn before the pairs are judged on words and sketches together.
 
 A. A paper list on the fridge.
 - Copies: a paper list's lines, written down as they come, struck through when done.

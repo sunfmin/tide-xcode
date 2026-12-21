@@ -134,7 +134,14 @@ async fn check(dir : String, no_build~ : Bool) -> @core.Answer {
     tests=swift_under(dir, "Tests"),
   )
   if plan is Some(plan) {
-    tasks.append(@project.concept_problems(plan))
+    let drawn = if @fs.exists(at(dir, @project.sketches_dir)) {
+      @fs.readdir(at(dir, @project.sketches_dir)).map(name => {
+        "\{@project.sketches_dir}/\{name}"
+      })
+    } else {
+      []
+    }
+    tasks.append(@project.concept_problems(plan, drawn~))
   }
   let warnings = match plan {
     Some(plan) => @project.signature_warnings(plan, sources)
