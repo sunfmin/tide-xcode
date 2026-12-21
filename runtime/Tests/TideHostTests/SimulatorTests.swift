@@ -2467,4 +2467,33 @@ final class SimulatorTests: XCTestCase {
             }
         }
     }
+
+    /// The help's composer holding a draft longer than its pill wraps it
+    /// and grows with it, Send at the foot of its last line, at the large
+    /// size and at accessibility3: no cut, at 44 pt or more. SwiftUI's
+    /// one-line field over it, a `UITextField`, is marked `truncated`, which
+    /// the rules judge in a thread's docked reply. Opt in as the tests above.
+    func testTheHelpsComposerWrapsALongDraftAndAOneLineFieldIsMarkedCut() throws {
+        try optIn()
+        let draft = "Queen to h5. Merry Christmas to you and Ezra, and to all at home!"
+        let copy = try IOSHostTests.copyWithHelpsComposer(draft: draft)
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try leased(copy, scratch, product: "TideStarterScenes")
+        defer { hosts.close() }
+        for size in ["large", "accessibility3"] {
+            let variant = Variant("iPhone-\(size)-en", platform: "iPhone", width: 393, height: 852, textSize: size, locale: "en")
+            let elements = try Captures.capture(hosts, "detail", store: variant, to: scratch.appendingPathComponent("\(variant.id).png").path).elements
+            let reply = try XCTUnwrap(elements.first { $0.id == "detail.reply" }, "\(elements)")
+            XCTAssertEqual(reply.text, draft, "\(variant.id)")
+            XCTAssertEqual(reply.truncated, false, "\(variant.id): wrapped whole: \(reply)")
+            XCTAssertEqual(reply.multiline, true, "\(variant.id): \(reply)")
+            XCTAssertGreaterThan(reply.frame[3], 60, "\(variant.id): two lines or more: \(reply)")
+            let send = try XCTUnwrap(elements.first { $0.id == "detail.send" }, "\(elements)")
+            XCTAssertEqual(Array(send.frame[2...]), [44, 44], "\(variant.id): \(send)")
+            XCTAssertEqual(send.frame[1] + send.frame[3], reply.frame[1] + reply.frame[3], accuracy: 0.5, "\(variant.id): Send at the last line's foot: \(send), \(reply)")
+            let bare = try XCTUnwrap(elements.first { $0.id == "bare" }, "\(elements)")
+            XCTAssertEqual([bare.truncated, bare.multiline], [true, false], "\(variant.id): one line, cut: \(bare)")
+        }
+    }
 }

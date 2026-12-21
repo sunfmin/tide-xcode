@@ -862,6 +862,12 @@ enum Evidence {
         return size.height <= 1.5 * needed.height && needed.width > size.width + 1
     }
 
+    /// Whether `text`, set in its `.font`s on one line, is wider than
+    /// `width`: a line that holds only part of it.
+    static func outruns(_ text: NSAttributedString, width: CGFloat) -> Bool {
+        line(text).width > width + 1
+    }
+
     /// The size of `text` set in its `.font`s on one line, the spaces at its
     /// end aside.
     private static func line(_ text: NSAttributedString) -> CGSize {

@@ -510,8 +510,9 @@ final class Canvas {
                         frame: frame,
                         enabled: !traits.contains(.notEnabled), heading: traits.contains(.header) || title,
                         selected: traits.contains(.selected),
-                        part: stepper, truncated: role == "picker" ? (element as? UIView).map(Canvas.cut) ?? false
-                            : (input as? UITextView).map(Canvas.heldToALine) ?? false,
+                        part: stepper, multiline: input is UITextView,
+                        truncated: role == "picker" ? (element as? UIView).map(Canvas.cut) ?? false
+                            : (input as? UITextView).map(Canvas.heldToALine) ?? (input as? UITextField).map(Canvas.runsPast) ?? false,
                         broken: misfit.broken,
                         overflows: misfit.overflows, needs: misfit.needs, wraps: misfit.wraps, drawnTexts: misfit.drawnTexts,
                         hit: Evidence.measuresHit(bar: bar, role: role) ? touched(element, drawn: frame) : nil,
@@ -546,10 +547,17 @@ final class Canvas {
     }
 
     /// Whether a field of a vertical axis, which grows with its lines, is
-    /// held to one its words do not fit. A `UITextField` is one line by
-    /// design, its value scrolled as it is edited, and is not judged.
+    /// held to one its words do not fit.
     private static func heldToALine(_ view: UITextView) -> Bool {
         Evidence.overflows(view.attributedText, in: view.bounds.inset(by: view.textContainerInset).insetBy(dx: view.textContainer.lineFragmentPadding, dy: 0).size)
+    }
+
+    /// Whether a `UITextField`, one line by design, holds a value wider than
+    /// the line it draws it in, scrolled as it is edited: the rules judge
+    /// it only where it is a thread's docked reply.
+    private static func runsPast(_ field: UITextField) -> Bool {
+        guard let text = field.attributedText, text.length > 0 else { return false }
+        return Evidence.outruns(text, width: field.textRect(forBounds: field.bounds).width)
     }
 
     /// Whether `element` is a spinner or a bar UIKit draws.
