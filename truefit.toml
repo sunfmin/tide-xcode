@@ -2010,3 +2010,15 @@ name = "a-concept-is-sketched-on-each-platform"
 says = "`tide-xcode check` refuses with `bad_project`, before it builds, a concept whose `Sketch:` line names fewer sketches than the project has platforms, as well as one naming a path that is no PNG under design/sketches"
 source = "docs/adr/0117-a-concept-is-sketched-on-each-platforms-first-display.md:9"
 check = ["test a concept of a project of several platforms names a sketch on the first display of each"]
+
+[[promise]]
+name = "words-cut-from-view-have-no-color"
+says = "Words more than half of whose box a view that clips them cuts, and words that scroll under the glass of a sidebar or an inspector on iOS, wholly or partly, give their element no color."
+source = "docs/adr/0118-words-cut-from-view-have-no-color.md:7"
+check = ["test MacCanvasInkTests/testWordsARoomCutsToLessThanHalfHaveNoColor, SimulatorTests/testWordsCutBesideOrUnderAnInspectorHaveNoColor"]
+
+[[promise]]
+name = "words-a-glass-column-scrolls-itself-are-read"
+says = "Words are under a column's glass where the outermost scroll view they are in is not within that column: those a column scrolls itself are its own, and are read."
+source = "docs/adr/0118-words-cut-from-view-have-no-color.md:9"
+check = ["test SimulatorTests/testWordsCutBesideOrUnderAnInspectorHaveNoColor"]

@@ -1772,6 +1772,12 @@ final class MacCanvasInkTests: XCTestCase {
         try ClippedWords.check(elements(ClippedWords(), height: 600), "Mac")
     }
 
+    /// A button's words a sideways row's `.clipped()` room cuts to less than
+    /// half have no color to judge; a whole one's, however faint, are read.
+    func testWordsARoomCutsToLessThanHalfHaveNoColor() throws {
+        try CutCords.check(elements(CutCords(past: 200).padding(.trailing, 100)), "Mac")
+    }
+
     /// Labels an app positions round a wheel, drawn over each other, are
     /// `overlaps` of the element that shows the first, named by their words
     /// and the other's element; texts beside each other are none (a QA trial
