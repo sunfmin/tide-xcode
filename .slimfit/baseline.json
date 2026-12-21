@@ -204,6 +204,14 @@
       "seconds": 1.225601168584679,
       "suite_seconds": 13.349,
       "reason": "its time is a real AppKit window's: it waits on the run loop until SwiftUI makes the title field first responder, the second time after the window refuses the first focus, which no stand-in can show"
+    },
+    {
+      "suite": "starter",
+      "test": "TideStarterAppTests.EditorTests::testTheMacEditorSaysEachFieldsNameOnce",
+      "kind": "slow-test",
+      "seconds": 0.33499379257462386,
+      "suite_seconds": 13.349,
+      "reason": "its time is a real AppKit window's under AXEnhancedUserInterface: SwiftUI names a field only to an assistive app, so the test turns it on and waits on the run loop until the editor's fields hold, then reads what each says"
     }
   ],
   "kept_files": [
