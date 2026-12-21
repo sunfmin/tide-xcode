@@ -262,6 +262,38 @@ final class StarterListTests: XCTestCase {
     private static let oneEdge = "Every line of a row's words starts at one edge, at each text size, the symbol alone above them at the accessibility sizes (design/plan.md, Layout). An app that draws its words inset, as in a bubble, holds them to its own edge, not to x 0."
     #endif
 
+    /// Rows whose symbols differ in width start their words at one x, and the
+    /// widest symbol stays within the row's margin and clear of the words.
+    @MainActor
+    func testRowsOfUnequalSymbolsStartTheirWordsAtOneEdge() throws {
+        let margin: CGFloat = 40
+        /// The ink of a row's symbol, or of its words, the other drawn clear.
+        func ink(_ symbol: String, words: Bool, _ size: DynamicTypeSize) throws -> CGRect {
+            let row = Label {
+                Text(verbatim: "Height").opacity(words ? 1 : 0)
+            } icon: {
+                Image(systemName: symbol).opacity(words ? 0 : 1)
+            }
+            .labelStyle(WrappingLabelStyle())
+            .padding(.leading, margin)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .environment(\.dynamicTypeSize, size)
+            let lines = try ScenarioTests.lines(row, width: 240, height: 60)
+            let first = try XCTUnwrap(lines.first, "\(symbol) draws nothing")
+            return lines.reduce(first) { $0.union($1) }
+        }
+        let symbols = ["house", "moon.stars", "mountain.2"]
+        for size in [DynamicTypeSize.large, .xxxLarge] {
+            let edges = try symbols.map { try ink($0, words: true, size).minX }
+            XCTAssertEqual(Set(edges).count, 1, "\(size): the words of \(symbols) start at x \(edges)")
+            for (symbol, edge) in zip(symbols, edges) {
+                let mark = try ink(symbol, words: false, size)
+                XCTAssertGreaterThanOrEqual(mark.minX, margin, "\(size): \(symbol) starts outside the row's margin")
+                XCTAssertLessThan(mark.maxX, edge, "\(size): \(symbol) runs into the words")
+            }
+        }
+    }
+
     /// A failure's sentence of 120 characters, an app's own as `starter_words`
     /// asks for, in the pane beside a 13-inch iPad's sidebar (1032 pt, the
     /// sidebar's 280 beside it): each line holds 80 characters or fewer,
