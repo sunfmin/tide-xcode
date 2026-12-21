@@ -164,7 +164,7 @@ pub let tracking_plan_kind : String
 
 pub let tracking_plan_path : String
 
-pub fn unnamed_screenshots(Manifest, Array[Shot], declared~ : Array[String]) -> Array[Gap]
+pub fn unnamed_screenshots(Manifest, Array[Shot], Array[(String, String)]) -> Array[Gap]
 
 pub fn untranslated(Manifest, Array[File], Array[Step], Array[(String, String)]) -> Array[Untranslated]
 

@@ -808,13 +808,23 @@ test "a listing screenshot naming no scenario the app declares blocks, once for 
     "editions": { "main": { "en": text, "zh-Hans": text } },
   }
   let shots = @project.read_listing(m, listing).1
+  let scenarios = (ids : Array[String]) => {
+    [
+      (
+        "Sources/KumysApp/Scenarios.swift",
+        ids.map(id => "Scenario(\"\{id}\")").join("\n"),
+      ),
+    ]
+  }
   let core = {
     ..m,
     core_flows: [{ ..@project.starter_flows()[0], scenarios: ["list-loaded"], }],
   }
-  let gaps = @project.unnamed_screenshots(core, shots, declared=[
-    "detail", "list-loaded",
-  ])
+  let gaps = @project.unnamed_screenshots(
+    core,
+    shots,
+    scenarios(["detail", "list-loaded"]),
+  )
   assert_eq(gaps.map(g => g.key), [
     "listing.main.en.screenshots.add-item", "listing.main.en.screenshots.edit-item",
     "listing.main.zh-Hans.screenshots.add-item", "listing.main.zh-Hans.screenshots.edit-item",
@@ -830,9 +840,11 @@ test "a listing screenshot naming no scenario the app declares blocks, once for 
   )
   // A listing naming the app's own scenarios has no such gap.
   assert_eq(
-    @project.unnamed_screenshots(core, shots, declared=[
-      "add-item", "edit-item", "list-loaded",
-    ]),
+    @project.unnamed_screenshots(
+      core,
+      shots,
+      scenarios(["add-item", "edit-item", "list-loaded"]),
+    ),
     [],
   )
 }

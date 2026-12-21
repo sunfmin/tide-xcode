@@ -152,7 +152,7 @@ async fn check(dir : String, no_build~ : Bool) -> @core.Answer {
   // Each screenshot the listing names that no scenario declares, which
   // `release screenshots` cannot draw.
   for
-    gap in unnamed_screenshots(
+    gap in @project.unnamed_screenshots(
       seen.manifest,
       listing_shots(dir, seen.manifest),
       sources,

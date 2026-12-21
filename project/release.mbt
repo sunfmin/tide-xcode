@@ -346,15 +346,16 @@ pub fn read_listing(
 }
 
 ///|
-/// Each scenario the listing's `shots` name that `declared`, the app's
-/// scenarios, does not hold: `release screenshots` cannot draw it, so it
+/// Each scenario the listing's `shots` name that the app's Swift `sources`,
+/// by path, do not declare: `release screenshots` cannot draw it, so it
 /// blocks, once for each edition and locale. Its fix names the scenarios
 /// the app has, those of `m`'s core flows, its core tasks', first.
 pub fn unnamed_screenshots(
   m : Manifest,
   shots : Array[Shot],
-  declared~ : Array[String],
+  sources : Array[(String, String)],
 ) -> Array[Gap] {
+  let declared = declared_scenarios(sources)
   let core = []
   for flow in m.core_flows {
     for s in flow.scenarios {
@@ -366,11 +367,7 @@ pub fn unnamed_screenshots(
   let has = (core + declared.filter(s => !core.contains(s)))
     .map(s => "`\{s}`")
     .join(", ")
-  let fix = if has == "" {
-    "declare the scenarios the screenshots show in the app's sources, its core tasks' first, and name them under `screenshots` in \{listing_path}"
-  } else {
-    "name a scenario the app has under `screenshots` in \{listing_path}, its core tasks' first: \{has}"
-  }
+  let fix = "name a scenario the app has under `screenshots` in \{listing_path}, its core tasks' first: \{has}"
   let gaps : Array[Gap] = []
   for shot in shots {
     let key = "listing.\{shot.edition}.\{shot.locale}.screenshots.\{shot.scenario}"
