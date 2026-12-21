@@ -87,6 +87,61 @@ fn rows(
 }
 
 ///|
+/// The marks leading rows in the capture: its first run of three or more
+/// shown `toggle`s or `image`s (no stock control's `part`) of one height,
+/// leading edge and width, stacked as rows, each with nothing before it on
+/// its row; none where it has no such run.
+fn Capture::leading_marks(self : Capture) -> Array[Element]? {
+  let shown = Array::from_fixed_array(self.elements).filter(e => {
+    !e.hidden && e.box() is Some(_)
+  })
+  let marks = shown.filter(e => ["toggle", "image"].contains(e.role) && !e.part)
+  let led = (m : Element) => {
+    guard m.box() is Some(mb) else { false }
+    let mb = mb.led(self.right_to_left)
+    !shown.any(o => {
+      !grouping(o.role) &&
+      o.id != m.id &&
+      o.box() is Some(ob) &&
+      ob.led(self.right_to_left) is { x, y, h, .. } &&
+      x < mb.x - 1.0 &&
+      y < mb.y + mb.h &&
+      y + h > mb.y
+    })
+  }
+  let key = (e : Element) => "\{e.role}|\{e.height.unwrap_or(0.0).round()}"
+  rows(marks, key).iter().find_first(run => run.iter().all(led))
+}
+
+///|
+/// How far apart, summed over red, green and blue of 255, two fills may be
+/// and still be one color: a mark's core read in two rows, smoothed alike.
+let fill_apart : Int32 = 48
+
+///|
+/// Whether `run`, the marks leading rows, repeats one mark: a `toggle` is
+/// the same control in every row, whatever its state; two `image`s are one
+/// picture when VoiceOver names them alike (an SF Symbol's own name,
+/// `Flame`) and drawn in one fill, as far as their picture was read. Each
+/// its own picture or color (a habit's symbol on its color) is what only
+/// that row's subject has.
+fn repeated(run : Array[Element]) -> Bool {
+  let alike = (a : Element, b : Element) => {
+    a.label == b.label &&
+    (match (a.fill, b.fill) {
+      (Some((r, g, b1)), Some((r2, g2, b2))) =>
+        (r - r2).abs() + (g - g2).abs() + (b1 - b2).abs() <= fill_apart
+      (None, None) => true
+      _ => false
+    })
+  }
+  run[0].role == "toggle" ||
+  (0)
+  .until(run.length())
+  .any(i => (i + 1).until(run.length()).any(j => alike(run[i], run[j])))
+}
+
+///|
 /// The total area of `elements`, in square points.
 fn area(elements : Array[Element]) -> Double {
   elements.fold(init=0.0, (sum, e) => {
@@ -207,25 +262,7 @@ fn bar(
       }
     }
     // Three rows or more led by the same mark.
-    let marks = shown.filter(e => {
-      ["toggle", "image"].contains(e.role) && !e.part
-    })
-    let led = (m : Element) => {
-      guard m.box() is Some(mb) else { false }
-      let mb = mb.led(c.right_to_left)
-      !shown.any(o => {
-        !grouping(o.role) &&
-        o.id != m.id &&
-        o.box() is Some(ob) &&
-        ob.led(c.right_to_left) is { x, y, h, .. } &&
-        x < mb.x - 1.0 &&
-        y < mb.y + mb.h &&
-        y + h > mb.y
-      })
-    }
-    let key = (e : Element) => "\{e.role}|\{e.height.unwrap_or(0.0).round()}"
-    if rows(marks, key).iter().find_first(run => run.iter().all(led))
-      is Some(run) {
+    if c.leading_marks() is Some(run) && repeated(run) {
       add(
         LeadingMarks,
         "three or more rows lead with the same `\{run[0].role}`",

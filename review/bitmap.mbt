@@ -152,3 +152,65 @@ fn Bitmap::clip(
     ),
   )
 }
+
+///|
+/// How far around a mark, in points, its ground is read.
+let ground_ring : Double = 2.0
+
+///|
+/// The color `frame`, in points, of a picture whose window is `window`
+/// points wide, is drawn in: of its pixels, the one furthest from its
+/// ground (the color most pixels of a ring `ground_ring` wide around it
+/// hold, as a symbol may fill its frame whole), its ink's solid core rather
+/// than an edge smoothed into the ground. None where nothing is drawn on
+/// the ground or the window is unknown.
+fn Bitmap::fill(
+  self : Bitmap,
+  frame : Box,
+  window : Double,
+) -> (Int32, Int32, Int32)? {
+  let around = {
+    x: frame.x - ground_ring,
+    y: frame.y - ground_ring,
+    w: frame.w + 2.0 * ground_ring,
+    h: frame.h + 2.0 * ground_ring,
+  }
+  guard self.clip(frame, window) is Some((_, x0, y0, x1, y1)) &&
+    self.clip(around, window) is Some((_, ax0, ay0, ax1, ay1)) &&
+    x1 > x0 &&
+    y1 > y0 else {
+    return None
+  }
+  let counts : Map[Int32, Int32] = Map([])
+  for y in ay0..<ay1 {
+    for x in ax0..<ax1 {
+      guard x < x0 || x >= x1 || y < y0 || y >= y1 else { continue }
+      let (r, g, b) = self.rgb(x, y)
+      let key = (r << 16) | (g << 8) | b
+      counts[key] = counts.get(key).unwrap_or(0) + 1
+    }
+  }
+  let mut ground = -1
+  let mut most = 0
+  for key, n in counts {
+    if n > most || (n == most && key < ground) {
+      ground = key
+      most = n
+    }
+  }
+  guard ground >= 0 else { return None }
+  let (gr, gg, gb) = ((ground >> 16) & 255, (ground >> 8) & 255, ground & 255)
+  let mut best = None
+  let mut far = 0
+  for y in y0..<y1 {
+    for x in x0..<x1 {
+      let (r, g, b) = self.rgb(x, y)
+      let d = (r - gr).abs() + (g - gg).abs() + (b - gb).abs()
+      if d > far {
+        far = d
+        best = Some((r, g, b))
+      }
+    }
+  }
+  best
+}

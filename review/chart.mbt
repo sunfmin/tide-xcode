@@ -95,16 +95,27 @@ fn window_width(size : String) -> Double {
 
 ///|
 /// Each capture whose picture the rules read: one that shows a chart, for
-/// `chart_empty`, and one of the first screen holding content at the base
-/// text size, whose rows and texts `reference` measures.
+/// `chart_empty`, one whose rows `image`s lead, whose fills
+/// `leading_marks` compares, and one of the first screen holding content
+/// at the base text size, whose rows and texts `reference` measures.
 pub fn Evidence::pictured(self : Evidence) -> Array[Capture] {
   self.captures
   .iter()
   .filter(c => {
     c.image is Some(_) &&
-    (c.elements.iter().any(e => e.role == "chart" && !e.hidden) || c.measured())
+    (
+      c.elements.iter().any(e => e.role == "chart" && !e.hidden) ||
+      c.measured() ||
+      c.pictures_lead()
+    )
   })
   .collect()
+}
+
+///|
+/// Whether `image`s lead the capture's rows, as `leading_marks` finds them.
+fn Capture::pictures_lead(self : Capture) -> Bool {
+  self.leading_marks() is Some(run) && run[0].role == "image"
 }
 
 ///|
@@ -117,18 +128,21 @@ fn Capture::measured(self : Capture) -> Bool {
 ///|
 /// The capture with what the rules read off its picture, `bitmap`, an
 /// uncompressed bitmap (BMP): each chart that draws nothing but its axes,
-/// grid and text is `blank`; on the first screen holding content, each
-/// `container` and `text` gets its `ink`. A picture that is no bitmap
-/// leaves it unread.
+/// grid and text is `blank`; each `image` leading a row gets its `fill`;
+/// on the first screen holding content, each `container` and `text` gets
+/// its `ink`. A picture that is no bitmap leaves it unread.
 pub fn Capture::read_off(self : Capture, bitmap : Bytes) -> Capture {
   guard Bitmap::read(bitmap) is Some(bitmap) else { self }
   let window = window_width(self.variant.size)
   let measured = self.measured()
+  let leading = self.leading_marks().unwrap_or([])
   {
     ..self,
     elements: self.elements.map(e => {
       guard !e.hidden && e.box() is Some(frame) else { e }
-      if e.role == "chart" {
+      if e.role == "image" && leading.contains(e) {
+        { ..e, fill: bitmap.fill(frame, window), }
+      } else if e.role == "chart" {
         { ..e, blank: bitmap.blank(frame, window), }
       } else if measured && (e.role == "container" || e.role == "text") {
         { ..e, ink: bitmap.ink(frame, window), }
