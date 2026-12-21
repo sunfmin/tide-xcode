@@ -1673,8 +1673,9 @@ final class SimulatorTests: XCTestCase {
     /// A Form whose notes field lies past the foot of iPhone Duo's outer
     /// display at accessibility3: the List keeps its row in a hidden cell
     /// laid over the rows above (iOS 27.2), which is drawn nowhere, so the
-    /// button and the header there are no field and hold none of its text
-    /// (tide-xcode#731). Opt in as the tests above.
+    /// button and the header there are no field and hold none of its text,
+    /// as plant-care's Watered Today did in the benchmark. Opt in as the
+    /// tests above.
     func testAFieldInAHiddenCellOfAFormIsNoneOfTheRowsItLiesOver() throws {
         try optIn()
         let copy = try IOSHostTests.copyOfTasks()
