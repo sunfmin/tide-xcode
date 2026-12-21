@@ -90,13 +90,13 @@ extension TideStarter {
             ]
         ),
         Scenario(
-            "detail-end", "An item with a note longer than the screen, scrolled to its end",
+            "detail-end", "An item with a note longer than the screen, scrolled to it",
             state: AppState(path: [.detail(longNote.id)], list: .loaded(sample + [longNote])),
             fixtures: loadsSample,
             expect: [.screen("detail"), .shows(StarterID.note)], scroll: StarterID.note
         ),
         Scenario(
-            "edit-item-end", "The editor on that item, scrolled to its end",
+            "edit-item-end", "The editor on that item, scrolled to its note",
             state: AppState(path: [.detail(longNote.id)], list: .loaded(sample + [longNote])),
             fixtures: loadsSample,
             steps: [.send(.edit)],

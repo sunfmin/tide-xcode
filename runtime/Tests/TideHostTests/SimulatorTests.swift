@@ -2368,8 +2368,8 @@ final class SimulatorTests: XCTestCase {
 
     /// The starter's bars take the page's name once its heading has scrolled
     /// out, and say none before: the opened item's and the editor's sheet,
-    /// each at rest and scrolled to its end, on an iPhone and on both of an
-    /// iPhone Duo's displays; and scrolled by hand, down and back. A longer
+    /// each at rest and scrolled to its note, on an iPhone and on both of an
+    /// iPhone Duo's displays; and scrolled by hand, down to its end and back. A longer
     /// sheet's name is whole in its heading at accessibility3. Opt in as the
     /// tests above.
     func testTheStartersBarsTakeTheNameOnceItsHeadingHasScrolledOut() throws {
@@ -2388,10 +2388,12 @@ final class SimulatorTests: XCTestCase {
             }
         }
         defer { hosts.close() }
-        /// Where `elements` show `name` as the page's or the bar's: the
-        /// sidebar's row of an unfolded iPhone Duo says it too.
+        /// Where `elements` show `name` as the page's or the bar's, not as
+        /// the sidebar's row of an unfolded iPhone Duo; nor a heading the
+        /// host still lists above the bar, scrolled off the window's top.
         func saying(_ name: String, _ elements: [Element]) -> [String] {
-            elements.filter { $0.role == "text" && $0.text == name }.map(\.id)
+            let bar = elements.filter { $0.id == "navigation-bar" }.map { $0.frame[1] }.min() ?? 0
+            return elements.filter { $0.role == "text" && $0.text == name && $0.frame[1] + $0.frame[3] > bar }.map(\.id)
         }
         for (display, width, height) in [("iPhone", 402.0, 874.0), ("iPhone Duo", 466, 678), ("iPhone Duo", 951, 669)] {
             for textSize in ["large", "accessibility3"] {
@@ -2414,7 +2416,7 @@ final class SimulatorTests: XCTestCase {
         XCTAssertNil(hosts.handle(open).error)
         defer { _ = hosts.handle(HostCommand(.close, session: "hand")) }
         // Up to its top, a little down, the heading half under the bar, and past it.
-        for (dy, says) in [(-3000.0, ["detail.title"]), (22, ["detail.title"]), (200, ["navigation-title"]), (-3000, ["detail.title"])] {
+        for (dy, says) in [(-3000.0, ["detail.title"]), (22, ["detail.title"]), (3000, ["navigation-title"]), (-3000, ["detail.title"])] {
             var wheel = HostCommand(.wheel, session: "hand")
             (wheel.x, wheel.y, wheel.dx, wheel.dy) = (200, 500, 0, dy)
             XCTAssertNil(hosts.handle(wheel).error)

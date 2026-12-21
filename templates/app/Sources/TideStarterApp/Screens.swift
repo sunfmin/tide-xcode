@@ -1022,20 +1022,17 @@ extension Text {
 
 extension View {
     /// Names the bar over this Form `name` once its `heading` has scrolled
-    /// out, and nothing before. Rows end at the bar rather than fade under
-    /// it, where iOS draws its bars in glass: through its buttons they would
-    /// be read. Only once scrolled: at rest it would draw the bar as a band
-    /// of its own.
+    /// out, and nothing before. Once scrolled the bar has the Form's own
+    /// ground, opaque, so what passes under it is read through none of its
+    /// buttons nor its title: iOS's hard scroll edge only blurs it. Not at
+    /// rest, where the bar would be a band of its own.
     fileprivate func named(_ name: Text, once heading: Binding<PageHeading>) -> some View {
         let place = heading.wrappedValue.place
-        return hardTopEdge(place != .below)
-            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { heading.wrappedValue.bar = $0 }
+        return onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { heading.wrappedValue.bar = $0 }
+            .toolbarBackground(DesignTokens.Colors.surfaceGrouped, for: .navigationBar)
+            .toolbarBackground(place == .below ? .automatic : .visible, for: .navigationBar)
             .navigationTitle(place == .gone ? name : Text(verbatim: ""))
             .navigationBarTitleDisplayMode(.inline)
-    }
-
-    @ViewBuilder private func hardTopEdge(_ hard: Bool) -> some View {
-        if #available(iOS 26.0, *) { scrollEdgeEffectStyle(hard ? .hard : .automatic, for: .top) } else { self }
     }
 }
 #endif

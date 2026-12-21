@@ -4,7 +4,7 @@ Accepted 2026-12-22, Claude for Felix, amending [ADR 0046](0046-words-that-do-no
 
 ## Decision
 
-On iOS and iPadOS the starter's opened item and its editor say their name as the page's heading, whole however long, and in the bar, as an inline title, once no part of the heading shows below it. While any does, the bar says none, so the name is never said twice. From the moment the heading meets the bar, what scrolls ends at the bar's edge (`scrollEdgeEffectStyle(.hard)`); at rest the bar has no band. `PageHeading` in the starter's `Screens.swift` holds both screens to it.
+On iOS and iPadOS the starter's opened item and its editor say their name as the page's heading, whole however long, and in the bar, as an inline title, once no part of the heading shows below it. While any does, the bar says none, so the name is never said twice. From the moment the heading meets the bar, the bar has the page's own ground, opaque; at rest it has no band. `PageHeading` in the starter's `Screens.swift` holds both screens to it.
 
 An inline bar between its buttons holds about 20 characters, so the system may end a longer name there. `truncated` does not mark a bar's title on iOS or iPadOS in a capture scrolled down its page, as the heading or the large title said it whole. At rest it is judged as before.
 
@@ -12,5 +12,6 @@ The starter's scenarios `detail-end` and `edit-item-end`, on an item whose note 
 
 ## Rejected
 
+- `scrollEdgeEffectStyle(.hard)`, as before: it blurs what passes under the bar and does not hide it. At `accessibility3` a section's header showed behind the title and the back button (iOS 27.2).
 - An empty bar always, as before: it cuts nothing, and names nothing once scrolled.
 - The name in the bar always: said twice at rest, and cut there with a long name or at an accessibility size.
