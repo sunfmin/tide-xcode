@@ -12,6 +12,10 @@ Beside each app, its explanations file (`bench/pantry/explanations.json`) explai
 
 `moon run --target native --release cmd/benchmark -- run` measures each app with the release build at `_build/native/release/build/cmd/main/main.exe` (`moon build --target native --release`): the host built, then `upgrade`, `check`, `evidence`, `review request`, `review run` and `review check` of a fresh copy, each timed.
 
+Each step runs whatever the one before answered, so a newer tide-xcode measures an app an older one made. `upgrade` answers `conflict` on every app: its trial edited the sources `new` wrote, and nothing under `app/` is edited after, so they stay, the tool's text beside them as .tide-new, while the files tide-xcode alone writes are brought forward. Such a file names only what an older design system declares, or a token the tool supplies in its absence (`accent.fill`, the `caption` font).
+
+`check` may refuse what a newer tide-xcode asks of an app (the plan's `## Concepts` and `## Core tasks`, catalog keys naming one string symbol): the evidence is still drawn and reviewed, the refusal kept in `<record>/work/<app>/out/check.json`.
+
 An app with a step slower than the version before is measured once more, each step's faster time kept. Each app's row is appended to the record, `~/.local/state/tide-xcode/bench/record.json`, with each capture's pixels against the last version's captures, kept beside it. A version already measured at its commit is not measured again.
 
 `moon run --target native --release cmd/benchmark -- next` prints, as factorium's idle tasks line reads them, the regressions of each app's latest row against the one before: a step slower past the threshold `bench/bench.mbt` sets, fewer captures, a new uncovered variant, failed platform or crash, a new false positive, a review that no longer passes. A changed capture is no task: the row's `pixels` lists it. factorium runs both at idle, in the tasks line, which a busy host runs alone (`factorium.toml`, `[idle]`).
