@@ -1,0 +1,6 @@
+{
+  "kind": "fixed-often",
+  "mark": "not",
+  "summary": "project/pkg.generated.mbti was changed by 3 fixes in 180 days, and no registered promise's check covers it",
+  "why": "the generated interface of project/, rewritten by moon on each change to its pub items: its fixes are check's refusals (the starter's editor, colliding string symbols) and the draft evidence, each kept by its tests"
+}
