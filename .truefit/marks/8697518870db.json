@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "`help design`'s `ScriptSized` draws Tibetan 1.3 times larger at each text style under 28 pt, the platform's size at the default text size, on iOS and iPadOS scaled with Dynamic Type (`@ScaledMetric(relativeTo:)`). Every Mac style is under 28 pt, so the Mac draws as before.",
+  "source": "docs/adr/0112-a-script-that-reads-small-is-drawn-larger-on-every-platform.md:7"
+}

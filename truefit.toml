@@ -1972,11 +1972,23 @@ check = ["test the reviewer is told a fix never caps Dynamic Type, which AD-074 
 [[promise]]
 name = "help-design-is-the-workflow-under-40-kb"
 says = "What a step needs only now and then is a topic of its own, which the workflow names where it needs it:"
-source = "docs/adr/0112-help-design-is-the-workflow-its-fine-points-are-topics.md:7"
+source = "docs/adr/0113-help-design-is-the-workflow-its-fine-points-are-topics.md:7"
 check = ["test help design is the workflow a newcomer reads whole, under 40 KB: the plan, the design system, evidence and the review, each fine point a topic it names"]
 
 [[promise]]
 name = "a-rule-findings-fix-names-its-fine-points"
 says = "Every finding a rule makes ends its `fix` with the topic and the rule, `(the rule: `tide-xcode help rules`, `<code>`)`, written once in `Rule::finding`, so a finding leads to its fine points."
-source = "docs/adr/0112-help-design-is-the-workflow-its-fine-points-are-topics.md:15"
+source = "docs/adr/0113-help-design-is-the-workflow-its-fine-points-are-topics.md:15"
 check = ["test every rule's finding names in its fix the topic that holds the rule's fine points, and the rule"]
+
+[[promise]]
+name = "a-script-that-reads-small-is-judged-on-every-platform"
+says = "`script_size` judges captures of every platform, and compares the smallest size of the script's texts with the smallest of the other locale's, not the medians; where that is 28 pt or more it judges none."
+source = "docs/adr/0112-a-script-that-reads-small-is-drawn-larger-on-every-platform.md:7"
+check = ["test script_size: Bangchung's Dzongkha on the iPhone at the English's sizes warns; its subtitle 1.3 times larger, its title kept, is no finding", "test script_size: the smallest of a capture's sizes, not its largest, is the size it draws"]
+
+[[promise]]
+name = "help-design-draws-a-script-that-reads-small-larger-under-28-pt"
+says = "`help rules`' `ScriptSized` draws Tibetan 1.3 times larger at each text style under 28 pt, the platform's size at the default text size, on iOS and iPadOS scaled with Dynamic Type (`@ScaledMetric(relativeTo:)`)."
+source = "docs/adr/0112-a-script-that-reads-small-is-drawn-larger-on-every-platform.md:7"
+check = ["test help design says how a Tibetan locale is drawn larger under 28 pt on every platform, which script_size holds it to"]

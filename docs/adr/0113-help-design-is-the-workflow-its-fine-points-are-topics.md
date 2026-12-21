@@ -1,6 +1,6 @@
-# 0112 · `help design` is the workflow; its fine points are topics
+# 0113 · `help design` is the workflow; its fine points are topics
 
-Accepted 2026-12-21, Claude for Felix, from the QA trial of 0.1.174 (tide-xcode#692). `help design` had grown to 139 KB: Claude Code's Read cut it at line 396 of 470, and a newcomer building one iPhone and iPad collection read past four fifths of it (the Mac's Table cells, a conversation's docked field, iPhone Duo's bars) to find the workflow. The trial of 0.1.173 named the same friction, and its skipped section cost a revision.
+Accepted 2026-12-21, Claude for Felix, from the QA trial of 0.1.174. `help design` had grown to 139 KB: Claude Code's Read cut it at line 396 of 470, and a newcomer building one iPhone and iPad collection read past four fifths of it (the Mac's Table cells, a conversation's docked field, iPhone Duo's bars) to find the workflow. The trial of 0.1.173 named the same friction, and its skipped section cost a revision.
 
 ## Decision
 
