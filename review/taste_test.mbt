@@ -238,6 +238,51 @@ test "repeated_text: the values of a Mac Form's labelled rows may be equal; an u
 }
 
 ///|
+test "repeated_text: a row's label in a wide layout's inspector may read as a word of the content beside it; a heading there, two rows' or no inspector's may not" {
+  let judge = (elements, platform, size) => {
+    finds("repeated_text", elements, platform~, size~)
+  }
+  // A log's legend under its chart, and the drilling opened beside it, as
+  // the iOS host reads it on iPadOS 27.2 in a trial of 0.1.177.
+  let content = [
+    section("window", [0, 0, 1032, 1376], background="#F2F2F7"),
+    line("legend", "Snow", [36, 457.5, 33.5, 16], points=13),
+    line(
+      "legend-2",
+      "White ice, counts half",
+      [101.5, 457.5, 131, 16],
+      points=13,
+    ),
+  ]
+  let inspector = el("inspector", "container", [672, 0, 360, 1376])
+  let row = el("row", "container", [688, 375.5, 328, 52])
+  let label = line("label", "Snow", [748, 391.5, 42, 20.5])
+  let value = line("value", "14 cm", [947.5, 391.5, 48.5, 20.5])
+  let opened = [..content, inspector, row, label, value]
+  assert_eq(judge(opened, "iPadOS", "1032x1376"), [])
+  // The unfolded Duo's inspector, at regular width.
+  assert_eq(judge(opened, "iOS", "951x669"), [])
+  let judged = ["repeated_text:S/s#legend"]
+  // A label with no value after it on its line is no row's label.
+  assert_eq(
+    judge([..content, inspector, row, label], "iPadOS", "1032x1376"),
+    judged,
+  )
+  // A heading in the inspector saying the word again still repeats it.
+  let heading = line("heading", "Snow", [688, 86, 328, 54.5], points=22)
+  assert_eq(judge([..opened, heading], "iPadOS", "1032x1376"), judged)
+  // Two rows labelled alike in the inspector.
+  let again = [
+    el("row-2", "container", [688, 427.5, 328, 52]),
+    line("label-2", "Snow", [748, 443.5, 42, 20.5]),
+    line("value-2", "6 cm", [957.5, 443.5, 38.5, 20.5]),
+  ]
+  assert_eq(judge([..opened, ..again], "iPadOS", "1032x1376"), judged)
+  // An iPhone at compact width has no inspector: the column is no inspector.
+  assert_eq(judge(opened, "iOS", "390x844"), judged)
+}
+
+///|
 test "primary_action: a form with none prominent, too many, or one disabled at rest trips it" {
   let name = el("name", "text_field", [16, 120, 358, 44], fields={
     "label": "Name",

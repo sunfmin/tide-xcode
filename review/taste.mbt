@@ -687,6 +687,7 @@ fn taste(c : Capture, gather : Gather, tool~ : Bool, place~ : Bool) -> Unit {
     e.box() is Some(b) &&
     faded.iter().any(f => b.overlaps(f) || b.within(f))
   }
+  let inspectors = c.inspectors()
   let said : Array[(String, String?, Array[Element])] = []
   for e in shown {
     guard (e.role == "text" || e.role == "text_field") && e.text is Some(t) else {
@@ -720,6 +721,18 @@ fn taste(c : Capture, gather : Gather, tool~ : Bool, place~ : Bool) -> Unit {
     }
     // The values of a Mac Form's rows, each under its own label, are a fact
     // each: two settings both `On`.
+    // An opened item's row label in a wide layout's inspector names a fact
+    // of it (`Snow`, 14 cm) where the content beside it may say the word as
+    // something else (a chart's legend): it is read against that content
+    // only when the inspector says the word once, as that label.
+    let inside = repeats.filter(e => held(e, inspectors))
+    let repeats = if inside is [label] &&
+      repeats.length() > 1 &&
+      c.row_label(label) {
+      repeats.filter(e => e.id != label.id)
+    } else {
+      repeats
+    }
     let rows = repeats.filter_map(e => c.labelled_row(e))
     let facts = rows.length() == repeats.length() &&
       @hashset.HashSet(rows).length() == rows.length()
