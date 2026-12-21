@@ -212,12 +212,16 @@ async test "every host command line for a relative project names only absolute p
       msg=ToJson::to_json(created).stringify(),
     )
     // A recorder in the built host's place: each command line it is started
-    // with, one per line, then it fails, as a host that drew nothing does.
+    // with, in a file of its own, then it fails, as a host that drew nothing
+    // does. Evidence starts a host per display at once; their lines, past a
+    // kilobyte under a deep scratch directory, appended to one file
+    // interleave (a gate's, 2026-12-21).
     let record = "\{root}/record"
+    @fs.mkdir(record, permission=0o755)
     let host = "\{root}/host"
     @fs.write_text(
       host,
-      "#!/bin/sh\nprintf '%s\\n' \"$*\" >> '\{record}'\nexit 1\n",
+      "#!/bin/sh\nprintf '%s\\n' \"$*\" > \"$(mktemp '\{record}/line.XXXXXXXX')\"\nexit 1\n",
     )
     @process.run("chmod", ["+x", host]) |> ignore
     let dir = relative_to(@env.current_dir().unwrap(), project)
@@ -245,7 +249,10 @@ async test "every host command line for a relative project names only absolute p
     for request in requests {
       handle(request) |> ignore
     }
-    let lines = @fs.read_text(record).trim().split("\n").to_array()
+    let lines = []
+    for file in @fs.readdir(record) {
+      lines.push(@fs.read_text("\{record}/\{file}").trim().to_owned())
+    }
     let verbs = lines.map(l => l.split(" ").next().unwrap().to_owned())
     for verb in ["build", "captures", "measure", "replay", "screenshots"] {
       assert_true(

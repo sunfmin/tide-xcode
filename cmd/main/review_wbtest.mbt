@@ -1102,6 +1102,28 @@ async test "help screens gives an opened item's property row whose value is text
 }
 
 ///|
+async test "help screens sets an opened item's property label in the starter's WrappingLabelStyle, and says why" {
+  let (code, out, err) = run(["help", "screens"])
+  assert_eq((code, err), (0, ""))
+  let at = out.find("## An opened item").unwrap()
+  let end = out.find("## A form").unwrap()
+  let said = out[at:end]
+  for
+    line in [
+      "    .labelStyle(WrappingLabelStyle())\n}\n```", "the symbol stands over the words",
+      "iOS wraps a `Label`'s title back under its icon", "the `truncated` warning at accessibility3",
+    ] {
+    assert_true(said.contains(line), msg=line)
+  }
+  // The style it names is the starter's.
+  assert_true(
+    @project.template_text("Sources/TideStarterApp/Screens.swift").contains(
+      "struct WrappingLabelStyle: LabelStyle",
+    ),
+  )
+}
+
+///|
 async test "help screens gives a log's range a segmented picker at extraLarge, a menu at the accessibility sizes, tinted accent, the Mac's segments a neutral tint" {
   let (code, out, err) = run(["help", "screens"])
   assert_eq((code, err), (0, ""))
