@@ -462,6 +462,14 @@
       "commits_90d": 102,
       "commits_total": 102,
       "reason": "both hosts' one reading of a frame: elements(found, png, ...) hides how names, prominence, colors, backgrounds, overlaps and cut or broken words are read; its churn is what captures taught the rules, each helper a step of that one reading, tested in EvidenceTests"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/Drawings.swift",
+      "prod_lines": 171,
+      "commits_90d": 18,
+      "commits_total": 18,
+      "reason": "where SwiftUI draws pictures and words, read from its layers in one walk: cut, overlap and the words' and pictures' ink behind one value the canvases and Covering read; its churn is the layer classes each OS draws, nothing to deepen"
     }
   ],
   "kept_spans": [
