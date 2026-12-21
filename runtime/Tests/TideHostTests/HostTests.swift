@@ -2061,6 +2061,7 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(Captures.failing(host.catalog, [drawn, bare, other, bare])["detail"],
                        ["detail expects detail.toggle shown, which its capture in \(bare.variant), ipad-light does not show: \(Captures.unshownMend)"])
         var long = bare
+        long.host = HostPlatform.macOS.rawValue
         long.beyond = Beyond([.init(shown: .zero, above: 0, below: 200)])
         long.past = []
         XCTAssertEqual(Captures.failing(host.catalog, [long])["detail"],
@@ -2107,6 +2108,33 @@ final class HostTests: XCTestCase {
             "detail expects detail.toggle shown, which its capture in ipad-light does not show: \(Captures.unshownMend)",
             "detail expects detail.toggle shown, which its capture in mac-light does not show: if it is drawn, \(role); if not, \(Captures.unshownMend)",
         ])
+    }
+
+    /// Where an iOS capture's content runs past its frame, an ID it neither
+    /// shows nor lays out may be a row iOS has not made: it fails still, told
+    /// so with the scenario that scrolls to it, never that the screen was
+    /// drawn without it. One drawn with no role is told that; a Mac's, or a
+    /// frame that holds it all, as before.
+    func testAnIOSCaptureThatScrollsTellsAnIDItLeavesOutMayLieOutOfTheFrame() {
+        var long = Samples.capture
+        long.scenario = "detail"
+        long.undrawn = nil
+        long.presentation.scroll = nil
+        long.elements = []
+        long.roleless = []
+        long.host = HostPlatform.iOS.rawValue
+        long.beyond = Beyond([.init(shown: .zero, above: 0, below: 388)])
+        long.past = ["evening.strays"]
+        func told(_ capture: Capture) -> String { Captures.failing(host.catalog, [capture])["detail"]?.joined() ?? "" }
+        XCTAssertTrue(told(long).contains("`scroll: \"detail.toggle\"`"), told(long))
+        XCTAssertFalse(told(long).contains("drawn without it"), told(long))
+        var roleless = long, whole = long, mac = long
+        roleless.roleless = ["detail.toggle"]
+        XCTAssertTrue(told(roleless).contains("has no role"), told(roleless))
+        whole.beyond = nil
+        whole.past = nil
+        mac.host = HostPlatform.macOS.rawValue
+        for capture in [whole, mac] { XCTAssertTrue(told(capture).hasSuffix(Captures.unshownMend), told(capture)) }
     }
 
     /// On the Mac, a scenario expecting its screen's title (the ID its
