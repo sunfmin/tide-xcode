@@ -1337,6 +1337,24 @@ final class HostTests: XCTestCase {
         }
     }
 
+    /// A Mac sideways scroll leaves out what its content reaches past the
+    /// clip, and its insets with it: a row 1000 pt wide in a view 200 pt
+    /// wide, 20 pt inset at its trailing end, scrolled 100 pt, leaves 100 pt
+    /// left of it and 720 pt right.
+    func testAMacSidewaysScrollLeavesOutItsContentAndItsInsetsPastTheEdge() {
+        let canvas = Canvas(Variant("mac", platform: "Mac", width: 400, height: 300), whole: false)
+        defer { canvas.close() }
+        let root = NSView(frame: NSRect(x: 0, y: 0, width: 400, height: 300))
+        let scroll = NSScrollView(frame: NSRect(x: 100, y: 100, width: 200, height: 100))
+        scroll.automaticallyAdjustsContentInsets = false
+        scroll.contentInsets = NSEdgeInsets(top: 0, left: 0, bottom: 0, right: 20)
+        scroll.documentView = NSView(frame: NSRect(x: 0, y: 0, width: 1000, height: 100))
+        root.addSubview(scroll)
+        canvas.place(root)
+        scroll.contentView.scroll(to: NSPoint(x: 100, y: 0))
+        XCTAssertEqual(canvas.left.map { [$0.left, $0.right] }, [[100, 720]], "\(canvas.left)")
+    }
+
     /// A whole Mac window is drawn again shorter by the toolbar it measured,
     /// and the thread it draws is laid out at that height from the start, as
     /// a window opened at it is: one opened at its foot

@@ -1,21 +1,21 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 27931,
-      "test_lines": 22765,
-      "tests": 701,
+      "prod_lines": 28082,
+      "test_lines": 22997,
+      "tests": 710,
       "failures": 0,
       "test_seconds": 0.948,
-      "covered_lines": 8169,
+      "covered_lines": 8228,
       "uncovered_lines": 195
     },
     "runtime": {
-      "prod_lines": 7246,
-      "test_lines": 8100,
-      "tests": 328,
+      "prod_lines": 7342,
+      "test_lines": 8168,
+      "tests": 332,
       "failures": 0,
       "test_seconds": 19.329,
-      "covered_lines": 4073,
+      "covered_lines": 4153,
       "uncovered_lines": 265
     },
     "starter": {
@@ -107,6 +107,13 @@
       "from": 0.0,
       "to": 5.0,
       "reason": "tide-xcode#382: the five picks sit in Hinge.swift and UIKitCanvas.swift's Canvas.stand, both compiled only #if os(iOS); the runtime suite runs swift test on macOS, so no test it runs builds them, and only the opt-in simulator test (testAnIPhoneDuoIsUnfoldedForItsInnerDisplayAndFoldedForItsOuter) folds an iPhone Duo through SpringBoard"
+    },
+    {
+      "suite": "runtime",
+      "metric": "survived_mutants",
+      "from": 0.0,
+      "to": 1.0,
+      "reason": "tide-xcode#685: the pick UIKitCanvas.swift:863:78 (replace - with + in Canvas.left) is in a file under #if os(iOS), which the runtime suite's Mac swift test never compiles; only the simulator tests (TIDE_SIMULATOR_TESTS=1, slow) reach it, and its Mac twin, AppKitCanvas.swift:990, is killed by a fast test"
     }
   ],
   "kept": [
@@ -647,6 +654,13 @@
       "at": "106:18",
       "hash": "a96646a49b474376",
       "reason": "Equivalent: the default of copy~ is never taken, as keep_earlier's one caller (evidence) always passes copy=marked."
+    },
+    {
+      "suite": "moonbit",
+      "mutant": "review/spacing.mbt: replace false with true in spacing [m-373726349e67e224]",
+      "at": "239:44",
+      "hash": "a3cd8ba2a4414a62",
+      "reason": "boxes holds only elements whose box() is Some (the filter at its making), so led(a) is always Some and the guard's else, false or true, never runs: no input tells them apart, and the guard binds ab, which the loop needs"
     }
   ],
   "kept_levels": [
@@ -707,20 +721,20 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 2659,
-      "test_seconds": 1339.234
+      "uncovered_lines": 2658,
+      "test_seconds": 1170.203
     },
     "runtime": {
-      "uncovered_lines": 796,
-      "test_seconds": 432.819
+      "uncovered_lines": 798,
+      "test_seconds": 379.79
     },
     "starter": {
       "uncovered_lines": 291,
-      "test_seconds": 15.492
+      "test_seconds": 10.116
     },
     "tasks": {
       "uncovered_lines": 186,
-      "test_seconds": 0.543
+      "test_seconds": 0.484
     }
   }
 }

@@ -1,0 +1,36 @@
+{
+  "tip": "f2fd1130baa5a1044464092c9eeaf25a2353899f",
+  "from": "d0f4472d75d64fd1bdde437e9b859d744b43d116",
+  "pool": 70,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "review/spacing.mbt:239:44: replace false with true in spacing [m-373726349e67e224]",
+        "outcome": "survived",
+        "at": "239:44"
+      },
+      {
+        "name": "review/spacing.mbt:241:12: replace != with == in spacing [m-a921b870eeef7727]",
+        "outcome": "killed",
+        "at": "241:12"
+      }
+    ],
+    "runtime": [
+      {
+        "name": "Sources/TideHost/Drawings.swift:151:84: replace * with / in Drawings.ink",
+        "outcome": "survived",
+        "at": "151:84"
+      },
+      {
+        "name": "Sources/TideHost/Wire.swift:343:105: replace >= with <= in Beyond.init",
+        "outcome": "killed",
+        "at": "343:105"
+      },
+      {
+        "name": "Sources/TideHost/Wire.swift:343:53: replace < with > in Beyond.init",
+        "outcome": "killed",
+        "at": "343:53"
+      }
+    ]
+  }
+}
