@@ -1015,6 +1015,38 @@ test "nothing stands on a changed capture, and another fault is judged anew" {
 }
 
 ///|
+test "a finding is judged anew once an element of its capture says something else, on the same picture, and stands while picture and elements are the same" {
+  let labelled = (revision : String, label : String) => {
+    let b = button("submit")
+    b["label"] = Json::string(label)
+    @review.request(
+      evidence(revision, covered("S", "s", [b])),
+      None,
+      system(),
+      @design.catalog(),
+    )
+  }
+  let r = labelled("r1", "Count Tonight")
+  let warned = reviewed(r, [judged(r, "warning")])
+  let key = "reviewer:AD-006:S/s#submit"
+  let listed = (record : @review.Record) => {
+    record.findings.map(f => (f.key(), f.severity))
+  }
+  // Pictures and elements alike, it stands, whatever this reviewer calls it.
+  let alike = labelled("r2", "Count Tonight")
+  for findings in [[], [judged(alike, "review")]] {
+    assert_eq(listed(reviewed(alike, findings, last=warned)), [(key, Warning)])
+  }
+  // The label corrected, no pixel changed: it is gone, unless said again.
+  let corrected = labelled("r2", "66 of 67")
+  let silent = reviewed(corrected, [], last=warned)
+  assert_eq(listed(silent), [])
+  assert_eq(outcome(corrected, Some(silent)).get("status"), Some("pass"))
+  let again = reviewed(corrected, [judged(corrected, "review")], last=warned)
+  assert_eq(listed(again), [(key, Review)])
+}
+
+///|
 test "a reviewer raises no error: such a verdict is refused" {
   let r = @review.request(
     evidence("r1", covered("S", "s", [button("submit")])),

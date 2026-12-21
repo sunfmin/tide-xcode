@@ -703,7 +703,8 @@ pub struct Record {
   request : String
   revision : String
   reviewer : String
-  /// Each capture of the request's scope, its id and its digest.
+  /// Each capture of the request's scope, its id and the digest of what it
+  /// was judged by (`judged_by`).
   captures : FixedArray[(String, String)]
   /// What the reviewer answered, untouched: of a split request, its
   /// parts' verdicts joined (`Verdict::joined`).
@@ -794,7 +795,7 @@ fn Record::differs(self : Record, request : Request) -> String {
   if self.revision != request.revision {
     return "the revision differs"
   }
-  let now = request.captures.iter().map(c => (c.id(), c.digest)).collect()
+  let now = judged_by(ToJson::to_json(request.captures))
   let was = Array::from_fixed_array(self.captures)
   let changed = []
   for c in now {
@@ -828,6 +829,23 @@ fn Record::differs(self : Record, request : Request) -> String {
     ""
   }
   "the revision and the captures of scope are the same, but \{named} differ\{if fields.length() == 1 { "s" } else { "" }}\{plan}"
+}
+
+///|
+/// Each capture of a review request's `scope`, its id and one digest of its
+/// picture's and of its elements as the reviewer is given them: a label, a
+/// value or a trait changes no pixel, and a finding may rest on it.
+fn judged_by(scope : Json) -> Array[(String, String)] {
+  guard scope is Array(scope) else { [] }
+  scope.filter_map(c => {
+    guard c is Object(c) &&
+      c.get("capture") is Some(String(id)) &&
+      c.get("digest") is Some(String(picture)) else {
+      return None
+    }
+    let elements = c.get(elements_field).unwrap_or(Json::null())
+    Some((id, digest("\{picture} \{elements.stringify()}")))
+  })
 }
 
 ///|
@@ -963,9 +981,9 @@ pub fn Record::completed(
 }
 
 ///|
-/// Whether the record judged the picture `finding` is on, the same among
-/// `captures` (or, `redrawn`, drawn anew there), and the finding may stand
-/// on it: one on the app's signature never does.
+/// Whether the record judged the capture `finding` is on, its picture and
+/// elements the same among `captures` (or, `redrawn`, either changed there),
+/// and the finding may stand on it: one on the app's signature never does.
 fn Record::holds(
   self : Record,
   finding : Judged,
@@ -983,8 +1001,8 @@ fn Record::holds(
 
 ///|
 /// Whether `finding` stands from this record on a request of `captures` and
-/// `inputs`: its picture is unchanged, and so is the design plan when it
-/// rests on that.
+/// `inputs`: its capture's picture and elements are unchanged, and so is the
+/// design plan when it rests on that.
 fn Record::stands(
   self : Record,
   finding : Judged,
@@ -1000,8 +1018,8 @@ fn Record::stands(
 }
 
 ///|
-/// The findings of `last`, the record of the review before, on pictures
-/// drawn anew among `captures`, each an id and a digest: what that review
+/// The findings of `last`, the record of the review before, on captures
+/// changed among `captures`, each an id and a digest: what that review
 /// asked of the change, which each comparison is given so that doing it
 /// is not judged worse taste. One on the app's signature is the plan's, no
 /// picture's, and is left out.
@@ -1068,7 +1086,7 @@ fn Carried::new(
 /// request of digest `request`, of `revision`, its scope's `captures` each
 /// an id and a digest. Of `last`, the record of the review before, the
 /// findings on captures this request holds with the same digest stand: a
-/// fault on a picture that did not change keeps the severity and the key it
+/// fault on a capture that did not change keeps the severity and the key it
 /// was first given, whatever this reviewer calls it, or leaves unsaid. One
 /// on the app's signature never stands, nor one that rests on the design
 /// plan once `inputs` hold another. A finding `restated` names, the
@@ -1219,8 +1237,8 @@ pub fn Record::read(json : Json) -> Record raise @input.InputError {
 
 ///|
 /// A request read back from its JSON, its digest, its revision and each
-/// capture of its scope, an id and a digest: refused unless it is one, of a
-/// digest that matches what it holds.
+/// capture of its scope as a record keeps it (`judged_by`): refused unless
+/// it is one, of a digest that matches what it holds.
 pub fn Request::read(
   json : Json,
 ) -> (String, String, Array[(String, String)]) raise @input.InputError {
@@ -1241,17 +1259,7 @@ pub fn Request::read(
       "the review request does not match its digest: it was edited after `review request` answered it",
     )
   }
-  let captures = o
-    .items("scope")
-    .filter_map(c => {
-      guard c is Object(c) &&
-        c.get("capture") is Some(String(id)) &&
-        c.get("digest") is Some(String(digest)) else {
-        return None
-      }
-      Some((id, digest))
-    })
-  (claimed, o.string("revision"), captures)
+  (claimed, o.string("revision"), judged_by(Json::array(o.items("scope"))))
 }
 
 ///|
