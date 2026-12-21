@@ -2036,6 +2036,18 @@ source = "docs/adr/0117-a-concept-is-sketched-on-each-platforms-first-display.md
 check = ["test a concept of a project of several platforms names a sketch on the first display of each"]
 
 [[promise]]
+name = "words-cut-from-view-have-no-color"
+says = "Words more than half of whose box a view that clips them cuts, and words that scroll under the glass of a sidebar or an inspector on iOS, wholly or partly, give their element no color."
+source = "docs/adr/0120-words-cut-from-view-have-no-color.md:7"
+check = ["test MacCanvasInkTests/testWordsARoomCutsToLessThanHalfHaveNoColor, SimulatorTests/testWordsCutBesideOrUnderAnInspectorHaveNoColor"]
+
+[[promise]]
+name = "words-a-glass-column-scrolls-itself-are-read"
+says = "Words are under a column's glass where the outermost scroll view they are in is not within that column: those a column scrolls itself are its own, and are read."
+source = "docs/adr/0120-words-cut-from-view-have-no-color.md:9"
+check = ["test SimulatorTests/testWordsCutBesideOrUnderAnInspectorHaveNoColor"]
+
+[[promise]]
 name = "a-bar-says-its-pages-name-only-once-the-heading-is-gone"
 says = "While any does, the bar says none, so the name is never said twice."
 source = "docs/adr/0118-a-bar-takes-its-pages-name-once-the-heading-is-gone.md:7"

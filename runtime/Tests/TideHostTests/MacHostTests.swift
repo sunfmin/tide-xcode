@@ -8,6 +8,25 @@ import XCTest
 /// `tide-host draw` on the reference prototype, stopped or ended mid-run.
 @MainActor
 final class MacHostTests: XCTestCase {
+    /// Every scenario of the starter, unedited, passes on the Mac: its
+    /// capture shows all it expects, and a new project owes no correction
+    /// before its first review.
+    func testEveryScenarioOfTheStarterPassesOnTheMac() throws {
+        let out = IOSHostTests.scratch
+        defer { try? FileManager.default.removeItem(at: out) }
+        let copy = try IOSHostTests.copy(of: IOSHost.runtimePackage.deletingLastPathComponent().appendingPathComponent("templates/app"))
+        let executable = Bundle(for: MacHostTests.self).bundleURL.deletingLastPathComponent().appendingPathComponent("tide-host")
+        let host = try MacHost(Builder(package: copy, product: "TideStarterScenes"), executable: executable,
+                               scratch: out.appendingPathComponent("scratch"))
+        defer { host.close() }
+        let mac = Variant("mac", platform: "Mac", width: 880, height: 560)
+        let captures = try host.catalog.scenarios.map {
+            try Captures.capture(host, $0.id, store: mac, to: out.appendingPathComponent("\($0.id).png").path)
+        }
+        XCTAssertTrue(captures.contains { $0.scenario == "detail" })
+        XCTAssertEqual(Captures.failing(host.catalog, captures), [:])
+    }
+
     /// In an inspector the system draws a grouped Form's Status header
     /// small and faint. Read its ink on the inspector's own background.
     func testTheStartersStatusReadsInAMacInspector() throws {
