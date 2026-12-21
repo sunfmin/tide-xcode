@@ -1540,7 +1540,7 @@ final class MacCanvasInkTests: XCTestCase {
     /// in a bold face the app names.
     func testABoldTheScriptsOneFaceDoesNotDrawIsRegular() throws {
         func weight(_ words: String, _ font: NSFont) -> String {
-            TextFont(name: font.fontName, points: 17).drawing(NSAttributedString(string: words, attributes: [.font: font])).weight
+            TextFont(name: "A-Bold", points: 17).drawing(NSAttributedString(string: words, attributes: [.font: font])).weight
         }
         let bold = NSFont.boldSystemFont(ofSize: 17)
         XCTAssertEqual(["ⴰⵣⵟⵟⴰ 12", "ខ្មែរ", "Loom", "ᏣᎳᎩ", "Loom ⴰⵣⵟⵟⴰ", "12"].map { weight($0, bold) }, ["regular", "regular", "bold", "bold", "bold", "bold"])
