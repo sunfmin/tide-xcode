@@ -3513,3 +3513,23 @@ test "the reviewer is told what the elements leave out and what a progress with 
     assert_true(told.contains(line), msg=line)
   }
 }
+
+///|
+test "the reviewer is told to weigh a tool of one value's wide window drawn as the phone's column" {
+  let told = @review.instructions
+  for
+    line in [
+      "A tool of one value's wide window is weighed too", "not the phone's column scaled up",
+      "the figure (the subject's drawing) and the value with its control stand side by side",
+      "spanning under about two thirds of the window's width", "or leaves the window's lower half bare",
+      "why one column is its subject's form",
+    ] {
+    assert_true(told.contains(line), msg=line)
+  }
+  let at = told.find("A tool of one value's wide window").unwrap()
+  assert_true(
+    told[at:].contains(
+      "raise one `review` on that capture, AD-164 first in its `guidance`, AD-145 after it",
+    ),
+  )
+}

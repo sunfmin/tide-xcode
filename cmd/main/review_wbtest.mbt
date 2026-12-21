@@ -982,11 +982,13 @@ async test "help design asks for the design plan before any screen is built, rev
       "it writes 3 to 5 concepts under `## Concepts`, which differ in kind, not in look",
       "each pair judged twice, in both orders", "a pair whose two orders disagree is a tie",
       "why every other lost", "is a `review`, AD-152", "A field missing or under five words is written to lose: `check` refuses it",
-      "sketch each one's first screen before judging (ADR 0115)", "a line `- Sketch: `design/sketches/a.png``",
-      "each with its sketch by its absolute path", "the owner's pick, or note on parts, wins over the judge's",
-      "never by the agent that wrote them", "under letters shuffled anew", "a line `Judged by: <the call>`",
-      "The plan names, under `## Core tasks` and before any screen", "the manifest's `core_flows`: these scenarios and no others",
-      "A scenario ends on one state, so its captures show the after alone", "from `list-loaded`: `count-bead``",
+      "sketch each one's first screen before judging (ADR 0115)", "on the first display of each platform the project targets",
+      "`- Sketch: `design/sketches/a-ipad-13.png`, `design/sketches/a-mac.png``",
+      "or fewer sketches than the project has platforms", "each with its sketch by its absolute path",
+      "the owner's pick, or note on parts, wins over the judge's", "never by the agent that wrote them",
+      "under letters shuffled anew", "a line `Judged by: <the call>`", "The plan names, under `## Core tasks` and before any screen",
+      "the manifest's `core_flows`: these scenarios and no others", "A scenario ends on one state, so its captures show the after alone",
+      "from `list-loaded`: `count-bead``",
     ] {
     assert_true(out.contains(line), msg=line)
   }
@@ -2116,7 +2118,10 @@ async test "help screens says a tool of one value's empty state is its readout a
   for
     line in [
       "readout at zero", "`ItemListScreen(list: .loaded([]))`", "`testTheStackCentresAnEmptyListAsAFailure`",
-      "no narrower than the readout's least plus the inspector's `min`", "opens its item in a sheet instead",
+      "no narrower than that content's least plus the inspector's `min`", "opens its item in a sheet instead",
+      "never the phone's column scaled up", "the value with its control stand side by side",
+      "a real column or shelf", "never a strip of 40 pt glyphs", "about two thirds of the window's width",
+      "a `Departs:` line naming the iPad's window",
     ] {
     assert_true(tool.contains(line), msg=line)
   }

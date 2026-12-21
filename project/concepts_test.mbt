@@ -194,3 +194,48 @@ test "a judge's record that does not say it saw the sketches is refused" {
   assert_true(found[0].contains("`Judged by:`"), msg=found[0])
   assert_true(found[0].contains("sketch"), msg=found[0])
 }
+
+///|
+test "a concept of a project of several platforms names a sketch on the first display of each" {
+  let platforms : Array[@design.Platform] = [IPadOS, MacOS]
+  let found = @project.concept_problems(
+    shelf_concepts,
+    drawn=all_drawn,
+    platforms~,
+  )
+  assert_eq(found.length(), 3, msg=found.join(" | "))
+  for i, letter in ["A", "B", "C"] {
+    assert_true(
+      found[i].contains("concept \{letter} names 1 sketch"),
+      msg=found[i],
+    )
+    assert_true(found[i].contains("iPadOS, macOS"), msg=found[i])
+  }
+  let each = shelf_concepts
+    .replace(
+      old="- Sketch: `design/sketches/a.png`",
+      new="- Sketch: `design/sketches/a-ipad-13.png`, `design/sketches/a-mac.png`",
+    )
+    .replace(
+      old="- Sketch: `design/sketches/b.png`",
+      new="- Sketch: `design/sketches/b-ipad-13.png`, `design/sketches/b-mac.png`",
+    )
+    .replace(
+      old="- Sketch: `design/sketches/c.png`",
+      new="- Sketch: `design/sketches/c-ipad-13.png`, `design/sketches/c-mac.png`",
+    )
+  let drawn = ["a", "b", "c"]
+    .map(l => {
+      ["design/sketches/\{l}-ipad-13.png", "design/sketches/\{l}-mac.png"]
+    })
+    .fold(init=[], (all, two) => [..all, ..two])
+  assert_eq(@project.concept_problems(each, drawn~, platforms~), [])
+  // A capture named but not held is refused by its path, the rest kept.
+  let found = @project.concept_problems(
+    each,
+    drawn=drawn.filter(p => p != "design/sketches/b-mac.png"),
+    platforms~,
+  )
+  assert_eq(found.length(), 1, msg=found.join(" | "))
+  assert_true(found[0].contains("design/sketches/b-mac.png"), msg=found[0])
+}

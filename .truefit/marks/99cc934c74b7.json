@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "Each capture is copied to `design/sketches/<letter>-<display>.png`, and the concept's `Sketch:` line names every one in backticks.",
+  "source": "docs/adr/0117-a-concept-is-sketched-on-each-platforms-first-display.md:7"
+}

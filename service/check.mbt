@@ -143,7 +143,13 @@ async fn check(dir : String, no_build~ : Bool) -> @core.Answer {
     } else {
       []
     }
-    tasks.append(@project.concept_problems(plan, drawn~))
+    tasks.append(
+      @project.concept_problems(
+        plan,
+        drawn~,
+        platforms=Array::from_fixed_array(seen.manifest.platforms),
+      ),
+    )
   }
   let warnings = match plan {
     Some(plan) => @project.signature_warnings(plan, sources)

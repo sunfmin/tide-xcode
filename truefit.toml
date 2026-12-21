@@ -2004,3 +2004,9 @@ name = "an-unsketched-concept-is-refused"
 says = "`tide-xcode check` refuses with `bad_project`, before it builds, a plan whose Brief is the app's own and whose concept names no `Sketch:`, names one that is no PNG under the project's design/sketches, or whose `Judged by:` does not say the call saw the sketches"
 source = "docs/adr/0115-each-concept-is-judged-on-a-sketch-of-its-first-screen.md:13"
 check = ["test an app's own concepts with no sketch of their first screens are refused, each concept named", "test a sketch the project does not hold, or not a PNG, is refused, naming its path", "test a judge's record that does not say it saw the sketches is refused", "test check refuses an app of its own Brief that keeps the starter's tasks and scenarios, before building anything"]
+
+[[promise]]
+name = "a-concept-is-sketched-on-each-platform"
+says = "`tide-xcode check` refuses with `bad_project`, before it builds, a concept whose `Sketch:` line names fewer sketches than the project has platforms, as well as one naming a path that is no PNG under design/sketches"
+source = "docs/adr/0117-a-concept-is-sketched-on-each-platforms-first-display.md:9"
+check = ["test a concept of a project of several platforms names a sketch on the first display of each"]
