@@ -412,3 +412,16 @@ test "spacing: a leading edge is judged against what starts a row, not a control
   // Over the middle disc, which the row places, the 4 pt are chance.
   assert_eq(spaced(_ => row([100, 100, 60, 20])), [])
 }
+
+///|
+test "spacing: a control whose row sibling ends at its edge, touching it, is in the middle of the row" {
+  // The tempo's word over the middle of three touching discs, 4 pt off its
+  // edge: the disc before it ends where it starts, so the row places it.
+  let row = [
+    line("word", "Largo", [100, 100, 50, 20]),
+    el("minus", "button", [32, 128, 64, 64], fields={ "label": "Slower" }),
+    el("start", "button", [96, 128, 64, 64], fields={ "label": "Start" }),
+    el("plus", "button", [160, 128, 64, 64], fields={ "label": "Faster" }),
+  ]
+  assert_eq(spaced(_ => row), [])
+}

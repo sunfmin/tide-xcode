@@ -148,10 +148,9 @@ struct Drawings {
         context.scaleBy(x: scale, y: scale)
         context.translateBy(x: -box.minX, y: -box.minY)
         layer.draw(in: context)
-        let pixels = data.bindMemory(to: UInt8.self, capacity: context.bytesPerRow * height)
         var (left, right, low, high) = (width, -1, height, -1)
         for row in 0..<height {
-            for column in 0..<width where pixels[row * context.bytesPerRow + column * 4 + 3] > 0 {
+            for column in 0..<width where data.load(fromByteOffset: row * context.bytesPerRow + column * 4 + 3, as: UInt8.self) > 0 {
                 left = min(left, column); right = max(right, column)
                 low = min(low, row); high = max(high, row)
             }

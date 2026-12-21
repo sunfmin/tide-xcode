@@ -1,0 +1,42 @@
+{
+  "tree": "f2fd1130baa5a1044464092c9eeaf25a2353899f+369467d9c3d9d2b2",
+  "picker": "codex:01a2962b-c3a4-7e22-87a0-2257c168cb90:default",
+  "author": "claude-code:8e7813aa-acf3-5989-afbb-a3f63e83ccd7:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "review/spacing.mbt:247:29: replace + with - in spacing [m-9d8f94aa9c43bbd7]",
+        "why": "The new row has 8-point gaps, so it misses a preceding sibling whose edge touches or overlaps the next by half a point.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "review/evidence.mbt:181:16: replace > with < in to_json [m-1f4ffcbc869586fa]",
+        "why": "Every sideways fixture has positive right overflow, leaving serialization of left-only overflow unchecked.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ],
+    "runtime": [
+      {
+        "name": "Sources/TideHost/Drawings.swift:161:92: replace + with - in Drawings.ink",
+        "why": "Shrinking the ink height by one point may preserve both the clearly separated and heavily overlapping examples while missing a marginal overlap.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/TideHost/UIKitCanvas.swift:863:78: replace - with + in Canvas.left",
+        "why": "A horizontally scrolled UIKit view would report increasing right overflow as it scrolls forward, which synthetic container tests bypass.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/TideHost/AppKitCanvas.swift:990:114: replace + with - in Canvas.left",
+        "why": "The Mac host could undercount right overflow with a nonzero trailing inset while all zero-inset examples still pass.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 105
+}

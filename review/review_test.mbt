@@ -3260,3 +3260,19 @@ test "a log's request carries the kind's reference shape, and the reviewer raise
     assert_true(told.contains(line), msg=line)
   }
 }
+
+///|
+test "beyond names its width where a sideways scroll leaves some left of it alone" {
+  let scrolled_to_end : @review.Beyond = {
+    above: 0,
+    below: 0,
+    left: 4800,
+    right: 0,
+  }
+  assert_eq(ToJson::to_json(scrolled_to_end), {
+    "above": 0,
+    "below": 0,
+    "left": 4800,
+    "right": 0,
+  })
+}

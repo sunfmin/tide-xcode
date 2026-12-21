@@ -1773,6 +1773,22 @@ final class MacCanvasInkTests: XCTestCase {
         XCTAssertEqual(drawn.filter { $0.overlaps != nil }.map(\.id), ["pa"], "\(overlaps)")
     }
 
+    /// The ink of a layer is the box of what it draws, to the half point the
+    /// bitmap holds, every row and column of it: two texts a point apart are
+    /// told from two that meet.
+    func testInkIsTheBoxOfWhatALayerDraws() {
+        final class Block: CALayer {
+            override func draw(in context: CGContext) {
+                context.setFillColor(CGColor(gray: 0, alpha: 1))
+                context.fill(CGRect(x: 2, y: 3, width: 10, height: 5.5))
+            }
+        }
+        let layer = Block()
+        layer.frame = CGRect(x: 0, y: 0, width: 20, height: 20)
+        XCTAssertEqual(Drawings.ink(of: layer), CGRect(x: 2, y: 3, width: 10, height: 5.5))
+        XCTAssertNil(Drawings.ink(of: CALayer()))
+    }
+
     /// A bar on a ground of its own over a Mac sidebar's list: the glass the
     /// system lays its column on, in layers drawn after it, hides none of it.
     func testWordsInAMacSidebarsBarAreNotCovered() throws {
