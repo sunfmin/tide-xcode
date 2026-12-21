@@ -112,6 +112,56 @@ test "leading_marks: three rows led by the same check are on the bar; a check af
 }
 
 ///|
+/// The `leading_marks` findings on three rows, each led by a 20 pt `image`
+/// VoiceOver names as `marks` gives it, drawn in its color on white, with
+/// the capture's picture read off.
+fn led_by(
+  marks : Array[(String, (Int32, Int32, Int32))],
+) -> Array[String] raise {
+  let elements = []
+  let drawn = []
+  for i, m in marks {
+    let y = 10 + i * 40
+    elements.push(
+      el("mark", "image", [10, y.to_double(), 20, 20], fields={
+        "label": Json::string(m.0),
+      }),
+    )
+    elements.push(line("name-\{i}", "Habit \{i}", [40, y.to_double(), 100, 20]))
+    drawn.push(((12, y + 1, 16, 18), m.1))
+  }
+  guard capture("list", "list", elements, size="200x160") is Object(o) else {
+    fail("no capture")
+  }
+  o["image"] = "list.png"
+  let e = evidence("r1", [Json::object(o)])
+  let picture = picture((255, 255, 255), drawn)
+  let e = e.read_off(e.pictured().map(c => c.read_off(picture)))
+  @review.run(e.captures(), [], system())
+  .map(f => f.finding().key())
+  .filter(k => k.has_prefix("leading_marks:"))
+}
+
+///|
+test "leading_marks: rows each led by its own picture or color are not on the bar; one picture in one color is" {
+  let (green, indigo, teal) = ((52, 199, 89), (88, 86, 214), (48, 176, 199))
+  let grey = (142, 142, 147)
+  // A habit's symbol on its color: a walker, a book, a drop.
+  assert_eq(led_by([("Walk", green), ("Book", indigo), ("Drop", teal)]), [])
+  // A streak's flame in its habit's color.
+  assert_eq(led_by([("Flame", green), ("Flame", indigo), ("Flame", teal)]), [])
+  // One check circle, in one grey.
+  assert_eq(led_by([("Circle", grey), ("Circle", grey), ("Circle", grey)]), [
+    "leading_marks:list",
+  ])
+  // Two rows alike are a mark repeated.
+  assert_eq(
+    led_by([("Circle", grey), ("Checkmark", green), ("Circle", grey)]),
+    ["leading_marks:list"],
+  )
+}
+
+///|
 test "type_styles: five styles of size and weight are on the bar, at the base text size alone; four are not" {
   let styles = [
     line("a", "3:20", [16, 120, 300, 80], points=76.0, weight="bold"),

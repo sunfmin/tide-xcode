@@ -273,6 +273,7 @@ pub struct Element {
   multiline : Bool
   blank : Bool
   ink : Ink?
+  fill : (Int32, Int32, Int32)?
 }
 pub impl @json.ToJson for Element
 

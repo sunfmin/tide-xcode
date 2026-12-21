@@ -250,7 +250,7 @@ pub impl @help.Table for Rule with fn help(self) {
     FormDetail =>
       "Review, the bar. An opened item (a screen other than the first, under a `back` or beside a selected `sidebar` row, no add form; at the `large` text size, not scrolled) holding a `text_field` outside the bars and no modal form (a sheet, as `primary_action` reads one, a Mac's over the window), whose fields and controls (`text_field`, `toggle`, `picker`, `slider`, a `button` that is no tile) cover as much of it as what it shows to read (`text` that is no heading, `image`, `chart`, `progress`, a tile), unless a drawing stands first: an `image` or a `chart`, or more than \{drawn_least} pt under the bar before its first element (AD-227, AD-147)."
     LeadingMarks =>
-      "Review, the bar. Three or more `toggle`s or `image`s of one height, leading edge and width, stacked as rows, each with nothing before it on its row: every row led by the same mark, a check circle or an icon in a circle, whatever the subject (AD-222, AD-150)."
+      "Review, the bar. Three or more `toggle`s, or `image`s VoiceOver names alike in one color, of one height, leading edge and width, stacked as rows, each with nothing before it on its row: every row led by one check or icon, whatever the subject (AD-222, AD-150)."
     TypeStyles =>
       "Review, the bar. More than \{styles_most} text styles, a size and a weight each, among the text outside a capture's bars at the `large` text size. `type_scale` holds sizes to \{sizes_most} as craft; this holds the hierarchy to a hero, the body, a secondary line and a label (AD-151, AD-144)."
     Referenced =>

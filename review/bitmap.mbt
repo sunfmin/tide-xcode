@@ -152,3 +152,51 @@ fn Bitmap::clip(
     ),
   )
 }
+
+///|
+/// How far apart two colors are, summed over red, green and blue of 255.
+fn apart(a : (Int32, Int32, Int32), b : (Int32, Int32, Int32)) -> Int32 {
+  (a.0 - b.0).abs() + (a.1 - b.1).abs() + (a.2 - b.2).abs()
+}
+
+///|
+/// How far around a mark, in points, its ground is read: past its frame,
+/// as a symbol may fill its frame whole.
+let ground_ring : Double = 4.0
+
+///|
+/// The color `frame`, in points, of a picture whose window is `window`
+/// points wide, is drawn in: its pixel furthest from its ground (the color
+/// most pixels hold `ground_ring` around it), its ink's core rather than an
+/// edge smoothed into the ground. None where the window is unknown.
+fn Bitmap::fill(
+  self : Bitmap,
+  frame : Box,
+  window : Double,
+) -> (Int32, Int32, Int32)? {
+  let r = ground_ring
+  let around = {
+    x: frame.x - r,
+    y: frame.y - r,
+    w: frame.w + 2.0 * r,
+    h: frame.h + 2.0 * r,
+  }
+  guard self.clip(frame, window) is Some((_, x0, y0, x1, y1)) &&
+    self.clip(around, window) is Some((_, ax0, ay0, ax1, ay1)) else {
+    return None
+  }
+  let ground = self.background(ax0, ay0, ax1, ay1)
+  let mut best = None
+  let mut far = 0
+  for y in y0..<y1 {
+    for x in x0..<x1 {
+      let p = self.rgb(x, y)
+      let d = apart(p, ground)
+      if d > far {
+        far = d
+        best = Some(p)
+      }
+    }
+  }
+  best
+}

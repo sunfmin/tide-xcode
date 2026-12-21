@@ -106,6 +106,11 @@ pub struct Element {
   /// (`Evidence::read_off`) for a row or a text of the first screen the
   /// plan's Reference is measured on; none until read.
   ink : Ink?
+  /// The color an `image` leading a row is drawn in, its pixel furthest
+  /// from the ground of its frame, read off its capture's picture by
+  /// `review` (`Evidence::read_off`) where it is one of the marks
+  /// `leading_marks` weighs; none until read.
+  fill : (Int32, Int32, Int32)?
 }
 
 ///|
@@ -533,6 +538,7 @@ fn element(json : Json, path : String) -> Element raise @input.InputError {
     multiline: o.flag("multiline", false),
     blank: false,
     ink: None,
+    fill: None,
   }
 }
 
