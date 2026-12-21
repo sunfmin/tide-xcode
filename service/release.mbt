@@ -22,6 +22,26 @@ async fn swift_sources(dir : String) -> Array[(String, String)] {
 }
 
 ///|
+/// The listing of the project at `dir` read: its gaps, and the shots it
+/// names; one blocking gap and no shot when it has none.
+async fn listing(
+  dir : String,
+  m : @project.Manifest,
+) -> (Array[@project.Gap], Array[@project.Shot]) {
+  let path = at(dir, @project.listing_path)
+  if @fs.exists(path) {
+    return read(path, "the listing", json => @project.read_listing(m, json))
+  }
+  let gap = @project.Gap::{
+    key: "listing",
+    weight: Blocking,
+    message: "no store listing, \{@project.listing_path}",
+    fix: "run `\{@core.binary} upgrade \{dir}`: it writes one for each edition and locale, for you to fill in",
+  }
+  ([gap], [])
+}
+
+///|
 /// What each target needs to sign, and every gap between the project at
 /// `dir` and its delivery.
 async fn ready(
@@ -29,21 +49,7 @@ async fn ready(
 ) -> (Seen, Array[@project.Signing], Array[@project.Gap]) {
   let seen = see(dir)
   let m = seen.manifest
-  let listing_path = at(dir, @project.listing_path)
-  let (listing, shots) = if @fs.exists(listing_path) {
-    read(listing_path, "the listing", json => @project.read_listing(m, json))
-  } else {
-    let none : Array[@project.Shot] = []
-    let gaps = [
-      @project.Gap::{
-        key: "listing",
-        weight: Blocking,
-        message: "no store listing, \{@project.listing_path}",
-        fix: "run `\{@core.binary} upgrade \{dir}`: it writes one for each edition and locale, for you to fill in",
-      },
-    ]
-    (gaps, none)
-  }
+  let (listing, shots) = listing(dir, m)
   let listing = listing +
     @project.unnamed_screenshots(
       m,
@@ -65,21 +71,6 @@ async fn ready(
     ),
   )
   (seen, signing, gaps)
-}
-
-///|
-/// The shots the listing of the project at `dir` names; none when it has
-/// no listing, or one that does not read, which `release readiness` refuses.
-async fn listing_shots(
-  dir : String,
-  m : @project.Manifest,
-) -> Array[@project.Shot] {
-  guard existing(at(dir, @project.listing_path)) is Some(text) else {
-    return []
-  }
-  @project.read_listing(m, @input.parse(text, "the listing")).1 catch {
-    _ => []
-  }
 }
 
 ///|

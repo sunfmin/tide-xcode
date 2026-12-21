@@ -420,15 +420,16 @@ async test "check warns of each listing screenshot that names no scenario of the
     let listing = existing(path).unwrap()
     assert_true(listing.contains("\"add-item\""), msg=listing)
     // The starter's to-do flows gone, the listing still naming them.
+    let starter = ["add-item", "edit-item", "complete-item"]
     put(
       path,
-      ["add-item", "edit-item", "complete-item"].fold(init=listing, (text, s) => {
+      starter.fold(init=listing, (text, s) => {
         text.replace_all(old="\"\{s}\"", new="\"gone-\{s}\"")
       }),
     )
     let stale = warnings()
     assert_eq(stale.length(), 3, msg=stale.join("\n"))
-    for i, s in ["add-item", "edit-item", "complete-item"] {
+    for i, s in starter {
       assert_true(
         stale[i].contains("`gone-\{s}`") &&
         stale[i].contains("`main` in `en`") &&
@@ -440,10 +441,10 @@ async test "check warns of each listing screenshot that names no scenario of the
     let blocking = gaps.filter(g => {
       g.weight is Blocking && g.key.has_prefix("listing.main.en.screenshots.")
     })
-    assert_eq(blocking.map(g => g.key), [
-      "listing.main.en.screenshots.gone-add-item", "listing.main.en.screenshots.gone-edit-item",
-      "listing.main.en.screenshots.gone-complete-item",
-    ])
+    assert_eq(
+      blocking.map(g => g.key),
+      starter.map(s => "listing.main.en.screenshots.gone-\{s}"),
+    )
     put(path, listing)
     assert_eq(warnings(), [])
     @fs.remove(root, recursive=true)

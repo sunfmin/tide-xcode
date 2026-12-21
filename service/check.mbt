@@ -154,7 +154,7 @@ async fn check(dir : String, no_build~ : Bool) -> @core.Answer {
   for
     gap in @project.unnamed_screenshots(
       seen.manifest,
-      listing_shots(dir, seen.manifest),
+      listing(dir, seen.manifest).1,
       sources,
     ) {
     warnings.push("\{gap.message}; \{gap.fix}")
