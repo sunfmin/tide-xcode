@@ -668,6 +668,14 @@
       "end": 711,
       "hash": "211dda216b953e39",
       "reason": "run through the built program by cmd/main/project_wbtest.mbt's 'rollback puts back the last upgrade: replaced files, created ones and the ledger' and 'rollback of an upgrade left in conflict removes the text it offered beside', and modules_wbtest.mbt's 'an edited module file survives upgrade, and rollback undoes an add, manifest and all'"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/release.mbt",
+      "start": 4,
+      "end": 100,
+      "hash": "c8a41ad34c1e2413",
+      "reason": "run through the built program by cmd/main/project_wbtest.mbt's 'readiness answers each target's signing and every gap: blocked until the team and listing are written, device checks pending' and 'release screenshots draws each display on its own platform's host...'; the gaps it reads are project/'s pure readiness, tested there"
     }
   ],
   "kept_mutants": [
