@@ -44,14 +44,23 @@ struct AppRoot: View {
 
     private var opened: Item? { Self.opened(in: state) }
 
-    /// The item beside the list in `state`, which the pane shows, the
-    /// sidebar selects and the Mac's window is titled by: the one the user
-    /// opened, none with none. An app that opens its first item first (`help
+    /// The item beside the list in `state`, which the pane shows and the
+    /// sidebar selects: the one the user opened, none with none. An app that opens its first item first (`help
     /// design`, the pane) ends the return with `?? state.items.first`, and
     /// the starter's tests follow it.
     static func opened(in state: AppState) -> Item? {
         let id: String? = if case .detail(let id)? = state.path.last { id } else { nil }
         return state.items.first { $0.id == id }
+    }
+
+    /// The Mac window's title in `state`, shown as written, or nil for the
+    /// list's word, "Items": the opened item's name, which the starter's
+    /// title test holds the window to. An app titled by something else
+    /// changes this, not the test: a one-thread conversation, whose window
+    /// is the thread, answers the other voice's name whether or not a turn
+    /// is open (`help screens`, A conversation).
+    static func windowTitle(in state: AppState) -> String? {
+        opened(in: state).map(name)
     }
 
     #if os(macOS)
@@ -152,9 +161,8 @@ struct AppRoot: View {
         }
         #if os(macOS)
         // The window's, which the Mac takes from this column and shows in
-        // the Window menu, Mission Control and the Dock: the opened item's
-        // name, or the list's with none open.
-        .navigationTitle(opened.map { Text(verbatim: name($0)) } ?? Text(StarterWord.items))
+        // the Window menu, Mission Control and the Dock.
+        .navigationTitle(Self.windowTitle(in: state).map { Text(verbatim: $0) } ?? Text(StarterWord.items))
         #endif
     }
 }
