@@ -3335,3 +3335,40 @@ test "every rule's finding names in its fix the topic that holds the rule's fine
     )
   }
 }
+
+///|
+test "a collection of words' request carries its next-card-over-rows shape, and the reviewer weighs the skeleton and a plan's reason for a list" {
+  let ev = evidence("r1", covered("S", "s", [text("t")]))
+  guard ToJson::to_json(
+      @review.request(
+        ev,
+        None,
+        system(),
+        @design.catalog(),
+        plan="## Reference\n\nFollows: a collection of words (`tide-xcode help screens`).",
+      ),
+    )
+    is Object(body) else {
+    fail("no object")
+  }
+  guard body.get("shape")
+    is Some({ "kind": String(kind), "shape": String(shape), .. }) else {
+    fail("no shape in a collection of words' request")
+  }
+  assert_eq(kind, "a collection of words")
+  for
+    word in [
+      "next", "inset card", "drawing", "name", "grey line of its state", "chevron",
+    ] {
+    assert_true(shape.contains(word), msg=word)
+  }
+  assert_eq(shape, @review.Kind::Words.shape().unwrap())
+  let told = @review.instructions
+  for
+    line in [
+      "its skeleton the shape's whatever its drawings", "the thing of parts drawn whole with its parts marked",
+      "the place where the things are kept", "says why that shape is its subject's own form and the reason holds",
+    ] {
+    assert_true(told.contains(line), msg=line)
+  }
+}

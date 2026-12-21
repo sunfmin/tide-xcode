@@ -2193,3 +2193,25 @@ async test "help screens titles a one-thread conversation's Mac window by its th
     assert_true(said.contains(line), msg=line)
   }
 }
+
+///|
+async test "help screens gives a collection of words' next-card-over-rows as its fallback, and what else its first screen may lead with" {
+  let (code, out, err) = run(["help", "screens"])
+  assert_eq((code, err), (0, ""))
+  let at = out.find("## A collection of words").unwrap()
+  let end = out.find("## A plan of a place").unwrap()
+  let said = out[at:end]
+  for
+    line in [
+      "a thing of parts drawn whole, its parts marked on it",
+      "Swurd drew its barge",
+      "the place where the things are kept",
+      "fallback",
+      @review.Kind::Words.shape().unwrap(),
+      "AD-148",
+      "why a list is that subject's own form",
+      "0.1.156, 0.1.173 and 0.1.179",
+    ] {
+    assert_true(said.contains(line), msg=line)
+  }
+}
