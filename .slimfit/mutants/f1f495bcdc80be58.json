@@ -1,0 +1,7 @@
+{
+  "tree": "a518c3fc265e6dc0a0749e01301d2403f254696a+d1fba762150c532c",
+  "picker": "codex:01a2999d-9c11-7800-9e83-ed286d99b73a:default",
+  "author": "claude-code:61073fb6-e4ad-5fc1-870a-976c75961b7d:opus",
+  "none": "The new tests directly assert both caption branches, OS selection, skipping missing executables, first-match precedence and fallback, covering every listed mutation.",
+  "added_lines": 20
+}

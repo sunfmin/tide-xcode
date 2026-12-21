@@ -1,0 +1,34 @@
+{
+  "tip": "a518c3fc265e6dc0a0749e01301d2403f254696a",
+  "from": "abf295b2f066ceddb9038d5550209ff9914b6c2a",
+  "pool": 9,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "scratch/scratch.mbt:72:22: replace && with || in rm_command [m-c2d71583745abffb]",
+        "outcome": "killed",
+        "at": "72:22"
+      },
+      {
+        "name": "tokens/swift.mbt:77:6: replace !self.types.iter().any(t => t.name == caption_token) with false in DesignSystem::swift [m-0f0a0d578b0e15fb]",
+        "outcome": "killed",
+        "at": "77:6"
+      },
+      {
+        "name": "tokens/swift.mbt:77:41: replace == with != in DesignSystem::swift [m-ec73b1d0438968bd]",
+        "outcome": "killed",
+        "at": "77:41"
+      },
+      {
+        "name": "scratch/scratch.mbt:69:6: replace os is Some(\"Windows_NT\") with false in rm_command [m-bc5160f71eceb23a]",
+        "outcome": "killed",
+        "at": "69:6"
+      },
+      {
+        "name": "tokens/swift.mbt:77:6: replace !self.types.iter().any(t => t.name == caption_token) with true in DesignSystem::swift [m-462d2b729acb206e]",
+        "outcome": "killed",
+        "at": "77:6"
+      }
+    ]
+  }
+}
