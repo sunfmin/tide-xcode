@@ -187,17 +187,83 @@ async fn ask(
 /// What a reviewer printed, as an error that its answer does not read
 /// quotes it: the head of its stdout and of its stderr.
 fn said(out : String, err : String) -> String {
-  let head = (text : String) => {
-    let text = text.trim().to_owned()
-    if text == "" {
-      "nothing"
-    } else if text.length() <= said_limit {
-      "«\{text}»"
-    } else {
-      "«\{text.clamped_view(start=0, end=said_limit)}…» (\{text.length()} characters)"
+  "it printed \{quoted(out)} on stdout and \{quoted(err)} on stderr"
+}
+
+///|
+/// The head of `text`, trimmed, quoted as `said` quotes what a reviewer
+/// printed.
+fn quoted(text : String) -> String {
+  let text = text.trim().to_owned()
+  if text == "" {
+    "nothing"
+  } else if text.length() <= said_limit {
+    "«\{text}»"
+  } else {
+    "«\{text.clamped_view(start=0, end=said_limit)}…» (\{text.length()} characters)"
+  }
+}
+
+///|
+/// A reviewer's stdout `out` read as the one JSON value it answers, `what`
+/// naming it in a refusal: also when it printed one JSON object more than
+/// once, whitespace between, as a reviewer once printed its verdict twice,
+/// byte for byte. Refused when it is not JSON, and when it holds objects
+/// that differ, naming the first two.
+fn reviewer_json(out : String, what : String) -> Json raise @input.InputError {
+  @input.parse(out, what) catch {
+    e => {
+      guard objects(out) is Some(texts) && texts.length() > 1 else { raise e }
+      let values = texts.map(t => @json.parse(t) catch { _ => raise e })
+      for i, value in values {
+        if value != values[0] {
+          raise @input.BadInput(
+            "\{what} holds \{texts.length()} JSON objects, and they differ: object 1 is \{quoted(texts[0])}, object \{i + 1} \{quoted(texts[i])}",
+          )
+        }
+      }
+      values[0]
     }
   }
-  "it printed \{head(out)} on stdout and \{head(err)} on stderr"
+}
+
+///|
+/// The JSON objects `text` holds one after another, whitespace between and
+/// around, each its own text; none when it holds anything else, or an
+/// object it does not close. Only the braces outside strings are counted:
+/// each object is parsed after.
+fn objects(text : String) -> Array[String]? {
+  let found = []
+  let current = StringBuilder()
+  let mut depth = 0
+  let mut in_string = false
+  let mut escaped = false
+  for c in text {
+    if depth == 0 && c != '{' {
+      guard c is (' ' | '\t' | '\n' | '\r') else { return None }
+      continue
+    }
+    current.write_char(c)
+    match (in_string, escaped, c) {
+      (true, true, _) => escaped = false
+      (true, false, '\\') => escaped = true
+      (_, false, '"') => in_string = !in_string
+      (false, _, '{') => depth += 1
+      (false, _, '}') => {
+        depth -= 1
+        if depth == 0 {
+          found.push(current.to_string())
+          current.reset()
+        }
+      }
+      _ => ()
+    }
+  }
+  if depth == 0 {
+    Some(found)
+  } else {
+    None
+  }
 }
 
 ///|
@@ -219,7 +285,7 @@ async fn[T] ask_twice(
 ) -> T? {
   for again in [true, false] {
     let (out, err) = ask(reviewer, text, input~)
-    return Some(read(@input.parse(out, "the \{answer}"))) catch {
+    return Some(read(reviewer_json(out, "the \{answer}"))) catch {
       e => {
         let why = "\{e.message()}; \{said(out, err)}"
         say(
@@ -317,7 +383,7 @@ async fn judge(
   input~ : String,
 ) -> @review.Verdict {
   let (out, err) = ask(reviewer, part, input~)
-  let answer = @review.Verdict::read(@input.parse(out, "the verdict")) catch {
+  let answer = @review.Verdict::read(reviewer_json(out, "the verdict")) catch {
     e =>
       raise unavailable(
         "the reviewer `\{reviewer.name}` answered no verdict: \{e.message()}; \{said(out, err)}",

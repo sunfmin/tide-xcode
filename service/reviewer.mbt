@@ -123,7 +123,7 @@ async fn put_question() -> Json {
   let (out, err) = @scratch.with_dir("reviewer", async fn(dir) {
     ask(reviewer, question, input="\{dir}/question.json")
   })
-  @input.parse(out, "the answer") catch {
+  reviewer_json(out, "the answer") catch {
     e =>
       raise unavailable(
         "the reviewer `\{reviewer.name}` answered no JSON: \{e.message()}; \{said(out, err)}",
