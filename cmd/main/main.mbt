@@ -263,22 +263,33 @@ let design_topic : @help.Topic = @help.Topic::new(
     #|
     #|### Scripts that read small
     #|
-    #|Some scripts read small at the Mac's text sizes, which suit Latin: Tibetan's 13 pt body, the Mac's, is hard to read where its 17 pt body, the iPhone's, reads well. Its letters' core is as tall as a Latin x-height at the same size, but it stacks vowel signs and subjoined letters into it, each small. macOS has no Dynamic Type: `.dynamicTypeSize` changes no size there, so a locale's text is drawn larger only by a size the app gives it. On the Mac, draw a locale written in such a script {const:script_scale} times the size, each text style by its own size, rounded to a whole point: a view modifier the app's views set their text styles through, its root setting the body for every text that sets none. `review check`'s `script_size` warns on a Mac capture whose texts in such a script are drawn smaller than that against the same screen in a locale that writes none of it.
+    #|Some scripts read small at the system's text sizes, which suit Latin. Tibetan's letters' core is as tall as a Latin x-height at the same size and each letter as wide as a Latin one, but it stacks vowel signs and subjoined letters into that core: measured off Bangchung's iPhone and iPad captures (`dz`, 0.1.174), the open space between its strokes is 2 pt where Latin's is 3 at 15 and 17 pt, 2.5 to 3 at 22 pt, and 4 to 3.5 at 28 pt and 5 to 4 at 34 pt. So at every text style under {const:script_largest} pt it reads small, on every platform: the Mac's 13 pt body (Metok's trial, 0.1.151), the iPhone's and iPad's 15 pt subheadline and 17 pt body (Bangchung's), and the footnotes and captions below them; iOS's `title` and `largeTitle` read as Latin. Draw a locale written in such a script {const:script_scale} times the size at each text style under {const:script_largest} pt, each by its own size, rounded to a whole point, and on iOS and iPadOS scaled with Dynamic Type as the style is (`@ScaledMetric(relativeTo:)`); macOS has no Dynamic Type, so `.dynamicTypeSize` changes no size there. Do it with a view modifier the app's views set their text styles through, its root setting the body for every text that sets none. `review check`'s `script_size` warns on a capture, of any platform, whose smallest text in such a script is drawn smaller than that against the smallest of the same screen in a locale that writes none of it, where that is under {const:script_largest} pt.
     #|
     #|```swift
-    #|/// A text style, drawn larger on the Mac in a locale whose script reads small there.
+    #|/// A text style, drawn larger in a locale whose script reads small at it.
     #|struct ScriptSized: ViewModifier {
     #|    @Environment(\.locale) private var locale
-    #|    var style: Font.TextStyle = .body
-    #|    var weight: Font.Weight = .regular
+    #|    @ScaledMetric private var size: CGFloat
+    #|    private let style: Font.TextStyle
+    #|    private let weight: Font.Weight
+    #|
+    #|    init(style: Font.TextStyle = .body, weight: Font.Weight = .regular) {
+    #|        self.style = style
+    #|        self.weight = weight
+    #|        _size = ScaledMetric(wrappedValue: Self.sizes[style] ?? 17, relativeTo: style)
+    #|    }
+    #|
+    #|    /// The text styles' sizes at the default text size, the platform's.
+    #|    #if os(macOS)
+    #|    static let sizes: [Font.TextStyle: CGFloat] = [.largeTitle: 26, .title: 22, .title2: 17, .title3: 15, .headline: 13, .body: 13, .callout: 12, .subheadline: 11, .footnote: 10, .caption: 10, .caption2: 10]
+    #|    #else
+    #|    static let sizes: [Font.TextStyle: CGFloat] = [.largeTitle: 34, .title: 28, .title2: 22, .title3: 20, .headline: 17, .body: 17, .callout: 16, .subheadline: 15, .footnote: 13, .caption: 12, .caption2: 11]
+    #|    #endif
+    #|
     #|    func body(content: Content) -> some View {
-    #|        #if os(macOS)
-    #|        if locale.language.script == .tibetan {
-    #|            // The Mac's sizes of the text styles; body and headline are 13.
-    #|            let sizes: [Font.TextStyle: CGFloat] = [.largeTitle: 26, .title: 22, .title2: 17, .title3: 15, .callout: 12, .subheadline: 11, .footnote: 10, .caption: 10, .caption2: 10]
-    #|            return content.font(.system(size: ((sizes[style] ?? 13) * {const:script_scale}).rounded(), weight: weight))
+    #|        if locale.language.script == .tibetan, (Self.sizes[style] ?? 17) < {const:script_largest} {
+    #|            return content.font(.system(size: (size * {const:script_scale}).rounded(), weight: weight))
     #|        }
-    #|        #endif
     #|        return content.font(.system(style, weight: weight))
     #|    }
     #|}
@@ -1168,6 +1179,7 @@ fn manual() -> @help.Help[Command] {
   .constant("edit_tint_rule", @review.edit_tint_rule)
   .constant("mac_detail_rule", @review.mac_detail_rule)
   .constant("script_scale", @review.script_scale)
+  .constant("script_largest", @review.script_largest)
   .constant("blocked", @core.blocked_exit().get())
   .topic(screens_topic)
 }

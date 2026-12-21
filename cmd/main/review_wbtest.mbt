@@ -2029,15 +2029,18 @@ async test "help design says where a state's own picture goes, in the starter's 
 }
 
 ///|
-async test "help design says how a Tibetan locale is drawn larger on the Mac, which script_size holds it to" {
+async test "help design says how a Tibetan locale is drawn larger under 28 pt on every platform, which script_size holds it to" {
   let (code, out, err) = run(["help", "design"])
   assert_eq((code, err), (0, ""))
   for
     line in [
-      "### Scripts that read small", "macOS has no Dynamic Type: `.dynamicTypeSize` changes no size there",
-      "draw a locale written in such a script 1.3 times the size", "struct ScriptSized: ViewModifier {",
-      "if locale.language.script == .tibetan {", "return content.font(.system(size: ((sizes[style] ?? 13) * 1.3).rounded(), weight: weight))",
-      "The root view ends `.scriptSized()`", "- `script_size`: Warning. On the Mac, text in a script that reads small at the Mac's sizes (Tibetan) drawn at less than 1.3 times",
+      "### Scripts that read small", "the open space between its strokes is 2 pt where Latin's is 3 at 15 and 17 pt",
+      "the iPhone's and iPad's 15 pt subheadline and 17 pt body", "macOS has no Dynamic Type, so `.dynamicTypeSize` changes no size there",
+      "Draw a locale written in such a script 1.3 times the size at each text style under 28 pt",
+      "struct ScriptSized: ViewModifier {", "_size = ScaledMetric(wrappedValue: Self.sizes[style] ?? 17, relativeTo: style)",
+      "if locale.language.script == .tibetan, (Self.sizes[style] ?? 17) < 28 {",
+      "return content.font(.system(size: (size * 1.3).rounded(), weight: weight))",
+      "The root view ends `.scriptSized()`", "- `script_size`: Warning. Text in a script that reads small at the system's sizes (Tibetan) drawn at less than 1.3 times",
     ] {
     assert_true(out.contains(line), msg=line)
   }
