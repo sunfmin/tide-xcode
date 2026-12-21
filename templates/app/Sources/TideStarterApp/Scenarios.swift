@@ -6,6 +6,8 @@ extension TideStarter {
     static var loadsSample: AppFixtures { AppFixtures(loads: [.items(sample)]) }
     /// The service fails once, then answers the sample.
     static var failsOnce: AppFixtures { AppFixtures(loads: [.failure(failure), .items(sample)]) }
+    /// The item whose note is longer than an iPhone's screen, opened.
+    static var longNoteOpened: AppState { AppState(path: [.detail(longNote.id)], list: .loaded([longNote] + sample)) }
 
     /// The scenarios: every state a screen shows, and the flows between
     /// them. Previews, tests, the native host and store screenshots all
@@ -91,13 +93,13 @@ extension TideStarter {
         ),
         Scenario(
             "detail-end", "An item with a note longer than the screen, scrolled to its end",
-            state: AppState(path: [.detail(longNote.id)], list: .loaded([longNote] + sample)),
+            state: longNoteOpened,
             fixtures: loadsSample,
             expect: [.screen("detail"), .shows(StarterID.note)], scroll: StarterID.note
         ),
         Scenario(
             "edit-item-end", "The editor on that item, scrolled to its end",
-            state: AppState(path: [.detail(longNote.id)], list: .loaded([longNote] + sample)),
+            state: longNoteOpened,
             fixtures: loadsSample,
             steps: [.send(.edit)],
             expect: [.screen("editor"), .shows(StarterID.noteField)], scroll: StarterID.noteField

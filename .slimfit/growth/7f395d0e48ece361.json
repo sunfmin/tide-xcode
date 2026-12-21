@@ -1,0 +1,10 @@
+{
+  "tree": "cb45870d1e48e56d3dc4a96688494b4bbe764c17+83038974b97ec22d",
+  "lines": 74,
+  "serves": "tide-xcode#745",
+  "considered": "The heading code of 6deae831 (hardTopEdge, heading(under:), pageHeading) was replaced by the one PageHeading both screens use; the sample's existing notes and list-many were weighed for the scrolled scenarios, and none has a note longer than a screen; three test patches of the starter's source were deleted.",
+  "reviewer": "codex:01a29a5e-7d6f-7503-8130-144e71961fb0:default",
+  "author": "claude-code:e05f71d5-3b75-56ee-8556-7d32ac216b26:opus",
+  "cut": "templates/app/Sources/TideStarterApp/Sample.swift: replace the 34-line packing list literal with the same localized string using escaped newlines, preserving the existing Sample.xcstrings key and rendered note. templates/app/Sources/TideStarterApp/Scenarios.swift: share the identical long-note AppState between detail-end and edit-item-end.",
+  "answer": "Done: detail-end and edit-item-end share longNoteOpened. Not done: the packing list as one escaped string would hold the same text in one line of 700 characters; the count falls and the sample a new project's author edits gets harder to read."
+}
