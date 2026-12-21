@@ -218,7 +218,7 @@ fn reviewer_json(out : String, what : String) -> Json raise @input.InputError {
       for i, value in values {
         if value != values[0] {
           raise @input.BadInput(
-            "\{what} holds \{texts.length()} JSON objects, and they differ: the first is \{quoted(texts[0])}, the \{ordinal(i + 1)} \{quoted(texts[i])}",
+            "\{what} holds \{texts.length()} JSON objects, and they differ: object 1 is \{quoted(texts[0])}, object \{i + 1} \{quoted(texts[i])}",
           )
         }
       }
@@ -228,23 +228,10 @@ fn reviewer_json(out : String, what : String) -> Json raise @input.InputError {
 }
 
 ///|
-/// `n` as an English ordinal: 2nd, 3rd, 11th.
-fn ordinal(n : Int32) -> String {
-  let suffix = match (n % 100, n % 10) {
-    (11 | 12 | 13, _) => "th"
-    (_, 1) => "st"
-    (_, 2) => "nd"
-    (_, 3) => "rd"
-    _ => "th"
-  }
-  "\{n}\{suffix}"
-}
-
-///|
 /// The JSON objects `text` holds one after another, whitespace between and
 /// around, each its own text; none when it holds anything else, or an
-/// object it does not close. Only the braces and brackets outside strings
-/// are counted: each object is parsed after.
+/// object it does not close. Only the braces outside strings are counted:
+/// each object is parsed after.
 fn objects(text : String) -> Array[String]? {
   let found = []
   let current = StringBuilder()
@@ -252,32 +239,17 @@ fn objects(text : String) -> Array[String]? {
   let mut in_string = false
   let mut escaped = false
   for c in text {
-    if depth == 0 {
-      match c {
-        ' ' | '\t' | '\n' | '\r' => continue
-        '{' => {
-          depth = 1
-          current.write_char(c)
-          continue
-        }
-        _ => return None
-      }
-    }
-    current.write_char(c)
-    if in_string {
-      if escaped {
-        escaped = false
-      } else if c == '\\' {
-        escaped = true
-      } else if c == '"' {
-        in_string = false
-      }
+    if depth == 0 && c != '{' {
+      guard c is (' ' | '\t' | '\n' | '\r') else { return None }
       continue
     }
-    match c {
-      '"' => in_string = true
-      '{' | '[' => depth += 1
-      '}' | ']' => {
+    current.write_char(c)
+    match (in_string, escaped, c) {
+      (true, true, _) => escaped = false
+      (true, false, '\\') => escaped = true
+      (_, false, '"') => in_string = !in_string
+      (false, _, '{') => depth += 1
+      (false, _, '}') => {
         depth -= 1
         if depth == 0 {
           found.push(current.to_string())

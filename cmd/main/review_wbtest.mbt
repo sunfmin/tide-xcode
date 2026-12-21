@@ -833,31 +833,26 @@ async test "an unavailable reviewer is refused and the change stays blocked" {
       assert_eq((code, code_of(json)), (10, "reviewer_unavailable"))
       refusals.push(json)
       // An answer that is no verdict is quoted, so what the reviewer said is
-      // seen: a refusal as too long reads as such, not as JSON that ended.
-      if env.get("REVIEWER_MODE") == Some("garbage") {
-        guard field(json, "faults") is Array([fault, ..]) &&
-          field(fault, "message") is String(message) else {
-          fail("no fault: \{json.stringify()}")
-        }
-        assert_true(
-          message.contains(
+      // seen: a refusal as too long reads as such, not as JSON that ended;
+      // two different verdicts on stdout are no verdict, both named.
+      let quoted = match env.get("REVIEWER_MODE") {
+        Some("garbage") =>
+          [
             "it printed «I looked at it and it is fine.» on stdout and nothing on stderr",
-          ),
-          msg=message,
-        )
+          ]
+        Some("differ") =>
+          [
+            "the verdict holds 2 JSON objects, and they differ", "object 1 is «{\"kind\":\"tide-xcode.verdict\"",
+            "object 2 «{\"kind\":\"tide-xcode.verdict\"",
+          ]
+        _ => []
       }
-      // Two different verdicts on stdout are no verdict, both named.
-      if env.get("REVIEWER_MODE") == Some("differ") {
+      if !quoted.is_empty() {
         guard field(json, "faults") is Array([fault, ..]) &&
           field(fault, "message") is String(message) else {
           fail("no fault: \{json.stringify()}")
         }
-        assert_true(
-          message.contains("the verdict holds 2 JSON objects, and they differ") &&
-          message.contains("the first is «{\"kind\":\"tide-xcode.verdict\"") &&
-          message.contains("the 2nd «{\"kind\":\"tide-xcode.verdict\""),
-          msg=message,
-        )
+        assert_true(quoted.iter().all(q => message.contains(q)), msg=message)
       }
     }
     let (code, json) = tide(
