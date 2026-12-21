@@ -224,6 +224,7 @@ pub(all) struct DrawnElement {
   part : Bool
   multiline : Bool
   truncated : Bool
+  cut : String?
   broken : Bool
   covered : Bool
   overlaps : Array[Overlap]
@@ -257,6 +258,7 @@ pub struct Element {
   height : Double?
   hit : Box?
   truncated : Bool
+  cut : String?
   broken : Bool
   covered : Bool
   overlaps : Array[Overlap]

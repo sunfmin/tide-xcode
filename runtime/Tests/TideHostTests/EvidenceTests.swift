@@ -1745,6 +1745,13 @@ final class MacCanvasInkTests: XCTestCase {
         try CoveredWords.check(elements(CoveredWords(), height: 600), "Mac")
     }
 
+    /// Words past the trailing edge of a `.clipped()` room, where no scroll
+    /// brings them into view, are cut there; none whole inside it, nor a
+    /// page or a row past a scroll view's edge, is.
+    func testWordsAClippedRoomCutsAreTruncated() throws {
+        try ClippedWords.check(elements(ClippedWords(), height: 600), "Mac")
+    }
+
     /// Labels an app positions round a wheel, drawn over each other, are
     /// `overlaps` of the element that shows the first, named by their words
     /// and the other's element; texts beside each other are none (a QA trial

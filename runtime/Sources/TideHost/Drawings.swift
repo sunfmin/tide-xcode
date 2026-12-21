@@ -56,6 +56,34 @@ struct Drawings {
         /// The part of `shown` its glyphs are drawn in, read only where its
         /// box meets another's (`overlap`); `shown` where it draws none.
         var ink: CGRect? = nil
+        /// The edge of the window, `left`, `right`, `top` or `bottom`, past
+        /// which a view that clips it (`.clipped()`, a scroll view) cuts its
+        /// glyphs in a direction no scroll view between them scrolls: words
+        /// placed beside a mark that run out of the room beside an inspector
+        /// (Hinaki's river, a QA trial of 0.1.175, iPad at accessibility3).
+        /// Nil where none does: a row scrolled under a bar, a page of a
+        /// sideways row past the window's edge, scroll into view.
+        var cut: String? = nil
+    }
+
+    /// `rect` with no bound along the axes `x` and `y` say.
+    private static func opened(_ rect: CGRect, x: Bool, y: Bool) -> CGRect {
+        guard !rect.isNull else { return rect }
+        let all = CGRect.infinite
+        return CGRect(x: x ? all.minX : rect.minX, y: y ? all.minY : rect.minY,
+                      width: x ? all.width : rect.width, height: y ? all.height : rect.height)
+    }
+
+    /// The edge of the window `ink`, drawn in a layer of `root`, runs more
+    /// than a point past `edge`, in `root`'s points, at: the window's, as
+    /// `inScene` places them; nil where it runs past none, or lies wholly
+    /// outside.
+    static func cut(_ ink: CGRect, by edge: CGRect, inScene: (CGRect) -> CGRect) -> String? {
+        let kept = ink.intersection(edge)
+        guard !kept.isNull, !kept.isEmpty, kept != ink else { return nil }
+        let (whole, shown) = (inScene(ink), inScene(kept))
+        return whole.maxX > shown.maxX + 1 ? "right" : whole.minX < shown.minX - 1 ? "left"
+            : whole.maxY > shown.maxY + 1 ? "bottom" : whole.minY < shown.minY - 1 ? "top" : nil
     }
 
     /// Two of `texts`, `first` drawn before `second`.
@@ -186,7 +214,9 @@ extension Drawings {
     init(under root: CALayer, besides covered: [CALayer] = [], inScene: (CGRect) -> CGRect = { $0 }) {
         var covering = Covering(root: root)
         var drawn: [CALayer] = []
-        func walk(_ layer: CALayer, clip: CGRect, in place: Covering.Place) {
+        // `edge` is what `clip` bounds along the axes no scroll view on the
+        // way scrolls: a text past it is cut (`Words.cut`).
+        func walk(_ layer: CALayer, clip: CGRect, edge: CGRect, in place: Covering.Place) {
             guard !layer.isHidden, layer.opacity > 0, !covered.contains(where: { $0 === layer }) else { return }
             let rect = layer.convert(layer.bounds, to: root)
             let name = String(describing: type(of: layer)), shown = rect.intersection(clip)
@@ -198,8 +228,11 @@ extension Drawings {
             }
             if Drawings.drawsWords(layer) {
                 if !shown.isEmpty {
+                    // Its glyphs, not its box, which reaches past them.
+                    let cut = edge.contains(rect) ? nil
+                        : Drawings.ink(of: layer).flatMap { Drawings.cut(layer.convert($0, to: root), by: edge, inScene: inScene) }
                     texts.append(Words(shown: inScene(shown), whole: inScene(rect), lines: rect.height < Drawings.twoLines ? [] : DrawnFonts.lines(of: layer),
-                                       scroll: place.scroll.map(inScene)))
+                                       scroll: place.scroll.map(inScene), cut: cut))
                     drawn.append(layer)
                 }
             } else if Drawings.isPath(layer) {
@@ -212,9 +245,11 @@ extension Drawings {
                 }
             }
             let clip = layer.masksToBounds ? clip.intersection(rect) : clip
-            for sublayer in layer.sublayers ?? [] { walk(sublayer, clip: clip, in: place) }
+            var edge = layer.masksToBounds ? edge.intersection(rect) : edge
+            if let scrolls = Covering.scrolls(layer) { edge = Drawings.opened(edge, x: scrolls.x, y: scrolls.y) }
+            for sublayer in layer.sublayers ?? [] { walk(sublayer, clip: clip, edge: edge, in: place) }
         }
-        walk(root, clip: .infinite, in: Covering.Place())
+        walk(root, clip: .infinite, edge: .infinite, in: Covering.Place())
         self.covered = covering.covered.map(inScene)
         self.behind = covering.behind.map { Covering.Behind(box: inScene($0.box), shown: $0.shown.map(inScene)) }
         // Words an opaque drawing hides are `covered`, a fault of their own.

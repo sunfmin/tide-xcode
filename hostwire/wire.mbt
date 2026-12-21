@@ -47,6 +47,10 @@ pub(all) struct Element {
   part : Bool
   multiline : Bool
   truncated : Bool
+  /// The window's edge (`left`, `right`, `top`, `bottom`) past which a view
+  /// that clips its words cuts them, none scrolling them into view; written
+  /// only when so.
+  cut : String?
   /// Broken inside a word, apart from a cut; written only when so.
   broken : Bool?
   /// More than half of one of its texts under an opaque drawing; written

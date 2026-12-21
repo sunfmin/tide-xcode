@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "A scroll view's bounce: what lies past its content never scrolls into view, however it bounces.",
+  "source": "docs/adr/0114-words-a-clipped-room-cuts-are-truncated.md:13"
+}

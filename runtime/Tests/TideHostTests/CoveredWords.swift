@@ -46,13 +46,7 @@ struct CoveredWords: View {
     }
 
     /// This view, as a file of an app declares it.
-    static var source: String {
-        get throws {
-            let file = try String(contentsOfFile: #filePath, encoding: .utf8)
-            let start = try XCTUnwrap(file.range(of: "struct CoveredWords")), end = try XCTUnwrap(file.range(of: "    /// This view, as"))
-            return "\n" + file[start.lowerBound..<end.lowerBound] + "}\n"
-        }
-    }
+    static var source: String { get throws { try declared("CoveredWords") } }
 
     /// Those `elements` covered are the ones an opaque drawing hides more
     /// than half of, with no color, and every other is read in its own.
