@@ -999,6 +999,13 @@ final class SimulatorTests: XCTestCase {
         try capture("CoveredWords()", declared: CoveredWords.source, CoveredWords.check)
     }
 
+    /// A selectable text, as the starter's note, is one `text` on iPhone
+    /// and iPad, never a `text` and a `progress` (a 2026-12-21 QA trial read
+    /// the note as both). Opt in as the tests above.
+    func testASelectableTextIsOneTextAndNoProgress() throws {
+        try capture("SelectableNote()", declared: SelectableNote.source, SelectableNote.check)
+    }
+
     /// Words a `.clipped()` room cuts are `truncated` on iPhone and iPad, as
     /// on the Mac. Opt in as the tests above.
     func testWordsAClippedRoomCutsAreTruncated() throws {

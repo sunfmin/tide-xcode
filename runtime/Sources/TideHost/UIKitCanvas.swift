@@ -536,6 +536,7 @@ final class Canvas {
         }
         walk(window, bar: false, within: false, stepper: false, scrolls: [], port: .infinite)
         Evidence.nameParts(&found, stock: stock)
+        found = Evidence.withoutSelectionEchoes(found)
         found += sidebars(besides: covered).map { Found(id: nil, role: "sidebar", frame: $0.frame) }
         return found
     }
