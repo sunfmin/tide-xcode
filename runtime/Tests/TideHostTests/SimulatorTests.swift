@@ -1149,7 +1149,7 @@ final class SimulatorTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
         let screens = copy.appendingPathComponent("Sources/TideStarterApp/Screens.swift")
         let text = try String(contentsOf: screens, encoding: .utf8)
-        let note = "                    .focusable(StarterID.noteField)\n                }\n"
+        let note = "                Section {\n                    note\n                }\n"
         XCTAssertTrue(text.contains(note))
         try text.replacingOccurrences(of: note, with: note + """
                         Section {

@@ -893,14 +893,15 @@ public struct ItemEditorScreen: View {
                     }
                 }
                 Section {
-                    field("Note", draft.note) { .editNote(text: $0) }
-                    .lineLimit(4...)
-                    .focusable(StarterID.noteField)
+                    note
                 }
             }
             .formStyle(.grouped)
             #if os(macOS)
             .navigationTitle(Text(sheetName))
+            // The title stands over the note's leading edge: what scrolls
+            // under it would be read through it.
+            .clipped()
             #else
             .named(Text(sheetName), once: $heading)
             #endif
@@ -933,12 +934,31 @@ public struct ItemEditorScreen: View {
 
     private var sheetName: LocalizedStringResource { draft.id == nil ? StarterWord.newItem : StarterWord.editItem }
 
+    /// The note's field. The Mac's form aligns a field it labels to its
+    /// trailing edge, whatever `multilineTextAlignment` asks, so a long
+    /// note's lines would each start at another place: there the label
+    /// stands over the field, whose lines start at the leading edge.
+    @ViewBuilder private var note: some View {
+        let field = field("Note", draft.note) { .editNote(text: $0) }
+            .lineLimit(4...)
+            .focusable(StarterID.noteField)
+        #if os(macOS)
+        LabeledContent { field.labelsHidden() } label: { Text("Note", bundle: .module) }
+            .labeledContentStyle(LabelOverContent())
+            // Scrolled to whole, the box's margin under the last line too.
+            .id(StarterID.noteField)
+        #else
+        field
+        #endif
+    }
+
     /// A field named `key`, its name said once. iOS's form draws no label,
     /// so the name is the prompt, in the quiet grey: its own is too faint to
     /// read. The Mac's grouped form draws the label at the field's leading
     /// edge, so the field there has no prompt: the same words again at its
-    /// trailing edge would say the name twice. Its name is its label on both:
-    /// iOS gives a vertical field's none to VoiceOver (iOS 27.2).
+    /// trailing edge would say the name twice. VoiceOver reads the Mac's
+    /// label; iOS gives a vertical field's none to it (iOS 27.2), so there
+    /// the name is given again.
     private func field(_ key: LocalizedStringKey, _ text: String, _ edit: @escaping (String) -> AppAction) -> some View {
         let name = Text(key, bundle: .module)
         #if os(macOS)
@@ -946,8 +966,12 @@ public struct ItemEditorScreen: View {
         #else
         let prompt: Text? = name.foregroundStyle(DesignTokens.Colors.textSecondary)
         #endif
-        return TextField(text: Binding(get: { text }, set: { send(edit($0)) }), prompt: prompt, axis: .vertical) { name }
-            .accessibilityLabel(name)
+        let field = TextField(text: Binding(get: { text }, set: { send(edit($0)) }), prompt: prompt, axis: .vertical) { name }
+        #if os(macOS)
+        return field
+        #else
+        return field.accessibilityLabel(name)
+        #endif
     }
 
     /// Puts the cursor in the title, asking again until the field has it, for
@@ -960,6 +984,18 @@ public struct ItemEditorScreen: View {
         }
     }
 }
+
+#if os(macOS)
+/// A row's label over its content, both from the leading edge.
+private struct LabelOverContent: LabeledContentStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+            configuration.label
+            configuration.content
+        }
+    }
+}
+#endif
 
 /// A Form row's label, as `TickableRow` lays out its own: at the
 /// accessibility sizes the symbol stands above the words, which the system
