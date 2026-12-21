@@ -748,6 +748,15 @@
       "function": "$s14TideStarterApp16ItemEditorScreenV4bodyQrvg7SwiftUI4ViewPAEE7toolbar7contentQrqd__yXE_tAE14ToolbarContentRd__lFQOyAgEE15navigationTitleyQrAE4TextVFQOyAgEE9formStyleyQrqd__AE04FormS0Rd__lFQOyAE0T0VyAE05TupleJ0VyAE7SectionVyAE05EmptyJ0VAgEE4task4name8priority4file4line_QrSSSg_ScPSSSiyyYaYAcntFQOyAgEE7focusedyQrAE10FocusStateV7BindingVySb_GFQOyAG0A5SceneE9focusableyQrSSFQOyAC5field33_242CC1F5BFE2C407A423E1C8A309A6F4LLyQrAE18LocalizedStringKeyV_SSAA0C6ActionOSSctFQOy_Qo__Qo__Qo__Qo_AGA8_E8semanticyQrSSFQOyAM_Qo_SgG_AUyAwGA8_EA9_yQrSSFQOyAgEE9lineLimityQrs16PartialRangeFromVySiGFQOyA16__Qo__Qo_AWGtGG_AE07GroupedtS0VQo__Qo__AE0J7BuilderV10buildBlockyQrxxQpRvzAeJRzlFZQOy_AE0mD0VyytAGA8_EA20_yQrSSFQOyAE6ButtonVyAMG_Qo_G_A41_yytAGA8_EA20_yQrSSFQOyAgEE4tintyQrqd__SgAE05ShapeS0Rd__lFQOyA44__AE5ColorVQo__Qo_GQPQo_Qo_yXEfU_A31_yXEfU_A22_yXEfU1_",
       "hash": "df65c2ae066138c3",
       "reason": "ItemEditorScreen's SwiftUI body, its footer closure: drawn only by a host or a real window; what it shows (the untitled prompt) is asserted through the editor's semantics and the host's captures, and a fast test could only run it"
+    },
+    {
+      "suite": "starter",
+      "file": "templates/app/Sources/TideStarterApp/Data/DataStore.swift",
+      "start": 104,
+      "end": 107,
+      "function": "$s14TideStarterApp11FileStorageC18applicationSupportACyKFZ",
+      "hash": "81e797a1ef6369af",
+      "reason": "the live storage's one constructor: it creates the user's real Application Support directory, which no test may write; FileStorage itself is asserted at a scratch directory in DataTests.testFileStorageKeepsTheData"
     }
   ],
   "kept_mutants": [
