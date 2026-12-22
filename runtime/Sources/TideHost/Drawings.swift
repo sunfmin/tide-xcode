@@ -20,7 +20,8 @@ struct Drawings {
     var behind: [Covering.Behind] = []
     /// Each layer that draws a color or contents of its own and is neither a
     /// picture nor words: a `.borderedProminent` button's bezel on the Mac,
-    /// its fill on iOS. A transparent button (`Color.clear`) draws none.
+    /// its fill on iOS, its tinted glass in a bar (`tinted`). A transparent
+    /// button (`Color.clear`) draws none, nor does clear glass.
     var fills: [Fill] = []
     /// Each fill SwiftUI draws of a view's shape (a `RoundedRectangle`'s
     /// `.fill`, a `Circle`'s, a path's of the app's own `Shape`): a plain
@@ -105,10 +106,13 @@ struct Drawings {
         return !met.isNull && met.width > 1 && met.height > 1 && a.scroll == b.scroll && !one
     }
 
-    /// A fill, and how many of `pictures` are drawn before it, under it.
+    /// A fill, how many of `pictures` are drawn before it, under it, and
+    /// whether it hides what it is drawn over, as `Bezel` has it; contents,
+    /// whose color no layer tells, are taken to.
     struct Fill {
         var frame: CGRect
         var over: Int
+        var opaque: Bool
     }
 
     /// A button style's bezel, and whether it hides what it stands on: a
@@ -126,7 +130,7 @@ struct Drawings {
     func then(_ later: Drawings) -> Drawings {
         Drawings(pictures: pictures + later.pictures, texts: texts + later.texts, covered: covered + later.covered,
                  behind: behind + later.behind,
-                 fills: fills + later.fills.map { Fill(frame: $0.frame, over: $0.over + pictures.count) },
+                 fills: fills + later.fills.map { Fill(frame: $0.frame, over: $0.over + pictures.count, opaque: $0.opaque) },
                  shapes: shapes + later.shapes, bezels: bezels + later.bezels,
                  overlaps: overlaps + later.overlaps, under: under + later.under)
     }
@@ -148,6 +152,28 @@ struct Drawings {
     /// its litres, as prominent actions.
     private static func isPath(_ layer: CALayer) -> Bool {
         String(describing: type(of: layer)) == "ColorShapeLayer" && isSwiftUIs(layer)
+    }
+
+    /// The glass `layer` tints: a bar draws all its buttons' glass in layers
+    /// they share, and the tint of a `.borderedProminent` one in a gradient's,
+    /// which hides the shapes of the others (iOS 27.2, macOS 27.3).
+    private static func tinted(by layer: CALayer) -> [CALayer] {
+        func named(_ object: Any?, _ name: String) -> Bool { object.map { String(describing: type(of: $0)) == name } == true }
+        // Read by selector: QuartzCore declares neither class.
+        guard named(layer, "CASDFLayer"), layer.responds(to: NSSelectorFromString("effect")),
+              named(layer.value(forKey: "effect"), "CASDFGradientEffect") else { return [] }
+        func shapes(in layer: CALayer) -> [CALayer] {
+            (layer.sublayers ?? []).filter { !$0.isHidden && $0.opacity > 0 }.flatMap { named($0, "CASDFElementLayer") ? [$0] : shapes(in: $0) }
+        }
+        return shapes(in: layer)
+    }
+
+    /// Whether `layer` is the white shape a Mac toolbar's glass is cut by,
+    /// beside the portal that shows the button in it (macOS 27.3): nothing
+    /// of it is drawn.
+    private static func cutsGlass(_ layer: CALayer) -> Bool {
+        guard isShape(layer), let siblings = layer.superlayer?.sublayers, siblings.count == 2, siblings[0] === layer else { return false }
+        return siblings[1].sublayers?.map { String(describing: type(of: $0)) } == ["CAPortalLayer"]
     }
 
     /// Whether SwiftUI draws `layer` itself, for a view of the app's.
@@ -245,13 +271,18 @@ extension Drawings {
                 }
             } else if Drawings.isPath(layer) {
                 if !shown.isEmpty, !Drawings.isBezel(layer) { shapes.append(inScene(shown)) }
-            } else if layer.contents != nil || layer.backgroundColor != nil, !shown.isEmpty {
-                fills.append(Fill(frame: inScene(shown), over: pictures.count))
+            } else if layer.contents != nil || layer.backgroundColor != nil, !shown.isEmpty, !Drawings.cutsGlass(layer) {
+                let opaque = (layer.backgroundColor?.alpha ?? 0) >= 0.5
+                fills.append(Fill(frame: inScene(shown), over: pictures.count, opaque: opaque || layer.contents != nil))
                 if Drawings.isShape(layer) {
                     if Drawings.isBezel(layer) {
-                        bezels.append(Bezel(frame: inScene(shown), opaque: (layer.backgroundColor?.alpha ?? 0) >= 0.5))
+                        bezels.append(Bezel(frame: inScene(shown), opaque: opaque))
                     } else { shapes.append(inScene(shown)) }
                 }
+            }
+            for glass in Drawings.tinted(by: layer) {
+                let shown = glass.convert(glass.bounds, to: root).intersection(clip)
+                if !shown.isEmpty { fills.append(Fill(frame: inScene(shown), over: pictures.count, opaque: true)) }
             }
             let clip = layer.masksToBounds ? clip.intersection(rect) : clip
             var edge = layer.masksToBounds ? edge.intersection(rect) : edge

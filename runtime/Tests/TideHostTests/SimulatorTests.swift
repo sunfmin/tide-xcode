@@ -978,6 +978,15 @@ final class SimulatorTests: XCTestCase {
         try capture("TrayButtons()", declared: TrayButtons.source, TrayButtons.check)
     }
 
+    /// A button on a saturated color of the app's own, in a clear bar over it
+    /// or in the screen, is not prominent on iPhone and iPad; a
+    /// `.borderedProminent` one there is. Opt in as the tests above.
+    func testAButtonOnAColoredGroundIsNotProminentByIt() throws {
+        try capture("GroundButtons()", declared: GroundButtons.source, whole: true) { elements, variant, file, line in
+            GroundButtons.check(elements, GroundButtons.content + GroundButtons.bar, variant, file: file, line: line)
+        }
+    }
+
     /// A button's words over a bar of shapes are as faint as they are drawn,
     /// whichever covers more, on iPhone and iPad, as words alone and words in
     /// a fill are. Opt in as the tests above.
@@ -1058,16 +1067,22 @@ final class SimulatorTests: XCTestCase {
     }
 
     /// Has `check` judge a light iPhone's and iPad's capture of `view`,
-    /// which the source `declared` declares, in an item's detail.
-    private func capture(_ view: String, declared: String, _ check: ([Element], String, StaticString, UInt) throws -> Void) throws {
+    /// which the source `declared` declares, in an item's detail, or as the
+    /// `whole` of it, in place of its form.
+    private func capture(_ view: String, declared: String, whole: Bool = false, _ check: ([Element], String, StaticString, UInt) throws -> Void) throws {
         try optIn()
         let copy = try IOSHostTests.copyOfTasks()
         defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
         let screens = copy.appendingPathComponent("Sources/TasksApp/Screens.swift")
         let text = try String(contentsOf: screens, encoding: .utf8)
         let title = "            Text(item.title).font(.title2).accessibilityAddTraits(.isHeader).semantic(TasksID.detailTitle)\n"
-        XCTAssertTrue(text.contains(title))
-        try (text.replacingOccurrences(of: title, with: "            \(view)\n") + declared)
+        var replaced = try XCTUnwrap(text.range(of: title))
+        if whole {
+            let form = try XCTUnwrap(text.range(of: "        Form {\n", options: .backwards, range: text.startIndex..<replaced.lowerBound))
+            let end = try XCTUnwrap(text.range(of: "        .formStyle(.grouped)\n", range: replaced.upperBound..<text.endIndex))
+            replaced = form.lowerBound..<end.upperBound
+        }
+        try (text.replacingCharacters(in: replaced, with: "            \(view)\n") + declared)
             .write(to: screens, atomically: true, encoding: .utf8)
         let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
         let hosts = try leased(copy, scratch)

@@ -31,7 +31,7 @@ public struct Element: Codable, Equatable {
     public var enabled: Bool
     /// A button drawn filled with a saturated color, as
     /// `.borderedProminent` and the default action are, and not with a
-    /// picture, whose colors are none of a fill's, nor a picture it stands
+    /// picture, whose colors are none of a fill's, nor a picture or a color it stands
     /// on and draws no fill of its own over (`Evidence.bare`), nor a shape
     /// its label fills (`Drawings.shapes`: a `.plain` button's, a tray's
     /// cell); or, on iOS, a
@@ -478,16 +478,22 @@ enum Evidence {
         } == true
     }
 
-    /// The pictures of `drawings` a control drawn in `frame` stands on and
-    /// draws no fill of its own over: none of its own fills (`own`) drawn
-    /// after them. What shows there is the picture, none of the control's
-    /// fill: a transparent button over a part of one drawing, as a 2026-12-17
-    /// QA trial saw read prominent on the drawing's colors.
+    /// What of `drawings` a control drawn in `frame` stands on, a picture or
+    /// a color, and draws no fill of its own over: none that hides it and
+    /// covers most of the control. What shows there is the ground, none of
+    /// the control's fill: a transparent button over a part of one drawing,
+    /// as a 2026-12-17 QA trial saw read prominent on the drawing's colors,
+    /// or a bar's clear glass over the wood an app runs up under it (a
+    /// 2026-12-23 one).
     static func bare(_ drawings: Drawings, in frame: CGRect) -> [CGRect] {
-        let filled = drawings.fills.filter { !own([$0.frame], in: frame).isEmpty }
-        return drawings.pictures.enumerated().filter { index, picture in
-            picture.intersects(frame) && own([picture], in: frame).isEmpty && !filled.contains { $0.over > index }
-        }.map(\.element)
+        func isOwn(_ drawing: CGRect) -> Bool { !own([drawing], in: frame).isEmpty }
+        let filled = drawings.fills.filter { fill in
+            let shown = fill.frame.intersection(frame)
+            return fill.opaque && isOwn(fill.frame) && shown.width * shown.height * 2 >= frame.width * frame.height
+        }
+        let pictures = drawings.pictures.enumerated().filter { index, _ in !filled.contains { $0.over > index } }.map(\.element)
+        let colors = filled.isEmpty ? drawings.fills.map(\.frame) : []
+        return (pictures + colors).filter { $0.intersects(frame) && !isOwn($0) }
     }
 
     /// `found` as each draws: a text that stands on a picture of its own and

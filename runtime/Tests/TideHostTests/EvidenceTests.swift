@@ -1771,6 +1771,14 @@ final class MacCanvasInkTests: XCTestCase {
         try TrayButtons.check(elements(TrayButtons()), "Mac")
     }
 
+    /// Nor is a button prominent by a color it stands on; a
+    /// `.borderedProminent` one there is.
+    func testAButtonOnAColoredGroundIsNotProminentByIt() throws {
+        for dark in [false, true] {
+            try GroundButtons.check(elements(GroundButtons(), dark: dark, height: 400), GroundButtons.content, "Mac, dark \(dark)")
+        }
+    }
+
     /// Nor is one whose drawing is composited, its fill the first of two shapes
     /// in a layer of their own: a bezel is alone in its.
     func testAPlainButtonLabelledByACompositedDrawingIsNotProminent() throws {
