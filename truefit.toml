@@ -1984,7 +1984,7 @@ check = ["test type_scale: a heading under a screen's figure is its section's, j
 [[promise]]
 name = "a-joined-readout-is-told-by-its-largest-text"
 says = "An element that joins several texts, as a readout and its words for VoiceOver (`.accessibilityElement(children: .combine)`), is told by its largest text's size: the host writes it as `largest` beside `points`"
-source = "docs/adr/0101-a-heading-under-the-screens-figure-is-its-sections.md:13"
+source = "docs/adr/0101-a-heading-under-the-screens-figure-is-its-sections.md:15"
 check = ["test type_scale: a heading under a screen's figure is its section's, judged against what is under it", "test HostTests/testAMacReadoutCombinedWithItsWordsKeepsItsFiguresSize, SimulatorTests/testAReadoutCombinedWithItsWordsKeepsItsFiguresSize"]
 
 [[promise]]
@@ -2052,6 +2052,24 @@ name = "a-capture-says-where-its-sideways-scrolls-stand"
 says = "A capture says where each sideways scroll view stands, `sideways`: one whose content is wider than it by a point or more. An element is held by one where the middle of its part in view lies in it."
 source = "docs/adr/0124-what-runs-past-the-windows-side-is-past-edge.md:9"
 check = ["test past_edge: nothing a sideways scroll view holds is found, and what stands outside it is", "test HostTests/testAStackWiderThanTheWindowIsNoSidewaysScrollAndARowInItIs"]
+
+[[promise]]
+name = "an-inspectors-heading-is-read-with-its-inspector"
+says = "An inspector's heading is compared with what the inspector holds, told by width, so text scrolled past the foot is still its column's."
+source = "docs/adr/0101-a-heading-under-the-screens-figure-is-its-sections.md:13"
+check = ["test type_scale: an inspector's heading is compared with what the inspector holds, not with the content beside it"]
+
+[[promise]]
+name = "a-pane-reaching-the-inspector-is-no-card"
+says = "A container that reaches the inspector is a pane, as one that reaches the window's side is."
+source = "docs/adr/0125-what-a-layout-moves-is-no-new-card-or-ground.md:7"
+check = ["test card: what reaches the inspector beside it is a pane, as what reaches the window's side; a card inset in the content, or in the inspector, is a card"]
+
+[[promise]]
+name = "a-fill-an-accessibility-size-stacks-is-no-ground"
+says = "at an accessibility text size, a fill is no ground where the same screen, state and variant at `large` shows it in a container and nowhere full width."
+source = "docs/adr/0125-what-a-layout-moves-is-no-new-card-or-ground.md:8"
+check = ["test backgrounds: a fill that stands beside the rest at large is no second ground stacked at an accessibility size; a band as wide at both is"]
 
 [[promise]]
 name = "a-line-short-by-any-width-is-cut"

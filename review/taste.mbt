@@ -347,6 +347,56 @@ fn Capture::inspectors(self : Capture) -> Array[Element] {
 }
 
 ///|
+/// Whether `self` stands in one of `columns` by width alone: what is scrolled
+/// past a column's foot is still its own.
+fn Box::beneath(self : Box, columns : Array[Element]) -> Bool {
+  columns
+  .iter()
+  .any(p => {
+    p.box() is Some(c) &&
+    self.x >= c.x - 0.5 &&
+    self.x + self.w <= c.x + c.w + 0.5
+  })
+}
+
+///|
+/// The fills that `among`, the evidence's captures, show beside the rest at
+/// `large`, never as wide as the window, where `self` is the same screen at
+/// an accessibility size, which stacks what stood side by side: a drawing
+/// beside its figure there stands under it here, no second ground.
+fn Capture::stacked_fills(
+  self : Capture,
+  among : Array[Capture],
+) -> Array[String] {
+  guard self.variant.text_size.has_prefix("accessibility") &&
+    among
+    .iter()
+    .find_first(c => {
+      c.screen == self.screen &&
+      c.state == self.state &&
+      c.variant == { ..self.variant, text_size: "large", }
+    })
+    is Some(base) &&
+    window(base.variant) is Some(win) else {
+    return []
+  }
+  let filled = base.elements
+    .iter()
+    .filter(e => e.role == "container" && !e.hidden && e.box() is Some(_))
+    .collect()
+  let grounds = filled.filter(e => e.box().unwrap().spans(win))
+  filled
+  .filter_map(e => e.background)
+  .filter(f => !grounds.iter().any(g => g.background == Some(f)))
+}
+
+///|
+/// Whether `self` is as wide as `window`, from its leading side.
+fn Box::spans(self : Box, window : Box) -> Bool {
+  self.x <= 0.5 && self.w >= window.w - 1.0
+}
+
+///|
 /// The pane of a split view at regular width, what lies in none of its
 /// columns, beside a leading one (the sidebar's); none where no leading
 /// column parts the window, or an iPhone is compact.
@@ -400,18 +450,10 @@ fn Capture::docked_reply(self : Capture, fields : Array[Element]) -> Bool {
     f.within({ ..wb, y: wb.h - docked_most - f.h, h: docked_most + f.h, }) else {
     return false
   }
-  // By width alone: what is scrolled past a column's foot is still its own.
-  let others = self
-    .columns()
-    .filter(p => !held(field, [p]))
-    .filter_map(p => p.box())
+  let others = self.columns().filter(p => !held(field, [p]))
   let column = self.elements
     .iter()
-    .filter(e => {
-      !e.hidden &&
-      e.box() is Some(b) &&
-      !others.iter().any(o => b.x >= o.x - 0.5 && b.x + b.w <= o.x + o.w + 0.5)
-    })
+    .filter(e => !e.hidden && e.box() is Some(b) && !b.beneath(others))
     .collect()
   let level = column.filter(e => {
     e.role == "button" &&
@@ -654,9 +696,15 @@ fn Capture::sheet(self : Capture) -> Element? {
 }
 
 ///|
-/// What the taste rules find in the capture `c`; `tool` where the design
-/// plan's `## Reference` follows a tool of one value.
-fn taste(c : Capture, gather : Gather, tool~ : Bool, place~ : Bool) -> Unit {
+/// What the taste rules find in the capture `c` of `captures`; `tool` where
+/// the design plan's `## Reference` follows a tool of one value.
+fn taste(
+  c : Capture,
+  captures : Array[Capture],
+  gather : Gather,
+  tool~ : Bool,
+  place~ : Bool,
+) -> Unit {
   let id = c.id()
   let screen = "\{c.screen}/\{c.state}"
   let shown = Array::from_fixed_array(c.elements).filter(e => !e.hidden)
@@ -991,9 +1039,23 @@ fn taste(c : Capture, gather : Gather, tool~ : Bool, place~ : Bool) -> Unit {
     held.length() >= 2 &&
     held.all(x => x.role == "button" && !x.part && !x.measured)
   }
+  // A Mac sheet is a screen of its own over the window's, its inspector's too.
+  let sheets = sheet.map_or([], s => [s])
+  // Whether an inspector's column holds `e`.
+  let inspected = (e : Element) => {
+    !held(e, sheets) && e.box() is Some(b) && b.beneath(inspectors)
+  }
+  // The content's sides are the window's, or the inspector's beside it: a
+  // pane that reaches the window's side reaches the inspector's once one is
+  // opened, and is no more a card for it.
   let card = (e : Element) => {
     guard e.box() is Some(b) && win is Some(wb) else { false }
-    let inset = b.x >= 1.0 && b.x + b.w <= wb.w - 1.0
+    let reaches = (p : Element) => {
+      led(e) is Some(eb) && led(p) is Some(pb) && eb.x + eb.w > pb.x - 1.0
+    }
+    let inset = b.x >= 1.0 &&
+      b.x + b.w <= wb.w - 1.0 &&
+      (held(e, sheets) || inspected(e) || !inspectors.iter().any(reaches))
     let around = parent(filled, e, window=win)
     inset &&
     !c.stock(e, sheet~) &&
@@ -1025,6 +1087,7 @@ fn taste(c : Capture, gather : Gather, tool~ : Bool, place~ : Bool) -> Unit {
     }
   }
   if win is Some(wb) {
+    let stacked = c.stacked_fills(captures)
     let planes : Array[(String, Element)] = []
     for e in filled {
       guard !c.table_fill(e) &&
@@ -1033,7 +1096,9 @@ fn taste(c : Capture, gather : Gather, tool~ : Bool, place~ : Bool) -> Unit {
         e.background is Some(bg) else {
         continue
       }
-      if b.x <= 0.5 && b.w >= wb.w - 1.0 && !planes.iter().any(p => p.0 == bg) {
+      if b.spans(wb) &&
+        !stacked.contains(bg) &&
+        !planes.iter().any(p => p.0 == bg) {
         planes.push((bg, e))
       }
     }
@@ -1118,8 +1183,8 @@ fn taste(c : Capture, gather : Gather, tool~ : Bool, place~ : Bool) -> Unit {
   }
   let content = shown.filter(e => !chrome(e))
   // A Mac sheet is a screen of its own over the window's: neither's heading
-  // heads the other's text.
-  let sheets = sheet.map_or([], s => [s])
+  // heads the other's text. An inspector's heads what the inspector holds,
+  // not the content beside it.
   for e in content {
     guard e.heading && e.largest_points() is Some(p) else { continue }
     // The section of a Mac's grouped Form or List, or of an iOS one.
@@ -1136,7 +1201,9 @@ fn taste(c : Capture, gather : Gather, tool~ : Bool, place~ : Bool) -> Unit {
         Some(shown.filter(r => r.box() is Some(b) && b.within(within)))
       None => c.figure_headed(e, content)
     }
-    let surface = shown.filter(o => held(o, sheets) == held(e, sheets))
+    let surface = shown.filter(o => {
+      held(o, sheets) == held(e, sheets) && (!inspected(e) || inspected(o))
+    })
     guard largest(rows, surface) is Some((l, lp)) else { continue }
     // As macOS draws a section's header, it heads rows of the body's size.
     let drawn = mac && rows is Some(_) && p >= form_header && lp <= mac_body
