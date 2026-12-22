@@ -4,13 +4,13 @@ Accepted 2026-12-18, Claude for Felix. The plan's `## Reference` names the kind 
 
 ## Decision
 
-`review check` measures, in the rule `reference`, the numbers the element tree and the picture give, on the captures of `list-loaded` at `large`, keyed on the first kind the Reference names. A plan with no Reference, or one naming no kind, is not judged. Each finding is a `Review` on the bar (ADR 0085), blocking nothing.
+`review check` measures, in the rule `reference`, the numbers the element tree and the picture give, on the captures of `list-loaded` at `large`, keyed on the first kind the Reference names. A plan naming no kind is not judged. Each finding is a `Review` on the bar (ADR 0085), blocking nothing.
 
 - On every kind and platform, a list's row (a `container` stacked on another of its width, no header) carrying more than three things side by side, or holding more than three lines of text, read off the picture.
-- For a log, a collection and a plan of a place, more than a quarter of the Mac's or a regular-width iPad's window bare below or beside the content, in the pane beside its sidebar.
+- For a log, a collection and a plan of a place, more than a quarter of the Mac's or a regular-width iPad's window bare below or beside the content, in the pane beside its sidebar. A place drawn on its own ground is not bare.
 - For a tool of one value, the readout's size, its host's points if its figures fit, else their height over 0.705: on the iPhone outside 28 to 100 pt or off the plan's own number by more than a tenth; in a wide window no larger than on the iPhone.
 
-A departure the plan names, the text of a Reference line from its word `depart` on, is no finding where it names the number: `things`, `lines`, the `readout` with its `pt` or `size`, the wide window as `Mac`, `iPad`, `wide` or `window`. The reviewer weighs the rest of the Reference and raises no `review` for a number the rule measures.
+A departure the plan names, the text of a Reference line from its word `depart` on, is no finding where it names the number: `things`, `lines`, the `readout` with its `pt` or `size`, the wide window as `Mac`, `iPad`, `wide` or `window`. The reviewer weighs the rest and raises no `review` for a number the rule measures.
 
 ## Measured
 

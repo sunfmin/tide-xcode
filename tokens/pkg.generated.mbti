@@ -97,6 +97,7 @@ pub fn DesignSystem::targets(Self, @design.Platform) -> Bool
 pub fn DesignSystem::text_sizes(Self) -> Array[String]
 pub fn DesignSystem::token_of(Self, Rgb, String, @design.Platform, background? : Rgb) -> String?
 pub fn DesignSystem::window(Self) -> (Int32, Int32)
+pub fn DesignSystem::window_grounds(Self, @design.Platform, String) -> Array[Rgb]
 
 #derive(Eq, @debug.Debug)
 pub struct Measure {

@@ -157,6 +157,7 @@ pub struct Capture {
   image : String?
   beyond : Beyond?
   mapless : Bool
+  grounds : Grounds?
   elements : FixedArray[Element]
 }
 pub fn Capture::id(Self) -> String
@@ -338,6 +339,9 @@ pub(all) enum Given {
   Recorded(Record)
   Refusal(String, fix~ : String)
 }
+
+#derive(Eq, @debug.Debug)
+type Grounds
 
 #derive(Eq, @debug.Debug)
 pub(all) struct Ink {

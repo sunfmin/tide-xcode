@@ -354,6 +354,30 @@ pub fn DesignSystem::token_of(
 }
 
 ///|
+/// The colors a window's own ground is drawn in on `platform` in
+/// `appearance`, before a screen draws anything of its subject: the system's
+/// background and grouped background, and `surface.base` and
+/// `surface.grouped` where the system declares them its own.
+pub fn DesignSystem::window_grounds(
+  self : DesignSystem,
+  platform : @design.Platform,
+  appearance : String,
+) -> Array[Rgb] {
+  let declared = self.colors
+    .iter()
+    .filter(c => c.name is ("surface.base" | "surface.grouped"))
+    .filter_map(c => c.value(appearance))
+  let system = ["systemBackground", "systemGroupedBackground"]
+    .iter()
+    .filter_map(name => ColorValue::parse(name))
+  system
+  .concat(declared)
+  .flat_map(v => v.drawn_as(platform, appearance).iter())
+  .map(v => v.over(base(appearance)))
+  .collect()
+}
+
+///|
 /// Whether the token `name` is declared a background: a `contrast` pair's
 /// `background`, or a `surface.*`.
 fn DesignSystem::background_token(self : DesignSystem, name : String) -> Bool {

@@ -226,6 +226,10 @@ pub struct Capture {
   /// A map its screen draws live got no tiles: a blank or a bare grid
   /// stands in its place, which is the capture's lack and not the app's.
   mapless : Bool
+  /// The ground each line of its picture shows, read off it by `review`
+  /// (`Evidence::read_off`) where the plan's Reference is measured on a wide
+  /// window; none until read.
+  grounds : Grounds?
   elements : FixedArray[Element]
 }
 
@@ -597,6 +601,7 @@ fn capture(json : Json, path : String) -> Capture raise @input.InputError {
       None => None
     },
     mapless: o.flag("mapless", false),
+    grounds: None,
     elements: FixedArray::from_array(
       o
       .items("elements")

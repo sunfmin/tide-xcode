@@ -574,3 +574,22 @@ test "system colors: a List's selection, `systemGray4`, is judged on each ground
     assert_true(swift.contains(line + "\n"), msg=line)
   }
 }
+
+///|
+test "window_grounds: the system's backgrounds, and the app's own base and grouped surfaces, never a subject's" {
+  let s = system_colored()
+  s["colors"] = {
+    "surface.base": { "light": "#FAF6EE", "dark": "systemBackground" },
+    "surface.floor": { "light": "#EDE6DC", "dark": "#2B2622" },
+  }
+  let system = @tokens.read(Json::object(s))
+  let grounds = (platform, appearance) => {
+    system.window_grounds(platform, appearance).map(c => c.hex())
+  }
+  let pad = grounds(IPadOS, "light")
+  for own in ["#FFFFFF", "#F2F2F7", "#FAF6EE"] {
+    assert_true(pad.contains(own), msg=own)
+  }
+  assert_false(pad.contains("#EDE6DC"))
+  assert_true(grounds(MacOS, "dark").contains("#1E1E1E"))
+}
