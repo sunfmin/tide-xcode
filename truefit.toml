@@ -1837,10 +1837,10 @@ source = "docs/adr/0107-a-fault-is-joined-whatever-its-parts-weighed-it.md:9"
 check = ["test one fault two parts weigh differently is one warning, every capture named, each finding as its part weighed it"]
 
 [[promise]]
-name = "a-part-says-what-is-not-in-its-share"
-says = "The reviewer is told to write \"not in this share\" of what no capture of its scope shows, or to leave it out."
+name = "what-a-reviewer-could-not-see-is-no-finding"
+says = "The reviewer is told that what it could not see or judge is no finding, and to leave it out."
 source = "docs/adr/0107-a-fault-is-joined-whatever-its-parts-weighed-it.md:11"
-check = ["test each part of a verdict request names every state the whole evidence holds, and its reviewer is told to ask for none of them"]
+check = ["test each part of a verdict request names every state the whole evidence holds, and its reviewer is told to ask for none of them", "test the reviewer is told that what lies beyond a capture is no finding, on any screen, and that a fault in what it shows is"]
 
 [[promise]]
 name = "a-warning-the-evidence-contradicts-is-let-go"

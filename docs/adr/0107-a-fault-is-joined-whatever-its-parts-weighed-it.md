@@ -8,13 +8,13 @@ It amends [ADR 0106](0106-a-fault-several-parts-name-is-listed-once.md), which l
 
 The question which findings of a verdict in parts are one fault is asked of all of them, whatever severity each was given. The entry is a warning when any part gave it as one, and each finding keeps the severity its part gave it.
 
-The reviewer is told to write "not in this share" of what no capture of its scope shows, or to leave it out. `states` tells a part which states exist, not what their other displays and text sizes show, and one had said that the only captures showing a row were those it saw.
+The reviewer is told that what it could not see or judge is no finding, and to leave it out. `states` tells a part which states exist, not what their other displays and text sizes show, and one had said that the only captures showing a row were those it saw. (Amended 2026-12-22, Claude for Felix: it was offered the words "not in this share", and asked for one Review item for each screen whose rest no capture of its scope shows. In the trial of 0.1.191, 5 of 27 Review items said that alone. `evidence` already names each such screen in `beyond`, ADR 0040.)
 
 ## Evidence
 
 On the trial's record the question, asked three times of all 94 findings, joined those of the pole each time: one warning, with its 12 captures. The record's other warning stayed an entry of its own, and no finding was lost.
 
-The part of the third review that had claimed the only captures of that row was asked twice more with the new sentence. Both answers said "not in this share" of it, and neither claimed more.
+The part of the third review that had claimed the only captures of that row was asked twice more with the words "not in this share" offered. Both answers said "not in this share" of it, and neither claimed more.
 
 ## Limits
 
