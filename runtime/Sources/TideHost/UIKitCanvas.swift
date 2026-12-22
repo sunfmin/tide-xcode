@@ -801,8 +801,11 @@ final class Canvas {
 
     /// The cells under `view` UIKit fills as a stock grouped List's or
     /// Form's section: no view of the app's in their background, as SwiftUI
-    /// puts a `listRowBackground`, and the system's section color.
+    /// puts a `listRowBackground`, and the system's section color. None UIKit
+    /// keeps hidden: a row past the window's foot, where it last lay, over
+    /// what is shown there.
     private static func stockSections(under view: UIView) -> [UICollectionViewListCell] {
+        guard !view.isHidden else { return [] }
         if let cell = view as? UICollectionViewListCell {
             guard let fill = cell.backgroundConfiguration, fill.customView == nil else { return [] }
             // Their components, as UIKit gives one color in two color spaces.
