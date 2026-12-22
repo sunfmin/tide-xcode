@@ -5,11 +5,15 @@
 # than every version the record of trials holds, it files "QA trial of v<X>"
 # as an issue of its own (goal 11), ready at once and ahead of the ordinary
 # ready issues (`--ahead`): it takes the next free slot. It files nothing
+# where nothing that ships (scripts/shipped.sh) changed since the newest
+# version of the record, not since the tag before, so what an untrialed
+# release changed still counts; where git cannot compare the two, it files. Nor
 # while an issue of that title, open or closed, is on the tracker, so each
 # version is trialed at most once; nor while any "QA trial of v<Y>" is open,
 # so trials of versions cut in quick succession do not pile up, and the next
 # one trials the newest. It always answers
-# `{"by": "tide-xcode qa-trial", "tasks": []}`, saying on stderr what it filed.
+# `{"by": "tide-xcode qa-trial", "tasks": []}`, saying on stderr what it filed, or
+# that nothing new ships.
 #
 # usage: scripts/qa-trial-next.sh [--cut <vX.Y.Z>] [record]
 #   --cut     the version a cut just published, whose formula factorium
@@ -50,10 +54,19 @@ fi
 installed=$(printf '%s\n' "$said" | sed -n 's/^tide-xcode \([0-9]*\.[0-9]*\.[0-9]*\)$/\1/p')
 # A build stamped with commits past its tag is no release.
 [ -n "$installed" ] || { echo "$none"; exit 0; }
-newest=$( (sed -n 's/.*"version": *"\([0-9]*\.[0-9]*\.[0-9]*\)".*/\1/p' "$record" 2>/dev/null; echo "$installed") |
-    sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)
+# newest: the last of the versions on stdin, by number.
+newest() { sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1; }
+trialed=$(sed -n 's/.*"version": *"\([0-9]*\.[0-9]*\.[0-9]*\)".*/\1/p' "$record" 2>/dev/null | newest)
 # Newer than every trial: the sort puts it last, and no trial is of it.
-if [ "$newest" != "$installed" ] || grep -q "\"version\": *\"$installed\"" "$record" 2>/dev/null; then
+if [ "$trialed" = "$installed" ] || [ "$(printf '%s\n' "$trialed" "$installed" | newest)" != "$installed" ]; then
+    echo "$none"
+    exit 0
+fi
+# A cut runs at the commit it published, whose tag only origin has yet.
+commit=v$installed
+[ -z "$cut" ] || commit=HEAD
+if [ -n "$trialed" ] && ships=$(scripts/shipped.sh "v$trialed" "$commit") && [ -z "$ships" ]; then
+    echo "qa-trial-next: v$installed ships nothing new since v$trialed, the last one trialed: no trial" >&2
     echo "$none"
     exit 0
 fi

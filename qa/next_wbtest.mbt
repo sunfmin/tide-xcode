@@ -5,7 +5,10 @@
 /// `titles` (closed) and `open` (open); with `refuse`, its first `issue add`
 /// is refused with that message as `maybe_duplicate`; with `down`, it
 /// refuses every command. With `cut`, it runs as the cut's step runs it,
-/// `--cut <cut>`. Answers its exit code, its stdout parsed, and the
+/// `--cut <cut>`. The repository it reads holds `releases`, oldest first: each
+/// a version and the paths it changed, tagged, but the version of `cut`, whose
+/// tag the cut has pushed to origin alone; with none, no repository answers.
+/// Its stderr holds `says`. Answers its exit code, its stdout parsed, and the
 /// arguments of each `issue add`, one line each, a blank line after each
 /// call.
 async fn next(
@@ -16,6 +19,8 @@ async fn next(
   refuse? : String,
   cut? : String,
   down~ : Bool = false,
+  releases~ : Array[(String, Array[String])] = [],
+  says~ : String = "",
 ) -> (Int32, Json, String) {
   @scratch.with_dir("qa", async fn(dir) {
     let tool = "\{dir}/tide-xcode"
@@ -81,7 +86,40 @@ async fn next(
     if down {
       @fs.write_text("\{dir}/down", "")
     }
+    @fs.mkdir("\{dir}/repo", permission=0o755)
     let _ = @process.run("chmod", ["+x", tool, factorium])
+    for release in releases {
+      let (v, paths) = release
+      let tag = if cut == Some("v\{v}") { "" } else { "v\{v}" }
+      let made = @process.run(
+        "sh",
+        [
+          "-c",
+          (
+            #|set -eu
+            #|cd "$1"; tag=$2; shift 2
+            #|[ -d .git ] || git init --quiet
+            #|for path; do
+            #|    mkdir -p "$(dirname "$path")"
+            #|    echo changed >>"$path"
+            #|done
+            #|git add --force -- "$@"
+            #|git -c user.name=qa -c user.email=qa@localhost commit --quiet -m release
+            #|[ -z "$tag" ] || git tag "$tag"
+          ),
+          "sh",
+          "\{dir}/repo",
+          tag,
+          ..paths,
+        ],
+        extra_env={ "GIT_CONFIG_GLOBAL": "/dev/null" },
+        stdin=Empty,
+        stdout=Collect,
+        stderr=Collect,
+        accepted_exit_code=_ => true,
+      )
+      assert_eq(made.exit_code, 0, msg=made.stderr_text())
+    }
     let args = match cut {
       Some(v) => ["scripts/qa-trial-next.sh", "--cut", v, record]
       None => ["scripts/qa-trial-next.sh", record]
@@ -89,13 +127,18 @@ async fn next(
     let ran = @process.run(
       "sh",
       args,
-      extra_env={ "TIDE_XCODE": tool, "FACTORIUM": factorium },
+      extra_env={
+        "TIDE_XCODE": tool,
+        "FACTORIUM": factorium,
+        "GIT_DIR": "\{dir}/repo/.git",
+      },
       stdin=Empty,
       stdout=Collect,
       stderr=Collect,
       accepted_exit_code=_ => true,
     )
     let out = ran.stdout_text()
+    assert_true(ran.stderr_text().contains(says), msg=ran.stderr_text())
     let json = @json.parse(out) catch {
       _ => fail("not JSON, exit \{ran.exit_code}: \{out} \{ran.stderr_text()}")
     }
@@ -236,4 +279,102 @@ async test "no tide-xcode installed is red, not silence" {
     accepted_exit_code=_ => true,
   )
   assert_true(ran.exit_code != 0)
+}
+
+///|
+/// Releases as they were cut: 0.1.152 and 0.1.205 changed nothing that ships.
+let cut_releases : Array[(String, Array[String])] = [
+  ("0.1.151", ["review/rules.mbt"]),
+  (
+    "0.1.152",
+    [".slimfit/baseline.json", ".slimfit/mutants/48ff1f3358021dc6.json"],
+  ),
+  (
+    "0.1.153",
+    ["cmd/main/main.mbt", "cmd/main/review_wbtest.mbt", "docs/qa/trials.jsonl"],
+  ),
+  ("0.1.204", ["project/strings.mbt"]),
+  (
+    "0.1.205",
+    [
+      ".slimfit/baseline.json", "project/strings_test.mbt", "review/review_test.mbt",
+      "runtime/Tests/TideHostTests/EvidenceTests.swift",
+    ],
+  ),
+]
+
+///|
+async test "a release that ships nothing new since the last trial files nothing, and says so" {
+  for case in [("0.1.151", "0.1.152"), ("0.1.204", "0.1.205")] {
+    let (trialed, version) = case
+    let end = cut_releases.search_by(r => r.0 == version).unwrap() + 1
+    for cut in [None, Some("v\{version}")] {
+      let (code, json, added) = next(
+        version,
+        [trialed],
+        cut?,
+        releases=cut_releases[:end].to_owned(),
+        says="v\{version} ships nothing new since v\{trialed}",
+      )
+      assert_eq((code, json, added), (0, none, ""))
+    }
+  }
+}
+
+///|
+async test "a release is compared with the last one trialed, not with the tag before" {
+  // 0.1.205 changed tests alone; 0.1.153 and 0.1.204, untrialed, shipped.
+  let (_, _, added) = next("0.1.205", ["0.1.152"], releases=cut_releases)
+  assert_true(added.contains("QA trial of v0.1.205"))
+  let (_, _, added) = next(
+    "0.1.153",
+    ["0.1.151"],
+    releases=cut_releases[:3].to_owned(),
+  )
+  assert_true(added.contains("QA trial of v0.1.153"))
+}
+
+///|
+async test "help, a template, the runtime and a path nobody listed each file a trial" {
+  for
+    path in [
+      "help/help.mbt", "templates/app/project.yml", "runtime/Sources/TideHost/Host.swift",
+      "novel/thing", "scripts/novel.sh",
+    ] {
+    let (_, _, added) = next("0.1.2", ["0.1.1"], cut="v0.1.2", releases=[
+      ("0.1.1", ["docs/a.md"]),
+      ("0.1.2", ["docs/a.md", path]),
+    ])
+    assert_true(added.contains("QA trial of v0.1.2"), msg=path)
+  }
+}
+
+///|
+async test "every file the build takes ships" {
+  let ran = @process.run(
+    "sh",
+    [
+      "-c",
+      (
+        #|set -eu
+        #|ships=$(scripts/shipped.sh "$(git hash-object -t tree /dev/null)" HEAD)
+        #|takes=$(moon build --target native --release --dry-run cmd/main |
+        #|    tr -s " '" '\n\n' | sed -n 's|^\./||p' | sort -u)
+        #|# The trees and scripts the pre-builds read, which moon names bare.
+        #|takes="$takes $(echo scripts/version.sh scripts/catalog.sh scripts/templates.sh scripts/moon-path)"
+        #|takes="$takes $(git ls-files templates/app runtime/Package.swift runtime/Sources)"
+        #|n=0
+        #|for path in $(git ls-files -- $takes); do
+        #|    n=$((n + 1))
+        #|    printf '%s\n' "$ships" | grep -qxF "$path" || echo "$path is built, and left out"
+        #|done
+        #|[ "$n" -gt 100 ] || echo "only $n files read of the build"
+      ),
+    ],
+    stdin=Empty,
+    stdout=Collect,
+    stderr=Collect,
+    accepted_exit_code=_ => true,
+  )
+  assert_eq((ran.exit_code, ran.stdout_text()), (0, ""), msg=ran.stderr_text())
 }
