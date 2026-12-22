@@ -389,7 +389,14 @@ test "covered: a line partly under a button is a warning naming both, keyed apar
   ]
   let next = button("mill.tend-next")
   next["under"] = [{ "words": "Due", "over": "Kammen wassen" }]
-  let e = evidence("r1", [capture("S", "s", [part, next])])
+  let e = evidence("r1", [capture("S", "s", [part, next, text("clear")])])
+  // A capture written out keeps it, and says nothing of a text under none.
+  guard ToJson::to_json(e.captures()[0])
+    is { "elements": [Object(partly), _, Object(clear)], .. } else {
+    fail("not a capture of three elements")
+  }
+  assert_eq(partly.get("under"), part.get("under"))
+  assert_false(clear.contains("under"))
   assert_eq(
     @review.run(e.captures(), [], system())
     .map(f => f.finding())

@@ -1077,6 +1077,14 @@ test "undrawn: a plural form the platform never picks in a locale is named by st
   assert_eq(@project.undrawn(Some(counted(locales, forms)), ["en", "de"]), [])
   assert_eq(@project.undrawn(Some(counted(["de-AT"], forms)), ["de-AT"]), [])
   assert_eq(@project.undrawn(None, locales), [])
+  // Each locale's by its own string, never another's.
+  let own : Json = {
+    "sourceLanguage": "en",
+    "strings": {
+      "Parts left": { "localizations": { "de": forms, "nds": unit } },
+    },
+  }
+  assert_eq(@project.undrawn(Some(own.stringify()), ["de", "nds"]), [])
   // Within a device's variation, and a substitution's, each form once.
   assert_eq(
     @project.undrawn(

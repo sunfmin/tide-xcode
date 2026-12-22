@@ -1,0 +1,42 @@
+{
+  "tree": "bfad3b429ef0b043b0641755a788973da15562b7+b34dc384fca3b407",
+  "picker": "codex:01a29eb7-dcc3-78d2-b27a-d0793b875cbc:default",
+  "author": "claude-code:8cf30c03-f8cb-54cc-9915-36f49b623583:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "project/plurals.mbt:61:61: replace == with != in undrawn [m-e56a6eadcfd633ac]",
+        "why": "The fixtures give multiple locales identical plural forms, which can mask selecting another locale's localization.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "review/evidence.mbt:791:6: replace !self.under.is_empty() with false in to_json [m-451aae7c9e6ef586]",
+        "why": "The review tests consume populated evidence directly and may miss losing partial coverage when serializing an Element.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ],
+    "runtime": [
+      {
+        "name": "Sources/TideHost/Covering.swift:144:87: replace - with + in Covering.hidesALine",
+        "why": "Layers with zero-origin bounds conceal incorrect line grouping when the layer's vertical origin is nonzero.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/TideHost/Drawings.swift:194:70: replace + with - in Drawings.inked",
+        "why": "Shifting horizontal pixel centers by half a point may preserve the tested overlaps while misclassifying ink near a control's edge.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:764:74: replace < with > in Evidence.smallest",
+        "why": "The new fixtures lack nested competing controls, so attributing a covering fill to the largest eligible control may go unnoticed.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 192
+}
