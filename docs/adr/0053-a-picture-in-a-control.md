@@ -12,6 +12,8 @@ A control that draws no words of its own there, an image or shapes alone, has no
 
 A text that stands on a picture of its own and draws no words there, but another text's, is that picture: an `image`, with no text and no text color. A `Canvas` given an `.accessibilityLabel` and no trait reads as static text on iOS. Amended 2026-12-20, after a trial whose labelled `Canvas` of a boat was an error at 2.44:1, its drawing's black read as words.
 
+A button is prominent by a fill of its own, never by the ground it stands on, a color as well as a picture: with no opaque color, tinted glass or contents over most of it, what it stands on is left out. Amended 2026-12-23, after a trial whose bar ran the app's wood under a `.borderless` +, read prominent through its clear glass.
+
 ## Rejected
 
 The button's size, as `mac_sizing` tells a tile: a large `.borderedProminent` button is as large, and a quilt's small blocks are smaller. Accessibility: a label reads the same over a picture as over words.

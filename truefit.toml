@@ -1325,6 +1325,12 @@ source = "docs/adr/0053-a-picture-in-a-control.md:7"
 check = ["test MacCanvasInkTests/testAPictureButtonHasNoTextColorAndIsNotProminent, SimulatorTests/testAPictureButtonHasNoTextColorAndIsNotProminent"]
 
 [[promise]]
+name = "a-button-is-prominent-by-its-own-fill"
+says = "A button is prominent by a fill of its own, never by the ground it stands on, a color as well as a picture"
+source = "docs/adr/0053-a-picture-in-a-control.md:15"
+check = ["test MacCanvasInkTests/testAButtonOnAColoredGroundIsNotProminentByIt, HostTests/testAToolbarButtonOnAColoredGroundIsNotProminentByIt, SimulatorTests/testAButtonOnAColoredGroundIsNotProminentByIt"]
+
+[[promise]]
 name = "a-controls-words-are-read-in-their-own-layers"
 says = "A control's text color, and what it is drawn on, are read inside the layers SwiftUI draws text in, a class no shape shares."
 source = "docs/adr/0053-a-picture-in-a-control.md:9"

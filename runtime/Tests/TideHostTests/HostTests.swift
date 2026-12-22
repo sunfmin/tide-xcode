@@ -600,6 +600,29 @@ final class HostTests: XCTestCase {
         }
     }
 
+    /// A button in a window's toolbar over a saturated color is prominent
+    /// by its glass's tint, never by the color under it (ADR 0053).
+    func testAToolbarButtonOnAColoredGroundIsNotProminentByIt() throws {
+        for dark in [false, true] {
+            let canvas = Canvas(Variant("mac", platform: "Mac", width: 700, height: 300, dark: dark), whole: false)
+            defer { canvas.close() }
+            let wood = Color(.sRGB, red: 0xB0 / 255, green: 0x8D / 255, blue: 0x62 / 255)
+            canvas.place(NSHostingView(rootView: NavigationStack {
+                wood.ignoresSafeArea()
+                    .toolbar {
+                        ToolbarItem(placement: .navigation) { Button("Edit") {}.accessibilityIdentifier("stock") }
+                        ToolbarItem { Button("Add", systemImage: "plus") {}.buttonStyle(.borderless).accessibilityIdentifier("borderless") }
+                        ToolbarItem { Button("Sew", systemImage: "scissors") {}.buttonStyle(.borderedProminent).accessibilityIdentifier("prominent") }
+                    }
+                    .modifier(Bar(color: wood))
+            }))
+            canvas.turn()
+            let found = canvas.found()
+            let elements = Evidence.elements(found, png: try canvas.png(opaque: true).png, scale: 2, window: canvas.size, drawings: canvas.drawings)
+            GroundButtons.check(elements, ["stock", "borderless", "prominent"], "dark \(dark)")
+        }
+    }
+
     /// `toolbarBackground` for the window's toolbar, as `color` and
     /// `visibility` say, none of it where both are nil.
     private struct Bar: ViewModifier {
