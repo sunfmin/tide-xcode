@@ -1,0 +1,10 @@
+{
+  "tree": "beb1bf020190a2d144b80715a0e2b064aa5baddd+07e4f9b4ca9cad71",
+  "lines": 80,
+  "serves": "tide-xcode#798",
+  "considered": "project/concepts.mbt's own field loop, pair_record's '. ' split and own_brief, and declared_scenarios in project/tasks.mbt, all reused; a check of the plan alone in place of the evidence refusal, which runs after the screens are built",
+  "reviewer": "codex:01a29f38-0174-7630-a0f0-3833dbd36652:default",
+  "author": "claude-code:fedd5b74-d13c-5ba1-8d08-a79efce2492c:opus",
+  "cut": "In project/concepts.mbt, inline [..concept_fields, \"Picked\", dropped_field] in the sketched branch and delete own_fields, validate head.split(\",\") directly with all instead of collecting named, and lowercase the Judged by text once when parsed so both finish and sketch checks reuse it.",
+  "answer": "Made all three"
+}

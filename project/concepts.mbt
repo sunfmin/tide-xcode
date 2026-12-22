@@ -7,14 +7,9 @@ let concept_fields : Array[String] = [
 ]
 
 ///|
-/// The field of a concept naming what of its picked line it leaves out.
+/// The field of an app's own concept naming what it leaves out of the line it
+/// was picked by, with why, or `nothing` (ADR 0129).
 let dropped_field : String = "Dropped"
-
-///|
-/// The fields an app's own concepts name beside `concept_fields`: the line it
-/// was picked by with the picking call's reason, as the calls gave them, and
-/// what of that line it leaves out, with why, or `nothing` (ADR 0129).
-let own_fields : Array[String] = ["Picked", dropped_field]
 
 ///|
 /// The field of a concept naming the capture of its sketched first screen, a
@@ -112,9 +107,9 @@ fn pair_record(
 
 ///|
 /// What the finish check's answer lacks in the plan (ADR 0129): `finish`,
-/// what follows `Finish:` where it stands before `judged`, the `Judged by:`
-/// line, is `<none, or the letters less finished>. <why>`, and `judged`
-/// says the finish was left out where a letter is named.
+/// what follows a `Finish:` before the `Judged by:`, is `<none, or the
+/// letters less finished>. <why>`, and `judged`, what follows `Judged by:`
+/// in lower case, says the finish was left out where a letter is named.
 fn finish_problem(
   finish : String?,
   judged : String?,
@@ -130,16 +125,16 @@ fn finish_problem(
     Some(at) => (finish[:at].to_owned(), finish[at + 2:].to_owned())
     None => (finish, "")
   }
-  let named = head.split(",").map(l => l.trim(chars=" ").to_owned()).collect()
-  if (head != "none" && !named.iter().all(l => letters.contains(l))) ||
+  if (
+      head != "none" &&
+      !head.split(",").all(l => letters.contains(l.trim(chars=" ").to_owned()))
+    ) ||
     words(why) < fewest_words {
     return Some(
       "the design plan's `Finish:` is not read: write `Finish: <none, or the letters less finished, as A, C>. <the call's reason, \{fewest_words} words or more>`",
     )
   }
-  if head != "none" &&
-    judged is Some(judged) &&
-    !judged.to_lower().contains("finish") {
+  if head != "none" && judged is Some(judged) && !judged.contains("finish") {
     return Some(
       "the design plan's `Finish:` still names \{head} less finished, and its `Judged by:` does not say the judges were told to leave the finish out: tell them, judge the pairs so, and say it on the line (\{how})",
     )
@@ -155,8 +150,8 @@ fn finish_problem(
 /// first>. <reason>`. Once the Brief is the app's own (ADR 0115), each
 /// concept names `- Sketch: `<png>``, one of `drawn` (the files under
 /// `sketches_dir`), one apiece for each of `platforms`, the project's, its
-/// first screen on that platform's first display (ADR 0117), and each of
-/// `own_fields`; `Judged by:` says the call saw the sketches, and the finish
+/// first screen on that platform's first display (ADR 0117), the line
+/// it was `Picked:` by and what it `Dropped:` of it; `Judged by:` says the call saw the sketches, and the finish
 /// check's answer stands before it (`finish_problem`).
 pub fn concept_problems(
   plan : String,
@@ -179,7 +174,7 @@ pub fn concept_problems(
     if concept_letter(line) is Some(letter) {
       concepts.push((letter, {}))
     } else if line.has_prefix("Judged by:") {
-      judge = Some(line[10:].to_owned())
+      judge = Some(line[10:].to_owned().to_lower())
     } else if line.has_prefix("Finish:") && judge is None {
       finish = Some(line[7:].trim(chars=" ").to_owned())
     } else if line.has_prefix("- ") {
@@ -198,7 +193,7 @@ pub fn concept_problems(
   }
   let sketched = own_brief(plan)
   let named = if sketched {
-    [..concept_fields, ..own_fields]
+    [..concept_fields, "Picked", dropped_field]
   } else {
     concept_fields
   }
@@ -258,7 +253,7 @@ pub fn concept_problems(
       "the design plan's concepts name no `Judged by:`: the pairs are judged by a fresh call that wrote none of them, its labels shuffled, in both orders, and the line names that call (\{how})",
     )
   } else if sketched &&
-    !judge.unwrap_or("").to_lower().contains("sketch") &&
+    !judge.unwrap_or("").contains("sketch") &&
     concepts.iter().any(c => c.1.contains(sketch_field)) {
     found.push(
       "the design plan's `Judged by:` does not say the call saw the sketches: give it each pair's sketches beside their words, and say so on the line (\{how})",
