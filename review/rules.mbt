@@ -12,6 +12,8 @@ pub(all) enum Rule {
   Coverage
   /// Text cut off.
   Truncated
+  /// An element wider than its window, past a side edge nothing scrolls to.
+  PastEdge
   /// Words an opaque drawing of the app's covers.
   Covered
   /// Texts drawn over each other.
@@ -76,6 +78,7 @@ pub fn Rule::all() -> Array[Rule] {
     Localized,
     Coverage,
     Truncated,
+    PastEdge,
     Covered,
     Overlapping,
     Scaling,
@@ -124,6 +127,7 @@ fn Rule::guidance(self : Rule) -> FixedArray[String] {
     Localized => ["AD-097", "AD-122"]
     Coverage => ["AD-024", "AD-074", "AD-122"]
     Truncated => ["AD-074", "AD-124"]
+    PastEdge => ["AD-074", "AD-124"]
     Covered => ["AD-013", "AD-187"]
     Overlapping => ["AD-013", "AD-074"]
     Scaling => ["AD-074", "AD-121"]
@@ -161,6 +165,7 @@ pub impl @help.Table for Rule with fn code(self) {
     Localized => "localized"
     Coverage => "coverage"
     Truncated => "truncated"
+    PastEdge => "past_edge"
     Covered => "covered"
     Overlapping => "overlap"
     Scaling => "text_scaling"
@@ -203,6 +208,8 @@ pub impl @help.Table for Rule with fn help(self) {
       "Error. A screen and state in scope lacking a capture in `light` or `dark`, in one of the design system's locales, or at one of its text sizes on iOS and iPadOS, macOS having no Dynamic Type (AD-024, AD-074, AD-122)."
     Truncated =>
       "Warning. An element the host marks `truncated` (cut) or `broken` (a word broken inside): its words do not fit the width it is drawn in. On iOS and iPadOS seven things are looked at: the value a menu `Picker` draws, cut with an ellipsis (`Ev…hs`); a `text` of one line whose words are wider than its frame and which draws an ellipsis (`Κατασκευασ…`, a `LabeledContent`'s label beside its value); a `text`, or any of the texts a `button`'s, a `link`'s or a `toggle`'s label joins (a grid cell's name and its cadence, each judged in the cell's width), broken inside a word (`La/st/do/ne`, `ಮೆಣಸಿನಕಾ/ಯಿ`), in the font it draws where `.accessibilityLabel` names the control, in its frame's width or in the narrower one it is drawn in on several lines (a bar's `Editar`, its 44 pt frame wide enough, drawn `Edita/r` in its capsule), hyphenated by the system or not (`Us-/tad`), and where the edge of the window or of a scroll view cuts a control, in the lines in view, as one wrapped between its words is not (a `Label`'s title iOS wraps back under its icon, left of its frame, among them), nor a stock control's or a symbol's, nor a label a control says and does not draw (an icon-only button's); a `text_field` of a vertical axis held to one line its value is wider than, which draws no mark; and a thread's docked reply (`primary_action`'s: the capture's one field, at the window's foot, its send level with it) of one line, a `UITextField`, whose draft is wider than it, as a reply is a sentence read back before it is sent (`Queen to h5. M…`); a bar's title at rest, large or inline, drawn with an ellipsis (`December 20…`); and an empty field's one-line `prompt` drawn with one, whichever its axis. A title or a prompt iOS tightens or shrinks until it is whole is not marked. No other cut is marked (the last of several lines, a text alone in its Form row, a typed value in any other field of one line, which scrolls, a control's label cut short on one line), nor one in a `Stepper`'s label, whose texts iOS gives no element: they are only in its halves' `label`, so a word broken there is in no evidence. On macOS, where a `List` row sets each of its texts to one line but one given `.lineLimit(nil)`, two are: a `text` of one line whose words are wider than its frame and which draws an ellipsis; and the one element a row is, a `button` whose label combines its texts (`.accessibilityElement(children: .combine)`), where a line it draws ends in an ellipsis its `label` does not hold (`Replace soon, 2,650 of 3,000 km, spa…`), read in each text it draws. No ellipsis is read in a text or a row the edge of the window or of a scroll view cuts. On either platform words a view that clips them cuts where no scroll shows the rest are cut, and the host names the edge (`cut`, the message's leading or trailing edge): a `text`, or a control's label text, whose glyphs run past a `.clipped()` room's edge (words placed beside a mark on a plan beside an inspector), or past a scroll view's side it does not scroll along. A row scrolled under a bar is not cut, nor a page of a sideways row past the window's edge, which scrolls on. On either platform a text a row draws on several lines under another of its texts (a thread's last turn in two grey lines under its name, `.lineLimit(2)`) is held there by its line limit, as `help screens` draws it: the ellipsis on its last line is not marked; one on its one line, or on a line above its last, is, and so is one in a text alone in its element (a bubble's turn). A word broken inside is a finding apart from a cut, keyed by the element and `:broken` (`truncated:list/list-loaded#item-6:broken`): an explanation of a row's cut never clears its name broken, nor one of its broken name a cut. Look at the image for the rest (AD-074, AD-124)."
+    PastEdge =>
+      "Warning. A shown element whose frame runs more than a point past the window's leading or trailing edge at rest, where no sideways scroll view holds it: a screen laid out wider than its window, as a button whose words may not wrap (`.fixedSize()`) widens the stack of a vertical `ScrollView`, and the picture and the buttons beside it with it. The message names the element, how far its edge is from the window's leading one, and the window's width. One wide element widens its whole stack, so several are found together: look for the one that cannot narrow, which may stand below the frame. Left out: what a sideways scroll view holds (the evidence's `sideways`, each `[x, y, width, height]`; in evidence whose `beyond` names a width and that does not say where, the whole capture), what runs on under an inspector's or a sidebar's column at that edge, a hidden element (a decorative picture bleeding off the edge), a stock control's `part`, a `container`, `toolbar` or `sidebar`, whose own content is judged, and an element whose words the host already names cut at a side edge (`truncated`'s `cut`). A described picture that fills the window past its edges by design is found, and explained. Words cut inside the window are `truncated`'s (AD-074, AD-124)."
     Covered =>
       "Warning. An element the host marks `covered`: more than half of its words, or of one of the texts its label joins, lies under what SwiftUI draws opaque after them (a filled shape, a color, a gradient, an image, the part of a `Canvas` it fills), as a loading message under a picture in an `.overlay`. A text that runs out of its own tile and under the next is marked on the one it lies under. The host reads each drawing's own opacity, so words beside or on a picture, under a translucent one, or half covered or less are not marked, nor are those of a row scrolled under a bar that stays, or of a screen under a sheet. A covered element's color is not read, so `contrast` counts it under `unjudged`. Not seen, and left to the image: words under glass, a material, or a drawing that is faded, masked, blended or filtered, words under a view of AppKit's or UIKit's, and words those draw themselves (a bar's title, a field's) (AD-013, AD-187)."
     Overlapping =>
@@ -646,6 +653,65 @@ fn Capture::edge_named(self : Capture, edge : String) -> String {
     ("left", false) | ("right", true) => "leading"
     _ => edge
   }
+}
+
+///|
+/// How `e` runs past a side edge of the window, by more than a point, where
+/// nothing scrolls it into view: the edge as the capture's direction reads
+/// it and how far; none where it does not, or runs on under a column's glass.
+fn Capture::past_edge(self : Capture, e : Element) -> String? {
+  guard !(e.part ||
+    e.role is ("container" | "toolbar" | "sidebar") ||
+    e.cut is Some("left" | "right")) &&
+    e.box() is Some(b) &&
+    window(self.variant) is Some(wb) else {
+    return None
+  }
+  let right = b.x + b.w > wb.w + 1.0
+  guard right || b.x < -1.0 else { return None }
+  // Its host said a width is scrolled sideways, and not where.
+  if self.sideways.is_empty() &&
+    self.beyond is Some(beyond) &&
+    beyond.left + beyond.right > 0.0 {
+    return None
+  }
+  // The middle of the part of it in the window.
+  let middle = (from : Double, length : Double, room : Double) => {
+    (@cmp.maximum(from, 0.0) + @cmp.minimum(from + length, room)) / 2.0
+  }
+  let x = middle(b.x, b.w, wb.w)
+  let y = middle(b.y, b.h, wb.h)
+  if self.sideways
+    .iter()
+    .any(s => s.x <= x && x <= s.x + s.w && s.y <= y && y <= s.y + s.h) {
+    return None
+  }
+  let under = self.columns() +
+    Array::from_fixed_array(self.elements).filter(s => {
+      s.role == "sidebar" && !s.hidden
+    })
+  if under
+    .iter()
+    .any(c => {
+      c.box() is Some(cb) &&
+      (if right {
+        cb.x + cb.w / 2.0 > wb.w / 2.0 && b.x < cb.x - 0.5
+      } else {
+        cb.x + cb.w / 2.0 < wb.w / 2.0 && b.x + b.w > cb.x + cb.w + 0.5
+      })
+    }) {
+    return None
+  }
+  let edge = self.edge_named(if right { "right" } else { "left" })
+  // From the leading edge, whichever side it is on.
+  let start = if self.right_to_left { wb.w - b.x - b.w } else { b.x }
+  Some(
+    if edge == "trailing" {
+      "\{edge} edge: it ends \{(start + b.w).round()} pt from the leading one, and the window is \{wb.w} pt wide"
+    } else {
+      "\{edge} edge: it starts \{(-start).round()} pt before it, and the window is \{wb.w} pt wide"
+    },
+  )
 }
 
 ///|
@@ -1295,6 +1361,16 @@ pub fn run(
             )
         }
         gather.add(Truncated.finding(at, message, fix), id)
+      }
+      if c.past_edge(e) is Some(past) {
+        gather.add(
+          PastEdge.finding(
+            at,
+            "`\{e.id}` runs past the window's \{past}, in \{id}",
+            "let what widens its stack narrow: words wrap (no `.fixedSize()` or `.lineLimit(1)` on a button's label), a row turns into a column at large text sizes (`ViewThatFits`), a drawing takes the width it is given; or explain why it may stay",
+          ),
+          id,
+        )
       }
       // Keyed apart from a cut of the same element: an explanation of a
       // row's cut never clears its name broken inside a word.

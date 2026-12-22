@@ -156,6 +156,7 @@ pub fn evidence(
           right: b.right.unwrap_or(0).to_double(),
         }),
         mapless: c.mapless.unwrap_or(false),
+        sideways: c.sideways.unwrap_or([]),
         elements: elements.map(e => {
           let passed_over = match
             e.text.bind(t => strings.passed_over_within(v.locale, t)) {

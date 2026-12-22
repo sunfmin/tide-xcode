@@ -414,6 +414,145 @@ test "overlap: positioned labels drawn over each other at accessibility3 are a w
 }
 
 ///|
+/// The `past_edge` findings of `captures`: each key and message.
+fn past_edge(captures : Array[Json]) -> Array[(String, String)] raise {
+  @review.run(evidence("r1", captures).captures(), [], system())
+  .map(f => f.finding())
+  .filter(f => f.key().has_prefix("past_edge"))
+  .map(f => (f.key(), f.message()))
+}
+
+///|
+/// `capture` with `fields` of its own set in it.
+fn laid_out(capture : Json, fields : Map[String, Json]) -> Json raise {
+  guard capture is Object(o) else { fail("no capture") }
+  for key, value in fields {
+    o[key] = value
+  }
+  Json::object(o)
+}
+
+///|
+/// A button of `id` framed `frame`.
+fn framed(id : String, frame : Array[Double]) -> Map[String, Json] {
+  let e = button(id)
+  e["frame"] = ToJson::to_json(frame)
+  e
+}
+
+///|
+test "past_edge: a button and a picture wider than the window are warnings naming the element, its trailing edge and the window's width" {
+  let picture = framed("pot.tins", [0, 180, 488, 330])
+  picture["role"] = "image"
+  let wide = [
+    picture,
+    framed("pot-supper", [16, 520, 456, 160]),
+    framed("fits", [16, 700, 375, 44]),
+  ]
+  let id = "list/all-in@iOS,390x844,light,en,large"
+  assert_eq(past_edge([capture("list", "all-in", wide, below=1074)]), [
+    (
+      "past_edge:list/all-in#pot.tins",
+      "`pot.tins` runs past the window's trailing edge: it ends 488 pt from the leading one, and the window is 390 pt wide, in \{id}",
+    ),
+    (
+      "past_edge:list/all-in#pot-supper",
+      "`pot-supper` runs past the window's trailing edge: it ends 472 pt from the leading one, and the window is 390 pt wide, in \{id}",
+    ),
+  ])
+  // Past the leading edge; and mirrored, where the trailing edge is the left.
+  assert_eq(
+    past_edge([capture("list", "s", [framed("dot", [-110, 208, 326, 44])])]).map(f => {
+        f.1
+      },
+    ),
+    [
+      "`dot` runs past the window's leading edge: it starts 110 pt before it, and the window is 390 pt wide, in list/s@iOS,390x844,light,en,large",
+    ],
+  )
+  assert_eq(
+    past_edge([
+      capture(
+        "list",
+        "s",
+        [framed("dot", [-82, 208, 456, 44])],
+        right_to_left=true,
+      ),
+    ]).map(f => f.1),
+    [
+      "`dot` runs past the window's trailing edge: it ends 472 pt from the leading one, and the window is 390 pt wide, in list/s@iOS,390x844,light,en,large",
+    ],
+  )
+}
+
+///|
+test "past_edge: nothing a sideways scroll view holds is found, and what stands outside it is" {
+  let page = framed("page-2", [300, 600, 176, 127])
+  let wide = framed("wide", [16, 100, 456, 44])
+  let row : Json = [[0, 590, 390, 150]]
+  assert_eq(
+    past_edge([
+      laid_out(capture("list", "s", [page, wide]), { "sideways": row }),
+    ]).map(f => f.0),
+    ["past_edge:list/s#wide"],
+  )
+  // Evidence of a host that named the width alone, not where: none is judged.
+  assert_eq(
+    past_edge([
+      laid_out(capture("list", "s", [page, wide]), {
+        "beyond": { "above": 0, "below": 0, "left": 0, "right": 900 },
+      }),
+    ]),
+    [],
+  )
+}
+
+///|
+test "past_edge: what runs under a column's glass, a hidden picture, what the system lays out and a point over are not found" {
+  let column = (id : String, role : String, frame : Array[Double]) => {
+    let e = framed(id, frame)
+    e["role"] = Json::string(role)
+    e
+  }
+  let bleed = framed("mat", [-40, 100, 1200, 300])
+  bleed["role"] = "image"
+  bleed["hidden"] = true
+  let part = framed("scroller", [1000, 500, 60, 20])
+  part["part"] = true
+  let at = elements => {
+    past_edge([
+      capture("list", "s", elements, platform="iPadOS", size="1032x1376"),
+    ]).map(f => f.0)
+  }
+  let inspector = column("inspector", "container", [592, 0, 440, 1376])
+  let sidebar = column("side", "sidebar", [10, 10, 300, 1356])
+  assert_eq(
+    at([
+      inspector,
+      sidebar,
+      framed("under-inspector", [500, 200, 540, 44]),
+      framed("under-sidebar", [-20, 200, 400, 44]),
+      bleed,
+      part,
+      framed("point-over", [900, 300, 133, 44]),
+      column("pane", "container", [-39, 0, 1071, 1376]),
+      column("bar", "toolbar", [-39, 0, 1100, 100]),
+    ]),
+    [],
+  )
+  // The inspector's own content past the window's edge, and what runs past
+  // the side no column stands on, are.
+  assert_eq(
+    at([
+      inspector,
+      framed("own", [608, 200, 500, 44]),
+      framed("left", [-15, 184, 290, 48]),
+    ]),
+    ["past_edge:list/s#own", "past_edge:list/s#left"],
+  )
+}
+
+///|
 test "target size: 30 pt is a warning on iOS, 24 pt passes on macOS" {
   let small = button("close")
   small["frame"] = [0, 0, 30, 30]
