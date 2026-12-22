@@ -2990,3 +2990,153 @@ test "card: on the Mac a drawing of the subject's container round its marks is n
     ["card:S/s#chest"],
   )
 }
+
+///|
+/// Dudhiya's house front on the Mac, an evening opened in the inspector
+/// beside it (macOS 27.3, 1080x700): the door its days are chalked on, from
+/// the toolbar to the foot, each day a button with its words over its strokes.
+fn chalked_door() -> Array[Map[String, Json]] {
+  let day = (id : String, x : Double, y : Double) => {
+    el(id, "button", [x, y, 86, 84], fields={
+      "label": "On Tuesday, December 1, 2 litres came",
+      "points": 10,
+      "foreground": "#F9F6EE",
+      "background": "#28647A",
+      "measured": true,
+    })
+  }
+  let title = line(
+    "evening.title",
+    "Tuesday, December 8",
+    [740, 62, 177, 21],
+    points=17.0,
+  )
+  title["heading"] = true
+  [
+    el("container", "container", [0, 0, 1080, 700], fields={
+      "background": "#F4E9D6",
+    }),
+    line("door.owed", "₹2,460", [20, 92, 157, 52], points=44.0),
+    el("container-3", "container", [234, 52, 486, 648], fields={
+      "background": "#28647A",
+    }),
+    day("evening-1", 250, 153),
+    day("evening-3", 250, 338),
+    day("evening-8", 372, 153),
+    day("evening-10", 372, 338),
+    el("container-4", "container", [720, 0, 360, 700]),
+    title,
+    line("evening.came", "0 litres", [1018, 313, 42, 16], points=13.0),
+    el("toolbar", "toolbar", [0, 0, 1080, 52]),
+  ]
+}
+
+///|
+test "card: what reaches the inspector beside it is a pane, as what reaches the window's side; a card inset in the content, or in the inspector, is a card" {
+  let cards = (elements : Array[Map[String, Json]], right_to_left : Bool) => {
+    finds("card", elements, platform="macOS", size="1080x700", right_to_left~)
+  }
+  let front = chalked_door()
+  assert_eq(cards(front, false), [])
+  // Mirrored, the inspector is on the left and the door reaches its right.
+  let mirrored = front.map(e => {
+    let e = e.copy()
+    if e["frame"] is Array([Number(x, ..), y, Number(w, ..), h]) {
+      e["frame"] = Json::array([
+        Json::number(1080.0 - x - w),
+        y,
+        Json::number(w),
+        h,
+      ])
+    }
+    e
+  })
+  assert_eq(cards(mirrored, true), [])
+  // The app's own card round worded buttons, or round a form, short of the
+  // inspector.
+  front[2]["frame"] = [234, 52, 470, 648]
+  assert_eq(cards(front, false), ["card:S/s#container-3"])
+  let form = [
+    front[0],
+    front[2],
+    line("label", "Name", [250, 80, 200, 16], points=13.0),
+    el("field", "text_field", [250, 100, 300, 22], fields={ "label": "Name" }),
+    front[7],
+  ]
+  assert_eq(cards(form, false), ["card:S/s#container-3"])
+  // One inset in the inspector is judged by the window's sides.
+  let inner = el("inner", "container", [730, 303, 340, 73], fields={
+    "background": "#28647A",
+  })
+  assert_eq(cards([front[0], front[7], inner], false), ["card:S/s#inner"])
+  // One in a sheet over the window and its inspector is the sheet's.
+  let sheet = el("sheet", "container", [305, 52, 470, 585])
+  let over = el("over", "container", [325, 100, 430, 200], fields={
+    "background": "#28647A",
+  })
+  assert_eq(cards([front[0], front[7], front[10], sheet, over], false), [
+    "card:S/s#over",
+  ])
+}
+
+///|
+test "backgrounds: a fill that stands beside the rest at large is no second ground stacked at an accessibility size; a band as wide at both is" {
+  // Dudhiya's door on the iPad (iPadOS 27, 1032x1376): beside the wall at
+  // `large`, under it at accessibility3, bare as in its empty state.
+  let grounds = (door : Array[Double], others : Array[String]) => {
+    let front = (frame : Array[Double]) => {
+      [
+        el("container", "container", [0, 0, 1032, 1376], fields={
+          "background": "#F4E9D6",
+        }),
+        el("container-2", "container", frame, fields={ "background": "#28647A" }),
+      ]
+    }
+    let drawn = (frame, text_size) => {
+      capture(
+        "S",
+        "s",
+        front(frame),
+        platform="iPadOS",
+        size="1032x1376",
+        text_size~,
+      )
+    }
+    found(
+      [
+        drawn([0, 423, 1032, 953], "accessibility3"),
+        ..others.map(size => drawn(door, size)),
+      ],
+    )
+    .filter(f => f.0.has_prefix("backgrounds:"))
+    .map(f => f.0)
+  }
+  let beside = [323.5, 0, 708.5, 1376]
+  assert_eq(grounds(beside, ["large"]), [])
+  // Full width at both, or with no capture at `large` to tell it by.
+  assert_eq(grounds([0, 198, 1032, 1178], ["large"]), ["backgrounds:S/s"])
+  assert_eq(grounds(beside, []), ["backgrounds:S/s"])
+}
+
+///|
+test "type_scale: an inspector's heading is compared with what the inspector holds, not with the content beside it" {
+  let scale = (elements : Array[Map[String, Json]]) => {
+    finds("type_scale", elements, platform="macOS", size="1080x700")
+  }
+  let front = chalked_door()
+  assert_eq(scale(front), [])
+  // Larger text of its own inspector, one running on under the window's foot
+  // too.
+  let cost = line("evening.cost", "₹120", [740, 690, 60, 26], points=22.0)
+  assert_eq(scale([..front, cost]), ["type_scale:S/s#evening.title"])
+  // A sheet's text that lies over the inspector is still its heading's.
+  let title = line("title", "Settle Up", [325, 72, 80, 21], points=17.0)
+  title["heading"] = true
+  let sum = line("sum", "₹2,460", [725, 300, 40, 26], points=22.0)
+  let sheet = el("sheet", "container", [305, 52, 470, 585])
+  assert_eq(scale([..front, sheet, title, sum]), ["type_scale:S/s#title"])
+  // A heading of the content's under no figure is still the content's.
+  let wall = line("wall", "The Door", [20, 62, 80, 21], points=17.0)
+  wall["heading"] = true
+  assert_eq(scale([..front, wall]), ["type_scale:S/s#wall"])
+}
