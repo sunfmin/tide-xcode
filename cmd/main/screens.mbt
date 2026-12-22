@@ -171,10 +171,13 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|
     #|Two voices in turn: messages, an interview, questions to someone and their answers, a phrase exchange. On the iPhone the thread is the screen, read top to bottom and opened at its latest turn, the next turn's field docked at the foot as a pill 40 to 44 pt tall with a 24 to 44 pt send disc. Each voice keeps one side: the person holding the phone, or the one asking, trailing, in the tint or a light grey; the other leading, in grey, led by a 28 pt avatar and its name in caption 10 to 12 over the first of a run where more than two speak (X's and Superlist's messages, blue trailing and grey leading; Sora). A bubble is as wide as its words and at most about three quarters of the column (Superlist's 290 of 393 pt, at a 16 pt margin), its corners 16 to 18 pt, 12 pt inside, its text subheadline; a voice's turns in a row 4 to 5 pt apart; the time in caption 11, inside the bubble or under the run. Where one voice is what is read (the answer, the interviewee), it may drop its bubble: plain subheadline on a 23 to 24 pt line across the column at a 16 pt margin, the question alone in a bubble (Google Gemini, Claude, ChatGPT). A trailing bubble in the tint takes `accent.fill` under white words, the other voice's bubbles grey, and the reviewer is told it is the voice's side, not a second meaning of the accent (AD-159): it judges only its words' contrast on that fill.
     #|
-    #|The docked field is the platform's own: on iOS UIKit's `UITextView`, which wraps the draft and grows with it, at least as tall as its pill, as Messages' does, Send at the foot of its last line; on the Mac AppKit's one-line `NSTextField`; beside a send button framed 44 pt round its disc:
+    #|The docked field is the platform's own: on iOS UIKit's `UITextView`, which wraps the draft and grows with it, at least as tall as its pill, as Messages' does, Send at the foot of its last line; on the Mac AppKit's one-line `NSTextField`; beside a send button framed 44 pt or more round its disc:
     #|
     #|```swift
     #|struct Composer: View {
+    #|    /// Send's disc and the body's line, each grown with the text size.
+    #|    @ScaledMetric(relativeTo: .body) private var disc: CGFloat = 32
+    #|    @ScaledMetric(relativeTo: .body) private var line: CGFloat = 22
     #|    @Binding var draft: String
     #|    let send: () -> Void
     #|    @Environment(\.locale) private var locale
@@ -189,15 +192,19 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|            ComposerField(prompt: prompt, text: $draft, send: send)
     #|                .accessibilityLabel(prompt)
     #|            Button(action: send) {
-    #|                Image(systemName: "arrow.up.circle.fill").font(.system(size: 32))
-    #|                    .frame(width: 44, height: 44).contentShape(Rectangle())
+    #|                Image(systemName: "arrow.up.circle.fill").font(.system(size: min(disc, 48)))
+    #|                    .frame(width: min(disc, 48) + 12, height: max(44, line + 22)).contentShape(Rectangle())
     #|            }
     #|            .buttonStyle(.plain)
     #|            .foregroundStyle(DesignTokens.Colors.accent)
     #|            .accessibilityLabel(Text("Send", bundle: .module))
     #|        }
     #|        .padding(.leading, DesignTokens.Spacing.m)
-    #|        .background(Capsule().fill(DesignTokens.Colors.surfaceRow))
+    #|        .background {
+    #|            // Half of one line's 44 pt, whatever the lines: a capsule's ends grow with them and cut Send's corner.
+    #|            let shape = RoundedRectangle(cornerRadius: 22)
+    #|            shape.fill(DesignTokens.Colors.surfaceRow).overlay { shape.strokeBorder(.separator) }
+    #|        }
     #|        .padding(.horizontal, DesignTokens.Spacing.m)
     #|        .padding(.vertical, DesignTokens.Spacing.s)
     #|    }
@@ -316,7 +323,7 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|#endif
     #|```
     #|
-    #|Why UIKit's: SwiftUI's `TextField` is laid out at its own line, 22 pt at the large size, whatever frame, padding or pill is given it, and a tap on the pill around it lands on SwiftUI's hosting view, which no host can tell from a pill that ignores it. `review check` measures the field UIKit lays out, so the SwiftUI composer warns `target_size`, "smaller than 44 pt on iPadOS", on every capture of the thread (8 warnings, QA trial of 0.1.147, two revisions of frames that changed nothing); `ComposerField` is the pill's height, 44 pt, or its draft's lines where they are taller, and passes (iOS 27.2). Why a `UITextView` that wraps, not a one-line `UITextField`: a reply is a sentence, read back before it is sent, and a one-line field cuts a draft longer than its pill to what fits ("Queen to h5. M…" at accessibility3, "…to you…" at the large size), which the reviewer warns AD-074 (QA trial of 0.1.176) and `truncated` marks on the thread's docked reply. `isScrollEnabled = false` makes the text view as tall as its lines, which `sizeThatFits` answers at the width it is offered; the `HStack`'s `.bottom` keeps Send at the foot of the last line; the prompt is a label of the text view's own, as a text view has none, shown while the draft is empty, which the host reads as the field's `prompt`; Return sends. Send's `.contentShape(Rectangle())` makes its whole 44 pt frame the target: without it a plain button is its 32 pt disc, and warns the same. macOS measures a field by the height it is laid out at, not its control size: SwiftUI's plain `TextField` is its line, 16 pt, under the Mac's 20 whatever `.frame` is given it, and VoiceOver reads no name for it outside a `Form`; `ComposerField` answers 20 pt in `sizeThatFits`, and is named by SwiftUI's `.accessibilityLabel`, as one set on the `NSTextField` is lost under `.semantic` (macOS 27.3). The prompt is looked up in the view's `\.locale`: `String(localized:)` alone takes the process's language, and every other locale's capture would read "Reply", a `localized` error on iOS and iPadOS. On iOS it is drawn in `text.secondary`, as UIKit's own grey for it is 1.7:1, a `contrast` error. Give the field the ID the thread declares for it in `semantics`, and Send its own (`.semantic`).
+    #|Why UIKit's: SwiftUI's `TextField` is laid out at its own line, 22 pt at the large size, whatever frame, padding or pill is given it, and a tap on the pill around it lands on SwiftUI's hosting view, which no host can tell from a pill that ignores it. `review check` measures the field UIKit lays out, so the SwiftUI composer warns `target_size`, "smaller than 44 pt on iPadOS", on every capture of the thread (8 warnings, QA trial of 0.1.147, two revisions of frames that changed nothing); `ComposerField` is the pill's height, 44 pt, or its draft's lines where they are taller, and passes (iOS 27.2). Why a `UITextView` that wraps, not a one-line `UITextField`: a reply is a sentence, read back before it is sent, and a one-line field cuts a draft longer than its pill to what fits ("Queen to h5. M…" at accessibility3, "…to you…" at the large size), which the reviewer warns AD-074 (QA trial of 0.1.176) and `truncated` marks on the thread's docked reply. `isScrollEnabled = false` makes the text view as tall as its lines, which `sizeThatFits` answers at the width it is offered; the `HStack`'s `.bottom` keeps Send at the foot of the last line, and its frame, as tall as a field of one line, keeps its disc level with that line at every text size; the disc grows with the text, to 48 pt, as one left at 32 beside a 40 pt prompt is warned (AD-031); the `.separator` edge shows the field on a dark ground of the app's own, where `surface.row` is close to 1:1 (AD-026); the prompt is a label of the text view's own, as a text view has none, shown while the draft is empty, which the host reads as the field's `prompt`; Return sends. Send's `.contentShape(Rectangle())` makes its whole frame the target: without it a plain button is its 32 pt disc, and warns the same. macOS measures a field by the height it is laid out at, not its control size: SwiftUI's plain `TextField` is its line, 16 pt, under the Mac's 20 whatever `.frame` is given it, and VoiceOver reads no name for it outside a `Form`; `ComposerField` answers 20 pt in `sizeThatFits`, and is named by SwiftUI's `.accessibilityLabel`, as one set on the `NSTextField` is lost under `.semantic` (macOS 27.3). The prompt is looked up in the view's `\.locale`: `String(localized:)` alone takes the process's language, and every other locale's capture would read "Reply", a `localized` error on iOS and iPadOS. On iOS it is drawn in `text.secondary`, as UIKit's own grey for it is 1.7:1, a `contrast` error. Give the field the ID the thread declares for it in `semantics`, and Send its own (`.semantic`).
     #|
     #|A list of threads, where there are several, gives each one row of words, never its bubbles: a 34 to 40 pt avatar, the other voice's name in subheadline semibold with the time in caption trailing, and the last turn in one or two grey footnote lines (`.lineLimit(2)`, its ellipsis on its last line no cut to `truncated`), on a 64 to 85 pt pitch (Claude's chats on 64, Linear's inbox on 68, Gmail's on 85). An app of one thread (questions to one person) has no list: its thread is the first screen.
     #|

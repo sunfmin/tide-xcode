@@ -2707,9 +2707,10 @@ final class SimulatorTests: XCTestCase {
 
     /// The composer `tide-xcode help screens` gives a conversation, its code
     /// read from the help itself (`IOSHostTests.copyWithHelpsComposer`), is
-    /// a `text_field` 44 pt tall and a button 44 pt square on iPhone and
+    /// a `text_field` and a button, 44 pt or more each way on iPhone and
     /// iPad, at the large size and at accessibility3, which `target_size`
-    /// passes, its name and its prompt in the variant's language, the prompt
+    /// passes, Send's disc level with the one line and larger at
+    /// accessibility3, its name and its prompt in the variant's language, the prompt
     /// at 4.5:1 or more; SwiftUI's
     /// `TextField` in the same pill is laid out at its line, whatever its
     /// frame. Opt in as the tests above.
@@ -2732,14 +2733,42 @@ final class SimulatorTests: XCTestCase {
                 XCTAssertGreaterThanOrEqual(reply.frame[3], max(44, bare.frame[3]), "\(variant.id): as tall as the pill and its line: \(reply)")
                 if size == "large" { XCTAssertLessThan(bare.frame[3], 44, "SwiftUI's at its line: \(bare)") }
                 let send = try XCTUnwrap(elements.first { $0.id == "detail.send" }, "\(elements)")
-                XCTAssertEqual(Array(send.frame[2...]), [44, 44], "\(variant.id): \(send)")
+                XCTAssertGreaterThanOrEqual(send.frame[2...].min() ?? 0, 44, "\(variant.id): \(send)")
+                let disc = try sendDisc(send, field: reply, png: scratch.appendingPathComponent("\(variant.id).png").path)
+                XCTAssertEqual(disc.midY, reply.frame[1] + reply.frame[3] / 2, accuracy: 1, "\(variant.id): level with the line: \(disc), \(reply)")
+                if size == "large" { XCTAssertEqual(disc.width, 32, accuracy: 2, "\(variant.id)") } else { XCTAssertGreaterThan(disc.width, 40, "\(variant.id): grown with the text") }
             }
         }
     }
 
+    /// The disc drawn in `send`'s frame, in points, checked to lie whole in
+    /// the composer's shape: 2 pt outside its edge, all round, the picture
+    /// shows the fill it shows between the field and Send.
+    private func sendDisc(_ send: Element, field: Element, png: String, file: StaticString = #filePath, line: UInt = #line) throws -> CGRect {
+        let pixels = try Pixels(png)
+        func at(_ x: Double, _ y: Double) throws -> Pixels.RGB { try XCTUnwrap(pixels.within(x: x, y: y, width: 0.5, height: 0.5).first, "(\(x), \(y))", file: file, line: line) }
+        let (left, top) = (send.frame[0].rounded(), send.frame[1].rounded())
+        var disc = CGRect.null
+        for y in stride(from: top, to: top + send.frame[3], by: 0.5) {
+            for x in stride(from: left, to: left + send.frame[2], by: 0.5) {
+                let color = try at(x, y)
+                if color.blue - color.red > 0.4 { disc = disc.union(CGRect(x: x, y: y, width: 0.5, height: 0.5)) }
+            }
+        }
+        XCTAssertFalse(disc.isNull, "no disc in \(send)", file: file, line: line)
+        let fill = try at(send.frame[0] - 2, field.frame[1] + field.frame[3] / 2)
+        for step in 0..<72 {
+            let angle = Double(step) * .pi / 36, reach = disc.width / 2 + 2
+            let round = try at(disc.midX + reach * cos(angle), disc.midY + reach * sin(angle))
+            XCTAssertLessThan(max(abs(round.red - fill.red), abs(round.green - fill.green), abs(round.blue - fill.blue)), 0.02, "at \(step * 5)° round \(disc) the shape does not hold Send: \(round), \(fill)", file: file, line: line)
+        }
+        return disc
+    }
+
     /// The help's composer holding a draft longer than its pill wraps it
     /// and grows with it, Send at the foot of its last line, at the large
-    /// size and at accessibility3: no cut, at 44 pt or more. SwiftUI's
+    /// size and at accessibility3, on the iPad too there: no cut, at 44 pt
+    /// or more, Send's disc whole in the shape. SwiftUI's
     /// one-line field over it, a `UITextField`, is marked `truncated`, which
     /// the rules judge in a thread's docked reply. Opt in as the tests above.
     func testTheHelpsComposerWrapsALongDraftAndAOneLineFieldIsMarkedCut() throws {
@@ -2750,8 +2779,8 @@ final class SimulatorTests: XCTestCase {
         let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
         let hosts = try leased(copy, scratch, product: "TideStarterScenes")
         defer { hosts.close() }
-        for size in ["large", "accessibility3"] {
-            let variant = Variant("iPhone-\(size)-en", platform: "iPhone", width: 393, height: 852, textSize: size, locale: "en")
+        for (platform, width, height, size) in [("iPhone", 393.0, 852.0, "large"), ("iPhone", 393, 852, "accessibility3"), ("iPad", 1032, 1376, "accessibility3")] {
+            let variant = Variant("\(platform)-\(size)-en", platform: platform, width: width, height: height, textSize: size, locale: "en")
             let elements = try Captures.capture(hosts, "detail", store: variant, to: scratch.appendingPathComponent("\(variant.id).png").path).elements
             let reply = try XCTUnwrap(elements.first { $0.id == "detail.reply" }, "\(elements)")
             XCTAssertEqual(reply.text, draft, "\(variant.id)")
@@ -2759,7 +2788,8 @@ final class SimulatorTests: XCTestCase {
             XCTAssertEqual(reply.multiline, true, "\(variant.id): \(reply)")
             XCTAssertGreaterThan(reply.frame[3], 60, "\(variant.id): two lines or more: \(reply)")
             let send = try XCTUnwrap(elements.first { $0.id == "detail.send" }, "\(elements)")
-            XCTAssertEqual(Array(send.frame[2...]), [44, 44], "\(variant.id): \(send)")
+            XCTAssertGreaterThanOrEqual(send.frame[2...].min() ?? 0, 44, "\(variant.id): \(send)")
+            _ = try sendDisc(send, field: reply, png: scratch.appendingPathComponent("\(variant.id).png").path)
             XCTAssertEqual(send.frame[1] + send.frame[3], reply.frame[1] + reply.frame[3], accuracy: 0.5, "\(variant.id): Send at the last line's foot: \(send), \(reply)")
             let bare = try XCTUnwrap(elements.first { $0.id == "bare" }, "\(elements)")
             XCTAssertEqual([bare.truncated, bare.multiline], [true, false], "\(variant.id): one line, cut: \(bare)")
