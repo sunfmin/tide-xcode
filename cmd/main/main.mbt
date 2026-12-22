@@ -193,7 +193,7 @@ let layout_topic : @help.Topic = @help.Topic::new(
     #|
     #|On the Mac the starter's detail is a grouped form, as System Settings draws a pane: its commands are push buttons under the last box, Delete Item at one end, Edit and Mark as Done or Not Done at the other, each also in the Item menu with its shortcut. Edit and the toggle both take the root's accent, as every command but a delete does; Delete takes the label's colour, `text.primary` (AD-159). The reviewer is told so: {const:mac_detail_rule}
     #|
-    #|On a regular-width iPad and the Mac the content decides which side of the window gets the room. Rows of words, as a to-do's, go in a split view's sidebar, the opened item in the pane beside it: the starter's layout. A drawing, a grid or a chart takes the wide place, the window's width, and the item it opens goes in an `.inspector` beside it (a sheet at compact width), a sheet, or a push; kept in a 280 pt sidebar it is drawn small beside an empty pane. The plan's line on the first screen says which, and how wide the main content is. The reviewer reads it: a first screen whose signature, grid, chart or drawing is in the sidebar beside an empty pane is a `warning`, as a kept habit is, and a reason that speaks only of the empty pane does not answer it. From the starter, in `AppRoot`, `wide` takes the place of `split` on a regular-width iPad (and on the Mac):
+    #|On a regular-width iPad and the Mac the content decides which side of the window gets the room. Rows of words, as a to-do's, go in a split view's sidebar, the opened item in the pane beside it: the starter's layout. A drawing, a grid or a chart takes the wide place, the window's width, and the item it opens goes in an `.inspector` beside it (a sheet at compact width), a sheet, or a push; kept in a 280 pt sidebar it is drawn small beside an empty pane. Its fill stops at the bar and at the open inspector, by one line (`tide-xcode help screens`, The states of a drawing). The plan's line on the first screen says which, and how wide the main content is. The reviewer reads it: a first screen whose signature, grid, chart or drawing is in the sidebar beside an empty pane is a `warning`, as a kept habit is, and a reason that speaks only of the empty pane does not answer it. From the starter, in `AppRoot`, `wide` takes the place of `split` on a regular-width iPad (and on the Mac):
     #|
     #|```swift
     #|private var wide: some View {
@@ -318,6 +318,25 @@ let layout_topic : @help.Topic = @help.Topic::new(
     #|    }
     #|}
     #|```
+    #|
+    #|On a ground of the app's own (a mud wall, `#F4E9D6`), not `HardTopEdge`: the band it draws there is a paler block over the scrolling column, and with the inspector open the bar draws near white (`#FFFDF9`) across the whole window, whatever `.scrollEdgeEffectStyle` or `.scrollEdgeEffectHidden` says. Take the bar's ground away, so the content's shows through it, and stop what scrolls at the bar's foot, as with no ground its words run sharp through the title: `.background { ClearTitlebar() }` on the content that has the ground, inside the stack, and, on the Mac alone, `.clipped()` on each vertical `ScrollView` under the bar. The band is then the ground's own color, `#F4E9D6` in light and `#2B241C` in dark, inspector open or closed, scrolled or not (macOS 27.3, a live SwiftUI app's window):
+    #|
+    #|```swift
+    #|#if os(macOS)
+    #|struct ClearTitlebar: NSViewRepresentable {
+    #|    final class Reach: NSView {
+    #|        override func viewDidMoveToWindow() {
+    #|            super.viewDidMoveToWindow()
+    #|            window?.titlebarAppearsTransparent = true
+    #|        }
+    #|    }
+    #|    func makeNSView(context: Context) -> Reach { Reach() }
+    #|    func updateNSView(_ view: Reach, context: Context) {}
+    #|}
+    #|#endif
+    #|```
+    #|
+    #|`.toolbarBackground(_:for: .windowToolbar)`, a color with `.visible` or `.hidden` alone, holds the band in the app too, but not in its captures: the host's window does not take it, so the review reads a white band the app does not have.
     #|
     #|Some content is short: a few items reach `most` and stop, centred in the width, with room under them. The plan says what the room left holds, in its Layout: the opened item (the first opened beside it), a summary the items add up to (a week's totals, the month's rain), or nothing, blank on purpose, as a short list keeps its size and the window may open smaller (the design system's `window`). It is not left blank by default, nor filled by a drawing set larger than the pictures bear.
     #|
