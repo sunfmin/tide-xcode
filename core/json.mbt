@@ -607,6 +607,7 @@ pub impl ToJson for Answer with fn to_json(self) {
       build~,
       replay~,
       untranslated~,
+      undrawn~,
       git~,
       blocked~,
     ) =>
@@ -628,6 +629,7 @@ pub impl ToJson for Answer with fn to_json(self) {
         "conflicts": ToJson::to_json(conflicts(steps)),
         "checks": ToJson::to_json(checks),
         "untranslated": ToJson::to_json(untranslated),
+        "undrawn": ToJson::to_json(undrawn),
         "replay": optional_json(replay),
         "git": optional_json(git),
         "no_longer_run": ToJson::to_json(
@@ -640,6 +642,7 @@ pub impl ToJson for Answer with fn to_json(self) {
       steps~,
       checks~,
       untranslated~,
+      undrawn~,
       integration~,
     ) =>
       {
@@ -652,6 +655,7 @@ pub impl ToJson for Answer with fn to_json(self) {
         "files": ToJson::to_json(steps),
         "conflicts": ToJson::to_json(conflicts(steps)),
         "untranslated": ToJson::to_json(untranslated),
+        "undrawn": ToJson::to_json(undrawn),
         "core_flows": Json::array(
           Array::from_fixed_array(manifest.core_flows).map(f => {
             guard ToJson::to_json(f) is Object(o) else { Json::null() }

@@ -176,6 +176,19 @@ async fn strings(dir : String, m : @project.Manifest) -> @project.Strings {
 }
 
 ///|
+/// Each string of the project's string catalog with a plural form a locale
+/// of its manifest never draws.
+async fn undrawn(
+  dir : String,
+  m : @project.Manifest,
+) -> Array[@project.Undrawn] {
+  @project.undrawn(
+    existing(at(dir, @project.strings_catalog(m))),
+    Array::from_fixed_array(m.locales),
+  )
+}
+
+///|
 /// `inspect`: where the project stands, and each core flow's integration,
 /// changing nothing.
 async fn inspect(
@@ -199,6 +212,7 @@ async fn inspect(
         swift_under(dir, @project.strings_dir(seen.manifest)),
       ),
     ),
+    undrawn=FixedArray::from_array(undrawn(dir, seen.manifest)),
     integration=FixedArray::from_array(
       integration(dir, seen.manifest, verdicts~, captures~, approved~).map(
         answered,
@@ -349,6 +363,7 @@ async fn apply(
     steps,
     swift_under(dir, @project.strings_dir(seen.manifest)),
   )
+  let undrawn = undrawn(dir, seen.manifest)
   let answer = (dry_run, replayed : @core.Replay?, git : @core.Git?) => {
     @core.Answer::upgraded(
       steps,
@@ -356,6 +371,7 @@ async fn apply(
       checks~,
       manifest=seen.manifest,
       untranslated~,
+      undrawn~,
       replay?=replayed,
       git?,
     )

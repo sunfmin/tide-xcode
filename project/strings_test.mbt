@@ -1047,3 +1047,58 @@ test "check: a type that holds the name's own letters is read whole" {
     ["%lld left"],
   )
 }
+
+///|
+/// A string catalog holding `Parts left`, whose string in each of `locales`
+/// is `localization`.
+fn counted(locales : Array[String], localization : Json) -> String {
+  let localizations = Json::object(
+    Map::from_array(locales.map(l => (l, localization))),
+  )
+  let o : Json = {
+    "sourceLanguage": "en",
+    "strings": { "Parts left": { "localizations": localizations } },
+  }
+  o.stringify()
+}
+
+///|
+test "undrawn: a plural form the platform never picks in a locale is named by string, locale and form" {
+  let unit : Json = { "stringUnit": { "state": "translated", "value": "%lld" } }
+  let forms : Json = {
+    "variations": { "plural": { "zero": unit, "one": unit, "other": unit } },
+  }
+  let locales = ["en", "de", "nds"]
+  let nds : Array[@project.Undrawn] = [
+    { locale: "nds", key: "Parts left", forms: ["one"], },
+  ]
+  assert_eq(@project.undrawn(Some(counted(locales, forms)), locales), nds)
+  // Only the manifest's locales, by their language whatever their region.
+  assert_eq(@project.undrawn(Some(counted(locales, forms)), ["en", "de"]), [])
+  assert_eq(@project.undrawn(Some(counted(["de-AT"], forms)), ["de-AT"]), [])
+  assert_eq(@project.undrawn(None, locales), [])
+  // Within a device's variation, and a substitution's, each form once.
+  assert_eq(
+    @project.undrawn(
+      Some(
+        counted(locales, {
+          "variations": { "device": { "mac": forms, "other": forms } },
+        }),
+      ),
+      locales,
+    ),
+    nds,
+  )
+  assert_eq(
+    @project.undrawn(
+      Some(
+        counted(locales, {
+          "stringUnit": { "state": "translated", "value": "%#@parts@" },
+          "substitutions": { "parts": forms },
+        }),
+      ),
+      locales,
+    ),
+    nds,
+  )
+}
