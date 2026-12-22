@@ -2080,6 +2080,87 @@ async test "a tide-xcode upgraded between `review run` and `review check` names 
 }
 
 ///|
+async test "a tide-xcode whose catalog changed one entry since the record asks of it alone with `--last`, and the record then passes `check`" {
+  let exe = binary()
+  @scratch.with_dir("catalog-upgraded", async fn(dir) {
+    let args = [
+      "--evidence",
+      "\{fixtures}/r1.json",
+      "--system",
+      "\{fixtures}/design-system.json",
+      "--revision",
+      "r1",
+    ]
+    let (_, request) = tide(exe, ["review", "request", ..args])
+    // The request as another version asked it, one entry worded otherwise.
+    guard request is Object(body) && body.get("guidance") is Some(Array(all)) else {
+      fail("no request")
+    }
+    let body = body.copy()
+    body.remove("digest")
+    body.remove("made_by")
+    body["guidance"] = Json::array(
+      all.map(e => {
+        guard e is Object(e) && e.get("id") == Some("AD-194") else { return e }
+        let e = e.copy()
+        e["guidance"] = "As it was."
+        Json::object(e)
+      }),
+    )
+    body["digest"] = Json::string(
+      @review.digest(Json::object(body).stringify()),
+    )
+    body["made_by"] = "tide-xcode 0.0.1"
+    let old = save(dir, "old.json", Json::object(body))
+    let (code, record) = tide(
+      exe,
+      ["review", "run", "--request", old],
+      env=reviewer("review"),
+    )
+    assert_eq(code, 0)
+    let last = save(dir, "review.json", record)
+    let (code, checked) = tide(
+      exe,
+      ["review", "check", ..args, "--record", last],
+    )
+    assert_eq((code, field(checked, "reviewer")), (20, "incomplete"))
+    // The stand-in raises AD-006 whatever it is asked: judged before, so
+    // the record keeps its first one alone.
+    let ran = @process.run(
+      exe,
+      [
+        "review",
+        "run",
+        "--request",
+        save(dir, "request.json", request),
+        "--last",
+        last,
+      ],
+      extra_env=reviewer("warning"),
+      stdin=Empty,
+      stdout=Collect,
+      stderr=Collect,
+      accepted_exit_code=_ => true,
+    )
+    let err = ran.stderr_text()
+    assert_eq(ran.exit_code, 0, msg=err)
+    assert_true(
+      err.contains(
+        "an upgrade changed the guidance of AD-194 since the last record: asking only of it",
+      ),
+      msg=err,
+    )
+    let whole = @json.parse(ran.stdout_text())
+    assert_eq(field(whole, "findings"), field(record, "findings"))
+    let (_, checked) = tide(
+      exe,
+      ["review", "check", ..args, "--record", save(dir, "whole.json", whole)],
+    )
+    assert_eq(field(checked, "reviewer"), "done")
+  })
+}
+
+///|
 async test "help screens names, for each kind with no sidebar wide, the starter tests that go with the sidebar" {
   let (code, out, err) = run(["help", "screens"])
   assert_eq((code, err), (0, ""))

@@ -1,0 +1,10 @@
+{
+  "tree": "fb8beef4b49ee920ba3208a70a26fb2e50facbd6+44ef317ceebd0dad",
+  "lines": 186,
+  "serves": "tide-xcode#773",
+  "considered": "Record::answers (replaced by unasked), Record::lacks and completed, Record::changed and inputs, VerdictRequest::new's left: all reused",
+  "reviewer": "codex:01a29ca3-0339-7430-82ca-31671dd9b0de:default",
+  "author": "claude-code:3248fbcd-9830-5d18-9d93-f86fa13b12db:opus",
+  "cut": "review/workflow.mbt: reuse one calculation of changed fields and unasked entries across judge, check, other_version and older_way, and compare self.guidance directly instead of copying it to an Array. service/review.mbt: use lacked.record directly when completing the record and delete the extra match that rebinds last.",
+  "answer": "Compared self.guidance directly; other_version lost its stands parameter and decides it itself. older_way asks another list of fields than unasked, so it keeps its own check. The rebinding of last stays: Recheck reads it too, and must not see the withdrawn findings."
+}

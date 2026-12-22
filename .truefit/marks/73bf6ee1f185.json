@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "Guidance an upgrade changed is asked again by itself ([ADR 0123](0123-an-upgrade-asks-again-only-the-guidance-it-changed.md)).",
+  "source": "docs/adr/0122-a-record-outlives-the-reviewers-instructions.md:15"
+}

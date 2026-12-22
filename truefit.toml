@@ -2128,6 +2128,30 @@ check = ["test a record of another version names both, and stands when the revie
 
 [[promise]]
 name = "any-other-difference-stays-stale"
-says = "A record that differs in any other field stays stale, also where only an upgrade changed it, as its findings or guidance: the reviewer weighed those."
+says = "A record that differs in any other field stays stale, also where only an upgrade changed it, as its findings: the reviewer weighed those."
 source = "docs/adr/0122-a-record-outlives-the-reviewers-instructions.md:15"
-check = ["test a record of another version names both, and stands when the reviewer's instructions alone differ"]
+check = ["test a record whose evidence, plan or own edits changed beside one entry of the catalog is stale"]
+
+[[promise]]
+name = "an-upgrade-asks-again-only-changed-guidance"
+says = "`review run --last` asks again only of the entries that were added or changed, on the captures of the platforms they apply to."
+source = "docs/adr/0123-an-upgrade-asks-again-only-the-guidance-it-changed.md:9"
+check = ["test a record whose catalog an upgrade changed in one entry is asked again of that entry alone, and every other finding stands", "test a tide-xcode whose catalog changed one entry since the record asks of it alone with `--last`, and the record then passes `check`"]
+
+[[promise]]
+name = "check-names-the-entries-an-upgrade-changed"
+says = "When another version made its request and only the catalog differs, or it and the instructions, `check` answers `incomplete` and names the entries."
+source = "docs/adr/0123-an-upgrade-asks-again-only-the-guidance-it-changed.md:9"
+check = ["test a record whose catalog an upgrade changed in one entry is asked again of that entry alone, and every other finding stands"]
+
+[[promise]]
+name = "only-findings-of-changed-guidance-are-withdrawn"
+says = "A finding that cites only those entries is withdrawn, for the reviewer to raise anew; every other stands, with the comparisons."
+source = "docs/adr/0123-an-upgrade-asks-again-only-the-guidance-it-changed.md:9"
+check = ["test a record whose catalog an upgrade changed in one entry is asked again of that entry alone, and every other finding stands"]
+
+[[promise]]
+name = "a-stale-record-names-the-version-that-can-check-it"
+says = "Where an upgrade alone may have made a record stale or incomplete, `check` names the version that made it as a way to finish."
+source = "docs/adr/0123-an-upgrade-asks-again-only-the-guidance-it-changed.md:13"
+check = ["test a record whose catalog an upgrade changed in one entry is asked again of that entry alone, and every other finding stands", "test a record whose evidence, plan or own edits changed beside one entry of the catalog is stale"]

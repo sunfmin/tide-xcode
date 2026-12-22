@@ -410,12 +410,15 @@ async fn judge(
 /// at most `at_once` running, then once more, fresh, on those it left out,
 /// the captures of a part that answered no verdict among them. What is still
 /// left out is named on stderr. Refused when no part answers the first time.
+/// With `entries` not empty, it is asked of those guidance entries alone, and
+/// what it finds of others is dropped.
 async fn examine(
   reviewer : Reviewer,
   request : Json,
   digest : String,
   asked : Array[String],
   first : @review.VerdictRequest,
+  entries~ : Array[String],
   dir~ : String,
   at_once~ : Int32,
 ) -> @review.Verdict {
@@ -464,10 +467,20 @@ async fn examine(
       say(
         "review run: \{left.length()} of \{asked.length()} captures unexamined, asking once more on them",
       )
-      verdict_request = @review.VerdictRequest::new(request, dir, left~)
+      verdict_request = @review.VerdictRequest::new(
+        request,
+        dir,
+        left~,
+        entries~,
+      )
     }
   }
-  @review.Verdict::joined(answered)
+  let verdict = @review.Verdict::joined(answered)
+  if entries.is_empty() {
+    verdict
+  } else {
+    verdict.citing(entries)
+  }
 }
 
 ///|
@@ -484,7 +497,8 @@ async fn examine(
 /// after the rest, is left out of it and named in its `uncompared`, any
 /// other refusal stops the rest. A record at `last` that answers this
 /// request and lacks captures or comparisons is completed instead: only
-/// those are asked (`Record::lacks`). Of the record at `last`, the findings
+/// those are asked, or, when an upgrade changed guidance entries since, those
+/// entries (`Record::lacks`). Of the record at `last`, the findings
 /// on captures unchanged since stand, but those that rest on a plan changed
 /// since (`Record::stands`). The verdict's reviewer is told nothing
 /// of them; once it has answered, one more is asked which of its findings
@@ -521,6 +535,11 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
   let inputs = @review.inputs(request)
   let reviewer = reviewer_or_stop()
   let lacked = last.bind(last => last.lacks(request, digest))
+  let last = match lacked {
+    Some(lacked) => Some(lacked.record)
+    None => last
+  }
+  let entries = lacked.map(l => l.entries).unwrap_or([])
   let asked = match lacked {
     Some(lacked) => lacked.comparisons
     None => @review.comparisons(request, notes=@review.notes(last, captures))
@@ -537,7 +556,7 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
       None => Some(@review.VerdictRequest::new(request, dir))
       Some({ captures: [], .. }) => None
       Some({ captures: left, .. }) =>
-        Some(@review.VerdictRequest::new(request, dir, left~))
+        Some(@review.VerdictRequest::new(request, dir, left~, entries~))
     }
     let parts = match first {
       Some(first) => first.parts.length()
@@ -549,9 +568,15 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
       } else {
         "\{ids.length()} captures its verdict left out and the "
       }
-      say(
-        "review run: the last record answers this request: asking only the \{left}\{asked.length()} comparisons it lacks, at most \{@core.reviewer_pool} at once",
-      )
+      if !entries.is_empty() {
+        say(
+          "review run: an upgrade changed the guidance of \{entries.join(", ")} since the last record: asking only of \{if entries.length() == 1 { "it" } else { "them" }} on \{ids.length()} captures, and the \{asked.length()} comparisons it lacks; every other finding stands",
+        )
+      } else {
+        say(
+          "review run: the last record answers this request: asking only the \{left}\{asked.length()} comparisons it lacks, at most \{@core.reviewer_pool} at once",
+        )
+      }
     } else {
       say(
         "review run: asking \{parts} verdict\{if parts == 1 { "" } else { "s (one a part)" }} and \{asked.length()} comparisons, at most \{@core.reviewer_pool} at once",
@@ -576,6 +601,7 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
             digest,
             ids,
             first,
+            entries~,
             dir~,
             at_once=judging,
           )
@@ -660,6 +686,7 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
       refuted~,
       uncompared~,
       inputs~,
+      guidance=@review.entries(request),
       made_by?=@review.made_by(request),
     )
   })

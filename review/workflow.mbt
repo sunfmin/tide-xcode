@@ -698,6 +698,21 @@ pub fn Verdict::unexamined(
 }
 
 ///|
+/// The verdict with only the findings that cite one of `entries`, the
+/// guidance it was asked of: any other was judged before.
+pub fn Verdict::citing(self : Verdict, entries : Array[String]) -> Verdict {
+  {
+    ..self,
+    findings: FixedArray::from_array(
+      self.findings
+      .iter()
+      .filter(f => f.guidance.iter().any(g => entries.contains(g)))
+      .collect(),
+    ),
+  }
+}
+
+///|
 /// The verdicts of a verdict request's parts as one: what each examined and
 /// found, in the parts' order, on the request the first answers. Whether
 /// each answers the request is `review run`'s to refuse.
@@ -754,6 +769,10 @@ pub struct Record {
   /// and digest (`inputs`), by which `check` names what changed: none in a
   /// record from before it kept them.
   inputs : FixedArray[(String, String)]
+  /// The digest of each guidance entry its verdict was given on (`entries`),
+  /// by which `--last` asks again only of those an upgrade changed: none in
+  /// a record from before it kept them.
+  guidance : FixedArray[(String, String)]
   /// The tide-xcode that made the request it answers: none in a record from
   /// before requests named it.
   made_by : String?
@@ -773,7 +792,12 @@ fn Record::body(self : Record) -> Map[String, Json] {
     "verdict": ToJson::to_json(self.verdict),
     "preferences": ToJson::to_json(self.preferences),
   }
-  for kept in [("captures", self.captures), ("inputs", self.inputs)] {
+  for
+    kept in [
+      ("captures", self.captures),
+      ("inputs", self.inputs),
+      ("guidance", self.guidance),
+    ] {
     if kept.1.length() > 0 {
       body[kept.0] = Json::object(
         Map::from_iter(kept.1.iter().map(c => (c.0, Json::string(c.1)))),
@@ -868,39 +892,155 @@ fn Record::changed(self : Record, request : Json) -> Array[String] {
 }
 
 ///|
-/// Whether the record answers `request`, the JSON of the request of digest
-/// `digest`: it was made on that request, or on one of the same revision
-/// by another tide-xcode that differs in `instructions` alone. Those are the
-/// tool's text, so the verdict was given on all this request holds of the
-/// change (ADR 0122); of one tide-xcode, they were edited.
-fn Record::answers(self : Record, request : Json, digest : String) -> Bool {
-  self.request == digest ||
-  (
-    request is Object({ "revision": String(revision), .. }) &&
+/// The guidance entries the record's verdict is still to be asked of to
+/// answer `request`, the JSON of the request of digest `digest`: none left
+/// when it was made on that request, or on one of the same revision by
+/// another tide-xcode that differs in `instructions` alone, the tool's text
+/// (ADR 0122; of one tide-xcode, they were edited); those added or changed
+/// since when it differs in the catalog too, the tool's as well (ADR 0123).
+/// None at all when the record is stale: it differs in anything else, an
+/// entry it was judged by is gone, or it kept no digests of them.
+fn Record::unasked(
+  self : Record,
+  request : Json,
+  digest : String,
+) -> Array[String]? {
+  if self.request == digest {
+    return Some([])
+  }
+  guard request is Object({ "revision": String(revision), .. }) &&
     self.revision == revision &&
-    self.made_by != made_by(request) &&
-    self.changed(request) == ["instructions"]
-  )
+    self.made_by != made_by(request) else {
+    return None
+  }
+  let changed = self.changed(request)
+  if changed.iter().all(f => f == "instructions") {
+    return Some([])
+  }
+  guard changed
+    .iter()
+    .all(f => ["instructions", "guidance", "rubric"].contains(f)) else {
+    return None
+  }
+  let now = entries(request)
+  let was = self.guidance
+  let asked = now.filter(e => !was.contains(e)).map(e => e.0)
+  if was.is_empty() ||
+    asked.is_empty() ||
+    !was.iter().all(w => now.iter().any(n => n.0 == w.0)) {
+    None
+  } else {
+    Some(asked)
+  }
+}
+
+///|
+/// The record as it stands on `request`, a review request's JSON, once
+/// `asked`, the guidance entries changed since its own, are to be asked
+/// again: without the findings that cite those alone, its verdict examining
+/// no capture an entry of them applies to, and of `request`'s guidance.
+/// What it lacks is then what is to be asked.
+fn Record::reopened(
+  self : Record,
+  request : Json,
+  asked : Array[String],
+) -> Record {
+  let on = applying(request, asked)
+  let now = inputs(request)
+  {
+    ..self,
+    verdict: {
+      ..self.verdict,
+      examined: FixedArray::from_array(
+        self.verdict.examined.iter().filter(id => !on.contains(id)).collect(),
+      ),
+    },
+    findings: FixedArray::from_array(
+      self.findings
+      .iter()
+      .filter(f => !f.guidance.iter().all(g => asked.contains(g)))
+      .collect(),
+    ),
+    // `instructions` stays as the verdict was given.
+    inputs: self.inputs.map(i => {
+      if ["guidance", "rubric"].contains(i.0) {
+        now.iter().find_first(n => n.0 == i.0).unwrap_or(i)
+      } else {
+        i
+      }
+    }),
+    guidance: FixedArray::from_array(entries(request)),
+  }
+}
+
+///|
+/// The captures of `request`'s scope on a platform one of the guidance
+/// entries `asked` applies to.
+fn applying(request : Json, asked : Array[String]) -> Array[String] {
+  guard request
+    is Object({ "guidance": Array(guidance), "scope": Array(scope), .. }) else {
+    return []
+  }
+  let platforms : Array[Json] = []
+  for e in guidance {
+    if e is Object({ "id": String(id), "platforms": Array(on), .. }) &&
+      asked.contains(id) {
+      platforms.append(on)
+    }
+  }
+  scope.filter_map(c => {
+    if c
+      is Object(
+        {
+          "capture": String(id),
+          "variant": Object({ "platform": platform, .. }),
+          ..
+        },
+      ) &&
+      platforms.contains(platform) {
+      Some(id)
+    } else {
+      None
+    }
+  })
 }
 
 ///|
 /// That another tide-xcode made the request the record answers than made
-/// `request`, naming both, and, when the record `stands` though the
-/// instructions differ, why: none when one made both, or `request` names
-/// none.
-fn Record::other_version(
-  self : Record,
-  request : Request,
-  stands~ : Bool,
-) -> String? {
+/// `request`, naming both, and, when the record stands all the same, why:
+/// none when one made both, or `request` names none.
+fn Record::other_version(self : Record, request : Request) -> String? {
   guard request.made_by is Some(now) && self.made_by != Some(now) else { None }
   let was = self.made_by.unwrap_or("a tide-xcode from before requests named it")
-  let why = if stands && self.request != request.digest {
+  let json = ToJson::to_json(request)
+  let stands = self.unasked(json, request.digest) is Some([])
+  let why = if stands && self.changed(json).is_empty() {
+    "; the guidance the upgrade changed was asked again, so the record stands"
+  } else if stands && self.request != request.digest {
     "; only the reviewer's instructions differ, which are the tool's, so the record stands"
   } else {
     ""
   }
   Some("the record answers a request made by \{was}, this is \{now}\{why}")
+}
+
+///|
+/// The other way to finish, in words, when the record and `request` differ
+/// in nothing but what a tide-xcode writes: the version that made the
+/// record's request reads it as it is. Empty when anything else differs, as
+/// that version would call it stale too, or when it is not known.
+fn Record::older_way(self : Record, request : Request) -> String {
+  let ours = [
+    "instructions", "guidance", "rubric", "findings", "corrected", "unjudged",
+  ]
+  guard self.made_by is Some(was) &&
+    request.made_by != Some(was) &&
+    self.revision == request.revision &&
+    self.inputs.length() > 0 &&
+    self.changed(ToJson::to_json(request)).iter().all(f => ours.contains(f)) else {
+    return ""
+  }
+  ". Or finish with \{was}, which can still check this record as it is while the evidence and the design system are unchanged: run `review check` with that version's own binary, which Homebrew may still keep, in its Cellar or its download cache (`brew --cache`)"
 }
 
 ///|
@@ -930,6 +1070,17 @@ pub fn inputs(request : Json) -> Array[(String, String)] {
   .to_array()
   .filter(f => !["revision", "digest", made_by_field].contains(f.0))
   .map(f => (f.0, digest(f.1.stringify())))
+}
+
+///|
+/// Each guidance entry of a review request's JSON, its id and the digest of
+/// all it says: what a record keeps of the entries it was judged by.
+pub fn entries(request : Json) -> Array[(String, String)] {
+  guard request is Object({ "guidance": Array(guidance), .. }) else { [] }
+  guidance.filter_map(e => {
+    guard e is Object({ "id": String(id), .. }) else { None }
+    Some((id, digest(e.stringify())))
+  })
 }
 
 ///|
@@ -982,7 +1133,14 @@ pub fn Record::unexamined(self : Record) -> Array[String] {
 ///|
 /// What a record lacks of the review of its request.
 pub struct Lacked {
-  /// The captures its verdict left unexamined.
+  /// The record to complete, whose findings stand: without those of the
+  /// `entries`.
+  record : Record
+  /// The guidance entries an upgrade changed since: when there are some,
+  /// `captures` are asked of these alone.
+  entries : Array[String]
+  /// The captures its verdict left unexamined, or those the `entries` apply
+  /// to.
   captures : Array[String]
   /// The comparisons left unanswered, each as its run asked it.
   comparisons : Array[Comparison]
@@ -993,17 +1151,28 @@ pub struct Lacked {
 /// the request of digest `digest`, asks to complete it rather than
 /// reviewing anew: when the record answers that request, the captures and
 /// the comparisons it lacks, these with the record's `notes`. Its verdict
-/// and every answer then stand. A complete record is none: run on it, the
-/// review is done anew.
+/// and every answer then stand. When an upgrade changed some guidance
+/// entries since, those are asked again on the captures they apply to; not
+/// of a record whose verdict left captures out, which would need all the
+/// others asked there too. A complete record is none: run on it, the review
+/// is done anew.
 pub fn Record::lacks(self : Record, request : Json, digest : String) -> Lacked? {
-  guard self.answers(request, digest) else { None }
-  let captures = self.unexamined()
+  guard self.unasked(request, digest) is Some(entries) else { return None }
+  if !entries.is_empty() && !self.unexamined().is_empty() {
+    return None
+  }
+  let record = if entries.is_empty() {
+    self
+  } else {
+    self.reopened(request, entries)
+  }
+  let captures = record.unexamined()
   let asked = comparisons(request, notes=Array::from_fixed_array(self.notes))
   let comparisons = unanswered(asked, answered(asked, Some(self)))
   if captures.is_empty() && comparisons.is_empty() {
     None
   } else {
-    Some({ captures, comparisons, })
+    Some({ record, entries, captures, comparisons, })
   }
 }
 
@@ -1169,7 +1338,8 @@ fn Carried::new(
 /// it. One that `joined` names, the answer to `Restatement::between`, is
 /// listed with the key of the verdict's finding it states again. One that
 /// `refuted` names, the answer to the verdict's `Recheck`, is not listed.
-/// `made_by` is the tide-xcode that made the request.
+/// `guidance` is the request's `entries`, `made_by` the tide-xcode that made
+/// it.
 pub fn Record::new(
   request : String,
   revision : String,
@@ -1183,6 +1353,7 @@ pub fn Record::new(
   refuted~ : Array[Refuted] = [],
   uncompared~ : Array[Uncompared] = [],
   inputs~ : Array[(String, String)] = [],
+  guidance~ : Array[(String, String)] = [],
   made_by? : String,
 ) -> Record {
   let carried = Carried::new(verdict, captures, inputs, last, refuted~)
@@ -1220,6 +1391,7 @@ pub fn Record::new(
     notes: FixedArray::from_array(notes(last, captures)),
     uncompared: FixedArray::from_array(uncompared),
     inputs: FixedArray::from_array(inputs),
+    guidance: FixedArray::from_array(guidance),
     made_by,
     digest: "",
   }
@@ -1250,7 +1422,8 @@ pub(all) enum Given {
 pub fn Record::read(json : Json) -> Record raise @input.InputError {
   let o = @input.Obj::stamped(json, "the review record", record_kind, 1, [
     "request", "revision", "reviewer", "captures", "verdict", "findings", "restated",
-    "refuted", "preferences", "notes", "uncompared", "inputs", made_by_field, "digest",
+    "refuted", "preferences", "notes", "uncompared", "inputs", "guidance", made_by_field,
+    "digest",
   ])
   let claimed = o.string("digest")
   let written = json is Object(fields) &&
@@ -1302,6 +1475,7 @@ pub fn Record::read(json : Json) -> Record raise @input.InputError {
       .mapi((i, u) => uncompared(u, "the review record's uncompared[\{i}]")),
     ),
     inputs: digests(o, "inputs"),
+    guidance: digests(o, "guidance"),
     made_by: o.string_or_none(made_by_field),
     digest: claimed,
   }
@@ -1382,7 +1556,8 @@ pub(all) enum Reviewer {
   /// The record does not match its digest, or its verdict another request.
   Altered
   /// The verdict leaves a capture of scope unexamined, or a changed capture
-  /// uncompared with its approved one in an order.
+  /// uncompared with its approved one in an order; or an upgrade changed
+  /// guidance entries since, to be asked again.
   Incomplete
   /// A finding of the verdict cites no entry, an unknown one, or a capture
   /// outside scope.
@@ -1416,7 +1591,7 @@ pub impl @help.Table for Reviewer with fn help(self) {
     Altered =>
       "The record does not match its digest, or its verdict names another request: it was not written as `review run` wrote it. Run `review run` again."
     Incomplete =>
-      "The verdict leaves a capture of scope unexamined, or the record lacks a comparison of a changed capture with its approved one, in either order. Run `review run` again with `--last` the record on the same request, which asks only what it lacks."
+      "A capture of scope is unexamined, a changed capture is not compared with its approved one in both orders, or an upgrade changed guidance entries (then `review request` again). Run `review run` with `--last` the record: it asks only what is lacking."
     Invalid =>
       "A finding of the verdict cites no catalog entry, an unknown one, or a capture outside scope. Run `review run` again."
     Done => "The record answers this request, every capture of scope examined."
@@ -1663,13 +1838,22 @@ fn judge(
       "the record is not as `review run` wrote it: run `review run` again",
     )
   }
-  if !record.answers(ToJson::to_json(request), request.digest) {
+  let json = ToJson::to_json(request)
+  let entries = record.unasked(json, request.digest)
+  let unexamined = record.verdict.unexamined(ids)
+  guard entries is Some(entries) &&
+    (entries.is_empty() || unexamined.is_empty()) else {
     return (
       Stale,
-      "the record answers request \{record.request} of revision \{record.revision}, not \{request.digest}: \{record.differs(request)}; run `review request` and `review run` again",
+      "the record answers request \{record.request} of revision \{record.revision}, not \{request.digest}: \{record.differs(request)}; run `review request` and `review run` again\{record.older_way(request)}",
     )
   }
-  let unexamined = record.verdict.unexamined(ids)
+  if !entries.is_empty() {
+    return (
+      Incomplete,
+      "nothing of the change differs, but the upgrade changed the guidance of \{entries.join(", ")}: run `review request` again, then `review run --last` with this record on it, which asks only of \{if entries.length() == 1 { "that entry" } else { "those entries" }}, and every other finding stands\{record.older_way(request)}",
+    )
+  }
   if !unexamined.is_empty() {
     return (
       Incomplete,
@@ -1782,7 +1966,7 @@ pub fn check(
     why,
     other_version: match record {
       Some(record) if !(reviewer is (NotNeeded | Altered)) =>
-        record.other_version(request, stands=reviewer != Stale)
+        record.other_version(request)
       _ => None
     },
     errors: FixedArray::from_array(errors),

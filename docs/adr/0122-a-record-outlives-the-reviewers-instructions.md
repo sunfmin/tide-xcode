@@ -12,7 +12,7 @@ A record whose request another version made, and which differs from the one `rev
 
 When the versions differ, `check` answers `other_version`, which names both, whether the record stands or not. The reason it blocks for starts with it.
 
-A record that differs in any other field stays stale, also where only an upgrade changed it, as its findings or guidance: the reviewer weighed those.
+A record that differs in any other field stays stale, also where only an upgrade changed it, as its findings: the reviewer weighed those. Guidance an upgrade changed is asked again by itself ([ADR 0123](0123-an-upgrade-asks-again-only-the-guidance-it-changed.md)).
 
 ## Rejected
 
