@@ -381,10 +381,12 @@ enum MeasureCache {
     static let unused: TimeInterval = 7 * 24 * 3600
     static let legacy: TimeInterval = 3600
 
-    /// `entry` named as the copy of `source`, used at `now`.
+    /// `entry` named as the copy of `source`, used at `now`. The name is
+    /// replaced whole: another run's `evict` reading one half written would
+    /// find no such project and remove the copy in use.
     static func record(_ entry: URL, source: String, now: Date = Date()) throws {
         let file = entry.appendingPathComponent(".tide-measure-source")
-        try Data(source.utf8).write(to: file)
+        try Data(source.utf8).write(to: file, options: .atomic)
         try FileManager.default.setAttributes([.modificationDate: now], ofItemAtPath: file.path)
     }
 
