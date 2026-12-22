@@ -211,6 +211,7 @@ pub fn evidence(
             hit: e.hit,
             background: e.background,
             points: e.points,
+            largest: e.largest,
             weight: e.weight,
             foreground: e.foreground,
           }

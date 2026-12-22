@@ -914,6 +914,28 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(elements.filter { $0.id == "turn" }.map(\.misfits), [false], "\(elements)")
     }
 
+    /// A readout combined with its words for VoiceOver keeps its figure's
+    /// size beside its words' (Kapoaka's 96 pt numeral over lines of 17 and
+    /// 15 pt, a QA trial of 0.1.197); a text of one size says it once.
+    func testAMacReadoutCombinedWithItsWordsKeepsItsFiguresSize() throws {
+        Accessibility.enable()
+        let canvas = Canvas(Variant("mac", platform: "Mac", width: 600, height: 400), whole: false)
+        defer { canvas.close() }
+        canvas.place(NSHostingView(rootView: VStack(alignment: .leading) {
+            VStack(alignment: .leading) {
+                Text(verbatim: "5").font(.system(size: 96, weight: .bold))
+                Text(verbatim: "tins to go in").font(.system(size: 17))
+                Text(verbatim: "7 of 12 in the pot").font(.system(size: 15))
+            }.accessibilityElement(children: .combine).accessibilityIdentifier("readout")
+            Text(verbatim: "Other Pots").font(.system(size: 15)).accessibilityIdentifier("plain")
+        }.frame(width: 600, height: 400)))
+        for _ in 0..<5 { canvas.turn() }
+        let elements = Evidence.elements(canvas.found(), png: try canvas.png(opaque: true).png, scale: 2, window: CGSize(width: 600, height: 400), drawings: canvas.drawings)
+        let texts = elements.filter { ["readout", "plain"].contains($0.id) }
+        XCTAssertEqual(texts.map(\.points), [15, 15], "\(elements)")
+        XCTAssertEqual(texts.map(\.largest), [96, nil], "\(elements)")
+    }
+
     /// A label's run said in a font its control draws keeps it, and one
     /// said in a font it draws none of is read in the least it draws: a
     /// row's name said and drawn in 20 pt bold beside a line said in 17 pt

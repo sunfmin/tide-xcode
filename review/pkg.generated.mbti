@@ -239,6 +239,7 @@ pub(all) struct DrawnElement {
   hit : Array[Double]?
   background : String?
   points : Double?
+  largest : Double?
   weight : String?
   foreground : String?
 }
@@ -255,6 +256,7 @@ pub struct Element {
   passed_over : String?
   verbatim : Bool
   points : Double?
+  largest : Double?
   weight : String
   foreground : String?
   background : String?

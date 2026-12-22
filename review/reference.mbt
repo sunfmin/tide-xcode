@@ -236,7 +236,7 @@ let figures_em : Double = 0.705
 /// over `figures_em`. A label set by `.accessibilityLabel` is said in the
 /// body's font, 17 pt, whatever the view draws.
 fn Element::readout_size(self : Element, tall : Double) -> Double {
-  match self.points {
+  match self.largest_points() {
     Some(points) if tall >= points * figures_em * (1.0 - readout_within) &&
       tall <= points => points
     _ => tall / figures_em

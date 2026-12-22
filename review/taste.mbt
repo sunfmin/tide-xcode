@@ -1081,7 +1081,7 @@ fn taste(c : Capture, gather : Gather, tool~ : Bool, place~ : Bool) -> Unit {
       guard !e.heading &&
         !chrome(e) &&
         e.text is Some(_) &&
-        e.points is Some(p) &&
+        e.largest_points() is Some(p) &&
         p >= readout_range.0 else {
         continue
       }
@@ -1102,7 +1102,7 @@ fn taste(c : Capture, gather : Gather, tool~ : Bool, place~ : Bool) -> Unit {
     for e in rows.unwrap_or(surface) {
       guard !e.heading &&
         e.text is Some(_) &&
-        e.points is Some(p) &&
+        e.largest_points() is Some(p) &&
         !(hero is Some((h, _)) && h.id == e.id) else {
         continue
       }
@@ -1121,7 +1121,7 @@ fn taste(c : Capture, gather : Gather, tool~ : Bool, place~ : Bool) -> Unit {
   // heads the other's text.
   let sheets = sheet.map_or([], s => [s])
   for e in content {
-    guard e.heading && e.points is Some(p) else { continue }
+    guard e.heading && e.largest_points() is Some(p) else { continue }
     // The section of a Mac's grouped Form or List, or of an iOS one.
     let section = match c.form_headed(e, shown) {
       Some(form) => Some(form)

@@ -169,6 +169,7 @@ pub(all) struct Element {
   hit : Array[Double]?
   background : String?
   points : Double?
+  largest : Double?
   weight : String?
   foreground : String?
 }

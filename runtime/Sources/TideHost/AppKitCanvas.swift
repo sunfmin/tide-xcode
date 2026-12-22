@@ -115,7 +115,7 @@ enum Accessibility {
     }
 
     /// `element`'s `text` as it is drawn: the font most of it is set in
-    /// (`TextFont.most`), and its words set in their fonts, nil where a
+    /// (`TextFont.most`), the points of the largest, and its words set in their fonts, nil where a
     /// run's font is not named or is none this process can make. A run of
     /// no attributes parts the texts a control's label joins, as on iOS
     /// (`Evidence.pieces`), and is kept so. Its AppKit control's font, or
@@ -127,11 +127,11 @@ enum Accessibility {
     /// whatever the control draws: where a font of the texts `drawn` in its
     /// frame is not the label's, each run is set in the one
     /// `DrawnFonts.drawing` gives it.
-    static func typeset(_ element: NSObject, text: String?, drawn: () -> [(name: String, points: Double)] = { [] }) -> (font: TextFont?, words: NSAttributedString?) {
+    static func typeset(_ element: NSObject, text: String?, drawn: () -> [(name: String, points: Double)] = { [] }) -> (font: TextFont?, largest: Double?, words: NSAttributedString?) {
         if let own = (element as? NSCell)?.font ?? (element as? NSTextView)?.font ?? (element as? NSControl)?.font {
-            return (TextFont(name: own.fontName, points: own.pointSize), text.flatMap { $0.isEmpty ? nil : NSAttributedString(string: $0, attributes: [.font: own]) })
+            return (TextFont(name: own.fontName, points: own.pointSize), own.pointSize, text.flatMap { $0.isEmpty ? nil : NSAttributedString(string: $0, attributes: [.font: own]) })
         }
-        guard let (said, labelled) = said(element, text: text) else { return (nil, nil) }
+        guard let (said, labelled) = said(element, text: text) else { return (nil, nil, nil) }
         var runs: [(range: NSRange, font: (name: String, points: Double)?)] = []
         said.enumerateAttributes(in: NSRange(location: 0, length: said.length)) { attributes, range, _ in
             if attributes.isEmpty { return }
@@ -149,7 +149,7 @@ enum Accessibility {
             words.addAttribute(.font, value: made, range: run.range)
         }
         let set = runs.compactMap { run in run.font.map { (font: TextFont(name: $0.name, points: $0.points), length: run.range.length) } }
-        return (TextFont.most(set), known ? words : nil)
+        return (TextFont.most(set), set.map(\.font.points).max(), known ? words : nil)
     }
 
     /// `element`'s `text` as accessibility gives it attributed: the value's
@@ -781,7 +781,7 @@ final class Canvas {
                     overflows: misfit.overflows, needs: Canvas.oneFont(typeset.words) ? misfit.needs : nil, wraps: misfit.wraps, drawnTexts: misfit.drawnTexts,
                     rowOfLines: mapped != "text" && Accessibility.fillsARow(element),
                     hit: acted ? Accessibility.selectingRow(element).map(inScene) : nil,
-                    font: typeset.font?.drawing(typeset.words),
+                    font: typeset.font?.drawing(typeset.words), largest: typeset.largest,
                     indicator: mapped == "progress" ? indicators.map(inScene).first { Evidence.holds(frame, $0) } : nil,
                     words: Canvas.words(of: element, in: frame), scrolls: scrolls, port: port
                 ))
