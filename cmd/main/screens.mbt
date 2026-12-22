@@ -51,11 +51,7 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|}
     #|```
     #|
-    #|A river that runs from edge to edge has no room beside it, so its words cross the water, on a plate that is neither the water's colour nor the bank's:
-    #|
-    #|```swift
-    #|status.on(RiverBend(items: []), plate: DesignTokens.Colors.surfaceRow)
-    #|```
+    #|A river that runs from edge to edge has no room beside it, so its words cross the water, on a plate that is neither the water's colour nor the bank's: `status.on(RiverBend(items: []), plate: DesignTokens.Colors.surfaceRow)`.
     #|
     #|The three, each scrolling where the words are taller than the room:
     #|
@@ -102,15 +98,12 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|            }
     #|            .frame(minHeight: window.size.height)
     #|        }
-    #|        .scrollBounceBehavior(.basedOnSize)
     #|    }
     #|    .background { ground.ignoresSafeArea() }
     #|}
     #|```
     #|
-    #|`ground` goes on under the bar as this windmill's sky does once loaded; where the loaded drawing stops at the bar, `under` takes `.ignoresSafeArea(edges: [.horizontal, .bottom])`.
-    #|
-    #|`room` is measured on the loaded drawing: from the thing's trailing edge to the window's. A sail or a branch that reaches into it is a line through the words, so take less, or cross on a plate. Look at each state's capture in light and in dark, at both text sizes, before the review: the thing is told at a glance, and nothing of it seems cut off.
+    #|`ground` goes on under the bar as this windmill's sky does once loaded; where the loaded drawing stops at the bar, `under` takes `.ignoresSafeArea(edges: [.horizontal, .bottom])`. `room` is measured on the loaded drawing: from the thing's trailing edge to the window's. A sail or a branch that reaches into it is a line through the words, so take less, or cross on a plate. Look at each state's capture in light and in dark, at both text sizes, before the review: the thing is told at a glance, and nothing of it seems cut off.
     #|
     #|Where the drawing takes part of the window (a tool's figure: the upper half of the iPhone, one half of the Mac's window), the plate lies on it in the frame it has loaded, never over the whole window, or the drawing jumps in size as loading ends. The list screen draws it in one place in every state, the rest of the window bare until the content comes:
     #|
