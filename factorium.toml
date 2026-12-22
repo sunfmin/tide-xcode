@@ -60,7 +60,7 @@ regenerated = [".slimfit/baseline.json", ".docfit/baseline.json", ".truefit/mode
 # (below): it files "QA trial of v<X>" for the version installed, when the
 # cut's did not; it answers no task.
 [idle]
-tasks = "trap 'scripts/scratch-left.sh sweep' EXIT; trap 'exit 143' TERM; . scripts/moon-path && tide-cli --version && slimfit --version && truefit --version && docfit --version && scripts/measured.sh take && slimfit next --all --sample 5 && truefit next --all && docfit next --all && tide-cli next --all && { moon build --target native --release && moon run --target native --release cmd/benchmark -- run; } >&2 && moon run --target native --release cmd/benchmark -- next && scripts/qa-trial-next.sh"
+tasks = "trap 'scripts/scratch-left.sh sweep' EXIT; trap 'exit 143' TERM; . scripts/moon-path && tide-cli --version && slimfit --version && truefit --version && docfit --version && scripts/measured.sh take && slimfit next --all --sample 5 && truefit next --all && docfit next --all && tide-cli next --all && { moon build --target native --release && moon run --target native --release cmd/benchmark -- run; } >&2 && moon run --target native --release cmd/benchmark -- next && scripts/simulator-tests.sh && scripts/qa-trial-next.sh"
 every = 14400
 limit = 5400
 
