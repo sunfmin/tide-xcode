@@ -2962,6 +2962,17 @@ test "a record whose catalog an upgrade changed in one entry is asked again of t
     fail("nothing lacking")
   }
   assert_eq((lacked.entries, lacked.captures), ([], [ids[0]]))
+  // Asked again, it keeps the instructions its verdict was given by.
+  old["instructions"] = "As 0.1.195 told it."
+  let told = by_another(now, Some(was), old)
+  guard told.lacks(json, now.digest()) is Some(lacked) else {
+    fail("nothing lacking")
+  }
+  let instructions = (r : @review.Record) => {
+    r.inputs.iter().find_first(i => i.0 == "instructions")
+  }
+  assert_true(instructions(told) is Some(_))
+  assert_eq(instructions(lacked.record), instructions(told))
 }
 
 ///|
@@ -2994,6 +3005,13 @@ test "a record whose evidence, plan or own edits changed beside one entry of the
   let redrawn = evidence("r1", covered("S", "s", [text("t")], digest="d2"))
   let why = stale(record, at(redrawn, "A"))
   assert_true(!why.contains("can still check"), msg=why)
+  // An entry it was judged by is gone, though the others are there still.
+  guard old.get("guidance") is Some(Array(entries)) else { fail("no guidance") }
+  let more = old.copy()
+  more["guidance"] = Json::array(
+    [..entries, { "id": "AD-gone", "guidance": "As it was." }],
+  )
+  ignore(stale(by_another(now, Some(was), more), now))
   // Of one version, another catalog is an edited request's.
   ignore(stale(by_another(now, Some("tide-xcode 0.1.196"), old), now))
   // One that left captures out would need every entry asked there.

@@ -1644,7 +1644,9 @@ test "evidence: a row that reads a sample word in the source's words, in its lab
       text: None,
       label: Some("Vier hoch., Sunday"),
     }
-    @hostwire.Capture::{ ..c, platform: "Mac", elements: Some([row]), }
+    // One that draws its text is judged by that, not by its label.
+    let drawn = { ..row, id: "turn-2", text: Some("Vier hoch."), }
+    @hostwire.Capture::{ ..c, platform: "Mac", elements: Some([row, drawn]), }
   })
   let e = @review.Evidence::read(
     @project.evidence(
@@ -1669,9 +1671,11 @@ test "evidence: a row that reads a sample word in the source's words, in its lab
       ["list/list-loaded@macOS,880x560,light,de,large"],
     ),
   ])
-  assert_true(
-    ToJson::to_json(found[0].finding()).stringify().contains("Sunday"),
-  )
+  let said = ToJson::to_json(found[0].finding()).stringify()
+  // Its fix is a sample word's: kept in the fixtures.
+  for words in ["Sunday", "kept in the fixtures"] {
+    assert_true(said.contains(words), msg=said)
+  }
 }
 
 ///|

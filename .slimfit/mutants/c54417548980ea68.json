@@ -1,0 +1,40 @@
+{
+  "tree": "95a7abe43f3552b99bbd74600bb8c497775e6da4+41071288340c2016",
+  "picker": "codex:01a29db1-3175-75f0-a2b4-636e69c00d3c:default",
+  "author": "claude-code:aee0f0fa-ecca-5c10-87a1-0f7859a9a77d:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "review/workflow.mbt:928:21: replace || with && in Record::unasked [m-696c8abc505c6eb6]",
+        "why": "A legacy record without guidance digests could qualify for a partial review when the current catalog is populated.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "review/workflow.mbt:930:50: replace == with != in Record::unasked [m-c96d933f05d7cc50]",
+        "why": "A catalog with multiple entries could conceal a removed entry and incorrectly permit a partial review.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "review/workflow.mbt:966:10: replace [\"guidance\", \"rubric\"].contains(i.0) with true in Record::reopened [m-3b9a864f3a16206a]",
+        "why": "An upgrade changing both instructions and guidance could overwrite the original instructions digest without the guidance-only test noticing.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "project/evidence.mbt:165:19: replace e.text is None with true in evidence [m-d9bbb95f09a2216f]",
+        "why": "The label-only test would still pass while elements with visible text incorrectly use their labels for sample detection.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "review/rules.mbt:1229:16: replace e.passed_over is Some(_) with false in run [m-fa1421c2c5b5f5bc]",
+        "why": "The finding could still name the untranslated sample while losing the specific advice to keep localized words in fixtures.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 285
+}
