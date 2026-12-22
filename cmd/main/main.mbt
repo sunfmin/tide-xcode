@@ -299,6 +299,31 @@ let layout_topic : @help.Topic = @help.Topic::new(
     #|.frame(maxWidth: .infinity) // centred when height or `most` limits the side
     #|```
     #|
+    #|The parts of a drawing are the exception: they keep their places as the inspector opens and as one is added (`tide-xcode help screens`, The parts of a drawing), so their columns come from the window's width with it closed, `room.size.width + room.safeAreaInsets.trailing`, the same sum open or closed, and only their size from the room left:
+    #|
+    #|```swift
+    #|/// A drawing's columns, chosen once: for `places` parts, a number of the
+    #|/// app's own and never how many there are, in the `closed` room, and no
+    #|/// more than still read at `least` in `beside`, the width an open inspector leaves.
+    #|extension Fit {
+    #|    init(places: Int, count: Int, closed: CGSize, beside: CGFloat, room: CGSize,
+    #|         least: CGFloat, most: CGFloat, tall: CGFloat, spacing: CGFloat) {
+    #|        let whole = Fit(count: places, room: closed, least: least, most: most, tall: tall, spacing: spacing).columns
+    #|        columns = min(whole, max(1, Int((beside + spacing) / (least + spacing))))
+    #|        let rows = CGFloat((max(count, places) + columns - 1) / columns)
+    #|        let across = (room.width - CGFloat(columns - 1) * spacing) / CGFloat(columns)
+    #|        let down = (room.height - (rows - 1) * spacing) / rows / tall
+    #|        side = min(most, across, max(least, down)) // at `least` it scrolls
+    #|        scale = side / least
+    #|    }
+    #|}
+    #|
+    #|// `whole`, that sum, passed to the plan beside `room: room.size`; 360 is the inspector's `ideal`, 440 at an accessibility size.
+    #|let height = room.height - 2 * m - heading
+    #|let fit = Fit(places: 12, count: items.count, closed: CGSize(width: whole - 2 * m, height: height), beside: whole - 360 - 2 * m,
+    #|              room: CGSize(width: room.width - 2 * m, height: height), least: 112, most: 240, tall: 1.5, spacing: s)
+    #|```
+    #|
     #|`tall` is a cell's height over its width as drawn (a square gauge's 1, a ring over two lines of name about 1.35), and `most` the largest the drawing is still itself at, two to three times the phone's: set from the pictures, as the pictures then show. Thota's eighteen pots so go five to a row of 190 pt on the 13-inch iPad, their names whole, and Mazha's thirty days six to a row there and eight in the Mac's window; the iPhone's pictures do not change, as the stack keeps its grid. At an accessibility size the least is that size's, and the grid scrolls sooner. So `list-many` holds more items than the 13-inch iPad's room fits at `least`, as many columns of `least` as its width takes times as many rows of them as its height takes, and a row more, or the grid shows them all, grown, and nothing of it scrolls (`many_fits`): with the numbers above, in a room of about 1000 by 1180 pt, nine columns of 104 pt by eight rows, 72: 81 or more.
     #|
     #|Give Phulkari's twelve square motifs a room of 1000 × 1153.5 pt on the 13-inch iPad, with 8 pt gaps, `least` 116 and `most` 300. At three columns the width allows the 300 pt cap. Four rows limit each side to (1153.5 − 24) / 4 = 282.375 pt, larger than the 244 pt that four columns allow. The grid fills the height and is 863.125 pt wide, centred.

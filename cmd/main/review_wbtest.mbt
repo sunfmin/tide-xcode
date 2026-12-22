@@ -1844,6 +1844,53 @@ async test "help design's Fit sizes the grid by both dimensions and scrolls at t
 }
 
 ///|
+async test "help screens keeps a drawing's parts in place, and help layout's Fit for one keeps its columns as an item opens or is added" {
+  let (code, screens, err) = run(["help", "screens"])
+  assert_eq((code, err), (0, ""))
+  let at = screens.find("## The parts of a drawing\n").unwrap()
+  let said = screens[at + 3:].to_owned()
+  let parts = said[:said.find("\n## ").unwrap()].to_owned()
+  for
+    line in [
+      "A part keeps its place", "it takes a free place", "the window's own size class or the text size",
+      "`tide-xcode help layout`",
+    ] {
+    assert_true(parts.contains(line), msg=line)
+  }
+  let (_, out, _) = run(["help", "layout"])
+  assert_true(out.contains("`tide-xcode help screens`, The parts of a drawing"))
+  let code_from = start => {
+    let at = out.find(start).unwrap()
+    out[at:at + out[at:].find("\n}").unwrap() + 2].to_owned()
+  }
+  // The 13-inch iPad's room, the Mac's and the unfolded Duo's: a line each
+  // of the columns with none open, one open, one more part, a row more.
+  let script =
+    $|import Foundation
+    $|\{code_from("struct Fit {")}
+    $|\{code_from("extension Fit {")}
+    #|for (width, height, least) in [(1000.0, 1180.0, 112.0), (1088, 690, 112), (835, 560, 112), (1000, 1180, 240)] {
+    #|    let beside = width - 360
+    #|    func fit(_ count: Int, _ room: Double) -> Fit {
+    #|        Fit(places: 12, count: count, closed: CGSize(width: width, height: height), beside: beside,
+    #|            room: CGSize(width: room, height: height), least: least, most: 300, tall: 1.5, spacing: 12)
+    #|    }
+    #|    let fits = [fit(12, width), fit(12, beside), fit(13, beside), fit(30, beside)]
+    #|    print(fits.map(\.columns), fits.allSatisfy { $0.side >= least }, fits[1].side < fits[0].side || fits[0].side == least)
+    #|}
+  let ran = @process.run(
+    "swift",
+    ["-e", script],
+    stdout=Collect,
+    stderr=Collect,
+  )
+  assert_eq(
+    ran.stdout_text(),
+    "[4, 4, 4, 4] true true\n[5, 5, 5, 5] true true\n[3, 3, 3, 3] true true\n[2, 2, 2, 2] true true\n",
+  )
+}
+
+///|
 async test "help design says, by `Fit`, how many items `list-many` holds so a Fit grid still scrolls on the 13-inch iPad" {
   let (code, out, err) = run(["help", "layout"])
   assert_eq((code, err), (0, ""))

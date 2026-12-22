@@ -46,6 +46,12 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|}
     #|```
     #|
+    #|A part keeps its place, as on the real thing: a person finds it again by where it is, so a press that deals the parts into new rows loses the one they were about to press next.
+    #|
+    #|- One opened beside it: the same rows, each part at the same place in its row. The drawing as a whole is drawn smaller, or scrolls or pans to the open part.
+    #|- One added: it takes a free place, the next one in the last row or a row under it, and moves none. One taken away leaves its place empty where the thing would (the hole a wheel was cut from).
+    #|- The arrangement is chosen once, for the width with the inspector closed, and changes only with the window's own size class or the text size, where the parts cannot be read otherwise. `Fit` counts its columns from the room left and from how many items there are, so a drawing in rows takes the one beside it, `Fit(places:…)` (`tide-xcode help layout`). A plain grid of like things is dealt anew, as `Fit` does.
+    #|
     #|Why: Tisreo's ten marks on sand (QA trial of 0.1.201), redrawn with each sign and shown to fresh reviewers asked what can be pressed. As built, every answer was a guess. The names in the accent, and the first mark open and ringed beside the others, were each "maybe" in every answer. The chevron after the name was "sure" in every one, on the iPhone, the unfolded Duo and the Mac, and at the default text size the screen still read as a picture. The line was "sure" too, but not for a mark flagged to be left alone.
     #|
     #|## The states of a drawing
