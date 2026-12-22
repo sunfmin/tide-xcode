@@ -2252,9 +2252,8 @@ async test "help screens keeps the states of a first screen that is a drawing in
   let states = section("The states of a drawing")
   for
     line in [
-      "func on(_ drawing: some View, ground: Color) -> some View", "`testTheStackCentresAFailure`",
-      "`testTheStackCentresAnEmptyListAsAFailure`", "- Empty:", "- Loading:", "- Failed:",
-      "A list of rows or words", "its ground stays",
+      "func on(_ drawing: some View, ground: Color) -> some View", "- Empty:", "- Loading:",
+      "- Failed:", "A list of rows or words", "its ground stays",
     ] {
     assert_true(states.contains(line), msg=line)
   }
@@ -2275,6 +2274,7 @@ async test "help screens keeps the states of a first screen that is a drawing in
     name in [
       "testTheStackCentresAFailure", "testTheStackCentresAnEmptyListAsAFailure",
     ] {
+    assert_true(states.contains("`\{name}`"), msg=name)
     assert_true(tests.contains("func \{name}()"), msg=name)
   }
   let screens = @project.template_text("Sources/TideStarterApp/Screens.swift")
@@ -2285,14 +2285,6 @@ async test "help screens keeps the states of a first screen that is a drawing in
     ] {
     assert_true(screens.contains(name), msg=name)
   }
-  // The 210 pt picture is no longer said of those kinds.
-  let (_, layout, _) = run(["help", "layout"])
-  assert_true(
-    layout.contains("`tide-xcode help screens`, The states of a drawing"),
-  )
-  assert_true(
-    layout.contains("That picture, in an app whose first screen is no drawing,"),
-  )
 }
 
 ///|
@@ -2302,7 +2294,8 @@ async test "help design says where a state's own picture goes, in the starter's 
   for
     line in [
       "A state's picture of the app's own goes inside `ListStatus`", "in `.loading` over the `ProgressView`, both in one `VStack`",
-      "as the icon of `stateHeading`'s `Label`", "is 210 pt tall at most", "`ViewThatFits(in: .vertical)` around the whole `ContentUnavailableView`",
+      "as the icon of `stateHeading`'s `Label`", "That picture, in an app whose first screen is no drawing, is 210 pt tall at most",
+      "`tide-xcode help screens`, The states of a drawing", "`ViewThatFits(in: .vertical)` around the whole `ContentUnavailableView`",
     ] {
     assert_true(out.contains(line), msg=line)
   }

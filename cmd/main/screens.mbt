@@ -40,12 +40,9 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|ListStatus(list: list, send: send).on(RiverBend(items: []), ground: DesignTokens.Colors.riverBank)
     #|```
     #|
-    #|`ListStatus` gains `on` in place of `alone`. Its `notice` becomes a stack as tall as its words, as a `ContentUnavailableView` takes the whole window:
+    #|`ListStatus` gains `on` in place of `alone`: the words on a plate of the drawing's ground, so no line of it runs through them, scrolling where they are taller than the room:
     #|
     #|```swift
-    #|/// On the list's own drawing with nothing in it, its size and place the
-    #|/// loaded one's: the words on a plate of the drawing's ground, so no line of
-    #|/// it runs through them, scrolling where they are taller than the room.
     #|func on(_ drawing: some View, ground: Color) -> some View {
     #|    let plate = padding(.vertical, DesignTokens.Spacing.m)
     #|        .background(ground, in: RoundedRectangle(cornerRadius: DesignTokens.Spacing.m))
@@ -58,24 +55,21 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|    .frame(maxWidth: .infinity, maxHeight: .infinity)
     #|    .background { drawing.accessibilityHidden(true).ignoresSafeArea(edges: .bottom) }
     #|}
+    #|```
     #|
-    #|/// A state's words and its one action, as tall as they are; only a failure
-    #|/// has a sign, so it is told from an empty list with no color.
-    #|private func notice(
-    #|    _ symbol: String?, _ title: Text, _ description: Text, id: String,
-    #|    button: (Text, String, AppAction)
-    #|) -> some View {
-    #|    VStack(spacing: DesignTokens.Spacing.s) {
-    #|        if let symbol {
-    #|            Image(systemName: symbol).font(.largeTitle).foregroundStyle(DesignTokens.Colors.textPrimary).accessibilityHidden(true)
-    #|        }
-    #|        title.font(.title2.bold()).foregroundStyle(DesignTokens.Colors.textPrimary)
-    #|        description.foregroundStyle(DesignTokens.Colors.textSecondary).semantic(id)
-    #|        action(button.0, button.1, button.2).padding(.top, DesignTokens.Spacing.s)
+    #|`notice` takes its `symbol` as a `String?` and has this body, as a `ContentUnavailableView` takes the whole window and a state's plate is as tall as its words:
+    #|
+    #|```swift
+    #|VStack(spacing: DesignTokens.Spacing.s) {
+    #|    if let symbol {
+    #|        Image(systemName: symbol).font(.largeTitle).foregroundStyle(DesignTokens.Colors.textPrimary).accessibilityHidden(true)
     #|    }
-    #|    .multilineTextAlignment(.center)
-    #|    .padding(.horizontal, DesignTokens.Spacing.m)
+    #|    title.font(.title2.bold()).foregroundStyle(DesignTokens.Colors.textPrimary)
+    #|    description.foregroundStyle(DesignTokens.Colors.textSecondary).semantic(id)
+    #|    action(button.0, button.1, button.2).padding(.top, DesignTokens.Spacing.s)
     #|}
+    #|.multilineTextAlignment(.center)
+    #|.padding(.horizontal, DesignTokens.Spacing.m)
     #|```
     #|
     #|In its `body` the empty case is a notice with no sign, in the app's own words, and the loading case drops its `.frame(maxWidth: .infinity, maxHeight: .infinity)`, which would stretch the plate over the drawing; the failed case stays:
