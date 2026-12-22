@@ -2083,3 +2083,33 @@ name = "help-scripts-names-the-scripts-of-one-weight"
 says = "`help scripts` is the topic on scripts the system's text styles do not suit: the one that reads small, out of `help rules`, and those drawn in one weight, with the command that reads them and `HeadingSized`, which draws a heading one text style larger in a locale of one."
 source = "docs/adr/0121-a-script-of-one-face-is-told-apart-by-size.md:9"
 check = ["test help scripts names the scripts the system draws in one weight, the command that reads them and the heading a step larger"]
+
+[[promise]]
+name = "a-request-names-its-tide-xcode"
+says = "A review request names the tide-xcode that made it, `made_by`, outside its digest, and the record that answers it carries the same name."
+source = "docs/adr/0122-a-record-outlives-the-reviewers-instructions.md:9"
+check = ["test a record of another version names both, and stands when the reviewer's instructions alone differ", "test a tide-xcode upgraded between `review run` and `review check` names both versions, and the record stands"]
+
+[[promise]]
+name = "a-record-stands-when-instructions-alone-differ"
+says = "A record whose request another version made, and which differs from the one `review check` makes in `instructions` alone, is not stale."
+source = "docs/adr/0122-a-record-outlives-the-reviewers-instructions.md:11"
+check = ["test a record of another version names both, and stands when the reviewer's instructions alone differ", "test a tide-xcode upgraded between `review run` and `review check` names both versions, and the record stands"]
+
+[[promise]]
+name = "last-completes-a-record-of-older-instructions"
+says = "`review run --last` completes such a record as it does one of the same request."
+source = "docs/adr/0122-a-record-outlives-the-reviewers-instructions.md:11"
+check = ["test a record of another version names both, and stands when the reviewer's instructions alone differ"]
+
+[[promise]]
+name = "check-names-both-versions"
+says = "When the versions differ, `check` answers `other_version`, which names both, whether the record stands or not."
+source = "docs/adr/0122-a-record-outlives-the-reviewers-instructions.md:13"
+check = ["test a record of another version names both, and stands when the reviewer's instructions alone differ", "test a tide-xcode upgraded between `review run` and `review check` names both versions, and the record stands"]
+
+[[promise]]
+name = "any-other-difference-stays-stale"
+says = "A record that differs in any other field stays stale, also where only an upgrade changed it, as its findings or guidance: the reviewer weighed those."
+source = "docs/adr/0122-a-record-outlives-the-reviewers-instructions.md:15"
+check = ["test a record of another version names both, and stands when the reviewer's instructions alone differ"]

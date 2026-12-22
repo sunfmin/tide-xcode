@@ -67,6 +67,8 @@ pub fn known_set(@json.Json) -> Array[Known] raise @input.InputError
 
 pub let mac_detail_rule : String
 
+pub fn made_by(@json.Json) -> String?
+
 pub fn notes(Record?, Array[(String, String)]) -> Array[Judged]
 
 pub fn one_version(Bytes, Bytes) -> Bool
@@ -85,7 +87,7 @@ pub let record_kind : String
 
 pub fn recurring(Array[Critique]) -> Array[Recurring]
 
-pub fn request(Evidence, Evidence?, @tokens.DesignSystem, Array[@design.Entry], critiques? : Array[Critique], plan? : String, starter? : Array[String]) -> Request
+pub fn request(Evidence, Evidence?, @tokens.DesignSystem, Array[@design.Entry], critiques? : Array[Critique], plan? : String, starter? : Array[String], made_by? : String) -> Request
 
 pub let request_kind : String
 
@@ -413,6 +415,7 @@ pub struct Outcome {
   request : Request
   reviewer : Reviewer
   why : String
+  other_version : String?
   errors : FixedArray[Found]
   warnings : FixedArray[(Warned, Explanation?)]
   corrected : FixedArray[String]
@@ -475,12 +478,13 @@ pub struct Record {
   notes : FixedArray[Judged]
   uncompared : FixedArray[Uncompared]
   inputs : FixedArray[(String, String)]
+  made_by : String?
   digest : String
 }
 pub fn Record::completed(Self, Verdict?, Array[Preference], Array[Uncompared], refuted? : Array[Refuted]) -> Self
 pub fn Record::intact(Self) -> Bool
 pub fn Record::lacks(Self, @json.Json, String) -> Lacked?
-pub fn Record::new(String, String, String, Verdict, preferences? : Array[Preference], captures? : Array[(String, String)], last? : Self, restated? : Array[Restated], joined? : Array[Restated], refuted? : Array[Refuted], uncompared? : Array[Uncompared], inputs? : Array[(String, String)]) -> Self
+pub fn Record::new(String, String, String, Verdict, preferences? : Array[Preference], captures? : Array[(String, String)], last? : Self, restated? : Array[Restated], joined? : Array[Restated], refuted? : Array[Refuted], uncompared? : Array[Uncompared], inputs? : Array[(String, String)], made_by? : String) -> Self
 pub fn Record::read(@json.Json) -> Self raise @input.InputError
 pub fn Record::unexamined(Self) -> Array[String]
 pub impl @json.ToJson for Record
@@ -512,6 +516,7 @@ pub struct Refuted {
 pub struct Request {
   revision : String
   digest : String
+  made_by : String?
   scope : Scope
   captures : FixedArray[Capture]
   states : FixedArray[String]

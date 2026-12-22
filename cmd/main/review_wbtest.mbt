@@ -2022,6 +2022,64 @@ async test "a design plan edited between `review request` and `review check` is 
 }
 
 ///|
+async test "a tide-xcode upgraded between `review run` and `review check` names both versions, and the record stands" {
+  let exe = binary()
+  @scratch.with_dir("upgraded", async fn(dir) {
+    let args = [
+      "--evidence",
+      "\{fixtures}/r1.json",
+      "--system",
+      "\{fixtures}/design-system.json",
+      "--revision",
+      "r1",
+    ]
+    let (_, request) = tide(exe, ["review", "request", ..args])
+    assert_eq(
+      field(request, "made_by"),
+      Json::string("\{@core.binary} \{version}"),
+    )
+    // The request as another version, of other instructions, asked it.
+    guard request is Object(body) else { fail("no request") }
+    body.remove("digest")
+    body.remove("made_by")
+    body["instructions"] = "Judge the captures."
+    body["digest"] = Json::string(
+      @review.digest(Json::object(body).stringify()),
+    )
+    body["made_by"] = "tide-xcode 0.0.1"
+    let (code, record) = tide(
+      exe,
+      [
+        "review",
+        "run",
+        "--request",
+        save(dir, "request.json", Json::object(body)),
+      ],
+      env=reviewer("pass"),
+    )
+    assert_eq(code, 0)
+    let (_, checked) = tide(
+      exe,
+      ["review", "check", ..args, "--record", save(dir, "review.json", record)],
+    )
+    assert_eq(field(checked, "reviewer"), "done")
+    guard field(checked, "other_version") is String(said) else {
+      fail("no versions: \{checked.stringify()}")
+    }
+    assert_true(
+      said.contains("tide-xcode 0.0.1") && said.contains(version),
+      msg=said,
+    )
+  })
+  let (_, out, _) = run(["review", "--help"])
+  assert_true(
+    out.contains(
+      "One whose request another version made and that differs in `instructions` alone is not stale",
+    ),
+  )
+}
+
+///|
 async test "help screens names, for each kind with no sidebar wide, the starter tests that go with the sidebar" {
   let (code, out, err) = run(["help", "screens"])
   assert_eq((code, err), (0, ""))

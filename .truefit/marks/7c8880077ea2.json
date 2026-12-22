@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "Every change of version making a record stale: one that changes nothing the reviewer reads would cost a whole review.",
+  "source": "docs/adr/0122-a-record-outlives-the-reviewers-instructions.md:19"
+}

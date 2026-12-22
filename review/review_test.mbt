@@ -2733,6 +2733,127 @@ test "a stale record names the request's fields that changed, the plan's with wh
 }
 
 ///|
+/// `r` as a tide-xcode `made_by` would have asked it, each of `fields` in
+/// place of its own, and the record that answers it, which examined every
+/// capture but `left`.
+fn by_another(
+  r : @review.Request,
+  made_by : String?,
+  fields : Map[String, Json],
+  left? : String,
+) -> @review.Record raise {
+  guard ToJson::to_json(r) is Object(body) else { fail("not an object") }
+  body.remove("digest")
+  body.remove("made_by")
+  for key, value in fields {
+    body[key] = value
+  }
+  body["digest"] = Json::string(@review.digest(Json::object(body).stringify()))
+  if made_by is Some(made_by) {
+    body["made_by"] = Json::string(made_by)
+  }
+  let json = Json::object(body)
+  let (digest, revision, captures) = @review.Request::read(json)
+  @review.Record::new(
+    digest,
+    revision,
+    "reviewer",
+    @review.Verdict::read({
+      "kind": "tide-xcode.verdict",
+      "version": 1,
+      "request": Json::string(digest),
+      "examined": ToJson::to_json(
+        r.scope().ids().filter(id => Some(id) != left),
+      ),
+      "findings": [],
+    }),
+    captures~,
+    inputs=@review.inputs(json),
+    made_by?=@review.made_by(json),
+  )
+}
+
+///|
+test "a record of another version names both, and stands when the reviewer's instructions alone differ" {
+  let ev = evidence("r1", covered("S", "s", [text("t")]))
+  let now = @review.request(
+    ev,
+    None,
+    system(),
+    @design.catalog(),
+    made_by="tide-xcode 0.1.193",
+  )
+  // The version is no part of what the digest covers.
+  assert_eq(
+    now.digest(),
+    @review.request(ev, None, system(), @design.catalog()).digest(),
+  )
+  let versions = "the record answers a request made by tide-xcode 0.1.192, this is tide-xcode 0.1.193"
+  let told : Map[String, Json] = { "instructions": "As 0.1.192 told it." }
+  let record = by_another(now, Some("tide-xcode 0.1.192"), told)
+  let read = @review.Record::read(ToJson::to_json(record))
+  assert_true(read.intact())
+  let o = outcome(now, Some(read))
+  assert_eq(
+    (o.get("status"), o.get("reviewer"), o.get("other_version")),
+    (
+      Some("pass"),
+      Some("done"),
+      Some(
+        Json::string(
+          "\{versions}; only the reviewer's instructions differ, which are the tool's, so the record stands",
+        ),
+      ),
+    ),
+  )
+  // One that left a capture out is completed on this request.
+  let json = ToJson::to_json(now)
+  assert_true(record.lacks(json, now.digest()) is None)
+  let left = now.scope().ids()[0]
+  let short = by_another(now, Some("tide-xcode 0.1.192"), told, left~)
+  guard short.lacks(json, now.digest()) is Some(lacked) else {
+    fail("nothing lacking")
+  }
+  assert_eq(lacked.captures, [left])
+  let whole = short.completed(Some(verdict(now, [], examined=[left])), [], [])
+  assert_true(whole.intact())
+  assert_eq(outcome(now, Some(whole)).get("reviewer"), Some("done"))
+  // Any other field that differs with them makes it stale, the versions said
+  // first.
+  let both = by_another(now, Some("tide-xcode 0.1.192"), {
+    "instructions": "As 0.1.192 told it.",
+    "guidance": [],
+  })
+  let o = outcome(now, Some(both))
+  assert_eq(
+    (o.get("reviewer"), o.get("other_version")),
+    (Some("stale"), Some(Json::string(versions))),
+  )
+  guard o.get("blocking") is Some(Array([String(why)])) else {
+    fail("not one reason")
+  }
+  assert_true(
+    why.has_prefix("independent review stale: \{versions}: the record answers"),
+    msg=why,
+  )
+  // One from before records named their version says so, and stands alike.
+  let o = outcome(now, Some(by_another(now, None, told)))
+  assert_eq(o.get("reviewer"), Some("done"))
+  assert_true(
+    o.get("other_version") is Some(String(s)) &&
+    s.has_prefix(
+      "the record answers a request made by a tide-xcode from before requests named it, this is tide-xcode 0.1.193",
+    ),
+  )
+  // Of one version, other instructions are an edited request's: stale.
+  let edited = by_another(now, Some("tide-xcode 0.1.193"), told)
+  assert_eq(outcome(now, Some(edited)).get("reviewer"), Some("stale"))
+  // The same version is not named.
+  let same = by_another(now, Some("tide-xcode 0.1.193"), {})
+  assert_true(outcome(now, Some(same)).get("other_version") is None)
+}
+
+///|
 test "a record keeps `captures` and `inputs` in its JSON only when it has some" {
   let r = @review.request(
     evidence("r1", covered("S", "s", [text("t")])),
