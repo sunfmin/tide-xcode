@@ -1,0 +1,10 @@
+{
+  "tree": "9aee693f3297fe4c4ee18b4dd9232b0d862c943e+d6c88b91ba2bafb2",
+  "lines": 105,
+  "serves": "tide-xcode#766",
+  "considered": "Bitmap::background for a line's ground (reads every pixel, some eleven million counts an iPad picture, where one a point is enough), Capture::ink of the window's container (its background is the picture's commonest color, which on a place is the rock itself), DesignSystem::token_of and names_of (they name a drawn color, and match within one level)",
+  "reviewer": "codex:01a29c02-46a0-7413-a2d4-4188ef049aa1:default",
+  "author": "claude-code:0c315ffa-71b7-5bde-a5a6-27ef5fd560f9:opus",
+  "cut": "In review/reference.mbt, pass the kind and design system into Capture::bare and match (kind, self.grounds) directly, deleting the optional own argument. In review/ground.mbt, extract the repeated self.rgb(at(...), at(...)) into one point sampler. In tokens/tokens.mbt, inline the two surface names and delete window_tokens.",
+  "answer": "Made all three, and dropped the sampler's clamps, which nothing reaches."
+}

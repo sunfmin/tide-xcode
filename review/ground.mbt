@@ -21,8 +21,9 @@ fn Bitmap::grounds(self : Bitmap, window : Double) -> Grounds? {
   guard window > 0.0 else { return None }
   let scale = self.width.to_double() / window
   let points = (pixels : Int32) => (pixels.to_double() / scale).to_int()
-  let at = (point : Int32, pixels : Int32) => {
-    @cmp.minimum((point.to_double() * scale).to_int(), pixels - 1)
+  let at = (x : Int32, y : Int32) => {
+    let px = (point : Int32) => (point.to_double() * scale).to_int()
+    self.rgb(px(x), px(y))
   }
   let w = points(self.width)
   let h = points(self.height)
@@ -42,12 +43,8 @@ fn Bitmap::grounds(self : Bitmap, window : Double) -> Grounds? {
     ground
   }
   Some({
-    rows: FixedArray::makei(h, y => {
-      line(w, x => self.rgb(at(x, self.width), at(y, self.height)))
-    }),
-    columns: FixedArray::makei(w, x => {
-      line(h, y => self.rgb(at(x, self.width), at(y, self.height)))
-    }),
+    rows: FixedArray::makei(h, y => line(w, x => at(x, y))),
+    columns: FixedArray::makei(w, x => line(h, y => at(x, y))),
   })
 }
 

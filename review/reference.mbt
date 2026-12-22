@@ -338,10 +338,14 @@ fn Capture::wide_words(self : Capture) -> Array[String] {
 /// capture, or it holds none. Under a grid one row is not counted, its
 /// cell's height and the spacing above it: `Fit` grows the cells until
 /// every item fits and stops at a whole number of columns, so it leaves up
-/// to a row under the last. Given `own`, the colors of the window's own
-/// ground, what the picture shows drawn on another is not bare either: a
-/// place's rock, water or floor, which no element holds.
-fn Capture::bare(self : Capture, own? : Array[@tokens.Rgb]) -> (Double, Bool)? {
+/// to a row under the last. On a place, what the picture shows drawn on
+/// another ground than the window's own in `system` is not bare either: its
+/// rock, water or floor, which no element holds.
+fn Capture::bare(
+  self : Capture,
+  kind : Kind,
+  system : @tokens.DesignSystem,
+) -> (Double, Bool)? {
   guard self.beyond is None && window(self.variant) is Some(w) else {
     return None
   }
@@ -397,15 +401,20 @@ fn Capture::bare(self : Capture, own? : Array[@tokens.Rgb]) -> (Double, Bool)? {
     _ => None
   }
   // The part of the room under the content, and of that beside it, that the
-  // picture shows no drawing in: all of it where that is not asked, or read.
-  let (under, past) = match (own, self.grounds) {
-    (Some(own), Some(grounds)) =>
+  // picture shows no drawing in: all of it where it is no place's, or unread.
+  let (under, past) = match (kind, self.grounds) {
+    (Place, Some(grounds)) => {
+      let own = system.window_grounds(
+        self.variant.platform,
+        self.variant.appearance,
+      )
       (
         undrawn(grounds.rows, w.h, own, y => y >= foot),
         undrawn(grounds.columns, w.w, own, x => {
           { x, y: 0.0, w: 1.0, h: w.h, }.led(rtl).x >= trail
         }),
       )
+    }
     _ => (1.0, 1.0)
   }
   let below = @cmp.maximum(0.0, (w.h - foot) * under - row.unwrap_or(0.0)) / w.h
@@ -477,16 +486,11 @@ fn followed(
         c.id(),
       )
     }
-    // A wide window the content takes whole. A place's ground is content.
-    let own = if kind is Place {
-      Some(system.window_grounds(c.variant.platform, c.variant.appearance))
-    } else {
-      None
-    }
+    // A wide window the content takes whole.
     if kind.takes_window() &&
       c.wide() &&
       !followed.departs(c.wide_words()) &&
-      c.bare(own?) is Some((share, grid)) &&
+      c.bare(kind, system) is Some((share, grid)) &&
       share > bare_most {
       let departs = "name the departure in the plan's `## Reference`: a `Departs:` line saying what the window of \{c.variant.platform.name()} holds and why"
       // A grid grows already: a `Fit` at its `most` leaves the room under

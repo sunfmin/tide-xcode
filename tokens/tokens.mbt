@@ -354,10 +354,6 @@ pub fn DesignSystem::token_of(
 }
 
 ///|
-/// The names of the tokens the starter draws a screen's own ground in.
-let window_tokens : FixedArray[String] = ["surface.base", "surface.grouped"]
-
-///|
 /// The colors a window's own ground is drawn in on `platform` in
 /// `appearance`, before a screen draws anything of its subject: the system's
 /// background and grouped background, and `surface.base` and
@@ -369,7 +365,7 @@ pub fn DesignSystem::window_grounds(
 ) -> Array[Rgb] {
   let declared = self.colors
     .iter()
-    .filter(c => window_tokens.contains(c.name))
+    .filter(c => c.name is ("surface.base" | "surface.grouped"))
     .filter_map(c => c.value(appearance))
   let system = ["systemBackground", "systemGroupedBackground"]
     .iter()
