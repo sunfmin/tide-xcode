@@ -1902,6 +1902,27 @@ final class MacCanvasInkTests: XCTestCase {
         XCTAssertEqual(drawn.filter { $0.overlaps != nil }.map(\.id), ["pa"], "\(overlaps)")
     }
 
+    /// A blank text, a line holding a height behind another, draws nothing
+    /// and is of no `overlaps`, though its box meets the other's; two texts
+    /// of words over it are still each other's.
+    func testABlankTextOverlapsNothing() throws {
+        let drawn = try elements(VStack(spacing: 30) {
+            ZStack {
+                Text(verbatim: " ")
+                Text(verbatim: "Pa").accessibilityIdentifier("pa")
+            }
+            ZStack {
+                Text(verbatim: " ")
+                Text(verbatim: "Ma").accessibilityIdentifier("ma")
+                Text(verbatim: "Ga").accessibilityIdentifier("ga").offset(x: 6, y: 4)
+            }
+        }, height: 300)
+        let overlaps = drawn.filter { $0.overlaps != nil }.map { "\($0.id): \($0.overlaps!)" }
+        XCTAssertTrue(drawn.contains { $0.id == "pa" }, "\(drawn)")
+        XCTAssertEqual(drawn.first { $0.id == "ma" }?.overlaps, [Overlap(words: "Ma", over: "Ga", element: "ga")], "\(overlaps)")
+        XCTAssertEqual(drawn.filter { $0.overlaps != nil }.map(\.id), ["ma"], "\(overlaps)")
+    }
+
     /// The ink of a layer is the box of what it draws, to the half point the
     /// bitmap holds, every row and column of it: two texts a point apart are
     /// told from two that meet.

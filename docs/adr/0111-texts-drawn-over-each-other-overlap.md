@@ -16,4 +16,4 @@ Frames of accessibility elements alone: the wheel's names are one button's label
 
 ## Limits
 
-One text drawn twice in one box (a shadow) is no pair, nor a text and one that scrolls under it, nor words `covered` hides. A text over a mark, a shape or a picture stays the reviewer's to find. Words AppKit or UIKit draw themselves are not read. Measured on macOS 27.2.
+One text drawn twice in one box (a shadow) is no pair, nor a blank text, which draws no ink, and what its box meets, nor a text and one that scrolls under it, nor words `covered` hides. A text over a mark, a shape or a picture stays the reviewer's to find. Words AppKit or UIKit draw themselves are not read. Measured on macOS 27.2.
