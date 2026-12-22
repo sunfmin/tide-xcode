@@ -23,8 +23,14 @@ enum Accessibility {
         return element.accessibilityAttributeValue(NSAccessibility.Attribute(rawValue: "AX" + name))
     }
 
+    /// The words of `element`'s attribute `name`, nil where it has none. A
+    /// toolbar `Menu`'s title is an attributed string, which joins to its
+    /// label's words, or holds alone, the name of the symbol the system
+    /// marks a menu with, no word of the app's (macOS 27.3).
     static func string(_ element: NSObject, _ name: String) -> String? {
-        (attribute(element, name) as? String).flatMap { $0.isEmpty ? nil : $0 }
+        let value = attribute(element, name)
+        let titled = (value as? NSAttributedString)?.string.components(separatedBy: ", ").filter { $0 != "chevron.pulldown" }.joined(separator: ", ")
+        return (value as? String ?? titled).flatMap { $0.isEmpty ? nil : $0 }
     }
 
     static func flag(_ element: NSObject, _ name: String) -> Bool? {

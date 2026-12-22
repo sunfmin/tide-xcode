@@ -1722,6 +1722,25 @@ final class HostTests: XCTestCase {
         XCTAssertTrue(bar.frame.contains(add.frame), "\(add.frame) in \(bar.frame)")
     }
 
+    /// A Mac toolbar's `Menu` is read with the words of its label, or those
+    /// `.accessibilityLabel` gives it: AppKit says them as an attributed
+    /// title (macOS 27.3). One of a symbol alone has the symbol's name; one
+    /// of a picture alone has none, which the `label` rule reports.
+    func testAMacToolbarMenuIsNamedByItsLabelsWordsAndOneWithNoneIsNot() throws {
+        let canvas = Canvas(Variant("mac", platform: "Mac", width: 900, height: 500), whole: false)
+        defer { canvas.close() }
+        let picture = Image(size: CGSize(width: 16, height: 16)) { $0.fill(Path(CGRect(x: 2, y: 2, width: 12, height: 12)), with: .foreground) }
+        canvas.place(NSHostingView(rootView: Text("Body").frame(width: 900, height: 400).toolbar {
+            ToolbarItem { Menu { Button("A") {} } label: { Label { Text("String a Wheel") } icon: { picture } }.accessibilityIdentifier("words") }
+            ToolbarItem { Menu { Button("A") {} } label: { picture }.accessibilityLabel(Text("Cut the Cloth")).accessibilityIdentifier("labelled") }
+            ToolbarItem { Menu { Button("A") {} } label: { Image(systemName: "plus") }.accessibilityIdentifier("symbol") }
+            ToolbarItem { Menu { Button("A") {} } label: { picture }.accessibilityIdentifier("wordless") }
+        }))
+        let menus = canvas.found().filter { $0.role == "menu" }
+        XCTAssertEqual(menus.map(\.id), ["words", "labelled", "symbol", "wordless"])
+        XCTAssertEqual(menus.map(\.label), ["String a Wheel", "Cut the Cloth", "Add", nil])
+    }
+
     /// A field says it holds several lines when it does, empty or filled:
     /// one of a vertical axis and a `TextEditor`, taller than 44 pt by their
     /// lines; never a one-line field, framed 44 pt tall or not.
