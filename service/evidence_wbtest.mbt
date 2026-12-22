@@ -80,6 +80,7 @@ async fn todo(
     undrawn: None,
     beyond: Some({ above: 0, below: 812, left: None, right: None, }),
     mapless: Some(true),
+    sideways: None,
     roleless: None,
     past: Some([]),
   }

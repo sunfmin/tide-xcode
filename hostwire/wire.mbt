@@ -245,6 +245,9 @@ pub(all) struct Capture {
   /// True when a map the screen draws live got no tiles in time; none when
   /// each did.
   mapless : Bool?
+  /// Where each scroll view that scrolls sideways stands in the frame, each
+  /// framed as an element is; none when none does.
+  sideways : Array[Array[Double]]?
   /// The IDs of the elements the frame draws with a label and neither a
   /// role nor a value, which `elements` leaves out; none where the host
   /// cannot tell, or in a capture recorded before captures carried it.

@@ -2042,6 +2042,18 @@ source = "docs/adr/0114-words-a-clipped-room-cuts-are-truncated.md:7"
 check = ["test truncated: words a clipped room cuts are a warning naming its edge; whole inside it, or scrolled, none", "test MacCanvasInkTests/testWordsAClippedRoomCutsAreTruncated, SimulatorTests/testWordsAClippedRoomCutsAreTruncated"]
 
 [[promise]]
+name = "what-runs-past-the-windows-side-is-past-edge"
+says = "An element whose frame runs more than a point past the window's leading or trailing edge, where no sideways scroll view holds it, is a warning of a rule of its own, `past_edge`. Its message names the element, how far its edge lies from the window's leading one, and the window's width."
+source = "docs/adr/0124-what-runs-past-the-windows-side-is-past-edge.md:7"
+check = ["test past_edge: a button and a picture wider than the window are warnings naming the element, its trailing edge and the window's width", "test past_edge: what runs under a column's glass, a hidden picture, what the system lays out and a point over are not found"]
+
+[[promise]]
+name = "a-capture-says-where-its-sideways-scrolls-stand"
+says = "A capture says where each sideways scroll view stands, `sideways`: one whose content is wider than it by a point or more. An element is held by one where the middle of its part in view lies in it."
+source = "docs/adr/0124-what-runs-past-the-windows-side-is-past-edge.md:9"
+check = ["test past_edge: nothing a sideways scroll view holds is found, and what stands outside it is", "test HostTests/testAStackWiderThanTheWindowIsNoSidewaysScrollAndARowInItIs"]
+
+[[promise]]
 name = "a-line-short-by-any-width-is-cut"
 says = "A line too narrow for its words by any width, whose pixels show an ellipsis, is cut"
 source = "docs/adr/0119-only-the-words-a-text-draws-cut-or-break-it.md:7"

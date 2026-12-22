@@ -106,7 +106,8 @@ public final class Session {
         let found = canvas.found()
         // Of a frame scrolled to an item, what the container showing it leaves out.
         let target = presentation.scroll.flatMap { scroll in found.first { $0.id == scroll }?.frame }
-        let beyond = Beyond(canvas.left, showing: target)
+        let left = canvas.left
+        let beyond = Beyond(left, showing: target)
         let (png, width, height) = try png(scale: scale)
         let (wide, high) = (Int(variant.width) * scale, Int(variant.height) * scale)
         guard width == wide, whole ? height == high : height >= high else {
@@ -126,7 +127,7 @@ public final class Session {
             elements: Evidence.elements(found, png: png, scale: scale, window: canvas.size, glass: canvas.glass, drawings: canvas.drawings),
             approximations: Canvas.approximations(of: variant) + (mapless ? ["a live map is drawn without its tiles, a blank or a bare grid: none came within \(Int(LiveMap.bound)) s"] : []), runtime: .current,
             undrawn: undrawn.isEmpty ? nil : undrawn, beyond: beyond, mapless: mapless ? true : nil,
-            roleless: canvas.roleless, past: beyond.map { _ in Evidence.past(found, window: canvas.size) }
+            sideways: Beyond.sideways(left), roleless: canvas.roleless, past: beyond.map { _ in Evidence.past(found, window: canvas.size) }
         )
         return (capture, png)
     }

@@ -161,6 +161,7 @@ pub struct Capture {
   image : String?
   beyond : Beyond?
   mapless : Bool
+  sideways : Array[Box]
   grounds : Grounds?
   elements : FixedArray[Element]
 }
@@ -210,6 +211,7 @@ pub(all) struct Drawn {
   image : String
   beyond : Beyond?
   mapless : Bool
+  sideways : Array[Array[Double]]
   elements : Array[DrawnElement]
 }
 
@@ -584,6 +586,7 @@ pub(all) enum Rule {
   Localized
   Coverage
   Truncated
+  PastEdge
   Covered
   Overlapping
   Scaling

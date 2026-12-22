@@ -28,6 +28,9 @@ final class CapturesTests: XCTestCase {
         XCTAssertEqual(beyond.map { [$0.above, $0.below, $0.left, $0.right] }, [0, 0, 0, 4800])
         XCTAssertEqual(Beyond([grid, pages], showing: nil).map { [$0.above, $0.below, $0.left, $0.right] }, [0, 486, 0, 4800])
         XCTAssertNil(Beyond([grid], showing: nil)?.left, "a list that scrolls only down names no width")
+        // Where each sideways one stands, whichever the frame scrolled to.
+        XCTAssertEqual(Beyond.sideways([grid, form, pages]), [[0, 600, 1032, 400]])
+        XCTAssertNil(Beyond.sideways([grid, form]))
     }
 
     /// A host drawing two scenarios in two iPhone variants, a third left out
