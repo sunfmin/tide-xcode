@@ -10,6 +10,12 @@ A capture says where each sideways scroll view stands, `sideways`: one whose con
 
 Left out are what runs on under a sidebar's or an inspector's column at that edge, hidden elements, a stock control's parts, and the containers and bars whose content is judged itself.
 
+What a column stands over is told by the order the host reads: the pane's elements before the column's own.
+
+## Measured
+
+279 evidence files, 158 app directories, three platforms: 104 distinct findings, 96 true (94 of one app's chart dots, 2 of a shelf cut beside an inspector) and 8 false, all a sideways row in evidence from before `sideways`; that screen drawn again has none. The trial's screen, drawn again, has the picture ending at 488 pt and the button at 472 in 393.
+
 ## Rejected
 
 - `truncated`: an explanation is keyed by rule and element, so one of cut words would clear a cut box.

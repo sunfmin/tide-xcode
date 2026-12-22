@@ -528,6 +528,8 @@ test "past_edge: what runs under a column's glass, a hidden picture, what the sy
   let sidebar = column("side", "sidebar", [10, 10, 300, 1356])
   assert_eq(
     at([
+      // The pane's, read before the column it lies wholly under.
+      framed("wholly-under", [900, 172, 140, 454]),
       inspector,
       sidebar,
       framed("under-inspector", [500, 200, 540, 44]),

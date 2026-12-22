@@ -686,21 +686,27 @@ fn Capture::past_edge(self : Capture, e : Element) -> String? {
     .any(s => s.x <= x && x <= s.x + s.w && s.y <= y && y <= s.y + s.h) {
     return None
   }
-  let under = self.columns() +
-    Array::from_fixed_array(self.elements).filter(s => {
-      s.role == "sidebar" && !s.hidden
-    })
-  if under
-    .iter()
-    .any(c => {
+  // A column on that side, whose own content the host reads after it: what is
+  // read before it, or reaches out of it into the pane, runs on under it.
+  let columns = self.columns().map(c => c.id)
+  let mut read = false
+  for c in self.elements {
+    if c.id == e.id && c.box() == Some(b) {
+      read = true
+    }
+    guard (columns.contains(c.id) || (c.role == "sidebar" && !c.hidden)) &&
       c.box() is Some(cb) &&
-      (if right {
-        cb.x + cb.w / 2.0 > wb.w / 2.0 && b.x < cb.x - 0.5
-      } else {
-        cb.x + cb.w / 2.0 < wb.w / 2.0 && b.x + b.w > cb.x + cb.w + 0.5
-      })
-    }) {
-    return None
+      (cb.x + cb.w / 2.0 > wb.w / 2.0) == right else {
+      continue
+    }
+    let out = if right {
+      b.x < cb.x - 0.5
+    } else {
+      b.x + b.w > cb.x + cb.w + 0.5
+    }
+    if read || out {
+      return None
+    }
   }
   let edge = self.edge_named(if right { "right" } else { "left" })
   // From the leading edge, whichever side it is on.
