@@ -120,7 +120,9 @@ enum Accessibility {
     /// no attributes parts the texts a control's label joins, as on iOS
     /// (`Evidence.pieces`), and is kept so. Its AppKit control's font, or
     /// the attributed text of a SwiftUI `Text`, or the attributed label of
-    /// its control, names them (macOS 27.2). A control's label is said in
+    /// its control, names them: as accessibility's own `AXFont`, or, of a
+    /// selectable `Text`, which AppKit draws in a view, as an `NSFont`
+    /// (macOS 27.2). A control's label is said in
     /// the system's 13 pt regular when `.accessibilityLabel` sets it,
     /// whatever the control draws: where a font of the texts `drawn` in its
     /// frame is not the label's, each run is set in the one
@@ -133,8 +135,8 @@ enum Accessibility {
         var runs: [(range: NSRange, font: (name: String, points: Double)?)] = []
         said.enumerateAttributes(in: NSRange(location: 0, length: said.length)) { attributes, range, _ in
             if attributes.isEmpty { return }
-            let font = attributes[NSAttributedString.Key("AXFont")] as? [String: Any]
-            let name = font?["AXFontName"] as? String, size = (font?["AXFontSize"] as? NSNumber)?.doubleValue
+            let font = attributes[NSAttributedString.Key("AXFont")] as? [String: Any], own = attributes[.font] as? NSFont
+            let name = own?.fontName ?? font?["AXFontName"] as? String, size = own.map { Double($0.pointSize) } ?? (font?["AXFontSize"] as? NSNumber)?.doubleValue
             runs.append((range, name.flatMap { name in size.map { (name, $0) } }))
         }
         if labelled, let fonts = DrawnFonts.drawing(said: runs.map(\.font), shown: drawn()) {

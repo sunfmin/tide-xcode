@@ -1603,6 +1603,44 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(elements.map(\.multiline), fields.map(\.multiline), "the evidence says it")
     }
 
+    /// A selectable `Text`, which AppKit draws in a view of its own, says the
+    /// size and the weight the same text not selectable does, whatever fonts
+    /// it is set in, and is judged broken or cut as it is; so do a
+    /// `LabeledContent`'s label and value. One of 13 pt too faint for its
+    /// size, between 3:1 and 4.5:1, says its color too, which `contrast` judges by it.
+    func testAMacSelectableTextSaysTheSizeAndWeightOfTheSameTextNotSelectable() throws {
+        struct Texts: View {
+            var body: some View {
+                Text(verbatim: "Cool mornings and steady breeze. Sail to the far atolls.").foregroundStyle(Color(.sRGB, red: 0.55, green: 0.55, blue: 0.55))
+                Text(verbatim: "Atolls").font(.title.bold())
+                Text(verbatim: "Atolls").font(.system(size: 15, weight: .semibold, design: .rounded))
+                Text(verbatim: "Atolls").font(.custom("Georgia", fixedSize: 19))
+                Text("\(Text(verbatim: "Far").font(.title.bold())) \(Text(verbatim: "atolls and steady breeze"))")
+                Text(verbatim: "Archipelago").frame(width: 40)
+                LabeledContent { Text(verbatim: "Steady").font(.title2) } label: { Text(verbatim: "Breeze") }
+            }
+        }
+        Accessibility.enable()
+        func texts(_ view: some View) throws -> [Element] {
+            let canvas = Canvas(Variant("mac", platform: "Mac", width: 300, height: 500), whole: false)
+            defer { canvas.close() }
+            canvas.place(NSHostingView(rootView: VStack(spacing: 12) { view }.frame(width: 300, height: 500).background(.white)))
+            for _ in 0..<5 { canvas.turn() }
+            return Evidence.elements(canvas.found(), png: try canvas.png(opaque: true).png, scale: 2, window: CGSize(width: 300, height: 500), drawings: canvas.drawings)
+                .filter { $0.role == "text" && $0.text != "" }
+        }
+        let plain = try texts(Texts().textSelection(.disabled)), selectable = try texts(Texts().textSelection(.enabled))
+        XCTAssertEqual(plain.map(\.points), [13, 22, 15, 19, 13, 13, 13, 17])
+        XCTAssertEqual(plain.map(\.weight), ["regular", "bold", "semibold", "regular", "regular", "regular", "regular", "regular"])
+        XCTAssertEqual(selectable.map(\.text), plain.map(\.text))
+        XCTAssertEqual(selectable.map(\.points), plain.map(\.points))
+        XCTAssertEqual(selectable.map(\.weight), plain.map(\.weight))
+        XCTAssertEqual(selectable.map(\.misfits), plain.map(\.misfits))
+        XCTAssertEqual(selectable.map(\.broken), plain.map(\.broken))
+        let faint = try XCTUnwrap(selectable.first)
+        XCTAssertEqual([faint.background, faint.foreground], ["#FFFFFF", "#8C8C8C"], "\(faint)")
+    }
+
     /// A `ProgressView` and a `Gauge` are each a `progress`: the message its
     /// text, in the font and the color it is drawn in, never its spinner's
     /// or its bar's, and how far it is its value, none for a spinner's.
