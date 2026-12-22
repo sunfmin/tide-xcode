@@ -18,12 +18,7 @@ final class WindowToolbar {
     /// content cleared itself, on the window, is left as it is.
     private var cleared = false
     /// The color asked for, drawn across the bar under its items.
-    private var ground: NSHostingView<Ground>?
-
-    private struct Ground: View {
-        let style: AnyShapeStyle
-        var body: some View { Rectangle().fill(style).ignoresSafeArea().accessibilityHidden(true) }
-    }
+    private var ground: NSHostingView<AnyView>?
 
     /// Gives `window`'s title bar what its content asks, as an app's window
     /// takes it: clear where its background is hidden or a color, and that
@@ -47,8 +42,9 @@ final class WindowToolbar {
             ground = nil
             return
         }
-        let drawn = ground ?? NSHostingView(rootView: Ground(style: color))
-        drawn.rootView = Ground(style: color)
+        let filled = AnyView(Rectangle().fill(color).ignoresSafeArea().accessibilityHidden(true))
+        let drawn = ground ?? NSHostingView(rootView: filled)
+        drawn.rootView = filled
         if drawn.superview !== bar {
             drawn.frame = bar.bounds
             drawn.autoresizingMask = [.width, .height]

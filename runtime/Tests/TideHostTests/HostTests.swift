@@ -543,10 +543,13 @@ final class HostTests: XCTestCase {
         let blue = Color(red: 0, green: 0, blue: 1)
         for dark in [false, true] {
             let ground = dark ? [0x2B, 0x24, 0x1C] : [0xF4, 0xE9, 0xD6]
-            func band(_ asked: Bar, inspector: Bool = true) throws -> [Int] { try self.band(asked, ground: ground, inspector: inspector, dark: dark) }
+            func band(_ asked: Bar, inspector: Bool = true, x: Int = 300) throws -> [Int] {
+                channels(try walled(ground: ground, inspector: inspector, dark: dark, bar: asked, clipped: false), x: x, y: 6)
+            }
             XCTAssertEqual(try band(Bar(visibility: .hidden)), ground, "dark \(dark)")
             XCTAssertEqual(try band(Bar(visibility: .hidden), inspector: false), ground, "dark \(dark), no inspector")
             XCTAssertEqual(try band(Bar(color: blue)), [0, 0, 255], "dark \(dark)")
+            XCTAssertEqual(try band(Bar(color: blue), x: 700), [0, 0, 255], "dark \(dark), over the inspector")
             XCTAssertEqual(try band(Bar(color: blue, visibility: .hidden)), ground, "dark \(dark)")
             XCTAssertNotEqual(try band(Bar(visibility: .visible)), ground, "dark \(dark): the system's bar")
         }
@@ -629,11 +632,6 @@ final class HostTests: XCTestCase {
         }))
         canvas.turn()
         return try XCTUnwrap(NSBitmapImageRep(data: try canvas.png(Rect(x: 0, y: 0, width: 880, height: 20), opaque: true).png))
-    }
-
-    /// The band of `walled` over its column, above the title.
-    private func band(_ bar: Bar, ground: [Int], inspector: Bool, dark: Bool) throws -> [Int] {
-        channels(try walled(ground: ground, inspector: inspector, dark: dark, bar: bar, clipped: false), x: 300, y: 6)
     }
 
     /// The color of `image`, at 2x, at a point from its top left.
