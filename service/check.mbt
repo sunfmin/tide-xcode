@@ -244,10 +244,20 @@ fn lacking(
       fix: "write the type of \{values} where it is declared (`let total: Int = …`), or give the interpolation one (`\\(Int(…))`), then add the key `check` names to \{catalog}, translated in each of the manifest's locales, and run `check` again",
     })
   }
+  refused_for(
+    faults,
+    "the string catalog has no entry for \{faults.length()} key(s) the app's sources use",
+  )
+}
+
+///|
+/// The refusal of `faults`: `what` they are, and the first's message. None
+/// when there is no fault.
+fn refused_for(faults : Array[@core.Fault], what : String) -> @core.Answer? {
   guard faults is [first, ..] else { None }
   Some(
     Refused(
-      error="the string catalog has no entry for \{faults.length()} key(s) the app's sources use: \{first.message}",
+      error="\{what}: \{first.message}",
       faults=FixedArray::from_array(faults),
     ),
   )
@@ -272,12 +282,9 @@ fn colliding(
       fix: "keep one of these keys, in \{catalog} and every source that uses the others, then run `check` again",
     }
   })
-  guard faults is [first, ..] else { None }
-  Some(
-    Refused(
-      error="the \{what} has \{faults.length()} set(s) of keys the build's string-symbol generation names alike: \{first.message}",
-      faults=FixedArray::from_array(faults),
-    ),
+  refused_for(
+    faults,
+    "the \{what} has \{faults.length()} set(s) of keys the build's string-symbol generation names alike",
   )
 }
 
@@ -296,12 +303,9 @@ fn nameless(
     message: "\{with_uses(k)} has no string symbol in \{catalog}, as it holds no letter or digit but its format specifiers', which the build refuses",
     fix: "put a word in the key (`%@ and %@`), in \{catalog} and every source that uses it, or take it out of \{catalog} and join the texts with no key of their own (`Text(verbatim: \"\\(first), \\(second)\")`), then run `check` again",
   })
-  guard faults is [first, ..] else { None }
-  Some(
-    Refused(
-      error="the \{what} has \{faults.length()} key(s) the build's string-symbol generation has no name for: \{first.message}",
-      faults=FixedArray::from_array(faults),
-    ),
+  refused_for(
+    faults,
+    "the \{what} has \{faults.length()} key(s) the build's string-symbol generation has no name for",
   )
 }
 

@@ -379,9 +379,7 @@ pub fn Strings::sample_same_symbol(
 /// punctuation alone (`%@, %@`). Each with every place the sources use it,
 /// `<path>:<line>`, in the catalog's order.
 pub fn Strings::no_symbol(self : Strings) -> Array[(String, Array[String])] {
-  self.entries
-  .filter(e => e.symbol && !names_symbol(e.key))
-  .map(e => (e.key, self.used_at(e)))
+  no_symbol(self.entries, e => self.used_at(e))
 }
 
 ///|
@@ -390,9 +388,17 @@ pub fn Strings::no_symbol(self : Strings) -> Array[(String, Array[String])] {
 pub fn Strings::sample_no_symbol(
   self : Strings,
 ) -> Array[(String, Array[String])] {
-  self.samples
-  .filter(e => e.symbol && !names_symbol(e.key))
-  .map(e => (e.key, []))
+  no_symbol(self.samples, _ => [])
+}
+
+///|
+/// Each key of `entries` that is to have a string symbol and names none,
+/// with what `at` answers for its entry.
+fn no_symbol(
+  entries : Array[Entry],
+  at : (Entry) -> Array[String],
+) -> Array[(String, Array[String])] {
+  entries.filter(e => e.symbol && !names_symbol(e.key)).map(e => (e.key, at(e)))
 }
 
 ///|
@@ -411,50 +417,44 @@ fn names_symbol(key : String) -> Bool {
 }
 
 ///|
-/// The characters past ASCII the generator drops from a symbol's name, each
-/// range's first and last: symbols, punctuation and spaces Swift allows in
-/// no name. Read from `xcstringstool generate-symbols` (Xcode's), each
-/// character a key of its own.
-let dropped : Array[(Char, Char)] = [
-  ('\u{80}', '\u{A7}'),
-  ('\u{A9}', '\u{A9}'),
-  ('\u{AB}', '\u{AC}'),
-  ('\u{AE}', '\u{AE}'),
-  ('\u{B0}', '\u{B1}'),
-  ('\u{B6}', '\u{B6}'),
-  ('\u{BB}', '\u{BB}'),
-  ('\u{BF}', '\u{BF}'),
-  ('\u{D7}', '\u{D7}'),
-  ('\u{F7}', '\u{F7}'),
-  ('\u{1680}', '\u{1680}'),
-  ('\u{180E}', '\u{180E}'),
-  ('\u{2000}', '\u{2001}'),
-  ('\u{2004}', '\u{200A}'),
-  ('\u{200E}', '\u{2029}'),
-  ('\u{202F}', '\u{203E}'),
-  ('\u{2041}', '\u{2053}'),
-  ('\u{2055}', '\u{205F}'),
-  ('\u{2190}', '\u{245F}'),
-  ('\u{2500}', '\u{2775}'),
-  ('\u{2794}', '\u{2BFF}'),
-  ('\u{2E00}', '\u{2E7F}'),
-  ('\u{3000}', '\u{3003}'),
-  ('\u{3008}', '\u{3020}'),
-  ('\u{3030}', '\u{3030}'),
-  ('\u{E000}', '\u{F8FF}'),
-  ('\u{FD3E}', '\u{FD3F}'),
-  ('\u{FDD0}', '\u{FDEF}'),
-  ('\u{FE45}', '\u{FE46}'),
-  ('\u{FFFE}', '\u{FFFF}'),
-]
-
-///|
-/// Whether the generator keeps `c` in a symbol's name.
+/// Whether the generator keeps `c` in a symbol's name. Past ASCII it drops
+/// the symbols, punctuation and spaces Swift allows in no name: read from
+/// `xcstringstool generate-symbols` (Xcode's), each character a key of its
+/// own.
 fn in_symbol(c : Char) -> Bool {
-  if c.is_ascii() {
-    word(c) || c == '$'
-  } else {
-    !dropped.iter().any(r => c >= r.0 && c <= r.1)
+  match c {
+    '\u{0}'..<='\u{7F}' => word(c) || c == '$'
+    '\u{80}'..<='\u{A7}'
+    | '\u{A9}'
+    | '\u{AB}'..<='\u{AC}'
+    | '\u{AE}'
+    | '\u{B0}'..<='\u{B1}'
+    | '\u{B6}'
+    | '\u{BB}'
+    | '\u{BF}'
+    | '\u{D7}'
+    | '\u{F7}'
+    | '\u{1680}'
+    | '\u{180E}'
+    | '\u{2000}'..<='\u{2001}'
+    | '\u{2004}'..<='\u{200A}'
+    | '\u{200E}'..<='\u{2029}'
+    | '\u{202F}'..<='\u{203E}'
+    | '\u{2041}'..<='\u{2053}'
+    | '\u{2055}'..<='\u{205F}'
+    | '\u{2190}'..<='\u{245F}'
+    | '\u{2500}'..<='\u{2775}'
+    | '\u{2794}'..<='\u{2BFF}'
+    | '\u{2E00}'..<='\u{2E7F}'
+    | '\u{3000}'..<='\u{3003}'
+    | '\u{3008}'..<='\u{3020}'
+    | '\u{3030}'
+    | '\u{E000}'..<='\u{F8FF}'
+    | '\u{FD3E}'..<='\u{FD3F}'
+    | '\u{FDD0}'..<='\u{FDEF}'
+    | '\u{FE45}'..<='\u{FE46}'
+    | '\u{FFFE}'..<='\u{FFFF}' => false
+    _ => true
   }
 }
 
