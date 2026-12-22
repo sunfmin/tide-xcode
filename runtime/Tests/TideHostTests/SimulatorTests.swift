@@ -993,6 +993,13 @@ final class SimulatorTests: XCTestCase {
         try capture("BubbleButtons()", declared: BubbleButtons.source, BubbleButtons.check)
     }
 
+    /// A `.bordered` button's words at accessibility3 are read in their own
+    /// color on iPhone and iPad, never in the ground's its pill's round
+    /// corners show. Opt in as the tests above.
+    func testTheGroundOutsideAPillsCornersIsNoneOfItsWords() throws {
+        try capture("PillButtons()", declared: PillButtons.source, PillButtons.check)
+    }
+
     /// Words an opaque drawing hides more than half of are `covered` on
     /// iPhone and iPad, as on the Mac. Opt in as the tests above.
     func testWordsAnOpaqueDrawingHidesAreCovered() throws {
