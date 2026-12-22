@@ -71,6 +71,24 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|
     #|In the phone's column, a `ScrollView` of the figure over the value and its control, it is `figure(height: room.size.height * 0.46)`, `room` a `GeometryReader`'s around the scroll view: `least` is the height it has loaded, and it grows past that only where the words need more (a long reason, the largest text), the column scrolling. Beside the value it is `figure(height: nil).frame(width: room.size.width / 2)`: it fills its half, and words taller than that scroll on it.
     #|
+    #|A drawing that reaches one side of the window reaches the other as well. iPhone Duo keeps a column at the display's right edge for the system's bars, out of the safe area (`tide-xcode help layout`), and a ground that stops there is a hard cut beside a blank strip. So the drawing draws its ground (the mat, a hill, water, a cord, a table) on under that column, behind its things; its things, the words and the controls stay in the safe area. The line is the drawing's own, so the loaded one and the bare one take it alike, over the whole window or its upper part:
+    #|
+    #|```swift
+    #|struct Mat: View {
+    #|    let items: [Item]
+    #|    /// An item is open in an inspector beside it.
+    #|    var inspected = false
+    #|
+    #|    var body: some View {
+    #|        Tins(items: items)
+    #|            .frame(maxWidth: .infinity, maxHeight: .infinity)
+    #|            .background { Weave().ignoresSafeArea(edges: inspected ? .leading : .horizontal) }
+    #|    }
+    #|}
+    #|```
+    #|
+    #|`.horizontal`, as the column is at the right in either writing direction. A drawing that holds the leading half stops at the content beside it, line or no line, and one in a card or with margins has no use for it. An open inspector ends the ground at its edge: it takes its width as the trailing safe area, and a ground that ignores that runs under its glass.
+    #|
     #|`notice` takes its `symbol` as a `String?` and has this body, as a `ContentUnavailableView` takes the whole window and a state's plate is as tall as its words:
     #|
     #|```swift
