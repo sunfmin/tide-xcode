@@ -379,10 +379,7 @@ let made_by_field : String = "made_by"
 /// The tide-xcode a review request's JSON says it was made by: none in one
 /// from before requests named it.
 pub fn made_by(request : Json) -> String? {
-  guard request is Object(fields) &&
-    fields.get(made_by_field) is Some(String(made_by)) else {
-    None
-  }
+  guard request is Object({ "made_by": String(made_by), .. }) else { None }
   Some(made_by)
 }
 
@@ -888,19 +885,22 @@ fn Record::answers(self : Record, request : Json, digest : String) -> Bool {
 
 ///|
 /// That another tide-xcode made the request the record answers than made
-/// `request`, naming both, and, when the record stands though the
+/// `request`, naming both, and, when the record `stands` though the
 /// instructions differ, why: none when one made both, or `request` names
 /// none.
-fn Record::other_version(self : Record, request : Request) -> String? {
+fn Record::other_version(
+  self : Record,
+  request : Request,
+  stands~ : Bool,
+) -> String? {
   guard request.made_by is Some(now) && self.made_by != Some(now) else { None }
   let was = self.made_by.unwrap_or("a tide-xcode from before requests named it")
-  let stands = if self.request != request.digest &&
-    self.answers(ToJson::to_json(request), request.digest) {
+  let why = if stands && self.request != request.digest {
     "; only the reviewer's instructions differ, which are the tool's, so the record stands"
   } else {
     ""
   }
-  Some("the record answers a request made by \{was}, this is \{now}\{stands}")
+  Some("the record answers a request made by \{was}, this is \{now}\{why}")
 }
 
 ///|
@@ -1577,10 +1577,7 @@ pub fn Outcome::blocking(self : Outcome) -> Array[String] {
     )
   }
   if self.reviewer != Done && self.reviewer != NotNeeded {
-    let versions = match self.other_version {
-      Some(versions) => "\{versions}: "
-      None => ""
-    }
+    let versions = self.other_version.map(v => "\{v}: ").unwrap_or("")
     why.push(
       "independent review \{@help.Table::code(self.reviewer)}: \{versions}\{self.why}",
     )
@@ -1784,8 +1781,8 @@ pub fn check(
     reviewer,
     why,
     other_version: match record {
-      Some(record) if reviewer != NotNeeded && record.intact() =>
-        record.other_version(request)
+      Some(record) if !(reviewer is (NotNeeded | Altered)) =>
+        record.other_version(request, stands=reviewer != Stale)
       _ => None
     },
     errors: FixedArray::from_array(errors),
