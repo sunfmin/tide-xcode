@@ -153,7 +153,7 @@ async fn answer(
       if behind_system(change.system) is Some(behind) {
         say("review request: \{behind}")
       }
-      let request = review_request(change)
+      let request = review_request(change, tool=provider)
       // Sized under a stand-in directory: `review run`'s own differs only in
       // the length of its path, in each capture's `detail`.
       let sized = @review.VerdictRequest::new(
@@ -166,7 +166,7 @@ async fn answer(
     Review(Run(request~, last~)) =>
       @core.Answer::recorded(run_reviewer(request, last~))
     Review(Check(change, record~, explanations~)) => {
-      let request = review_request(change)
+      let request = review_request(change, tool=provider)
       let given : @review.Given = match record {
         Some(path) => read(path, "the review record", given)
         None => NoRecord

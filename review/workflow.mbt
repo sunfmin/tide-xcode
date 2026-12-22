@@ -183,6 +183,8 @@ pub let instructions : String = {
 pub struct Request {
   revision : String
   digest : String
+  /// The tide-xcode that made it, `tide-xcode 0.1.192`: no part of `digest`.
+  made_by : String?
   scope : Scope
   captures : FixedArray[Capture]
   /// Every screen and state the current evidence holds, in scope or not,
@@ -258,8 +260,9 @@ pub fn Request::findings(self : Request) -> Array[Found] {
 }
 
 ///|
-/// The request's JSON, its digest aside: `uncovered` and `failing` only
-/// when a scenario is, `failed` and `left_out` only when a platform is.
+/// The request's JSON, its digest and `made_by` aside: `uncovered` and
+/// `failing` only when a scenario is, `failed` and `left_out` only when a
+/// platform is.
 fn Request::body(self : Request) -> Map[String, Json] {
   let body : Map[String, Json] = {
     "kind": Json::string(request_kind),
@@ -361,7 +364,26 @@ pub fn Request::recurring(self : Request) -> Array[Recurring] {
 pub impl ToJson for Request with fn to_json(self) {
   let body = self.body()
   body["digest"] = Json::string(self.digest)
+  if self.made_by is Some(made_by) {
+    body[made_by_field] = Json::string(made_by)
+  }
   Json::object(body)
+}
+
+///|
+/// The field of a request, and of the record that answers it, that names
+/// the tide-xcode the request was made by.
+let made_by_field : String = "made_by"
+
+///|
+/// The tide-xcode a review request's JSON says it was made by: none in one
+/// from before requests named it.
+pub fn made_by(request : Json) -> String? {
+  guard request is Object(fields) &&
+    fields.get(made_by_field) is Some(String(made_by)) else {
+    None
+  }
+  Some(made_by)
 }
 
 ///|
@@ -370,7 +392,8 @@ pub impl ToJson for Request with fn to_json(self) {
 /// `current`, the catalog entries a reviewer judges on their platforms,
 /// each changed capture's approved one, the app's design `plan`, and the
 /// owner's `critiques` recalled for the captures most like them; `starter`
-/// is the starter's sentences the rules judge (`run`).
+/// is the starter's sentences the rules judge (`run`). `made_by` names the
+/// tide-xcode that makes it.
 pub fn request(
   current : Evidence,
   base : Evidence?,
@@ -379,6 +402,7 @@ pub fn request(
   critiques~ : Array[Critique] = [],
   plan? : String,
   starter~ : Array[String] = [],
+  made_by? : String,
 ) -> Request {
   let scope = scope(current, base)
   let ids = scope.ids()
@@ -404,6 +428,7 @@ pub fn request(
   let r = {
     revision: current.revision,
     digest: "",
+    made_by,
     scope,
     captures: FixedArray::from_array(captures),
     states: once(all.map(c => "\{c.screen}/\{c.state}")),
@@ -732,6 +757,9 @@ pub struct Record {
   /// and digest (`inputs`), by which `check` names what changed: none in a
   /// record from before it kept them.
   inputs : FixedArray[(String, String)]
+  /// The tide-xcode that made the request it answers: none in a record from
+  /// before requests named it.
+  made_by : String?
   digest : String
 }
 
@@ -769,6 +797,9 @@ fn Record::body(self : Record) -> Map[String, Json] {
   }
   if self.uncompared.length() > 0 {
     body["uncompared"] = ToJson::to_json(self.uncompared)
+  }
+  if self.made_by is Some(made_by) {
+    body[made_by_field] = Json::string(made_by)
   }
   body
 }
@@ -814,14 +845,7 @@ fn Record::differs(self : Record, request : Request) -> String {
   if self.inputs.length() == 0 {
     return "the revision and the captures of scope are the same, so the findings, guidance, design plan, critiques or approved captures differ"
   }
-  let now = inputs(ToJson::to_json(request))
-  let was = Array::from_fixed_array(self.inputs)
-  let fields = []
-  for i in [..now, ..was] {
-    if !(now.contains(i) && was.contains(i)) && !fields.contains(i.0) {
-      fields.push(i.0)
-    }
-  }
+  let fields = self.changed(ToJson::to_json(request))
   let named = fields.map(input_name).join(", ")
   let plan = if fields.contains("plan") {
     ": it, `plan.md` beside `--system`, is read from the working tree at `request` and again at `check`, so it must not change between them"
@@ -829,6 +853,54 @@ fn Record::differs(self : Record, request : Request) -> String {
     ""
   }
   "the revision and the captures of scope are the same, but \{named} differ\{if fields.length() == 1 { "s" } else { "" }}\{plan}"
+}
+
+///|
+/// The fields of `request`, a review request's JSON, that the record's
+/// request held otherwise, by the digests it keeps (`inputs`).
+fn Record::changed(self : Record, request : Json) -> Array[String] {
+  let now = inputs(request)
+  let was = Array::from_fixed_array(self.inputs)
+  let fields = []
+  for i in [..now, ..was] {
+    if !(now.contains(i) && was.contains(i)) && !fields.contains(i.0) {
+      fields.push(i.0)
+    }
+  }
+  fields
+}
+
+///|
+/// Whether the record answers `request`, the JSON of the request of digest
+/// `digest`: it was made on that request, or on one of the same revision
+/// by another tide-xcode that differs in `instructions` alone. Those are the
+/// tool's text, so the verdict was given on all this request holds of the
+/// change (ADR 0122); of one tide-xcode, they were edited.
+fn Record::answers(self : Record, request : Json, digest : String) -> Bool {
+  self.request == digest ||
+  (
+    request is Object({ "revision": String(revision), .. }) &&
+    self.revision == revision &&
+    self.made_by != made_by(request) &&
+    self.changed(request) == ["instructions"]
+  )
+}
+
+///|
+/// That another tide-xcode made the request the record answers than made
+/// `request`, naming both, and, when the record stands though the
+/// instructions differ, why: none when one made both, or `request` names
+/// none.
+fn Record::other_version(self : Record, request : Request) -> String? {
+  guard request.made_by is Some(now) && self.made_by != Some(now) else { None }
+  let was = self.made_by.unwrap_or("a tide-xcode from before requests named it")
+  let stands = if self.request != request.digest &&
+    self.answers(ToJson::to_json(request), request.digest) {
+    "; only the reviewer's instructions differ, which are the tool's, so the record stands"
+  } else {
+    ""
+  }
+  Some("the record answers a request made by \{was}, this is \{now}\{stands}")
 }
 
 ///|
@@ -849,13 +921,14 @@ fn judged_by(scope : Json) -> Array[(String, String)] {
 }
 
 ///|
-/// The digest of each field of a review request's JSON but its revision
-/// and its digest: what a record keeps of the request it answers.
+/// The digest of each field of a review request's JSON but its revision,
+/// its digest and the tide-xcode that made it: what a record keeps of the
+/// request it answers.
 pub fn inputs(request : Json) -> Array[(String, String)] {
   guard request is Object(fields) else { [] }
   fields
   .to_array()
-  .filter(f => f.0 != "revision" && f.0 != "digest")
+  .filter(f => !["revision", "digest", made_by_field].contains(f.0))
   .map(f => (f.0, digest(f.1.stringify())))
 }
 
@@ -923,7 +996,7 @@ pub struct Lacked {
 /// and every answer then stand. A complete record is none: run on it, the
 /// review is done anew.
 pub fn Record::lacks(self : Record, request : Json, digest : String) -> Lacked? {
-  guard self.request == digest else { None }
+  guard self.answers(request, digest) else { None }
   let captures = self.unexamined()
   let asked = comparisons(request, notes=Array::from_fixed_array(self.notes))
   let comparisons = unanswered(asked, answered(asked, Some(self)))
@@ -1096,6 +1169,7 @@ fn Carried::new(
 /// it. One that `joined` names, the answer to `Restatement::between`, is
 /// listed with the key of the verdict's finding it states again. One that
 /// `refuted` names, the answer to the verdict's `Recheck`, is not listed.
+/// `made_by` is the tide-xcode that made the request.
 pub fn Record::new(
   request : String,
   revision : String,
@@ -1109,6 +1183,7 @@ pub fn Record::new(
   refuted~ : Array[Refuted] = [],
   uncompared~ : Array[Uncompared] = [],
   inputs~ : Array[(String, String)] = [],
+  made_by? : String,
 ) -> Record {
   let carried = Carried::new(verdict, captures, inputs, last, refuted~)
   let s = carried.standing.length()
@@ -1145,6 +1220,7 @@ pub fn Record::new(
     notes: FixedArray::from_array(notes(last, captures)),
     uncompared: FixedArray::from_array(uncompared),
     inputs: FixedArray::from_array(inputs),
+    made_by,
     digest: "",
   }
   { ..r, digest: r.seal(), }
@@ -1174,7 +1250,7 @@ pub(all) enum Given {
 pub fn Record::read(json : Json) -> Record raise @input.InputError {
   let o = @input.Obj::stamped(json, "the review record", record_kind, 1, [
     "request", "revision", "reviewer", "captures", "verdict", "findings", "restated",
-    "refuted", "preferences", "notes", "uncompared", "inputs", "digest",
+    "refuted", "preferences", "notes", "uncompared", "inputs", made_by_field, "digest",
   ])
   let claimed = o.string("digest")
   let written = json is Object(fields) &&
@@ -1226,6 +1302,7 @@ pub fn Record::read(json : Json) -> Record raise @input.InputError {
       .mapi((i, u) => uncompared(u, "the review record's uncompared[\{i}]")),
     ),
     inputs: digests(o, "inputs"),
+    made_by: o.string_or_none(made_by_field),
     digest: claimed,
   }
   if written {
@@ -1238,7 +1315,7 @@ pub fn Record::read(json : Json) -> Record raise @input.InputError {
 ///|
 /// A request read back from its JSON, its digest, its revision and each
 /// capture of its scope as a record keeps it (`judged_by`): refused unless
-/// it is one, of a digest that matches what it holds.
+/// it is one, of a digest that matches what it holds but `made_by`.
 pub fn Request::read(
   json : Json,
 ) -> (String, String, Array[(String, String)]) raise @input.InputError {
@@ -1249,11 +1326,12 @@ pub fn Request::read(
     "revision", "instructions", "scope", "states", "added", "changed", "removed",
     "historical", "uncovered", "failing", "failed", "left_out", "findings", "corrected",
     "unjudged", "guidance", "rubric", "plan", "shape", "approved", "critiques", "recurring",
-    "digest",
+    "digest", made_by_field,
   ])
   let claimed = o.string("digest")
   let body = fields.copy()
   body.remove("digest")
+  body.remove(made_by_field)
   guard digest(Json::object(body).stringify()) == claimed else {
     raise @input.BadInput(
       "the review request does not match its digest: it was edited after `review request` answered it",
@@ -1334,7 +1412,7 @@ pub impl @help.Table for Reviewer with fn help(self) {
     Missing =>
       "No review record was given: run `review run` on this request. When the reviewer is unavailable, the change waits; nothing stands in for the review."
     Stale =>
-      "The record answers another request: the evidence, the design system, the design plan or the base changed since. Run `review request` and `review run` again."
+      "The record answers another request: the evidence, the design system, the design plan, the base or the tool's rules changed since. Run `review request` and `review run` again."
     Altered =>
       "The record does not match its digest, or its verdict names another request: it was not written as `review run` wrote it. Run `review run` again."
     Incomplete =>
@@ -1427,6 +1505,9 @@ pub struct Outcome {
   request : Request
   reviewer : Reviewer
   why : String
+  /// Both versions, when another tide-xcode made the request the record
+  /// answers (`Record::other_version`).
+  other_version : String?
   errors : FixedArray[Found]
   warnings : FixedArray[(Warned, Explanation?)]
   corrected : FixedArray[String]
@@ -1496,8 +1577,12 @@ pub fn Outcome::blocking(self : Outcome) -> Array[String] {
     )
   }
   if self.reviewer != Done && self.reviewer != NotNeeded {
+    let versions = match self.other_version {
+      Some(versions) => "\{versions}: "
+      None => ""
+    }
     why.push(
-      "independent review \{@help.Table::code(self.reviewer)}: \{self.why}",
+      "independent review \{@help.Table::code(self.reviewer)}: \{versions}\{self.why}",
     )
   }
   why
@@ -1523,7 +1608,7 @@ pub impl ToJson for Outcome with fn to_json(self) {
       Json::object(o)
     })
     .collect()
-  {
+  let json : Map[String, Json] = {
     "status": Json::string(if self.pass() { "pass" } else { "blocked" }),
     "revision": Json::string(self.request.revision),
     "request": Json::string(self.request.digest),
@@ -1543,6 +1628,10 @@ pub impl ToJson for Outcome with fn to_json(self) {
     "unused_explanations": ToJson::to_json(self.unused),
     "blocking": ToJson::to_json(self.blocking()),
   }
+  if self.other_version is Some(versions) {
+    json["other_version"] = Json::string(versions)
+  }
+  Json::object(json)
 }
 
 ///|
@@ -1577,7 +1666,7 @@ fn judge(
       "the record is not as `review run` wrote it: run `review run` again",
     )
   }
-  if record.request != request.digest {
+  if !record.answers(ToJson::to_json(request), request.digest) {
     return (
       Stale,
       "the record answers request \{record.request} of revision \{record.revision}, not \{request.digest}: \{record.differs(request)}; run `review request` and `review run` again",
@@ -1694,6 +1783,11 @@ pub fn check(
     request,
     reviewer,
     why,
+    other_version: match record {
+      Some(record) if reviewer != NotNeeded && record.intact() =>
+        record.other_version(request)
+      _ => None
+    },
     errors: FixedArray::from_array(errors),
     warnings: FixedArray::from_array(warnings),
     corrected: FixedArray::from_array(corrected),

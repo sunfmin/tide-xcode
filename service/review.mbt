@@ -62,8 +62,12 @@ async fn last_reviewed(evidence : String) -> String? {
 
 ///|
 /// The review request of `change`. Refused when the design system has
-/// errors or the evidence is of another revision.
-async fn review_request(change : @core.Change) -> @review.Request {
+/// errors or the evidence is of another revision. `tool` is this
+/// tide-xcode, `tide-xcode/0.1.192`.
+async fn review_request(
+  change : @core.Change,
+  tool~ : String,
+) -> @review.Request {
   let system = design_system(change.system)
   let errors = system.check().filter(f => f.severity() == Error)
   if !errors.is_empty() {
@@ -104,6 +108,7 @@ async fn review_request(change : @core.Change) -> @review.Request {
     critiques~,
     plan?=design_plan(change.system),
     starter=@project.starter_sentences(),
+    made_by="\{@core.binary} \{version_of(tool)}",
   )
 }
 
@@ -655,6 +660,7 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
       refuted~,
       uncompared~,
       inputs~,
+      made_by?=@review.made_by(request),
     )
   })
 }

@@ -17,7 +17,7 @@ pub let reviewer_captures : Int32 = 32
 /// file of its own the reviewer Reads, which holds the rest of the capture,
 /// its elements among it, and the findings the rules made on it; its
 /// `findings` counted by rule; and no `approved` or `corrected`, which only
-/// the comparisons show. A request past `reviewer_budget` or of more than
+/// the comparisons show, or `made_by`. A request past `reviewer_budget` or of more than
 /// `reviewer_captures` captures is split into parts, each a reviewer's, each with a share of `scope` and the rest whole. The
 /// digest stays the request's, which each part's verdict answers.
 pub struct VerdictRequest {
@@ -81,6 +81,7 @@ pub fn VerdictRequest::new(
   body["findings"] = by_rule(findings)
   body.remove("approved")
   body.remove("corrected")
+  body.remove(made_by_field)
   { parts: split(body, scope, left), details, }
 }
 
