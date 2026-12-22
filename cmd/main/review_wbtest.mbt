@@ -132,7 +132,10 @@ async test "help design is the workflow a newcomer reads whole, under 40 KB: the
     ] {
     assert_true(out.contains(line), msg=line)
   }
-  for topic in ["taste", "layout", "captures", "rules", "scripts", "verdicts"] {
+  for
+    topic in [
+      "taste", "layout", "concepts", "captures", "rules", "scripts", "verdicts",
+    ] {
     assert_true(out.contains("`tide-xcode help \{topic}`"), msg=topic)
     let (code, page, err) = run(["help", topic])
     assert_eq((code, err), (0, ""))
@@ -980,13 +983,7 @@ async test "help design asks for the design plan before any screen is built, rev
       "a first screen that is the starter's list, with no reason given for keeping it, is a `warning`",
       "read `tide-xcode help screens`", "The plan's `## Reference` names the kind its first screen follows",
       "it writes 3 to 5 concepts under `## Concepts`, which differ in kind, not in look",
-      "each pair judged twice, in both orders", "a pair whose two orders disagree is a tie",
-      "why every other lost", "is a `review`, AD-152", "A field missing or under five words is written to lose: `check` refuses it",
-      "sketch each one's first screen before judging (ADR 0115)", "on the first display of each platform the project targets",
-      "`- Sketch: `design/sketches/a-ipad-13.png`, `design/sketches/a-mac.png``",
-      "or fewer sketches than the project has platforms", "each with its sketch by its absolute path",
-      "the owner's pick, or note on parts, wins over the judge's", "never by the agent that wrote them",
-      "under letters shuffled anew", "a line `Judged by: <the call>`", "The plan names, under `## Core tasks` and before any screen",
+      "is a `review`, AD-152", "`tide-xcode help concepts`", "The plan names, under `## Core tasks` and before any screen",
       "the manifest's `core_flows`: these scenarios and no others", "A scenario ends on one state, so its captures show the after alone",
       "from `list-loaded`: `count-bead``",
     ] {
@@ -1002,6 +999,28 @@ async test "help design asks for the design plan before any screen is built, rev
   assert_true(
     out.find("`## Concepts`").unwrap() < out.find("`## Reference`").unwrap(),
   )
+}
+
+///|
+async test "help concepts takes the concepts before any is preferred, sketches them to one finish and judges the pairs by calls that wrote none" {
+  let (code, out, err) = run(["help", "concepts"])
+  assert_eq((code, err), (0, ""))
+  for
+    line in [
+      "names 8 to 10 first screens in a line each, differing in kind", "add your own as lines alike, shuffled among them",
+      "picks the three most worth drawing, told nothing of who wrote which", "Sketch them to one finish: the same sample, the same real words",
+      "says whether one is visibly less finished: draw on it, then judge", "a line `Drawn from: ",
+      "each pair judged twice, in both orders", "a pair whose two orders disagree is a tie",
+      "of two tied at the top, the one that is not your own first idea", "why every other lost",
+      "A field missing or under five words is written to lose: `check` refuses it",
+      "sketch each one's first screen before judging (ADR 0115)", "on the first display of each platform the project targets",
+      "`- Sketch: `design/sketches/a-ipad-13.png`, `design/sketches/a-mac.png``",
+      "or fewer sketches than the project has platforms", "each with its sketch by its absolute path",
+      "the owner's pick, or note on parts, wins over the judge's", "never by the agent that wrote them",
+      "under letters shuffled anew", "a line `Judged by: <the call>`",
+    ] {
+    assert_true(out.contains(line), msg=line)
+  }
 }
 
 ///|
