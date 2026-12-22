@@ -13,6 +13,9 @@
 # A tide-xcode that has no `check --no-build` (it answers `usage`) is said
 # so, `preflight: sources skipped: …`, and counts as no failure.
 #
+# PREFLIGHT_MODULE_CACHE names a module cache several projects share; without
+# it each project has its own.
+#
 # It prints those refusals and the compiler's errors, one line for the
 # sources' and one per platform, `preflight: <sources|iOS|macOS> <pass|fail>
 # in <n>s`, and exits 1 when one failed.
@@ -38,7 +41,7 @@ module() {
     find "$sources" -name '*.swift' -exec xcrun --sdk "$sdk" swiftc \
         -emit-sil -o /dev/null -wmo -parse-as-library -suppress-warnings \
         -swift-version "$language" -target "$target" -enable-testing \
-        -D DEBUG -module-cache-path "$out/cache" -I "$out" \
+        -D DEBUG -module-cache-path "${PREFLIGHT_MODULE_CACHE:-$out/cache}" -I "$out" \
         -module-name "$module" -emit-module-path "$out/$module.swiftmodule" \
         "$@" {} +
 }

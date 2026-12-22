@@ -100,6 +100,19 @@ async fn built_as_starter(dir : String, at~ : String = ".build") -> Unit {
 }
 
 ///|
+/// The copy of the project at `dir` that `measure` builds, in the user's
+/// cache, given a copy of the starter's build before its first: its path, as
+/// the runtime's `Measure.mirror` names it. The caller asserts `measure` used
+/// it, so a mirror named otherwise fails here and is not merely slow.
+async fn measured_as_starter(dir : String) -> String {
+  guard @env.get_env_var("HOME") is Some(home) else { fail("no HOME") }
+  let name = dir.split("/").last().unwrap()
+  let copy = "\{home}/Library/Caches/tide-xcode/measure/\{@approval.sha256_hex(@utf8.encode(dir))[:8]}/\{name}"
+  built_as_starter(copy)
+  copy
+}
+
+///|
 /// Installs the pinned WebdriverIO client of acceptance/, unless the lock it
 /// was installed from is the lock now (`npm ci`, scripts off).
 async fn install_client() -> Unit {

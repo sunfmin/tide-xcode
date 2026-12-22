@@ -471,7 +471,12 @@ async fn preflight(exe : String, dir : String) -> (Int32, String) {
   let ran = @process.run(
     "scripts/qa-preflight.sh",
     [dir],
-    extra_env={ "TIDE_XCODE": exe },
+    // One module cache for every project of a run: the system's modules are
+    // read from their interfaces once for each platform.
+    extra_env={
+      "TIDE_XCODE": exe,
+      "PREFLIGHT_MODULE_CACHE": "\{@env.current_dir().unwrap()}/_build/preflight-modules",
+    },
     stdin=Empty,
     stdout=Collect,
     accepted_exit_code=_ => true,
@@ -1219,9 +1224,10 @@ async test "measure times the budget on a fresh generated app with its samples a
   let exe = binary()
   @scratch.with_dir("project", async fn(scratch) {
     let dir = mac(exe, scratch)
-    built_as_starter(dir)
+    let copy = measured_as_starter(dir)
     let (code, out) = tide(exe, ["measure", dir, "--samples", "3"])
     assert_true(code == 0 || code == 20, msg=out.stringify())
+    assert_true(@fs.exists("\{copy}/Package.swift"), msg=copy)
     let report = field(out, "report")
     assert_eq(field(field(report, "switchScreen"), "count"), 3)
     assert_eq(built_by(report), Json::string(@hostbuild.runtime_digest))
@@ -1253,6 +1259,27 @@ async test "measure times the budget on a fresh generated app with its samples a
     assert_eq(field(field(field(out, "report"), "met"), "switch_screen"), false)
     let (code, out) = tide(exe, ["measure", dir, "--samples", "0"])
     assert_eq((code, code_of(out)), (2, "usage"))
+    // Its scenes library speaking module ABI 1, it is refused
+    // outdated_runtime, naming upgrade.
+    let catalog = "\{dir}/Sources/TideScene/Catalog.swift"
+    let text = @fs.read_text(catalog)
+    assert_true(text.contains("public static let abi = 2"))
+    @fs.write_text(
+      catalog,
+      text.replace(
+        old="public static let abi = 2",
+        new="public static let abi = 1",
+      ),
+      create_mode=CreateOrTruncate,
+    )
+    let (code, out) = tide(exe, ["measure", dir, "--samples", "1"])
+    assert_eq(
+      (code, code_of(out)),
+      (24, "outdated_runtime"),
+      msg=out.stringify(),
+    )
+    let fix = out.stringify()
+    assert_true(fix.contains("tide-xcode upgrade \{dir}"), msg=fix)
   })
 }
 
@@ -1305,10 +1332,12 @@ async test "a project the previous release generated measures and replays on thi
     let dir = "\{scratch}/MacApp"
     let _ = @process.run("cp", ["-R", "fixtures/old-layout/MacApp", dir])
     built_as_starter(dir)
+    let copy = measured_as_starter(dir)
     let host_file = "Sources/TideHost/Host.swift"
     assert_true(@fs.exists("\{dir}/\{host_file}"))
     let (code, out) = tide(exe, ["measure", dir, "--samples", "1"])
     assert_true(code == 0 || code == 20, msg=out.stringify())
+    assert_true(@fs.exists("\{copy}/Package.swift"), msg=copy)
     assert_eq(
       built_by(field(out, "report")),
       Json::string(@hostbuild.runtime_digest),
@@ -1338,35 +1367,6 @@ async test "a project the previous release generated measures and replays on thi
     assert_eq(code, 0, msg=out.stringify())
     assert_true(@fs.exists("\{dir}/\{host_file}"))
     assert_true(@fs.exists("\{dir}/Sources/tide-host/main.swift"))
-  })
-}
-
-///|
-async test "a project whose scenes library speaks module ABI 1 is refused outdated_runtime naming upgrade" {
-  guard !mutated() else { return }
-  let exe = binary()
-  @scratch.with_dir("project", async fn(scratch) {
-    let dir = mac(exe, scratch)
-    built_as_starter(dir)
-    let catalog = "\{dir}/Sources/TideScene/Catalog.swift"
-    let text = @fs.read_text(catalog)
-    assert_true(text.contains("public static let abi = 2"))
-    @fs.write_text(
-      catalog,
-      text.replace(
-        old="public static let abi = 2",
-        new="public static let abi = 1",
-      ),
-      create_mode=CreateOrTruncate,
-    )
-    let (code, out) = tide(exe, ["measure", dir, "--samples", "1"])
-    assert_eq(
-      (code, code_of(out)),
-      (24, "outdated_runtime"),
-      msg=out.stringify(),
-    )
-    let fix = out.stringify()
-    assert_true(fix.contains("tide-xcode upgrade \{dir}"), msg=fix)
   })
 }
 
