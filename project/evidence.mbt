@@ -205,9 +205,8 @@ pub fn evidence(
             cut: e.cut,
             broken: e.broken.unwrap_or(false),
             covered: e.covered.unwrap_or(false),
-            overlaps: e.overlaps
-            .unwrap_or([])
-            .map(o => { words: o.words, over: o.over, element: o.element, }),
+            overlaps: overlaps(e.overlaps),
+            under: overlaps(e.under),
             hidden: e.hidden.unwrap_or(false),
             hit: e.hit,
             background: e.background,
@@ -268,4 +267,13 @@ pub fn Phases::of(marks : Array[@hostwire.Mark], seconds : Double) -> Phases {
     wait: seconds(Wait),
     draw: seconds(Draw),
   }
+}
+
+///|
+/// The texts over texts, or under controls, a host tells, as a review reads
+/// them: none where it tells none.
+fn overlaps(told : Array[@hostwire.Overlap]?) -> Array[@review.Overlap] {
+  told
+  .unwrap_or([])
+  .map(o => { words: o.words, over: o.over, element: o.element, })
 }

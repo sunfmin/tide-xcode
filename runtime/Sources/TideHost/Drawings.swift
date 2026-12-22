@@ -39,6 +39,9 @@ struct Drawings {
     /// it, its ink 30 pt above the word's (takt's readout, a QA trial of
     /// 0.1.172, iPad).
     var overlaps: [Overlap] = []
+    /// Each of `texts` a line of which a later drawing hides part of, half
+    /// of the text or less, and that drawing's box (`Covering.under`).
+    var under: [(words: Words, cover: CGRect)] = []
 
     /// A text drawn: the part of its box in view, the box whole, which the
     /// window's edge or a scroll view's may cut, and the lines it is drawn
@@ -50,7 +53,7 @@ struct Drawings {
         var whole: CGRect
         var lines: [String] = []
         var scroll: CGRect?
-        /// Its words, read only where it is one of `overlaps`.
+        /// Its words, read only where it is one of `overlaps` or `under`.
         var said: String? = nil
         /// The part of `shown` its glyphs are drawn in, read only where its
         /// box meets another's (`overlap`); null, which meets nothing, where it
@@ -125,7 +128,7 @@ struct Drawings {
                  behind: behind + later.behind,
                  fills: fills + later.fills.map { Fill(frame: $0.frame, over: $0.over + pictures.count) },
                  shapes: shapes + later.shapes, bezels: bezels + later.bezels,
-                 overlaps: overlaps + later.overlaps)
+                 overlaps: overlaps + later.overlaps, under: under + later.under)
     }
 
     /// Whether `layer` is one SwiftUI draws words in.
@@ -163,30 +166,35 @@ struct Drawings {
             && parent.bounds.size == layer.frame.size && layer.frame.origin == .zero && isSwiftUIs(parent)
     }
 
-    /// The box, in `layer`'s points, of what it draws: its glyphs' ink, read
-    /// from the layer drawn at 2 pixels a point; nil where it draws nothing.
+    /// The box, in `layer`'s points, of what it draws: its glyphs' ink; nil
+    /// where it draws nothing.
     @MainActor
     static func ink(of layer: CALayer) -> CGRect? {
+        let box = inked(layer).reduce(CGRect.null) { $0.union(CGRect(origin: $1, size: .zero)) }
+        return box.isNull ? nil : box.insetBy(dx: -0.25, dy: -0.25)
+    }
+
+    /// The points of `layer` it draws, in its own points: the middle of each
+    /// pixel it inks, drawn at 2 pixels a point.
+    @MainActor
+    static func inked(_ layer: CALayer) -> [CGPoint] {
         let scale: CGFloat = 2, box = layer.bounds
         let width = Int((box.width * scale).rounded(.up)), height = Int((box.height * scale).rounded(.up))
         guard width > 0, height > 0,
               let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
                                       space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
-              let data = context.data else { return nil }
+              let data = context.data else { return [] }
         context.scaleBy(x: scale, y: scale)
         context.translateBy(x: -box.minX, y: -box.minY)
         layer.draw(in: context)
-        var (left, right, low, high) = (width, -1, height, -1)
+        var points: [CGPoint] = []
         for row in 0..<height {
             for column in 0..<width where data.load(fromByteOffset: row * context.bytesPerRow + column * 4 + 3, as: UInt8.self) > 0 {
-                left = min(left, column); right = max(right, column)
-                low = min(low, row); high = max(high, row)
+                // A bitmap's first row in memory is its top, the context's greatest y.
+                points.append(CGPoint(x: box.minX + (CGFloat(column) + 0.5) / scale, y: box.minY + (CGFloat(height - 1 - row) + 0.5) / scale))
             }
         }
-        guard right >= 0 else { return nil }
-        // A bitmap's first row in memory is its top, the context's greatest y.
-        return CGRect(x: box.minX + CGFloat(left) / scale, y: box.minY + CGFloat(height - 1 - high) / scale,
-                      width: CGFloat(right - left + 1) / scale, height: CGFloat(high - low + 1) / scale)
+        return points
     }
 
     /// Whether a layer of the frame and the color of `layer`, more or less
@@ -268,6 +276,7 @@ extension Drawings {
             words.shown = words.ink!
             return words
         }
+        under = covering.under.map { (said($0.words), inScene($0.cover)) }
         for (n, first) in uncovered.enumerated() {
             for second in uncovered[(n + 1)...] where Drawings.overlap(texts[first], texts[second]) && Drawings.overlap(inked(first), inked(second)) {
                 overlaps.append(Overlap(first: said(first), second: said(second)))

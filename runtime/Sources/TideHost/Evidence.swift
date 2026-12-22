@@ -85,6 +85,11 @@ public struct Element: Codable, Equatable {
     /// element's whose text is drawn first, or, where that is no element's,
     /// the other's. Written only when there is one.
     public var overlaps: [Overlap]? = nil
+    /// Each of its texts a control drawn after it hides part of, half or
+    /// less (`Drawings.under`): the text's words, and the control's label and
+    /// id. Where the text is no element's, the control's own, with no
+    /// `element`. Written only when there is one.
+    public var under: [Overlap]? = nil
     /// Drawn over by a Mac sheet, half of it or more: kept, as VoiceOver
     /// still reads it, but none of what the capture shows, so no rule judges
     /// it. Written only when so.
@@ -736,35 +741,47 @@ enum Evidence {
             return Element(
                 id: id, role: item.role, label: item.label, text: item.text, prompt: item.prompt, value: item.value,
                 frame: points(item.frame),
-                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, multiline: item.multiline, truncated: item.truncated || cut || edge != nil, cut: edge, broken: (item.broken && !unlettered && !oneLined && !renamed && !readWhole) || drawnBroken ? true : nil, covered: covered ? true : nil, overlaps: overlaps[index], hidden: item.hidden ? true : nil, hit: item.hit.map(points), background: background ?? ink?.on,
+                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, multiline: item.multiline, truncated: item.truncated || cut || edge != nil, cut: edge, broken: (item.broken && !unlettered && !oneLined && !renamed && !readWhole) || drawnBroken ? true : nil, covered: covered ? true : nil, overlaps: overlaps.texts[index], under: overlaps.under[index], hidden: item.hidden ? true : nil, hit: item.hit.map(points), background: background ?? ink?.on,
                 points: size, largest: size.flatMap { size in largest.flatMap { $0 > size ? $0 : nil } }, weight: item.font?.weight, foreground: ink?.text
             )
         }
     }
 
     /// The texts of `drawings` drawn over each other (`Drawings.overlaps`),
-    /// for each of `shown`, whose ids are `ids`: a text is of the smallest
-    /// text or control that shows it as its own words (`words(of:)`), none
-    /// a Mac sheet hides; a pair is of its first text's, or else of its
-    /// second's.
-    static func overlaps(_ shown: [Found], ids: [String], in drawings: Drawings) -> [Int: [Overlap]] {
-        var found: [Int: [Overlap]] = [:]
-        guard !drawings.overlaps.isEmpty else { return found }
+    /// and those a control hides part of (`Drawings.under`), for each of
+    /// `shown`, whose ids are `ids`: a text is of the smallest text or
+    /// control that shows it as its own words (`words(of:)`), none a Mac
+    /// sheet hides, and a drawing of the smallest control it is drawn in. A
+    /// pair is of its first text's, or else of the other's. What a control
+    /// draws over its own words is its design, and what no control draws
+    /// hides them only as `covered`.
+    static func overlaps(_ shown: [Found], ids: [String], in drawings: Drawings) -> (texts: [Int: [Overlap]], under: [Int: [Overlap]]) {
+        var (found, under) = ([Int: [Overlap]](), [Int: [Overlap]]())
+        guard !drawings.overlaps.isEmpty || !drawings.under.isEmpty else { return (found, under) }
         let holders = shown.indices.filter { !shown[$0].hidden && !shown[$0].part && texts.union(labelled).contains(shown[$0].role) }
             .map { (index: $0, lettering: words(of: shown[$0], in: drawings)) }
-        func holder(_ words: Drawings.Words) -> Int? {
-            holders.filter { $0.lettering.contains(words.shown) }.map(\.index)
-                .min { shown[$0].frame.width * shown[$0].frame.height < shown[$1].frame.width * shown[$1].frame.height }
+        func smallest(_ indices: [Int]) -> Int? {
+            indices.min { shown[$0].frame.width * shown[$0].frame.height < shown[$1].frame.width * shown[$1].frame.height }
         }
+        func holding(_ words: Drawings.Words) -> [Int] { holders.filter { $0.lettering.contains(words.shown) }.map(\.index) }
         for pair in drawings.overlaps {
-            let (first, second) = (holder(pair.first), holder(pair.second))
+            let (first, second) = (smallest(holding(pair.first)), smallest(holding(pair.second)))
             if let first {
                 found[first, default: []].append(Overlap(words: pair.first.said ?? "", over: pair.second.said ?? "", element: second.map { ids[$0] }))
             } else if let second {
                 found[second, default: []].append(Overlap(words: pair.second.said ?? "", over: pair.first.said ?? "", element: nil))
             }
         }
-        return found
+        for (words, cover) in drawings.under {
+            let own = holding(words)
+            guard let control = smallest(holders.map(\.index).filter { labelled.contains(shown[$0].role) && !Evidence.own([cover], in: shown[$0].shown(shown[$0].frame)).isEmpty }),
+                  !own.contains(control) else { continue }
+            let text = smallest(own)
+            let pair = Overlap(words: words.said ?? "", over: shown[control].label ?? "", element: text.map { _ in ids[control] })
+            // A control may draw its fill in several layers.
+            if under[text ?? control]?.contains(pair) != true { under[text ?? control, default: []].append(pair) }
+        }
+        return (found, under)
     }
 
     /// The least a fill is read from, in points each way: a separator and

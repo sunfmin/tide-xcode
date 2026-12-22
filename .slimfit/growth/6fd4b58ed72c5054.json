@@ -1,0 +1,10 @@
+{
+  "tree": "bfc6469f135f5663307930f4798ab0d6a74a6992+81b04dfa8dc26698",
+  "lines": 59,
+  "serves": "tide-xcode#792",
+  "considered": "Reusing the overlap rule and its field, whose message says texts are drawn over each other, which a button's fill is not; lowering covered's bound for every drawing, which marks cards and pictures that meet a text by design. The Overlap type, the opacity reading and the ink reading are reused.",
+  "reviewer": "codex:01a29e7e-39b1-7803-9eb8-8709c62ee219:default",
+  "author": "claude-code:1ca052dd-28fa-5eb1-8324-46fa7a15b2d2:opus",
+  "cut": "runtime/Sources/TideHost/Covering.swift can replace hiddenShare’s parallel counters, zip and maximum with Dictionary(grouping: Drawings.inked(layer)) by line and contains checking whether that line’s hidden count reaches leastHidden, since only the threshold matters. In review/evidence.mbt, make overlaps_of a local function inside element capturing o, removing the repeated object argument and separate helper signature.",
+  "answer": "Made both cuts."
+}
