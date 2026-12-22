@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "A drawing with worded marks, inset on every side in a Mac's window, is still a card, unless each mark holds a picture beside its words ([ADR 0130](0130-a-named-picture-is-a-mark.md)). One full width at `large` too, as on an iPhone, is still a second ground.",
+  "source": "docs/adr/0125-what-a-layout-moves-is-no-new-card-or-ground.md:22",
+  "why": "the trial's story and a stated limit, not a promise of the rules"
+}

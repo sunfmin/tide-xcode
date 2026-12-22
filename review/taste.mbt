@@ -110,9 +110,19 @@ fn section_figure_least(mac : Bool) -> Double? {
 let mac_body : Double = 13.0
 
 ///|
+/// How wide `text` is set on one line at `points`: a character half as wide
+/// as its points, a CJK one as wide.
+fn set_width(text : StringView, points : Double) -> Double {
+  text
+  .iter()
+  .fold(init=0.0, (sum, c) => {
+    sum + (if c.to_int() >= 0x2E80 { points } else { points / 2.0 })
+  })
+}
+
+///|
 /// Whether `self` is a button outside a List at its own `points` whose label
-/// is too long for one line of its width, a character set half as wide as
-/// its points, a CJK one as wide: its words, wrapped, make its height.
+/// is too long for one line of its width: its words, wrapped, make its height.
 fn Element::wrapped_row(self : Element) -> Bool {
   guard self.role == "button" &&
     self.hit is None &&
@@ -121,12 +131,37 @@ fn Element::wrapped_row(self : Element) -> Bool {
     self.points is Some(points) else {
     return false
   }
-  let set = l
-    .iter()
-    .fold(init=0.0, (sum, c) => {
-      sum + (if c.to_int() >= 0x2E80 { points } else { points / 2.0 })
-    })
-  set > w
+  set_width(l, points) > w
+}
+
+///|
+/// How many times the height of its words a button is, at least, where it
+/// holds a picture beside them: over the trials' Macs a row of words is 2.8 at
+/// most, a drawing over its name and a line 4.9 or more (ADR 0130).
+let pictured_least : Double = 3.0
+
+///|
+/// Whether `self` is a mark of a drawing: a button whose words the host reads
+/// none of (not `measured`), or one that holds a picture beside its words, a
+/// tile (`tile_least`) far taller than the lines they take in its width, each
+/// text its label combines (SwiftUI joins them with ", ") on lines of its own,
+/// a line 1.3 times its points tall.
+/// A List row's (`hit`) is none: what it stacks makes its height.
+fn Element::drawn_mark(self : Element) -> Bool {
+  guard self.role == "button" else { return false }
+  guard self.measured else { return true }
+  guard self.hit is None &&
+    self.label is Some(l) &&
+    self.box() is Some({ w, h, .. }) &&
+    self.largest_points() is Some(points) &&
+    w >= tile_least &&
+    h >= tile_least else {
+    return false
+  }
+  let lines = l
+    .split(", ")
+    .fold(init=0.0, (sum, t) => sum + (set_width(t, points) / w).ceil())
+  h >= pictured_least * lines * points * 1.3
 }
 
 ///|
@@ -1014,15 +1049,19 @@ fn taste(
     e.role == "container" && e.background is Some(_) && e.box() is Some(_)
   })
   // A drawing of the subject's own container (a chest, a shelf, a rack)
-  // round its marks: it holds two or more buttons and nothing else, each
-  // a drawing whose words the host reads none of (not `measured`). A card
-  // round a form, a list or worded buttons holds more. What it holds is
-  // what lies in it and in no container within it, by their whole boxes:
-  // a chest of many quilts runs on under the window's foot.
+  // round its marks: it holds two or more (`drawn_mark`), at most one plain
+  // button for what is done to them, and nothing else. A card round a form,
+  // a list or worded buttons holds more. What it holds is what lies in it
+  // and in no container within it, by their whole boxes: a chest of many
+  // quilts runs on under the window's foot. A stock control's part, as the
+  // scroll bar such a chest has, is the system's and not counted.
   let holds_marks = (e : Element) => {
     guard e.box() is Some(eb) else { false }
     let inside = shown.filter(x => {
-      x.id != e.id && x.box() is Some(xb) && xb.within(eb)
+      x.id != e.id &&
+      !(x.role == "button" && x.part) &&
+      x.box() is Some(xb) &&
+      xb.within(eb)
     })
     let held = inside.filter(x => {
       let xb = x.box().unwrap()
@@ -1036,8 +1075,10 @@ fn taste(
         !gb.within(xb)
       })
     })
-    held.length() >= 2 &&
-    held.all(x => x.role == "button" && !x.part && !x.measured)
+    let marks = held.filter(x => x.drawn_mark()).length()
+    marks >= 2 &&
+    held.length() <= marks + 1 &&
+    held.all(x => x.role == "button")
   }
   // A Mac sheet is a screen of its own over the window's, its inspector's too.
   let sheets = sheet.map_or([], s => [s])
