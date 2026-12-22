@@ -1,0 +1,10 @@
+{
+  "tree": "f39428580ed88d2042e6d66ea5f1919cf2b853a5+fca9b7eb62a017ea",
+  "lines": 90,
+  "serves": "tide-xcode#804",
+  "considered": "same_symbol's entries/at pattern, catalog_shape and word, all reused; the characters Apple's generator drops have no home here to reuse",
+  "reviewer": "codex:01a29fc0-1971-7112-bbc8-ba5378852f77:default",
+  "author": "claude-code:544e5ddf-4c0a-53f8-b307-848447be6e81:opus",
+  "cut": "project/strings.mbt: share the no_symbol filter and mapping between both catalogs using the same entries/at callback pattern as same_symbol, and replace the dropped tuple table and linear search with a Char match grouping singleton characters and ranges. service/check.mbt: share the empty-fault guard and Refused construction between colliding and nameless, passing their distinct error descriptions.",
+  "answer": "All three made; refused_for serves lacking too. What is left over the allowance is mostly the 30 character ranges, one a line as moon fmt lays them out"
+}

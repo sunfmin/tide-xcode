@@ -335,6 +335,64 @@ async test "check --no-build is red on sample catalog keys whose string symbols 
 }
 
 ///|
+async test "check --no-build is red on a key of either catalog that has no string symbol, before any build" {
+  @scratch.with_dir("no-symbol", async fn(root) {
+    let project = "\{root}/Keys"
+    let created = handle(
+      New(dir=project, options={
+        name: "Keys",
+        bundle_id: "com.example.keys",
+        summary: "",
+        platforms: ["macOS"],
+        locales: ["en"],
+        editions: ["main"],
+      }),
+    )
+    assert_true(
+      created.exit_code().get() == 0,
+      msg=ToJson::to_json(created).stringify(),
+    )
+    // Adds `keys` to the catalog named `name`, each written by hand.
+    async fn add(name : String, keys : Array[String]) -> Unit {
+      let catalog = "\{project}/Sources/KeysApp/\{name}.xcstrings"
+      guard @json.parse(existing(catalog).unwrap()) is Object(o) &&
+        o.get("strings") is Some(Object(strings)) else {
+        fail("the new project's \{name} catalog does not read")
+      }
+      for key in keys {
+        strings[key] = { "extractionState": "manual" }
+      }
+      put(catalog, Json::object(o).stringify())
+    }
+
+    add("Localizable", ["%@ and %@", "%lld cm"])
+    let passed = handle(Check(dir=project, no_build=true))
+    assert_true(
+      passed.exit_code().get() == 0,
+      msg=ToJson::to_json(passed).stringify(),
+    )
+    add("Localizable", ["%@, %@"])
+    add("Sample", ["—"])
+    guard handle(Check(dir=project, no_build=true)) is Refused(faults~, error~) else {
+      fail("check --no-build passed keys with no string symbol")
+    }
+    assert_true(error.contains("%@, %@"), msg=error)
+    assert_eq(Array::from_fixed_array(faults.map(f => (f.code, f.message))), [
+      (
+        @core.BuildFailed,
+        "\"%@, %@\" has no string symbol in Sources/KeysApp/Localizable.xcstrings, as it holds no letter or digit but its format specifiers', which the build refuses",
+      ),
+      (
+        @core.BuildFailed,
+        "\"—\" has no string symbol in Sources/KeysApp/Sample.xcstrings, as it holds no letter or digit but its format specifiers', which the build refuses",
+      ),
+    ])
+    assert_true(faults[0].fix.contains("`%@ and %@`"), msg=faults[0].fix)
+    @fs.remove(root, recursive=true)
+  })
+}
+
+///|
 async test "check warns while the project is behind its design system, naming what upgrade would write, and not after it" {
   @scratch.with_dir("behind", async fn(root) {
     let project = "\{root}/Marka"
