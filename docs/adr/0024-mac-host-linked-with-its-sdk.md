@@ -10,7 +10,7 @@ The window server composites the glass, and `cacheDisplay` leaves it out. The ca
 
 A scroll view's content that runs under the toolbar is, on screen, blurred and veiled by the window's ground: the scroll edge effect's pocket, two backdrop layers the window server composites and `cacheDisplay` leaves out, so a capture drew that content sharp through the toolbar whatever the app set: in the QA trial of Ata on 2026-12-18, a question bubble drawn in the toolbar band beside the title, under `.scrollEdgeEffectStyle(.hard, for: .top)` and `.toolbarBackground(.visible, for: .windowToolbar)` alike, where a key window on macOS 27.3 (`screencapture -l`) veils it.
 
-The capture blurs each pocket's part of the picture by the radius its backdrop's filter names, lays the window's ground over it as much as the pocket replays it, then draws the title bar and toolbar over that.
+The capture blurs each pocket's part of the picture by the radius its backdrop's filter names, lays the window's ground over it as much as the pocket replays it, then draws the title bar and toolbar over that. A split view column, the sidebar or an inspector, is drawn before the pockets, as it lies under them: drawn after, an inspector's scrolled Form stood sharp in the toolbar band, where a live window (macOS 27.3, light and dark) shows no word of it.
 
 Those layers and the views are drawn in the order the layer tree has them: a slider's groove under its fill.
 

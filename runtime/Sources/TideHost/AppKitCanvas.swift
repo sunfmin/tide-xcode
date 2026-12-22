@@ -370,9 +370,19 @@ final class Canvas {
         }
         let drawn = try make(alpha: true)
         Vibrancy.hiding(placeholderLabels) {
-            ScrollPocket.drawing(frame, in: bounds, into: drawn) { frame.cacheDisplay(in: bounds, to: drawn) }
-            drawMarkers(of: frame, in: bounds, into: drawn)
-            if #available(macOS 26, *) { fillGlass(of: frame, in: bounds, into: drawn) }
+            // A column's glass and its content lie under the scroll pockets
+            // and the title bar; a tinted glass is the toolbar's own, over them.
+            var items: [NSView] = []
+            if #available(macOS 26, *) { items = Self.itemsOverColumns(of: frame) }
+            ScrollPocket.drawing(frame, in: bounds, into: drawn, leaving: items.compactMap(\.layer)) {
+                frame.cacheDisplay(in: bounds, to: drawn)
+                drawMarkers(of: frame, in: bounds, into: drawn)
+                if #available(macOS 26, *) { fill(Self.columns(of: frame), of: frame, in: bounds, into: drawn) }
+            }
+            if #available(macOS 26, *) {
+                fill(Self.glasses(of: frame).filter { $0.tintColor != nil }, of: frame, in: bounds, into: drawn)
+                draw(items, of: frame, in: bounds, into: drawn)
+            }
             drawSheets(in: bounds, into: drawn)
         }
         var bitmap = drawn
@@ -403,16 +413,25 @@ final class Canvas {
             .filter { !$0.isHidden && String(describing: type(of: $0)).hasSuffix("SimpleLabel") }.compactMap(\.layer)
     }
 
-    /// Fills each glass the window server composites and `cacheDisplay`
-    /// leaves out, its content over it, as a focused window shows it: a
-    /// split view column's (the sidebar's), which `cacheDisplay` leaves
-    /// black, with the window's background it shows through; then one AppKit
-    /// tints (a `.borderedProminent` toolbar button's) with its tint.
     @available(macOS 26, *)
-    private func fillGlass(of frame: NSView, in bounds: NSRect, into bitmap: NSBitmapImageRep) {
-        let views = Canvas.views(in: frame).filter { !$0.isHiddenOrHasHiddenAncestor }
-        let shown = views.compactMap { $0 as? NSGlassEffectView }
-        let columns = shown.filter { $0.superview?.superview is NSSplitView }
+    private static func glasses(of frame: NSView) -> [NSGlassEffectView] {
+        views(in: frame).compactMap { $0 as? NSGlassEffectView }.filter { !$0.isHiddenOrHasHiddenAncestor }
+    }
+
+    /// The glass of each split view column: the sidebar's, an inspector's.
+    @available(macOS 26, *)
+    private static func columns(of frame: NSView) -> [NSGlassEffectView] {
+        glasses(of: frame).filter { $0.superview?.superview is NSSplitView }
+    }
+
+    /// Fills each of `glasses`, which the window server composites and
+    /// `cacheDisplay` leaves out, its content over it, as a focused window
+    /// shows it: a split view column's, which `cacheDisplay` leaves black,
+    /// with the window's background it shows through; one AppKit tints (a
+    /// `.borderedProminent` toolbar button's) with its tint.
+    @available(macOS 26, *)
+    private func fill(_ glasses: [NSGlassEffectView], of frame: NSView, in bounds: NSRect, into bitmap: NSBitmapImageRep) {
+        let columns = Self.columns(of: frame)
         NSGraphicsContext.saveGraphicsState()
         defer { NSGraphicsContext.restoreGraphicsState() }
         NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
@@ -424,7 +443,7 @@ final class Canvas {
             view.cacheDisplay(in: rect, to: drawn)
             drawn.draw(in: view.convert(rect, to: frame), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
         }
-        for glass in columns + shown.filter({ $0.tintColor != nil }) {
+        for glass in glasses {
             let shape = glass.convert(glass.bounds, to: frame)
             let radius = min(glass.cornerRadius, shape.height / 2, shape.width / 2)
             glass.effectiveAppearance.performAsCurrentDrawingAppearance { (glass.tintColor ?? .windowBackgroundColor).setFill() }
@@ -453,12 +472,28 @@ final class Canvas {
             }
             NSGraphicsContext.current?.cgContext.flush()
         }
-        // A toolbar item over a column, its symbol alone, in the label
-        // color: drawn there as a vibrant mask, white, which the window
-        // server tints.
-        let covered = columns.map { $0.convert($0.bounds, to: frame) }
-        for viewer in views where String(describing: type(of: viewer)) == "NSToolbarItemViewer"
-            && covered.contains(where: { $0.intersects(viewer.convert(viewer.bounds, to: frame)) }) {
+    }
+
+    /// The toolbar items over a split view column.
+    @available(macOS 26, *)
+    private static func itemsOverColumns(of frame: NSView) -> [NSView] {
+        let covered = columns(of: frame).map { $0.convert($0.bounds, to: frame) }
+        return views(in: frame).filter { viewer in
+            String(describing: type(of: viewer)) == "NSToolbarItemViewer" && !viewer.isHiddenOrHasHiddenAncestor
+                && covered.contains { $0.intersects(viewer.convert(viewer.bounds, to: frame)) }
+        }
+    }
+
+    /// Draws each of `items`, toolbar items over a column, its symbol alone,
+    /// in the label color: drawn there as a vibrant mask, white, which the
+    /// window server tints.
+    private func draw(_ items: [NSView], of frame: NSView, in bounds: NSRect, into bitmap: NSBitmapImageRep) {
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+        NSRect(origin: .zero, size: bounds.size).clip()
+        NSGraphicsContext.current?.cgContext.translateBy(x: -bounds.minX, y: -bounds.minY)
+        for viewer in items {
             guard let mask = viewer.bitmapImageRepForCachingDisplay(in: viewer.bounds) else { continue }
             viewer.cacheDisplay(in: viewer.bounds, to: mask)
             let symbol = NSImage(size: viewer.bounds.size, flipped: false) { rect in

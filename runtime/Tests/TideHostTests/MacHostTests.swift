@@ -55,7 +55,10 @@ final class MacHostTests: XCTestCase {
     /// app laid it out on 2026-12-20: the Mac draws the Form scrolled, its
     /// capture holds the note and says what lies above it, and the scenario
     /// passes. A Mac Form scrolls to no ID given to an if/else, which the
-    /// starter's note was.
+    /// starter's note was. What it scrolled under the window's toolbar is
+    /// blurred and veiled there, light and dark, as in a live window
+    /// (`screencapture -l`, macOS 27.3, reads the band within 2 levels of
+    /// 255), never read through it.
     func testAScrollTargetInAMacInspectorsFormIsScrolledTo() throws {
         let out = IOSHostTests.scratch
         defer { try? FileManager.default.removeItem(at: out) }
@@ -68,6 +71,12 @@ final class MacHostTests: XCTestCase {
         }
         // Beside it a grid that holds more than the window, more than the Form does, as the trial's.
         try edit("Screens.swift", "NavigationStack { Color.white }", "NavigationStack { ScrollView { Color.white.frame(height: 2000) } }")
+        // The inspector's button in the window's toolbar, as `help layout`'s `wide` has it.
+        try edit("Screens.swift", "                    .inspectorColumnWidth(380)\n            }", """
+                            .inspectorColumnWidth(380)
+                    }
+                    .toolbar { ToolbarItem(placement: .primaryAction) { Button {} label: { Image(systemName: "sidebar.trailing") } } }
+        """)
         // A drawing over its rows, as the trial's piece is: more than the window holds.
         try edit("Screens.swift", "                Section {\n                    doneness(item)", "                Section { Color.clear.frame(height: 400) }\n                Section {\n                    doneness(item)")
         let executable = Bundle(for: MacHostTests.self).bundleURL.deletingLastPathComponent().appendingPathComponent("tide-host")
@@ -82,6 +91,18 @@ final class MacHostTests: XCTestCase {
         XCTAssertGreaterThan(try XCTUnwrap(end.beyond, "the Form holds more than the window").above, 0)
         XCTAssertTrue(end.elements.contains { $0.id == "detail.note" }, "\(end.elements.compactMap(\.id))")
         XCTAssertEqual(Captures.failing(host.catalog, [end]), [:])
+        for dark in [false, true] {
+            let path = out.appendingPathComponent("band-\(dark).png").path
+            _ = try Captures.capture(host, "detail-end", store: Variant("mac", platform: "Mac", width: 880, height: 560, dark: dark), to: path)
+            let pixels = try Pixels(path)
+            // The spread of brightness over the note's lines, the button at their right left out.
+            func spread(_ top: Double, _ height: Double) -> Double {
+                let greens = pixels.within(x: 520, y: top, width: 250, height: height).map(\.green)
+                return (greens.max() ?? 0) - (greens.min() ?? 0)
+            }
+            XCTAssertLessThan(spread(2, 48), 0.1, "dark \(dark): the note is read through the toolbar")
+            XCTAssertGreaterThan(spread(80, 200), 0.6, "dark \(dark): the note is not drawn below the toolbar")
+        }
     }
 
     /// The composer `tide-xcode help screens` gives a conversation, compiled

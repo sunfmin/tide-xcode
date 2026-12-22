@@ -21,8 +21,9 @@ struct ScrollPocket {
     /// Draws `frame` into `bitmap`, which covers `bounds` of it, by `draw`,
     /// as the window server composites it: each pocket's blur and ground
     /// over what runs under it, then the title bar, its toolbar and a hard
-    /// pocket's ground, over that.
-    static func drawing(_ frame: NSView, in bounds: NSRect, into bitmap: NSBitmapImageRep, _ draw: () -> Void) {
+    /// pocket's ground, over that, but for `left`, the title bar's layers
+    /// the caller draws itself.
+    static func drawing(_ frame: NSView, in bounds: NSRect, into bitmap: NSBitmapImageRep, leaving left: [CALayer], _ draw: () -> Void) {
         let pockets = found(in: frame)
         guard !pockets.isEmpty else { return draw() }
         let bars = frame.subviews.filter { String(describing: type(of: $0)) == "NSTitlebarContainerView" && !$0.isHidden }
@@ -39,7 +40,7 @@ struct ScrollPocket {
         }
         for bar in bars {
             guard let drawn = bar.bitmapImageRepForCachingDisplay(in: bar.bounds) else { continue }
-            bar.cacheDisplay(in: bar.bounds, to: drawn)
+            Vibrancy.hiding(left) { bar.cacheDisplay(in: bar.bounds, to: drawn) }
             drawn.draw(in: bar.convert(bar.bounds, to: frame), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
         }
     }
