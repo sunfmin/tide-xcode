@@ -65,6 +65,21 @@ final class MeasureCacheTests: XCTestCase {
         XCTAssertEqual(try left(), ["lgc2"])
     }
 
+    /// Another `measure` evicts while this one records: it reads the name
+    /// before or the name after, never a file emptied to be written, which
+    /// names no project and would have it remove a copy in use.
+    func testACopyRecordedAgainIsNeverSeenHalfNamed() throws {
+        let now = Date()
+        let source = try project("p")
+        try copy("aaaa", of: source, usedAgo: 60, now: now)
+        let marker = directory.appendingPathComponent("aaaa/.tide-measure-source")
+        let reader = try FileHandle(forReadingFrom: marker)
+        defer { try? reader.close() }
+        try MeasureCache.record(directory.appendingPathComponent("aaaa"), source: "/another", now: now)
+        XCTAssertEqual(try reader.readToEnd(), Data(source.utf8))
+        XCTAssertEqual(try String(contentsOf: marker, encoding: .utf8), "/another")
+    }
+
     func testOnlyTheNewestLimitCopiesAreKept() throws {
         let now = Date()
         let source = try project("p")
