@@ -2255,5 +2255,11 @@ check = ["test HostTests/testAMacCaptureDrawsNoPocketOfAClippedScrollView"]
 [[promise]]
 name = "simulator-tests-run-at-idle"
 says = "The answer is kept, and printed again without a run while the runtime, the app template, Xcode and the simulator runtimes are the same."
-source = "docs/adr/0131-the-simulator-tests-run-at-idle.md:9"
+source = "docs/adr/0132-the-simulator-tests-run-at-idle.md:9"
 check = ["test idle lists a task for each simulator test that is red, and runs none again until what they test changes"]
+
+[[promise]]
+name = "a-drawings-arrangement-is-chosen-once"
+says = "The arrangement of a drawing's parts is chosen once, for the width with the inspector closed and for a number of places the app sets, and at most as many across as still read beside an open inspector."
+source = "docs/adr/0131-a-drawings-parts-keep-their-places.md:7"
+check = ["test help screens keeps a drawing's parts in place, and help layout's Fit for one keeps its columns as an item opens or is added"]

@@ -1,4 +1,4 @@
-# 0131 · The tests that lease simulators run at idle
+# 0132 · The tests that lease simulators run at idle
 
 Accepted 2026-12-23, Claude for Felix, whose issue asked that something run them unasked. Two had been red for days: no gate runs them, as [ADR 0002](0002-scenes.md) keeps simulators out of automated tests, and `swift test` skips them.
 
