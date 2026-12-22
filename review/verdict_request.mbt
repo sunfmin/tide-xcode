@@ -34,14 +34,23 @@ pub struct VerdictRequest {
 let brief_fields : Array[String] = ["capture", "image", "beyond", "mapless"]
 
 ///|
+/// What a reviewer asked again of some guidance entries alone is told before
+/// the request's instructions.
+let entries_instructions : String =
+  #|This request asks again of the entries in `guidance` alone: they changed since the captures were reviewed, and every other entry has been judged. Raise only a finding that cites one of them; pass over whatever the paragraphs below ask that cites none of them.
+
+///|
 /// The verdict request of `request`, a review request's JSON, its detail
 /// files under `dir`: with `left`, on those captures of scope alone, each
 /// still in the part the whole request puts it in, so that what is asked of
-/// part 1 is asked again only where part 1 left a capture out.
+/// part 1 is asked again only where part 1 left a capture out. With
+/// `entries` not empty, it holds those entries of the guidance and their
+/// rubric alone, and says so.
 pub fn VerdictRequest::new(
   request : Json,
   dir : String,
   left? : Array[String],
+  entries~ : Array[String] = [],
 ) -> VerdictRequest {
   guard request is Object(fields) else {
     { parts: [request.stringify()], details: [], }
@@ -82,6 +91,22 @@ pub fn VerdictRequest::new(
   body.remove("approved")
   body.remove("corrected")
   body.remove(made_by_field)
+  if !entries.is_empty() {
+    for of in [("guidance", "id"), ("rubric", "entry")] {
+      if body.get(of.0) is Some(Array(all)) {
+        body[of.0] = Json::array(
+          all.filter(e => {
+            e is Object(e) &&
+            e.get(of.1) is Some(String(id)) &&
+            entries.contains(id)
+          }),
+        )
+      }
+    }
+    if body.get("instructions") is Some(String(told)) {
+      body["instructions"] = Json::string("\{entries_instructions}\n\n\{told}")
+    }
+  }
   { parts: split(body, scope, left), details, }
 }
 

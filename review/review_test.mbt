@@ -2741,6 +2741,7 @@ fn by_another(
   made_by : String?,
   fields : Map[String, Json],
   left? : String,
+  findings~ : Array[Json] = [],
 ) -> @review.Record raise {
   guard ToJson::to_json(r) is Object(body) else { fail("not an object") }
   body.remove("digest")
@@ -2765,10 +2766,11 @@ fn by_another(
       "examined": ToJson::to_json(
         r.scope().ids().filter(id => Some(id) != left),
       ),
-      "findings": [],
+      "findings": Json::array(findings),
     }),
     captures~,
     inputs=@review.inputs(json),
+    guidance=@review.entries(json),
     made_by?=@review.made_by(json),
   )
 }
@@ -2854,6 +2856,159 @@ test "a record of another version names both, and stands when the reviewer's ins
 }
 
 ///|
+/// `r`'s guidance and rubric as a catalog had them whose entry `id` said
+/// something else.
+fn other_catalog(r : @review.Request, id : String) -> Map[String, Json] raise {
+  guard ToJson::to_json(r)
+    is Object({ "guidance": Array(guidance), "rubric": rubric, .. }) else {
+    fail("no guidance")
+  }
+  {
+    "guidance": Json::array(
+      guidance.map(e => {
+        guard e is Object(o) && o.get("id") == Some(Json::string(id)) else {
+          return e
+        }
+        let o = o.copy()
+        o["guidance"] = "As it was."
+        Json::object(o)
+      }),
+    ),
+    "rubric": rubric,
+  }
+}
+
+///|
+test "a record whose catalog an upgrade changed in one entry is asked again of that entry alone, and every other finding stands" {
+  let ev = evidence("r1", covered("S", "s", [text("t")]))
+  let was = "tide-xcode 0.1.195"
+  let now = @review.request(
+    ev,
+    None,
+    system(),
+    @design.catalog(),
+    made_by="tide-xcode 0.1.196",
+  )
+  let json = ToJson::to_json(now)
+  let ids = now.scope().ids()
+  let old = other_catalog(now, "AD-194")
+  let record = by_another(now, Some(was), old, findings=[
+    judged(now, "warning", guidance="AD-006"),
+    judged(now, "warning", guidance="AD-194"),
+  ])
+  let record = @review.Record::read(ToJson::to_json(record))
+  assert_true(record.intact())
+  // `check` names the entry, how to ask of it, and the older version.
+  let o = outcome(now, Some(record))
+  assert_eq(o.get("reviewer"), Some("incomplete"))
+  guard o.get("blocking") is Some(Array([String(why)])) else {
+    fail("not one reason")
+  }
+  for
+    said in [
+      "the upgrade changed the guidance of AD-194: run `review request` again, then `review run --last`",
+      "Or finish with tide-xcode 0.1.195, which can still check this record",
+    ] {
+    assert_true(why.contains(said), msg=why)
+  }
+  assert_true(!why.contains("so the record stands"), msg=why)
+  // What is asked: that entry, on each capture it applies to.
+  guard record.lacks(json, now.digest()) is Some(lacked) else {
+    fail("nothing lacking")
+  }
+  assert_eq((lacked.entries, lacked.captures), (["AD-194"], ids))
+  let asked = @review.VerdictRequest::new(
+    json,
+    "/d",
+    left=lacked.captures,
+    entries=lacked.entries,
+  )
+  guard @input.parse(asked.parts[0], "the part")
+    is Object(
+      {
+        "guidance": Array([Object({ "id": String(id), .. })]),
+        "rubric": Array([Object({ "entry": String(entry), .. })]),
+        "instructions": String(told),
+        ..
+      },
+    ) else {
+    fail("not one entry")
+  }
+  assert_eq((id, entry), ("AD-194", "AD-194"))
+  assert_true(told.has_prefix("This request asks again of the entries"))
+  // A finding of another entry is no answer to it.
+  let said = verdict(now, [
+    judged(now, "review", guidance="AD-194"),
+    judged(now, "warning", guidance="AD-090"),
+  ]).citing(lacked.entries)
+  let whole = lacked.record.completed(Some(said), [], [])
+  assert_true(whole.intact())
+  assert_eq(whole.findings.map(f => f.guidance[0]), ["AD-006", "AD-194"])
+  assert_eq(whole.findings.map(f => f.severity), [Warning, Review])
+  let o = outcome(now, Some(@review.Record::read(ToJson::to_json(whole))))
+  assert_eq(o.get("reviewer"), Some("done"))
+  assert_true(
+    o.get("other_version") is Some(String(s)) &&
+    s.contains("was asked again, so the record stands"),
+  )
+  // A capture the reviewer leaves out of that question is lacking still.
+  let short = lacked.record.completed(
+    Some(verdict(now, [], examined=ids[1:].to_owned())),
+    [],
+    [],
+  )
+  assert_eq(outcome(now, Some(short)).get("reviewer"), Some("incomplete"))
+  guard short.lacks(json, now.digest()) is Some(lacked) else {
+    fail("nothing lacking")
+  }
+  assert_eq((lacked.entries, lacked.captures), ([], [ids[0]]))
+}
+
+///|
+test "a record whose evidence, plan or own edits changed beside one entry of the catalog is stale" {
+  let was = "tide-xcode 0.1.195"
+  let at = (ev : @review.Evidence, plan : String) => {
+    @review.request(
+      ev,
+      None,
+      system(),
+      @design.catalog(),
+      plan~,
+      made_by="tide-xcode 0.1.196",
+    )
+  }
+  let ev = evidence("r1", covered("S", "s", [text("t")]))
+  let now = at(ev, "A")
+  let stale = (record : @review.Record, against : @review.Request) => {
+    let o = outcome(against, Some(record))
+    assert_eq(o.get("reviewer"), Some("stale"))
+    assert_true(
+      record.lacks(ToJson::to_json(against), against.digest()) is None,
+    )
+    ToJson::to_json(o).stringify()
+  }
+  let old = other_catalog(now, "AD-194")
+  let record = by_another(now, Some(was), old)
+  let why = stale(record, at(ev, "B"))
+  assert_true(!why.contains("can still check"), msg=why)
+  let redrawn = evidence("r1", covered("S", "s", [text("t")], digest="d2"))
+  let why = stale(record, at(redrawn, "A"))
+  assert_true(!why.contains("can still check"), msg=why)
+  // Of one version, another catalog is an edited request's.
+  ignore(stale(by_another(now, Some("tide-xcode 0.1.196"), old), now))
+  // One that left captures out would need every entry asked there.
+  let left = now.scope().ids()[0]
+  ignore(stale(by_another(now, Some(was), old, left~), now))
+  // The rules' findings differ: stale, and the version that made it can
+  // still check it.
+  let why = stale(
+    by_another(now, Some(was), { "findings": [{ "rule": "gone" }] }),
+    now,
+  )
+  assert_true(why.contains("Or finish with \{was}"), msg=why)
+}
+
+///|
 test "a record keeps `captures` and `inputs` in its JSON only when it has some" {
   let r = @review.request(
     evidence("r1", covered("S", "s", [text("t")])),
@@ -2868,7 +3023,11 @@ test "a record keeps `captures` and `inputs` in its JSON only when it has some" 
     verdict(r, []),
   )
   guard ToJson::to_json(record) is Object(o) else { fail("not an object") }
-  assert_true(o.get("captures") is None && o.get("inputs") is None)
+  assert_true(
+    o.get("captures") is None &&
+    o.get("inputs") is None &&
+    o.get("guidance") is None,
+  )
 }
 
 ///|
