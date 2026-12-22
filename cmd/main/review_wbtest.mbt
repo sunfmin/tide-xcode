@@ -2364,13 +2364,18 @@ async test "help screens keeps the states of a first screen that is a drawing in
   let states = section("The states of a drawing")
   for
     line in [
-      "func on(_ drawing: some View, ground: Color, least: CGFloat? = nil) -> some View",
+      "func beside(_ drawing: some View, room: CGFloat) -> some View", "func on(_ drawing: some View, plate: Color, least: CGFloat? = nil) -> some View",
+      "func under(_ drawing: some View, ground: Color) -> some View", "The drawing leaves room",
+      "The words must cross the drawing", "Neither holds", "never the colour of what lies behind the thing",
       "minHeight: least", "a tool of one value whose figure is the thing itself",
       "in the frame it has loaded", "a tool that is a figure and controls alone",
       "- Empty:", "- Loading:", "- Failed:", "A list of rows or words", "its ground stays",
     ] {
     assert_true(states.contains(line), msg=line)
   }
+  // A plate in the ground's colour cuts a hole in the thing drawn.
+  assert_false(states.contains("a plate of the drawing's ground"))
+  assert_false(states.contains("riverBank"))
   for
     kind in [
       "A log", "A collection", "A collection of words", "A plan of a place", "A reference",

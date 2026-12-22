@@ -28,34 +28,82 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|
     #|Where the first screen is a drawing of a place or a thing, or a tool's figure is one (a plan of a place, a log, a collection or a reference drawn as one object, words on the object they are kept on, a tool of one value whose figure is the thing itself), its empty, loading and failed states stay in that drawing, at the size and place it has loaded, never a small picture of it in the middle of a blank window. The first thing a new user sees is then the app's strongest screen, and nothing changes ground as loading ends.
     #|
-    #|- Empty: the same drawing with nothing in it (the river bend with no traps, the bare stand, the unwoven loom), one sentence and one button on it, where the content will come. A tool's is the tool at zero instead, no plate on it (A tool of one value, below).
-    #|- Loading: the same bare drawing, a short progress line on it.
+    #|- Empty: the same drawing with nothing in it (the river bend with no traps, the bare stand, the unwoven loom), one sentence and one button, where the content will come. A tool's is the tool at zero instead, no plate on it (A tool of one value, below).
+    #|- Loading: the same bare drawing, a short progress line where the empty state's words stand.
     #|- Failed: the bare drawing too, with a sign the empty state lacks, a heading that says it failed, the reason and Try Again: told from empty by the sign and the words, never by a colour alone.
     #|- Where the drawing itself is what is missing (a cave with no survey yet), its ground stays (the turf and the rock, edge to edge) and the words stand on it.
     #|- A list of rows or words, and a grid of separate cells, keep the starter's centred notice (`tide-xcode help layout`), and so do the loading and failure of a tool that is a figure and controls alone, with no drawing of the thing.
     #|
-    #|So the drawing takes no items (`RiverBend(items: [])`) and draws its ground, its banks, its posts without them. In the starter's `Screens.swift` the list screen gives it to `ListStatus`, in place of `ListStatus(list: list, send: send).alone()`:
+    #|So the drawing takes no items (`RiverBend(items: [])`) and draws its ground, its banks, its posts without them. It stays whole and recognisable in every state: the words read as lying on it or beside it, never as a piece missing from it. Where they stand follows from what the bare drawing leaves free, in each window it is drawn in:
+    #|
+    #|- The drawing leaves room (the sky beside a tower, the half where the names will stand, a meadow): the words stand there, where the content will come, with no plate. `beside`.
+    #|- The words must cross the drawing (a river from edge to edge, a mat, a door): they lie on a plate, `on`. The plate is a surface of its own, told in light and in dark from every colour of the drawing it touches. Wholly inside the thing, the thing seen all round it, it differs from the thing: white on a woven mat, cream on a blue door in a cream wall. Across the thing's outline it differs from the ground too, never the colour of what lies behind the thing, which cuts a hole in it: a plate of the sky's blue over a windmill left its tower hanging in two pieces. It leaves in view the part that names the thing: a mill's cap and sails, a mat's border.
+    #|- Neither holds, as on the iPhone at the accessibility sizes, where the words need the width the thing stands in, or a plate would hide the part that names it: the words go under the drawing in one scrolling column, the whole thing drawn smaller over them. `under`.
+    #|
+    #|`ListStatus` gains those of the three the app's windows need, in place of `alone`. In the starter's `Screens.swift` the list screen chooses, in place of `ListStatus(list: list, send: send).alone()`. A windmill at the leading side, its parts' names to come at the trailing one, takes two (`beside` is the list screen's parameter at regular width, `tide-xcode help layout`, and `typeSize` the environment's `dynamicTypeSize`):
     #|
     #|```swift
-    #|ListStatus(list: list, send: send).on(RiverBend(items: []), ground: DesignTokens.Colors.riverBank)
+    #|let status = ListStatus(list: list, send: send)
+    #|if typeSize.isAccessibilitySize && !beside {
+    #|    status.under(Mill(items: []), ground: DesignTokens.Colors.millSky)
+    #|} else {
+    #|    status.beside(Mill(items: []), room: beside ? 0.36 : 0.48)
+    #|}
     #|```
     #|
-    #|`ListStatus` gains `on` in place of `alone`: the words on a plate of the drawing's ground, so no line of it runs through them, scrolling where they are taller than the room:
+    #|A river that runs from edge to edge has no room beside it, so its words cross the water, on a plate that is neither the water's colour nor the bank's: `status.on(RiverBend(items: []), plate: DesignTokens.Colors.surfaceRow)`.
+    #|
+    #|The three, each scrolling where the words are taller than the room:
     #|
     #|```swift
-    #|func on(_ drawing: some View, ground: Color, least: CGFloat? = nil) -> some View {
-    #|    let plate = padding(.vertical, DesignTokens.Spacing.m)
-    #|        .background(ground, in: RoundedRectangle(cornerRadius: DesignTokens.Spacing.m))
+    #|/// The words in the room the drawing leaves at its trailing side, `room` of
+    #|/// the window's width: no line of the drawing runs there, so no plate.
+    #|func beside(_ drawing: some View, room: CGFloat) -> some View {
+    #|    GeometryReader { window in
+    #|        ViewThatFits(in: .vertical) {
+    #|            self
+    #|            ScrollView { self.frame(maxWidth: .infinity) }
+    #|        }
+    #|        .frame(width: window.size.width * room)
+    #|        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+    #|    }
+    #|    .background { drawing.accessibilityHidden(true).ignoresSafeArea(edges: .bottom) }
+    #|}
+    #|
+    #|/// The words across the drawing, on a plate told from all it touches.
+    #|func on(_ drawing: some View, plate: Color, least: CGFloat? = nil) -> some View {
+    #|    let words = padding(.vertical, DesignTokens.Spacing.m)
+    #|        .background(plate, in: RoundedRectangle(cornerRadius: DesignTokens.Spacing.m))
     #|        .frame(maxWidth: ItemDetailScreen.readable)
     #|        .padding(DesignTokens.Spacing.m)
     #|    return ViewThatFits(in: .vertical) {
-    #|        plate
-    #|        ScrollView { plate.frame(maxWidth: .infinity) }
+    #|        words
+    #|        ScrollView { words.frame(maxWidth: .infinity) }
     #|    }
     #|    .frame(maxWidth: .infinity, minHeight: least, maxHeight: .infinity)
     #|    .background { drawing.accessibilityHidden(true).ignoresSafeArea(edges: .bottom) }
     #|}
+    #|
+    #|/// The words under the whole drawing, in one column: it takes the height
+    #|/// they leave, a third of the window at least. `ground` is the
+    #|/// drawing's own, so the words stand on no second one.
+    #|func under(_ drawing: some View, ground: Color) -> some View {
+    #|    GeometryReader { window in
+    #|        ScrollView {
+    #|            VStack(spacing: 0) {
+    #|                drawing.accessibilityHidden(true).frame(minHeight: window.size.height / 3, maxHeight: .infinity)
+    #|                padding(.vertical, DesignTokens.Spacing.m)
+    #|                    .frame(maxWidth: .infinity)
+    #|                    .fixedSize(horizontal: false, vertical: true)
+    #|            }
+    #|            .frame(minHeight: window.size.height)
+    #|        }
+    #|    }
+    #|    .background { ground.ignoresSafeArea() }
+    #|}
     #|```
+    #|
+    #|`ground` goes on under the bar as this windmill's sky does once loaded; where the loaded drawing stops at the bar, `under` takes `.ignoresSafeArea(edges: [.horizontal, .bottom])`. `room` is measured on the loaded drawing: from the thing's trailing edge to the window's. A sail or a branch that reaches into it is a line through the words, so take less, or cross on a plate. Look at each state's capture in light and in dark, at both text sizes, before the review: the thing is told at a glance, and nothing of it seems cut off.
     #|
     #|Where the drawing takes part of the window (a tool's figure: the upper half of the iPhone, one half of the Mac's window), the plate lies on it in the frame it has loaded, never over the whole window, or the drawing jumps in size as loading ends. The list screen draws it in one place in every state, the rest of the window bare until the content comes:
     #|
@@ -64,7 +112,7 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|    if case .loaded(let items) = list {
     #|        Mat(items: items).frame(height: height)
     #|    } else {
-    #|        ListStatus(list: list, send: send).on(Mat(items: []), ground: DesignTokens.Colors.surfaceRow, least: height)
+    #|        ListStatus(list: list, send: send).on(Mat(items: []), plate: DesignTokens.Colors.surfaceRow, least: height)
     #|    }
     #|}
     #|```
@@ -112,7 +160,7 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|           id: StarterID.empty, button: (Text(StarterWord.addItem), StarterID.addFirst, .add))
     #|```
     #|
-    #|The loaded drawing and the bare one are laid out in one room: the bare one takes the size it is offered, as a `Canvas` or a `GeometryReader` does, where a stack of a fixed height runs under the title. `on` fills it to the window's foot, as a loaded drawing that takes `.ignoresSafeArea(edges: .bottom)` does; drop that line where the loaded one stops at the safe area. `ground` is the colour of the drawing the words stand on, a token of the design system, and `contrast` in it declares `text.primary` and `text.secondary` on that ground. Where the content will come somewhere else than the middle, the alignment of the last `.frame` puts the plate there.
+    #|The loaded drawing and the bare one are laid out in one room: the bare one takes the size it is offered, as a `Canvas` or a `GeometryReader` does, where a stack of a fixed height runs under the title, and the parts of a tall one shrink with it, no row of the loaded one's least height holding it open. `on` and `beside` fill it to the window's foot, as a loaded drawing that takes `.ignoresSafeArea(edges: .bottom)` does; drop that line where the loaded one stops at the safe area. The colour the words stand on, the plate's or, with none, the drawing's own there, is a token of the design system, and `contrast` in it declares `text.primary` and `text.secondary` on it. Where the content will come somewhere else than the middle, the alignment of the last `.frame` puts the words there.
     #|
     #|Two of the starter's tests hold a to-do's states alone in the middle of a blank stack, and an app whose states stay in its drawing, a tool of one value with one too, deletes both: `testTheStackCentresAFailure` and `testTheStackCentresAnEmptyListAsAFailure`. The rest of `ScenarioTests.swift` passes unedited, its two tests of a wrapped loading message among them: they draw `ListStatus` without the drawing.
     #|
