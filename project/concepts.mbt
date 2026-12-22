@@ -7,9 +7,42 @@ let concept_fields : Array[String] = [
 ]
 
 ///|
+/// The field of a concept naming what of its picked line it leaves out.
+let dropped_field : String = "Dropped"
+
+///|
+/// The fields an app's own concepts name beside `concept_fields`: the line it
+/// was picked by with the picking call's reason, as the calls gave them, and
+/// what of that line it leaves out, with why, or `nothing` (ADR 0129).
+let own_fields : Array[String] = ["Picked", dropped_field]
+
+///|
 /// The field of a concept naming the capture of its sketched first screen, a
 /// PNG the project holds under `sketches_dir` (ADR 0115).
 let sketch_field : String = "Sketch"
+
+///|
+/// Why `asked`, the scenarios a draw names, every one when it names none, are
+/// not to be drawn yet: the app's `sources` still declare its concepts'
+/// sketches, `sketch-<letter>`, so no concept has won, and a built screen is
+/// among them (ADR 0129). None when it may be drawn.
+pub fn unjudged_screens(
+  sources : Array[(String, String)],
+  asked : Array[String],
+) -> String? {
+  let is_sketch = (id : String) => {
+    id.has_prefix("sketch-") &&
+    (id.length() == 8 || id.has_prefix("sketch-\\("))
+  }
+  let sketches = declared_scenarios(sources).filter(is_sketch)
+  if sketches.is_empty() || (!asked.is_empty() && asked.iter().all(is_sketch)) {
+    return None
+  }
+  let names = sketches.map(id => "`\{id}`").join(", ")
+  Some(
+    "the app still declares its concepts' sketches, \{names}, so none has won, and a built screen drawn now is drawn for a winner no judge named",
+  )
+}
 
 ///|
 /// Where a project keeps its concepts' sketches, each a PNG.
@@ -78,6 +111,43 @@ fn pair_record(
 }
 
 ///|
+/// What the finish check's answer lacks in the plan (ADR 0129): `finish`,
+/// what follows `Finish:` where it stands before `judged`, the `Judged by:`
+/// line, is `<none, or the letters less finished>. <why>`, and `judged`
+/// says the finish was left out where a letter is named.
+fn finish_problem(
+  finish : String?,
+  judged : String?,
+  letters : Array[String],
+  how : String,
+) -> String? {
+  guard finish is Some(finish) else {
+    return Some(
+      "the design plan's concepts name no `Finish:` before its `Judged by:`: a fresh call that sees every sketch says which are less finished, and its answer comes before any judge starts (\{how})",
+    )
+  }
+  let (head, why) = match finish.find(". ") {
+    Some(at) => (finish[:at].to_owned(), finish[at + 2:].to_owned())
+    None => (finish, "")
+  }
+  let named = head.split(",").map(l => l.trim(chars=" ").to_owned()).collect()
+  if (head != "none" && !named.iter().all(l => letters.contains(l))) ||
+    words(why) < fewest_words {
+    return Some(
+      "the design plan's `Finish:` is not read: write `Finish: <none, or the letters less finished, as A, C>. <the call's reason, \{fewest_words} words or more>`",
+    )
+  }
+  if head != "none" &&
+    judged is Some(judged) &&
+    !judged.to_lower().contains("finish") {
+    return Some(
+      "the design plan's `Finish:` still names \{head} less finished, and its `Judged by:` does not say the judges were told to leave the finish out: tell them, judge the pairs so, and say it on the line (\{how})",
+    )
+  }
+  None
+}
+
+///|
 /// What the design plan's concepts lack, each a sentence naming one thing
 /// and what it may be (ADR 0089): 3 to 5 concepts, each naming every one of
 /// `concept_fields` in five words or more, then a `Judged by:` line and, for
@@ -85,8 +155,9 @@ fn pair_record(
 /// first>. <reason>`. Once the Brief is the app's own (ADR 0115), each
 /// concept names `- Sketch: `<png>``, one of `drawn` (the files under
 /// `sketches_dir`), one apiece for each of `platforms`, the project's, its
-/// first screen on that platform's first display (ADR 0117), and `Judged
-/// by:` says the call saw the sketches.
+/// first screen on that platform's first display (ADR 0117), and each of
+/// `own_fields`; `Judged by:` says the call saw the sketches, and the finish
+/// check's answer stands before it (`finish_problem`).
 pub fn concept_problems(
   plan : String,
   drawn~ : Array[String],
@@ -102,14 +173,15 @@ pub fn concept_problems(
   // Each concept's letter and its fields, in order.
   let concepts : Array[(String, Map[String, String])] = []
   let judged : Array[String] = []
-  let mut judge = false
-  let mut judge_saw = false
+  let mut judge : String? = None
+  let mut finish : String? = None
   for line in lines {
     if concept_letter(line) is Some(letter) {
       concepts.push((letter, {}))
     } else if line.has_prefix("Judged by:") {
-      judge = words(line[10:].to_owned()) >= fewest_words
-      judge_saw = line.to_lower().contains("sketch")
+      judge = Some(line[10:].to_owned())
+    } else if line.has_prefix("Finish:") && judge is None {
+      finish = Some(line[7:].trim(chars=" ").to_owned())
     } else if line.has_prefix("- ") {
       let bullet = line[2:].to_owned()
       judged.push(bullet)
@@ -124,15 +196,22 @@ pub fn concept_problems(
       "the design plan's `## Concepts` holds \{concepts.length()} concepts: write 3 to 5 that differ in kind, each a line `<letter>. <its analogy>` and its fields (\{how})",
     )
   }
+  let sketched = own_brief(plan)
+  let named = if sketched {
+    [..concept_fields, ..own_fields]
+  } else {
+    concept_fields
+  }
   for concept in concepts {
     let (letter, fields) = concept
-    for field in concept_fields {
+    for field in named {
       match fields.get(field) {
         None =>
           found.push(
-            "concept \{letter} names no `\{field}:`: every concept names all \{concept_fields.length()} fields, a line `- \{field}: …` apiece, as fully as the one you prefer (\{how})",
+            "concept \{letter} names no `\{field}:`: every concept names all \{named.length()} fields, a line `- \{field}: …` apiece, as fully as the one you prefer (\{how})",
           )
-        Some(text) if words(text) < fewest_words =>
+        Some(text) if words(text) < fewest_words &&
+          !(field == dropped_field && text.trim(chars=" .") == "nothing") =>
           found.push(
             "concept \{letter}'s `\{field}:` is \{words(text)} words, a stub: say it in \{fewest_words} or more, as fully as the concept you prefer",
           )
@@ -140,7 +219,6 @@ pub fn concept_problems(
       }
     }
   }
-  let sketched = own_brief(plan)
   if sketched {
     for concept in concepts {
       let (letter, fields) = concept
@@ -171,12 +249,16 @@ pub fn concept_problems(
   if concepts.length() < 2 {
     return found
   }
-  if !judge {
+  if sketched &&
+    finish_problem(finish, judge, concepts.map(c => c.0), how) is Some(problem) {
+    found.push(problem)
+  }
+  if !(judge is Some(line) && words(line) >= fewest_words) {
     found.push(
       "the design plan's concepts name no `Judged by:`: the pairs are judged by a fresh call that wrote none of them, its labels shuffled, in both orders, and the line names that call (\{how})",
     )
   } else if sketched &&
-    !judge_saw &&
+    !judge.unwrap_or("").to_lower().contains("sketch") &&
     concepts.iter().any(c => c.1.contains(sketch_field)) {
     found.push(
       "the design plan's `Judged by:` does not say the call saw the sketches: give it each pair's sketches beside their words, and say so on the line (\{how})",

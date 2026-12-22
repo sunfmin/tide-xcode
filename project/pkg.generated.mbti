@@ -166,6 +166,8 @@ pub let tracking_plan_path : String
 
 pub fn undrawn(String?, Array[String]) -> Array[Undrawn]
 
+pub fn unjudged_screens(Array[(String, String)], Array[String]) -> String?
+
 pub fn unnamed_screenshots(Manifest, Array[Shot], Array[(String, String)]) -> Array[Gap]
 
 pub fn untranslated(Manifest, Array[File], Array[Step], Array[(String, String)]) -> Array[Untranslated]

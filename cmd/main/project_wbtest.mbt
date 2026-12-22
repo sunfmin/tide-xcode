@@ -419,15 +419,17 @@ async test "check refuses an app of its own Brief that keeps the starter's tasks
     assert_eq((code, code_of(out)), (11, "bad_project"), msg=out.stringify())
     guard field(out, "faults") is Array(faults) else { fail("no faults") }
     // Its five of tasks and scenarios, then each of the starter's three
-    // concepts with no sketch of its first screen (ADR 0115).
-    assert_eq(faults.length(), 8, msg=out.stringify())
+    // concepts with no picked line and nothing said of what it dropped, and
+    // no finish check (ADR 0129), and with no sketch of its first screen
+    // (ADR 0115).
+    assert_eq(faults.length(), 15, msg=out.stringify())
     // Concept A sketched, its PNG under design/sketches: read from there,
     // it is no fault, the other two still are.
     @fs.write_text(
       plan,
       @fs.read_text(plan).replace(
         old="- Follows: Reminders, its inset grouped rows and the one `+` in the bar.\n",
-        new="- Follows: Reminders, its inset grouped rows and the one `+` in the bar.\n- Sketch: `design/sketches/a.png`\n",
+        new="- Follows: Reminders, its inset grouped rows and the one `+` in the bar.\n- Sketch: `design/sketches/a.png`\n- Picked: \"A field guide's plate.\" It answers at a glance.\n- Dropped: nothing\n",
       ),
       create_mode=CreateOrTruncate,
     )
@@ -447,7 +449,7 @@ async test "check refuses an app of its own Brief that keeps the starter's tasks
     )
     for i, letter in ["A", "B", "C"] {
       assert_true(
-        field(faults[5 + i], "message") is String(m) &&
+        field(faults[11 + i], "message") is String(m) &&
         m.contains("concept \{letter} names no `Sketch:`"),
         msg=out.stringify(),
       )
