@@ -491,14 +491,14 @@ let roles : Array[String] = [
 fn box_or_none(o : @input.Obj, key : String) -> Box? raise @input.InputError {
   match o.items(key) {
     [] => None
-    items => Some(box_of(items, o.at(key)))
+    items => Some(box_of(Json::array(items), o.at(key)))
   }
 }
 
 ///|
-/// The box `items`, `[x, y, width, height]`, give, which `path` names.
-fn box_of(items : Array[Json], path : String) -> Box raise @input.InputError {
-  guard items is [Number(x, ..), Number(y, ..), Number(w, ..), Number(h, ..)] else {
+/// The box `json`, `[x, y, width, height]`, gives, which `path` names.
+fn box_of(json : Json, path : String) -> Box raise @input.InputError {
+  guard json is [Number(x, ..), Number(y, ..), Number(w, ..), Number(h, ..)] else {
     raise @input.BadInput("\{path} is not `[x, y, width, height]`")
   }
   { x, y, w, h, }
@@ -616,13 +616,7 @@ fn capture(json : Json, path : String) -> Capture raise @input.InputError {
     mapless: o.flag("mapless", false),
     sideways: o
     .items("sideways")
-    .mapi((i, b) => {
-      let path = "\{o.at("sideways")}[\{i}]"
-      guard b is Array(items) else {
-        raise @input.BadInput("\{path} is not `[x, y, width, height]`")
-      }
-      box_of(items, path)
-    }),
+    .mapi((i, b) => box_of(b, "\{o.at("sideways")}[\{i}]")),
     grounds: None,
     elements: FixedArray::from_array(
       o
