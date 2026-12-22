@@ -1,0 +1,42 @@
+{
+  "tree": "db05d9b5287a0cf639b9a4b8488d510a33087cce+88a9409882d4f564",
+  "picker": "codex:01a29c4a-5c81-7092-b0c4-5bd098041bcc:default",
+  "author": "claude-code:5ca44534-fe70-5471-b968-7f768115a807:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "review/chart.mbt:135:26: replace && with || in Capture::read_off [m-cf0242f2336582b7]",
+        "why": "The new tests measure wide captures exclusively, leaving unnecessary ground sampling on narrow or unmeasured captures unchecked.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "review/ground.mbt:71:6: replace picked == 0 with false in undrawn [m-93671d9bcfe1cb4c]",
+        "why": "The fixtures leave space beyond both content edges, so division by zero when no lines qualify may go unnoticed.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "review/reference.mbt:500:17: replace kind is Place with false in followed [m-dcb1ff0c0abb3e49]",
+        "why": "The place tests assert finding messages and percentages without checking that the suggested fix specifically recommends drawing the place to the edges.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "review/workflow.mbt:847:17: replace fields.contains(\"plan\") with true in Record::differs [m-a63137d4b51e7f28]",
+        "why": "The stale guidance test checks only the blocking reason's prefix, allowing an unrelated design-plan warning to slip through.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ],
+    "runtime": [
+      {
+        "name": "Sources/TideHost/Drawings.swift:243:112: replace >= with <= in Drawings.walk",
+        "why": "The new inspector assertions check row backgrounds through bezel frames, which may conceal reversed opacity classification for bordered buttons.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 218
+}
