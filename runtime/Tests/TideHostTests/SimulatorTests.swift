@@ -2106,6 +2106,8 @@ final class SimulatorTests: XCTestCase {
                                 Section { Text(verbatim: "Soup").accessibilityIdentifier("stock") } footer: { Text(verbatim: "Hot") }
                                 Section { Text(verbatim: "Bread").accessibilityIdentifier("filled").listRowBackground(\(filled)) }
                                 Section { Text(verbatim: "Salt").accessibilityIdentifier("tinted").listRowBackground(\(filled).opacity(0.2)) }
+                                Section { Button {} label: { Text(verbatim: "Skim").frame(maxWidth: .infinity) }.buttonStyle(.bordered).controlSize(.large).tint(.primary).accessibilityIdentifier("bordered").listRowBackground(Color.clear) }
+                                Section { Button {} label: { Text(verbatim: "Stir").frame(maxWidth: .infinity) }.buttonStyle(.bordered).controlSize(.large).tint(.primary).accessibilityIdentifier("behind").listRowBackground(Rectangle().fill(\(filled))) }
                             }
                             .formStyle(.grouped)
                             .scrollContentBackground(state.items.isEmpty ? .hidden : .automatic)
@@ -2137,6 +2139,8 @@ final class SimulatorTests: XCTestCase {
             XCTAssertNil(try Self.rowFill("stock", in: loaded), "a stock section, \(said)")
             XCTAssertEqual(try Self.rowFill("filled", in: loaded), "#CC3366", said)
             XCTAssertNotNil(try Self.rowFill("tinted", in: loaded), "translucent, \(said)")
+            XCTAssertNil(try Self.rowFill("bordered", in: loaded), "a stock button's own fill, \(said)")
+            XCTAssertEqual(try Self.rowFill("behind", in: loaded), "#CC3366", "a fill behind a stock button, \(said)")
             XCTAssertEqual(try column(elements("list-empty")).background, "#CC3366", "the column, \(said)")
         }
     }

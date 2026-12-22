@@ -102,6 +102,12 @@ source = "docs/adr/0057-an-ipads-inspector.md:9"
 check = ["test EvidenceTests/testARowHalfFilledOnASidebarsGlassHasItsFillsColor, EvidenceTests/testOnlyWhatIsFilledOnASidebarsGlassHasABackground"]
 
 [[promise]]
+name = "a-buttons-bezel-is-none-of-its-rows-background"
+says = "A stock button's bezel is none of its row's `background`, on iOS as on the Mac: a `.bordered` button alone in a row fills most of it with a grey no token can correct."
+source = "docs/adr/0057-an-ipads-inspector.md:11"
+check = ["test MacCanvasInkTests/testAFormsFilledButtonIsProminentAndNoneOfItsSectionsFill, SimulatorTests/testOnlyWhatTheAppFillsInAnIPadsInspectorHasABackground"]
+
+[[promise]]
 name = "progress-is-an-element"
 says = "Its message is its `text`, so the rules of text judge it"
 source = "docs/adr/0041-progress-and-gauge.md:7"

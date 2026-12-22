@@ -551,9 +551,10 @@ enum Evidence {
                 // drawn clear of both its sides: a ground reaches its sides,
                 // and what stands inset on it (a card, an undo bar's box) is
                 // on it, as a 2026-12-19 QA trial read a full screen white
-                // from the box of the bar under a grey list. Nor a Mac
+                // from the box of the bar under a grey list. Nor a
                 // button's bezel, inset alike: a Form's section of one filled button
-                // is its own grey, however little of it shows.
+                // is its own grey, or on an iPad inspector's glass has none,
+                // however little of it shows.
                 let own = seen(item)
                 let onIt = (drawings.shapes + drawings.bezels.map(\.frame)).map { $0.intersection(scene) }.filter { $0.minX > own.minX + 0.5 && $0.maxX < own.maxX - 0.5 }
                 // A picture that fills it whole covers it too: a `Canvas` a

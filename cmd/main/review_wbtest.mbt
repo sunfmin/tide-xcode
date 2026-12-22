@@ -1103,6 +1103,7 @@ async test "help gives a quiet second button and a Mac's hard scroll edge, code 
   for
     line in [
       "Not `.bordered` in the accent", "3.92:1 on its bordered button", "an accent under 6.5:1 on white",
+      "Not borderless in `textPrimary`", "its fill is the system's, which `off_token` does not judge",
     ] {
     assert_true(screens.contains(line), msg=line)
   }
@@ -1115,14 +1116,18 @@ async test "help gives a quiet second button and a Mac's hard scroll edge, code 
   let source =
     $|import SwiftUI
     $|\{code(layout, "struct HardTopEdge")}
-    #|enum DesignTokens { enum Controls { static let minimumTarget: CGFloat = 44 } }
-    #|enum Action { case startAgain(id: String) }
+    #|enum DesignTokens {
+    #|    enum Controls { static let minimumTarget: CGFloat = 44 }
+    #|    enum Colors { static let textPrimary = Color.primary }
+    #|}
+    #|enum Action { case startAgain(id: String), setAside(id: String) }
     #|extension Bundle { static var module: Bundle { .main } }
     #|struct Quiet: View {
     #|    let item: (id: String, title: String)
     #|    let send: (Action) -> Void
     #|    var body: some View {
     $|\{code(screens, "Button { send(.startAgain")}
+    $|\{code(screens, "Button { send(.setAside")}
     #|    }
     #|}
   for

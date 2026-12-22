@@ -294,7 +294,21 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|.buttonStyle(.borderless)
     #|```
     #|
-    #|Not `.bordered` in the accent: it fills with a wash of its own tint, a ground no pair of the design system covers, so `tokens check` passes what `review check`'s `contrast` fails. In light, in an iPad's inspector (iPadOS 27.3), an accent of `#96371A` reads 3.92:1 on its bordered button (`#C8BABD`), an error, and 5.10:1 borderless on the row (`#D3D7E1`); the starter's `#0A5FCC` reads 3.26:1 and 4.14:1. So an accent under 6.5:1 on white is under 4.5:1 on that row too: give the button `.tint(DesignTokens.Colors.textPrimary)` there. In dark, and in the Mac's inspector (macOS 27.3), both accents pass in both styles, 4.93:1 the least; borderless reads the higher in each.
+    #|Not `.bordered` in the accent: it fills with a wash of its own tint, a ground no pair of the design system covers, so `tokens check` passes what `review check`'s `contrast` fails. In light, in an iPad's inspector (iPadOS 27.3), an accent of `#96371A` reads 3.92:1 on its bordered button (`#C8BABD`), an error, and 5.10:1 borderless on the row (`#D3D7E1`); the starter's `#0A5FCC` reads 3.26:1 and 4.14:1. So an accent under 6.5:1 on white is under 4.5:1 on that row too, and has the second form, below. In dark, and in the Mac's inspector (macOS 27.3), both accents pass in both styles, 4.93:1 the least; borderless reads the higher in each.
+    #|
+    #|Under 6.5:1, the button is `.bordered` in the text's own color, the system's grey capsule saying it is pressed:
+    #|
+    #|```swift
+    #|Button { send(.setAside(id: item.id)) } label: {
+    #|    Text("Set Aside", bundle: .module)
+    #|        .frame(maxWidth: .infinity)
+    #|}
+    #|.buttonStyle(.bordered)
+    #|.controlSize(.large)
+    #|.tint(DesignTokens.Colors.textPrimary)
+    #|```
+    #|
+    #|Not borderless in `textPrimary`: with no fill and no tint, it reads as one more line of the note above it, a reviewer's warning, AD-145 (QA trial of 0.1.192, iPad). Bordered, in an inspector, its words read 11.5:1 in light and 9.9:1 in dark on the iPad, 15.3:1 and 12.8:1 on the Mac (27.3), and its fill is the system's, which `off_token` does not judge.
     #|
     #|Wide: beside its list in the split view's pane, or in an inspector beside a drawing; on the Mac grouped rows at most 552 pt wide (`ItemDetailScreen.readable`), labels beside values in one column (AD-168, AD-170). At an accessibility size iOS stacks a row's value under its label; `review check` still reads the two as one row (`repeated_text`). Why: an item is opened to be read; it should show what its row could not, and say each thing once.
     #|
