@@ -365,6 +365,7 @@ async test "check runs a fresh project's checks green, timing each; a broken Swi
       "macos",
     ])
     assert_eq(code, 0, msg=out.stringify())
+    built_as_starter(dir)
     let (code, out) = tide(exe, ["check", dir])
     assert_eq((code, field(out, "status")), (0, "pass"), msg=out.stringify())
     guard field(out, "steps") is Array(steps) else { fail("no steps") }
@@ -767,6 +768,7 @@ async test "rehearse archives unsigned and names what it would upload, uploading
       "macos",
     ])
     assert_eq(code, 0)
+    built_as_starter(dir, at=".build/tide/scenes/main")
     fill_in(dir)
     let (code, out) = tide(exe, ["version", dir, "--to", "1.2.0"])
     assert_eq(code, 0, msg=out.stringify())
@@ -987,6 +989,7 @@ async test "release screenshots draws each display on its own platform's host, t
       "en,zh-Hans", "--platforms", "macos,ios,ipados",
     ])
     assert_eq(code, 0)
+    built_as_starter(dir, at=".build/tide/scenes/main")
     fill_in(dir)
     let (code, _) = tide(exe, ["upgrade", dir])
     assert_eq(code, 0)
@@ -1118,6 +1121,8 @@ async test "release screenshots names a scenario whose expectations fail once, h
       "macos",
     ])
     assert_eq(code, 0)
+    built_as_starter(dir, at=".build/tide/scenes/main")
+    built_as_starter(dir, at=".build/tide/scenes/cn")
     redeclare(dir, "editions", ["main", "cn"])
     let (code, _) = tide(exe, ["upgrade", dir])
     assert_eq(code, 0)
@@ -1156,6 +1161,7 @@ async test "a replay around a version that keeps every scenario passes; a templa
   let exe = binary()
   @scratch.with_dir("project", async fn(scratch) {
     let dir = mac(exe, scratch)
+    built_as_starter(dir)
     let (code, out) = tide(exe, ["version", dir, "--bump", "patch", "--replay"])
     assert_eq((code, field(out, "status")), (0, "current"), msg=out.stringify())
     assert_eq(field(field(out, "replay"), "changed"), [])
@@ -1213,6 +1219,7 @@ async test "measure times the budget on a fresh generated app with its samples a
   let exe = binary()
   @scratch.with_dir("project", async fn(scratch) {
     let dir = mac(exe, scratch)
+    built_as_starter(dir)
     let (code, out) = tide(exe, ["measure", dir, "--samples", "3"])
     assert_true(code == 0 || code == 20, msg=out.stringify())
     let report = field(out, "report")
@@ -1297,6 +1304,7 @@ async test "a project the previous release generated measures and replays on thi
   @scratch.with_dir("project", async fn(scratch) {
     let dir = "\{scratch}/MacApp"
     let _ = @process.run("cp", ["-R", "fixtures/old-layout/MacApp", dir])
+    built_as_starter(dir)
     let host_file = "Sources/TideHost/Host.swift"
     assert_true(@fs.exists("\{dir}/\{host_file}"))
     let (code, out) = tide(exe, ["measure", dir, "--samples", "1"])
@@ -1339,6 +1347,7 @@ async test "a project whose scenes library speaks module ABI 1 is refused outdat
   let exe = binary()
   @scratch.with_dir("project", async fn(scratch) {
     let dir = mac(exe, scratch)
+    built_as_starter(dir)
     let catalog = "\{dir}/Sources/TideScene/Catalog.swift"
     let text = @fs.read_text(catalog)
     assert_true(text.contains("public static let abi = 2"))

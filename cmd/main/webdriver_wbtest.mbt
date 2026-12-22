@@ -4,8 +4,16 @@
 let one_at_a_time : @async.Mutex = @async.Mutex()
 
 ///|
-/// The `tide-host` the runtime package builds, built now: its path.
+/// The path of the runtime's `tide-host`, once a test of this run built it.
+let built_tide_host : Ref[String?] = Ref(None)
+
+///|
+/// The `tide-host` the runtime package builds, built once a run: its path.
+/// Its caller holds `one_at_a_time`.
 async fn tide_host() -> String {
+  if built_tide_host.val is Some(path) {
+    return path
+  }
   let built = @process.run(
     "swift",
     ["build", "--package-path", "runtime", "--product", "tide-host"],
@@ -22,7 +30,73 @@ async fn tide_host() -> String {
     stdout=Collect,
     stderr=Discard,
   )
-  bin.stdout_text().trim().to_owned() + "/tide-host"
+  let path = bin.stdout_text().trim().to_owned() + "/tide-host"
+  built_tide_host.val = Some(path)
+  path
+}
+
+///|
+/// Where the starter's build is kept for `built_as_starter`: under moon's
+/// own build output, which git ignores.
+let starter_build : String = "_build/starter-build"
+
+///|
+/// Whether a test of this run has put the starter's build in `starter_build`.
+let starter_is_built : Ref[Bool] = Ref(false)
+
+///|
+/// Held while the starter is built.
+let building_starter : @async.Mutex = @async.Mutex()
+
+///|
+/// Runs `sh -c script` on `args`, failing with what it printed unless it
+/// exits 0.
+async fn shell(script : String, args : Array[String]) -> Unit {
+  let ran = @process.run(
+    "sh",
+    ["-ec", script, "sh", ..args],
+    stdin=Empty,
+    stdout=Collect,
+    stderr=Collect,
+    accepted_exit_code=_ => true,
+  )
+  if ran.exit_code != 0 {
+    fail(
+      "`\{script}` exited \{ran.exit_code}: \{ran.stdout_text()}\{ran.stderr_text()}",
+    )
+  }
+}
+
+///|
+/// Builds templates/app for macOS, once a run, and keeps a copy of its build
+/// directory in `starter_build`.
+async fn build_starter() -> Unit {
+  building_starter.acquire()
+  defer building_starter.release()
+  if starter_is_built.val {
+    return
+  }
+  // An acceptance case builds it where it stands too.
+  one_at_a_time.acquire()
+  defer one_at_a_time.release()
+  shell(
+    "swift build --package-path templates/app --product TideStarterScenes && rm -rf \"$1\" && mkdir -p \"$(dirname \"$1\")\" && cp -cR templates/app/.build \"$1\"",
+    [starter_build],
+  )
+  starter_is_built.val = true
+}
+
+///|
+/// Gives the package at `dir`, not built yet, a copy (APFS's clone) of the
+/// starter's build as its build directory `at`. SwiftPM builds all of the
+/// package's own sources there still, but not the system's modules again: a
+/// first build takes 19 s of CPU, not 57 (2026-12-22).
+async fn built_as_starter(dir : String, at~ : String = ".build") -> Unit {
+  build_starter()
+  shell("mkdir -p \"$(dirname \"$2\")\" && cp -cR \"$1\" \"$2\"", [
+    starter_build,
+    "\{dir}/\{at}",
+  ])
 }
 
 ///|
@@ -50,6 +124,7 @@ async fn install_client() -> Unit {
 /// runs when `mutated`.
 async fn acceptance(only : String) -> Unit {
   guard !mutated() else { return }
+  build_starter()
   one_at_a_time.acquire()
   defer one_at_a_time.release()
   let exe = binary()
@@ -59,7 +134,7 @@ async fn acceptance(only : String) -> Unit {
     "node",
     [
       "acceptance/acceptance.mjs", "--binary", exe, "--tide-host", host, "--package",
-      "runtime/Examples/Tasks", "--only", only,
+      "runtime/Examples/Tasks", "--built", starter_build, "--only", only,
     ],
     stdout=Collect,
     stderr=Collect,
