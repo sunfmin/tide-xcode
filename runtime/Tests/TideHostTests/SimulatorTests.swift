@@ -2145,6 +2145,43 @@ final class SimulatorTests: XCTestCase {
         }
     }
 
+    /// A stock grouped Form's header as tall as its inspector is on the
+    /// system's glass and has no `background`, though UIKit keeps the row
+    /// under it, past the window's foot, hidden where the header is drawn (a
+    /// QA trial of 0.1.195, `#D4E1E1` on iPhone Duo at accessibility3); one
+    /// the app fills to its sides has its fill's. Opt in as the tests above.
+    func testAHeaderFillingAnInspectorHasABackgroundOnlyWhereTheAppFillsIt() throws {
+        try optIn()
+        let copy = try IOSHostTests.copyWithDetailInspector()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let screens = copy.appendingPathComponent("Sources/TideStarterApp/Screens.swift")
+        let text = try String(contentsOf: screens, encoding: .utf8)
+        let pane = "NavigationStack { pane }"
+        XCTAssertTrue(text.contains(pane))
+        try text.replacingOccurrences(of: pane, with: """
+        NavigationStack {
+                                Form {
+                                    Section { Color.green.frame(height: 400).listRowInsets(EdgeInsets()) } header: {
+                                        Text(verbatim: "When I sit down it rides up on the left and stays there, and when I stand up again I have to pull it straight before anybody sees, so I think the left side is cut shorter.").font(.title3.weight(.semibold)).foregroundStyle(.black).textCase(nil)
+                                            .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("words")
+                                            .background((state.items.isEmpty ? Color(red: 0.8, green: 0.2, blue: 0.4) : .clear).padding(.horizontal, -40))
+                                    }
+                                }
+                                .formStyle(.grouped)
+                            }
+        """).write(to: screens, atomically: true, encoding: .utf8)
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try leased(copy, scratch, product: "TideStarterScenes")
+        defer { hosts.close() }
+        for dark in [false, true] {
+            for (scenario, fill) in [("list-loaded", nil), ("list-empty", "#CC3366")] {
+                let duo = Variant("duo", platform: "iPhone Duo", width: 951, height: 669, dark: dark, textSize: "accessibility3")
+                let elements = try Captures.capture(hosts, scenario, store: duo, to: scratch.appendingPathComponent("\(scenario).png").path).elements
+                XCTAssertEqual(try Self.rowFill("words", in: elements), fill, "\(scenario), dark \(dark): \(elements)")
+            }
+        }
+    }
+
     /// A grouped Form low in an iPad's pane, under a button's white `Canvas`
     /// on the same background, runs under the sidebar, which at
     /// accessibility3 covers more of it than its rows leave in the pane: its
