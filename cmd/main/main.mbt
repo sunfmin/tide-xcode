@@ -111,7 +111,7 @@ let design_topic : @help.Topic = @help.Topic::new(
     #|
     #|{table:severity}
     #|
-    #|The rules `tide-xcode` decides from the evidence alone, each with its severity: {const:rule_names}. What each holds, and every condition it makes or leaves, is in `tide-xcode help rules`, under its code; each finding's `fix` names it.
+    #|The rules `tide-xcode` decides from the evidence alone, each with its severity: {const:rule_names}. What each holds and leaves is in `tide-xcode help rules`, under its code; each finding's `fix` names it.
     #|
     #|### The two tiers
     #|
