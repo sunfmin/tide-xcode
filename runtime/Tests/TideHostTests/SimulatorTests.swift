@@ -2544,6 +2544,45 @@ final class SimulatorTests: XCTestCase {
         }
     }
 
+    /// Scrolled in an inspector, whose glass the system draws, the bar over
+    /// the starter's opened item is that glass: no word of the note is read
+    /// behind it and it is no band of its own, on an iPad and an unfolded
+    /// iPhone Duo, light and dark. The line that says where it is, is the
+    /// one `tide-xcode help layout` has the app write. Opt in as the tests
+    /// above.
+    func testAScrolledBarInAnInspectorIsTheInspectorsGlass() throws {
+        try optIn()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let help = try String(contentsOf: IOSHost.runtimePackage.deletingLastPathComponent().appendingPathComponent("cmd/main/main.mbt"), encoding: .utf8)
+        let starters = ".named(Text(verbatim: item.title), once: $heading", helps = "\(starters), onGlass: closes)"
+        XCTAssertTrue(help.contains(helps), helps)
+        let copy = try IOSHostTests.copyWithDetailInspector()
+        let screens = copy.appendingPathComponent("Sources/TideStarterApp/Screens.swift")
+        let text = try String(contentsOf: screens, encoding: .utf8)
+        XCTAssertTrue(text.contains("\(starters))"))
+        try text.replacingOccurrences(of: "\(starters))", with: helps.replacingOccurrences(of: "closes", with: "true"))
+            .write(to: screens, atomically: true, encoding: .utf8)
+        let hosts = try leased(copy, IOSHostTests.scratch.appendingPathComponent("sim"), product: "TideStarterScenes")
+        defer { hosts.close() }
+        for (display, width, height) in [("iPad", 1032.0, 1376.0), ("iPhone Duo", 951, 669)] {
+            for dark in [false, true] {
+                let said = "\(display), dark \(dark)"
+                let variant = Variant("glass-\(Int(width))-\(dark)", platform: display, width: width, height: height, dark: dark, textSize: "accessibility3")
+                let path = IOSHostTests.scratch.appendingPathComponent("glass.png").path
+                let shown = try Captures.capture(hosts, "detail-end", store: variant, to: path).elements
+                XCTAssertTrue(shown.contains { $0.id == "navigation-title" && $0.text == "Pack for Lisbon" }, said)
+                let bar = try XCTUnwrap(shown.first { $0.id == "navigation-bar" && $0.frame[0] > 0 }, "\(said): \(shown)").frame
+                // The column's glass beside the note's box, under the bar;
+                // and all the bar shows over its buttons.
+                let pixels = try Pixels(path), left = bar[0]
+                let glass = try XCTUnwrap(pixels.within(x: left + 6, y: bar[1] + bar[3] + 60, width: 1, height: 1).first)
+                let over = pixels.within(x: left + 10, y: 2, width: 340, height: 14)
+                let off = over.map { max(abs($0.red - glass.red), abs($0.green - glass.green), abs($0.blue - glass.blue)) }.max()
+                XCTAssertLessThanOrEqual(try XCTUnwrap(off), 8.0 / 255, "\(said): the bar against \(glass)")
+            }
+        }
+    }
+
     /// A date is in the calendar of the variant's locale, as on an iPhone set
     /// to it: a `Text` the app formats and a compact `DatePicker`, whichever
     /// locale was drawn before. A calendar the app sets itself stays. Opt in

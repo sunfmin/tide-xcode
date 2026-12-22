@@ -1126,14 +1126,27 @@ extension View {
     /// out, and nothing before. Once scrolled the bar has the Form's own
     /// ground, opaque, so what passes under it is read through none of its
     /// buttons nor its title: iOS's hard scroll edge only blurs it. Not at
-    /// rest, where the bar would be a band of its own.
-    fileprivate func named(_ name: Text, once heading: Binding<PageHeading>) -> some View {
+    /// rest, where the bar would be a band of its own. `onGlass` in an
+    /// inspector (`help layout`), whose ground is the system's glass.
+    fileprivate func named(_ name: Text, once heading: Binding<PageHeading>, onGlass: Bool = false) -> some View {
         let place = heading.wrappedValue.place
         return onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { heading.wrappedValue.bar = $0 }
-            .toolbarBackground(DesignTokens.Colors.surfaceGrouped, for: .navigationBar)
-            .toolbarBackground(place == .below ? .automatic : .visible, for: .navigationBar)
+            .barGround(scrolled: place != .below, onGlass: onGlass)
             .navigationTitle(place == .gone ? name : Text(verbatim: ""))
             .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// The ground of the bar over this Form. No color is an inspector's
+    /// glass: one given its bar is a white band in light and is seen through
+    /// in dark. There the bar has none, and the Form is drawn only below it.
+    @ViewBuilder private func barGround(scrolled: Bool, onGlass: Bool) -> some View {
+        if onGlass {
+            toolbarBackground(.hidden, for: .navigationBar)
+                .mask { Rectangle().ignoresSafeArea(edges: [.horizontal, .bottom]) }
+        } else {
+            toolbarBackground(DesignTokens.Colors.surfaceGrouped, for: .navigationBar)
+                .toolbarBackground(scrolled ? .visible : .automatic, for: .navigationBar)
+        }
     }
 }
 #endif
