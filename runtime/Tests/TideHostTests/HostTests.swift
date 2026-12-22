@@ -534,6 +534,112 @@ final class HostTests: XCTestCase {
         return try XCTUnwrap(NSBitmapImageRep(data: png))
     }
 
+    /// A Mac capture's title bar takes what the content's `toolbarBackground`
+    /// for `.windowToolbar` asks, as an app's own window does (a
+    /// `WindowGroup`'s, `screencapture -l` on macOS 27.3): hidden, the ground
+    /// under it; a color, that color across the window unless hidden;
+    /// `.visible` alone or nothing, the system's bar.
+    func testAMacCapturesTitleBarTakesTheToolbarBackgroundItsContentAsksFor() throws {
+        let blue = Color(red: 0, green: 0, blue: 1)
+        for dark in [false, true] {
+            let ground = dark ? [0x2B, 0x24, 0x1C] : [0xF4, 0xE9, 0xD6]
+            func band(_ asked: Bar, inspector: Bool = true, x: Int = 300) throws -> [Int] {
+                channels(try walled(ground: ground, inspector: inspector, dark: dark, bar: asked, clipped: false), x: x, y: 6)
+            }
+            XCTAssertEqual(try band(Bar(visibility: .hidden)), ground, "dark \(dark)")
+            XCTAssertEqual(try band(Bar(visibility: .hidden), inspector: false), ground, "dark \(dark), no inspector")
+            XCTAssertEqual(try band(Bar(color: blue)), [0, 0, 255], "dark \(dark)")
+            XCTAssertEqual(try band(Bar(color: blue), x: 700), [0, 0, 255], "dark \(dark), over the inspector")
+            XCTAssertEqual(try band(Bar(color: blue, visibility: .hidden)), ground, "dark \(dark)")
+            XCTAssertNotEqual(try band(Bar(visibility: .visible)), ground, "dark \(dark): the system's bar")
+        }
+    }
+
+    /// The title bar follows the content from one state to the next, and is
+    /// the content's own where that set it on the window itself.
+    func testAMacCapturesTitleBarFollowsItsContent() throws {
+        let canvas = Canvas(Variant("mac", platform: "Mac", width: 880, height: 560), whole: false)
+        defer { canvas.close() }
+        let view = NSHostingView(rootView: AnyView(EmptyView()))
+        func show(_ bar: Bar) {
+            view.rootView = AnyView(NavigationStack { Color.green.navigationTitle("Wall").modifier(bar) })
+            canvas.turn()
+        }
+        canvas.place(view)
+        show(Bar())
+        XCTAssertFalse(canvas.window.titlebarAppearsTransparent)
+        show(Bar(visibility: .hidden))
+        XCTAssertTrue(canvas.window.titlebarAppearsTransparent)
+        show(Bar())
+        XCTAssertFalse(canvas.window.titlebarAppearsTransparent)
+        canvas.window.titlebarAppearsTransparent = true
+        show(Bar())
+        XCTAssertTrue(canvas.window.titlebarAppearsTransparent, "set by the content itself")
+    }
+
+    /// What a view asks of the bar is read, or told as not read.
+    func testAToolbarBackgroundTheHostCannotReadIsAnApproximation() throws {
+        let variant = Variant("mac", platform: "Mac", width: 300, height: 200)
+        func told(_ view: NSView) -> Bool {
+            let canvas = Canvas(variant, whole: false)
+            defer { canvas.close() }
+            canvas.place(view)
+            return Canvas.approximations(of: variant).contains { $0.contains("toolbarBackground") }
+        }
+        XCTAssertTrue(told(NSView()))
+        XCTAssertFalse(told(NSHostingView(rootView: Text("Body"))))
+    }
+
+    /// A scroll view clipped at the bar's foot runs nothing under the bar,
+    /// and a capture lays no pocket over its column, as a live window does not.
+    func testAMacCaptureDrawsNoPocketOfAClippedScrollView() throws {
+        for dark in [false, true] {
+            let ground = dark ? [0x2B, 0x24, 0x1C] : [0xF4, 0xE9, 0xD6]
+            let image = try walled(ground: ground, inspector: false, dark: dark, bar: Bar(), clipped: true)
+            XCTAssertEqual(channels(image, x: 440, y: 6), channels(image, x: 100, y: 6), "dark \(dark): the band over the column and beside it")
+        }
+    }
+
+    /// `toolbarBackground` for the window's toolbar, as `color` and
+    /// `visibility` say, none of it where both are nil.
+    private struct Bar: ViewModifier {
+        var color: Color?
+        var visibility: Visibility?
+        @ViewBuilder func body(content: Content) -> some View {
+            switch (color, visibility) {
+            case (nil, nil): content
+            case (let color?, nil): content.toolbarBackground(color, for: .windowToolbar)
+            case (nil, let visibility?): content.toolbarBackground(visibility, for: .windowToolbar)
+            case (let color?, let visibility?): content.toolbarBackground(color, for: .windowToolbar).toolbarBackground(visibility, for: .windowToolbar)
+            }
+        }
+    }
+
+    /// The title bar's band in a Mac capture of a column scrolling over a
+    /// wall of `ground`.
+    private func walled(ground: [Int], inspector: Bool, dark: Bool, bar: Bar, clipped: Bool) throws -> NSBitmapImageRep {
+        let canvas = Canvas(Variant("mac", platform: "Mac", width: 880, height: 560, dark: dark), whole: false)
+        defer { canvas.close() }
+        let scroll = ScrollView { Color.clear.frame(width: 200, height: 2000) }
+        canvas.place(NSHostingView(rootView: NavigationStack {
+            Group { if clipped { scroll.clipped() } else { scroll } }
+                .frame(maxWidth: .infinity)
+                .background(Color(red: Double(ground[0]) / 255, green: Double(ground[1]) / 255, blue: Double(ground[2]) / 255))
+                .navigationTitle("Wall")
+                .inspector(isPresented: .constant(inspector)) { Text("Inspector") }
+                .toolbar { ToolbarItem { Button("Add", systemImage: "plus") {} } }
+                .modifier(bar)
+        }))
+        canvas.turn()
+        return try XCTUnwrap(NSBitmapImageRep(data: try canvas.png(Rect(x: 0, y: 0, width: 880, height: 20), opaque: true).png))
+    }
+
+    /// The color of `image`, at 2x, at a point from its top left.
+    private func channels(_ image: NSBitmapImageRep, x: Int, y: Int) -> [Int] {
+        guard let color = image.colorAt(x: x * 2, y: y * 2) else { return [] }
+        return [color.redComponent, color.greenComponent, color.blueComponent].map { Int(($0 * 255).rounded()) }
+    }
+
     /// A tinted glass narrower than it is tall is filled with corners no
     /// rounder than half its width, however large its corner radius: a
     /// 20×60 pt glass of radius 100 is a capsule standing up, its straight

@@ -24,9 +24,7 @@ struct ScrollPocket {
     /// pocket's ground, over that, but for `left`, the title bar's layers
     /// the caller draws itself.
     static func drawing(_ frame: NSView, in bounds: NSRect, into bitmap: NSBitmapImageRep, leaving left: [CALayer], _ draw: () -> Void) {
-        let pockets = found(in: frame)
-        guard !pockets.isEmpty else { return draw() }
-        let bars = frame.subviews.filter { String(describing: type(of: $0)) == "NSTitlebarContainerView" && !$0.isHidden }
+        let pockets = found(in: frame), bars = Self.bars(of: frame)
         Vibrancy.hiding(bars.compactMap(\.layer), draw)
         NSGraphicsContext.saveGraphicsState()
         defer { NSGraphicsContext.restoreGraphicsState() }
@@ -45,14 +43,21 @@ struct ScrollPocket {
         }
     }
 
+    /// The title bar of the window `frame` is of, its toolbar in it.
+    static func bars(of frame: NSView) -> [NSView] {
+        frame.subviews.filter { String(describing: type(of: $0)) == "NSTitlebarContainerView" && !$0.isHidden }
+    }
+
     /// The pockets of `frame` that draw: AppKit keeps one at the top of
     /// every scroll view a bar overlaps, and makes its effect transparent
     /// where the title bar's own (hard) pocket stands in for it, as beside
-    /// an inspector (macOS 27.3).
+    /// an inspector (macOS 27.3). Each lies where the views over it leave it
+    /// in view: that of a `.clipped()` scroll view that ends at the bar's
+    /// foot, nowhere.
     static func found(in frame: NSView) -> [ScrollPocket] {
         Canvas.views(in: frame).compactMap { view in
             guard String(describing: type(of: view)) == "NSScrollPocket", !view.isHiddenOrHasHiddenAncestor else { return nil }
-            let shape = view.convert(view.bounds, to: frame)
+            let shape = view.convert(NSIntersectionRect(view.bounds, view.visibleRect), to: frame)
             guard shape.width >= 1, shape.height >= 1,
                   let effect = view.layer?.sublayers?.first(where: { $0.name == "v8" }), !effect.isHidden, effect.opacity > 0 else { return nil }
             let backdrops = (effect.sublayers ?? []).filter { !$0.isHidden && $0.opacity > 0 && $0.className == "CABackdropLayer" }

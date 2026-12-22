@@ -1,0 +1,10 @@
+{
+  "tree": "61acc9b4b8a6ed3537f52075b4753811d06d42fe+e9e0691920f6c9ca",
+  "lines": 56,
+  "serves": "tide-xcode#788",
+  "considered": "HostedLocale's environment override (carries no toolbar request), the Mirror helper in Canvas.parent (reads one level, no superclass or optional), NSHostingView's sceneBridgingOptions (tried: leaves the bar opaque), titlebarAppearsTransparent set by the help's representable (replaced by toolbarBackground, its snippet shortened)",
+  "reviewer": "codex:01a29e37-5f62-7f81-b81b-71769cb9f5d7:default",
+  "author": "claude-code:ab2b3a2b-8dee-507b-93d1-bf474de171b3:opus",
+  "cut": "runtime/Sources/TideHost/WindowToolbar.swift: replace the Ground wrapper with NSHostingView<AnyView> hosting the filled rectangle directly, and construct its root view once for creation or update. runtime/Tests/TideHostTests/HostTests.swift: fold the private band helper into the local band function that already supplies its arguments.",
+  "answer": "Made both cuts."
+}
