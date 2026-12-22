@@ -189,7 +189,8 @@ final class ScenarioTests: XCTestCase, ReadsTheSample {
     }
 
     /// The stack shows a failure alone, in the middle of the screen, never a
-    /// row under the title.
+    /// row under the title. An app whose first screen is a drawing, whose
+    /// states stay in it, deletes this test (`tide-xcode help screens`).
     @MainActor
     func testTheStackCentresAFailure() throws {
         let failed = try Self.stateInk(.failed(TideStarter.failure))
@@ -205,8 +206,8 @@ final class ScenarioTests: XCTestCase, ReadsTheSample {
     /// that, as the failure does, and one drawn from the top, or under a row
     /// that stays there, moves less. The to-do's empty state, where the items
     /// are the first screen: a tool of one value, whose empty state is its
-    /// readout at zero under the title, deletes this test
-    /// (`tide-xcode help screens`).
+    /// readout at zero under the title, and a drawing, whose empty state is
+    /// itself, bare, delete this test (`tide-xcode help screens`).
     @MainActor
     func testTheStackCentresAnEmptyListAsAFailure() throws {
         let failure = ListPhase.failed(TideStarter.failure), none = ListPhase.loaded([])

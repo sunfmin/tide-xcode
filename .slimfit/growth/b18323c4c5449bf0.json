@@ -1,0 +1,10 @@
+{
+  "tree": "f5ef9076d23f0d64f3e7b96a71eae1660d5b2e87+d1fba762150c532c",
+  "lines": 60,
+  "serves": "tide-xcode#770",
+  "considered": "ListStatus's own notice and alone() in the starter: a ContentUnavailableView takes the whole window, so neither can stand on a drawing; an unused helper in the starter would be carried by every app",
+  "reviewer": "codex:01a29c40-41e1-7861-8de5-c5fd4968e2e9:default",
+  "author": "claude-code:1a0f60e9-8d62-5f00-bfa2-6655cf24205b:opus",
+  "cut": "In cmd/main/screens.mbt, delete the five Swift doc-comment lines that repeat the surrounding guidance and show only the replacement body of notice with instructions to make its symbol optional. In cmd/main/review_wbtest.mbt, move the two layout assertions into the existing adjacent layout test’s string loop and check the two scenario test names in both the help and template from one shared loop.",
+  "answer": "Done as said, all four: the doc comments are gone, notice is its body with an optional symbol, the layout assertions are in the adjacent test, the two test names are in one loop. After the verdict two phrases of the help changed to name a log drawn as one object, adding no line."
+}
