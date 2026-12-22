@@ -450,3 +450,147 @@ async test "check warns of each listing screenshot that names no scenario of the
     @fs.remove(root, recursive=true)
   })
 }
+
+///|
+/// Prints the plural forms Foundation picks in each language it names, over
+/// whole and decimal numbers, `<language> <form>…` a line: from a strings
+/// file it writes under its argument.
+let picked_forms : String =
+  #|import Foundation
+  #|
+  #|let forms = ["zero", "one", "two", "few", "many", "other"]
+  #|let root = URL(fileURLWithPath: CommandLine.arguments[1])
+  #|let lproj = root.appendingPathComponent("en.lproj")
+  #|try FileManager.default.createDirectory(at: lproj, withIntermediateDirectories: true)
+  #|func rule(_ type: String) -> [String: Any] {
+  #|    var n = ["NSStringFormatSpecTypeKey": "NSStringPluralRuleType", "NSStringFormatValueTypeKey": type]
+  #|    for form in forms { n[form] = form }
+  #|    return ["NSStringLocalizedFormatKey": "%#@n@", "n": n]
+  #|}
+  #|let rules = ["whole": rule("lld"), "decimal": rule(".1lf")]
+  #|try PropertyListSerialization.data(fromPropertyList: rules, format: .xml, options: 0)
+  #|    .write(to: lproj.appendingPathComponent("Localizable.stringsdict"))
+  #|let bundle = Bundle(path: root.path)!
+  #|let whole = bundle.localizedString(forKey: "whole", value: nil, table: nil)
+  #|let decimal = bundle.localizedString(forKey: "decimal", value: nil, table: nil)
+  #|let wholes = Array(0...110) + [1000, 10000, 1_000_000]
+  #|let decimals = [0.0, 0.1, 0.5, 1.0, 1.1, 1.5, 2.0, 2.5, 5.5]
+  #|let languages = Set(Locale.LanguageCode.isoLanguageCodes.map(\.identifier))
+  #|    .union(Locale.availableIdentifiers.map { String($0.prefix { $0 != "_" && $0 != "-" }) })
+  #|    .union(["iw", "ji", "mo", "sh", "tl"])
+  #|for language in languages.sorted() {
+  #|    let locale = Locale(identifier: language)
+  #|    let picked = Set(wholes.map { String(format: whole, locale: locale, $0) }
+  #|        + decimals.map { String(format: decimal, locale: locale, $0) })
+  #|    print(([language] + forms.filter(picked.contains)).joined(separator: " "))
+  #|}
+
+///|
+async test "undrawn names the plural forms Foundation never picks, in every language it names" {
+  @scratch.with_dir("plural-forms", async fn(root) {
+    put("\{root}/picked.swift", picked_forms)
+    let ran = @process.run(
+      "swift",
+      ["\{root}/picked.swift", "\{root}/strings"],
+      stdout=Collect,
+    )
+    let picked = ran
+      .stdout_text()
+      .trim()
+      .split("\n")
+      .map(l => l.split(" ").map(w => w.to_owned()).to_array())
+      .to_array()
+    // The cause: a count of 1 in Low German, whose `one` is never drawn.
+    assert_true(picked.contains(["nds", "zero", "other"]))
+    assert_true(picked.contains(["de", "zero", "one", "other"]))
+    let forms = ["zero", "one", "two", "few", "many", "other"]
+    let unit : Json = { "stringUnit": { "state": "translated", "value": "n" } }
+    let plural = Json::object(Map::from_array(forms.map(f => (f, unit))))
+    let languages = picked.map(l => l[0])
+    let localizations = Json::object(
+      Map::from_array(
+        languages.map(l => (l, { "variations": { "plural": plural } })),
+      ),
+    )
+    let catalog : Json = {
+      "sourceLanguage": "en",
+      "strings": { "n": { "localizations": localizations } },
+    }
+    let expected : Array[@project.Undrawn] = picked
+      .map(l => @project.Undrawn::{
+        locale: l[0],
+        key: "n",
+        forms: forms.filter(f => !l.contains(f)),
+      })
+      .filter(u => !u.forms.is_empty())
+    let found = @project.undrawn(Some(catalog.stringify()), languages)
+    // Each language that differs, not two lists of hundreds.
+    assert_eq(found.filter(u => !expected.contains(u)), [])
+    assert_eq(expected.filter(u => !found.contains(u)), [])
+  })
+}
+
+///|
+async test "inspect, upgrade and check tell of a plural form a locale never draws" {
+  @scratch.with_dir("undrawn", async fn(root) {
+    let project = "\{root}/Mohl"
+    handle(
+      New(dir=project, options={
+        name: "Mohl",
+        bundle_id: "com.example.mohl",
+        summary: "",
+        platforms: ["macOS"],
+        locales: ["en", "nds", "de"],
+        editions: ["main"],
+      }),
+    )
+    |> ignore
+    let path = "\{project}/Sources/MohlApp/Localizable.xcstrings"
+    guard @json.parse(existing(path).unwrap_or("")) is Object(catalog) else {
+      fail("the catalog is no object")
+    }
+    guard catalog.get("strings") is Some(Object(strings)) else {
+      fail("the catalog has no strings")
+    }
+    let one : Json = {
+      "stringUnit": { "state": "translated", "value": "%lld Deel" },
+    }
+    let other : Json = {
+      "stringUnit": { "state": "translated", "value": "%lld Delen" },
+    }
+    let forms : Json = {
+      "variations": { "plural": { "one": one, "other": other } },
+    }
+    strings["%lld parts left"] = {
+      "localizations": { "nds": forms, "de": forms },
+    }
+    put(path, Json::object(catalog).stringify(indent=2))
+    let expected : Array[@project.Undrawn] = [
+      { locale: "nds", key: "%lld parts left", forms: ["one"], },
+    ]
+    guard handle(Inspect(dir=project, verdicts=None, captures=[], approved=[]))
+      is Inspected(undrawn~, ..) else {
+      fail("inspect answered no project")
+    }
+    assert_eq(Array::from_fixed_array(undrawn), expected)
+    guard handle(
+        Upgrade(
+          dir=project,
+          verb=Apply(dry_run=true, resolved=[], replay=false),
+        ),
+      )
+      is Upgraded(undrawn~, ..) else {
+      fail("upgrade answered no plan")
+    }
+    assert_eq(Array::from_fixed_array(undrawn), expected)
+    guard handle(Check(dir=project, no_build=true)) is Built(warnings~, ..) else {
+      fail("check refused the project")
+    }
+    assert_eq(
+      Array::from_fixed_array(warnings).filter(w => w.contains("plural")),
+      [
+        "\"%lld parts left\": its plural form `one` in `nds` is never drawn, as the platform picks it there for no number; remove it from Sources/MohlApp/Localizable.xcstrings, and where that leaves `other` alone, word it so that no word agrees with the number (\"Parts left: %lld\")",
+      ],
+    )
+  })
+}

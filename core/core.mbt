@@ -701,6 +701,8 @@ pub(all) enum Answer {
     replay~ : Replay?,
     /// Each locale whose strings the string catalog leaves to translate.
     untranslated~ : FixedArray[@project.Untranslated],
+    /// Each string with a plural form a locale never draws.
+    undrawn~ : FixedArray[@project.Undrawn],
     /// `new`'s only: what it did with Git.
     git~ : Git?,
     blocked~ : Bool,
@@ -715,6 +717,8 @@ pub(all) enum Answer {
     checks~ : FixedArray[String],
     /// Each locale whose strings the string catalog leaves to translate.
     untranslated~ : FixedArray[@project.Untranslated],
+    /// Each string with a plural form a locale never draws.
+    undrawn~ : FixedArray[@project.Undrawn],
     /// Each core flow's integration, as the approval package judged it.
     integration~ : FixedArray[Integration],
   )
@@ -1105,6 +1109,7 @@ pub fn Answer::upgraded(
   checks~ : Array[String],
   manifest~ : @project.Manifest,
   untranslated~ : Array[@project.Untranslated],
+  undrawn~ : Array[@project.Undrawn],
   replay? : Replay,
   git? : Git,
 ) -> Answer {
@@ -1118,6 +1123,7 @@ pub fn Answer::upgraded(
     build=manifest.build,
     replay~,
     untranslated=FixedArray::from_array(untranslated),
+    undrawn=FixedArray::from_array(undrawn),
     blocked=!conflicts(steps).is_empty() ||
       (replay is Some(r) && !r.changed.is_empty()),
   )

@@ -19,12 +19,13 @@ pub fn strings_catalog(m : Manifest) -> String {
 }
 
 ///|
-/// One locale's string of a catalog entry: its state, and its words when
-/// it has a string unit.
+/// One locale's string of a catalog entry: its state, its words when it has
+/// a string unit, and each plural form it writes.
 priv struct Localization {
   locale : String
   state : String
   words : String?
+  plurals : Array[String]
 }
 
 ///|
@@ -63,7 +64,9 @@ fn Entry::read(key : String, e : Map[String, Json]) -> Entry {
           Some(String(v)) => Some(v)
           _ => None
         }
-        { locale: kv.0, state, words, }
+        let plurals = []
+        plurals_of(kv.1, plurals)
+        { locale: kv.0, state, words, plurals, }
       })
     _ => []
   }

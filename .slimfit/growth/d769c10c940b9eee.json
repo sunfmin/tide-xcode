@@ -1,0 +1,10 @@
+{
+  "tree": "5fc281a510d2dff207ef98a91e0679dbf79434cf+f98542ba22e383b9",
+  "lines": 99,
+  "serves": "tide-xcode#793",
+  "considered": "Strings::new/missing (parses every source, not needed to read plural forms), read_catalog and Entry (reused), the check warnings list (reused in place of a new field)",
+  "reviewer": "codex:01a29e6e-d708-7b31-beb4-95c6d4271698:default",
+  "author": "claude-code:a8bacbe0-7fa7-5a23-ac61-785fe412758c:opus",
+  "cut": "In project/plurals.mbt, simplify plural_forms by returning [\"zero\", ..forms, \"other\"] directly from the matching plural_rules loop and [\"zero\", \"other\"] otherwise. In service/project_wbtest.mbt, create one project with both nds and de and give both the same plural entry, then assert that only nds appears in each command’s result, removing the per-locale project loop and conditional expectations.",
+  "answer": "Both cuts made as named"
+}
