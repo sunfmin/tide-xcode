@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "A lower bound for every drawing: a card, a ring or a picture meets a text's edge by design, and only a control's own fill is known to be one a layout pushed there.",
+  "source": "docs/adr/0128-a-line-a-control-hides-part-of-is-covered-too.md:15"
+}
