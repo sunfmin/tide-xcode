@@ -299,7 +299,7 @@ let layout_topic : @help.Topic = @help.Topic::new(
     #|.frame(maxWidth: .infinity) // centred when height or `most` limits the side
     #|```
     #|
-    #|The parts of a drawing are the exception: they keep their places as the inspector opens and as one is added (`tide-xcode help screens`, The parts of a drawing), so their columns come from the window's width with it closed, `room.size.width + room.safeAreaInsets.trailing`, the same sum open or closed, and only their size from the room left:
+    #|The parts of a drawing are the exception: they keep their places as the inspector opens and as one is added (`tide-xcode help screens`, The parts of a drawing), so their columns come from the window's width, and only their size from the room left. That width is read outside the inspector, by a `GeometryReader` around all of `wide`, whose `size.width` is the same open or closed (867 on the unfolded iPhone Duo, clear of its bars' column), and handed to the list screen as a parameter, `window`. The room's own `safeAreaInsets.trailing` does not give it back: it is 0 in a view set in by a `.padding`, and on the Duo holds the bars' 84 pt too:
     #|
     #|```swift
     #|/// A drawing's columns, chosen once: for `places` parts, a number of the
@@ -318,9 +318,12 @@ let layout_topic : @help.Topic = @help.Topic::new(
     #|    }
     #|}
     #|
-    #|// `whole`, that sum, passed to the plan beside `room: room.size`; 360 is the inspector's `ideal`, 440 at an accessibility size.
+    #|// `wide`, its stack and inspector moved into a function of the width:
+    #|private var wide: some View { GeometryReader { window in wide(window.size.width) } }
+    #|
+    #|// The plan, given `window` beside its room; 360 is the inspector's `ideal`, 440 at an accessibility size.
     #|let height = room.height - 2 * m - heading
-    #|let fit = Fit(places: 12, count: items.count, closed: CGSize(width: whole - 2 * m, height: height), beside: whole - 360 - 2 * m,
+    #|let fit = Fit(places: 12, count: items.count, closed: CGSize(width: window - 2 * m, height: height), beside: window - 360 - 2 * m,
     #|              room: CGSize(width: room.width - 2 * m, height: height), least: 112, most: 240, tall: 1.5, spacing: s)
     #|```
     #|

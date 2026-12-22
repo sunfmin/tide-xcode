@@ -2239,3 +2239,9 @@ name = "a-clipped-scroll-views-pocket-is-not-drawn"
 says = "A scroll view's pocket is drawn only where the views over it leave it in view: that of a scroll view clipped at the bar's foot, nowhere."
 source = "docs/adr/0127-a-mac-windows-title-bar-is-its-contents.md:11"
 check = ["test HostTests/testAMacCaptureDrawsNoPocketOfAClippedScrollView"]
+
+[[promise]]
+name = "a-drawings-arrangement-is-chosen-once"
+says = "The arrangement of a drawing's parts is chosen once, for the width with the inspector closed and for a number of places the app sets, and at most as many across as still read beside an open inspector."
+source = "docs/adr/0131-a-drawings-parts-keep-their-places.md:7"
+check = ["test help screens keeps a drawing's parts in place, and help layout's Fit for one keeps its columns as an item opens or is added"]
