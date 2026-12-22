@@ -1108,6 +1108,14 @@ async test "help gives a quiet second button and a Mac's hard scroll edge, code 
     assert_true(screens.contains(line), msg=line)
   }
   assert_true(layout.contains("a grey smudge at rest"))
+  // On a ground of the app's own the bar has none, and the content stops at it.
+  for
+    line in [
+      "On a ground of the app's own", "`.clipped()` on each vertical `ScrollView` under the bar",
+      ".background { ClearTitlebar() }", "not `HardTopEdge`",
+    ] {
+    assert_true(layout.contains(line), msg=line)
+  }
   fn code(page : String, first : String) -> String {
     let rest = page[page.find(first).unwrap():].to_owned()
     rest[:rest.find("\n```").unwrap()].to_owned()
@@ -1116,6 +1124,7 @@ async test "help gives a quiet second button and a Mac's hard scroll edge, code 
   let source =
     $|import SwiftUI
     $|\{code(layout, "struct HardTopEdge")}
+    $|\{code(layout, "#if os(macOS)\nstruct ClearTitlebar")}
     #|enum DesignTokens {
     #|    enum Controls { static let minimumTarget: CGFloat = 44 }
     #|    enum Colors { static let textPrimary = Color.primary }
@@ -2356,13 +2365,16 @@ async test "help screens keeps the states of a first screen that is a drawing in
     line in [
       "A drawing that reaches one side of the window reaches the other as well",
       ".background { Weave().ignoresSafeArea(edges: inspected ? .leading : .horizontal) }",
-      "its things, the words and the controls stay in the safe area",
+      "its things, the words and the controls stay in the safe area", "Never a color given bare, `.background(DesignTokens.Colors.surfaceRow)`",
+      "ignores every safe area edge",
     ] {
     assert_true(states.contains(line), msg=line)
   }
   let (_, layout, _) = run(["help", "layout"])
   let duo = "a drawing's ground alone goes on under it (`tide-xcode help screens`, The states of a drawing)"
   assert_true(layout.contains(duo), msg=duo)
+  let fill = "Its fill stops at the bar and at the open inspector, by one line (`tide-xcode help screens`, The states of a drawing)"
+  assert_true(layout.contains(fill), msg=fill)
   // What it deletes and what its code calls are the template's.
   let tests = @project.template_text(
     "Tests/TideStarterAppTests/ScenarioTests.swift",

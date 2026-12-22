@@ -87,7 +87,7 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|}
     #|```
     #|
-    #|`.horizontal`, as the column is at the right in either writing direction. A drawing that holds the leading half stops at the content beside it, line or no line, and one in a card or with margins has no use for it. An open inspector ends the ground at its edge: it takes its width as the trailing safe area, and a ground that ignores that runs under its glass.
+    #|`.horizontal`, as the column is at the right in either writing direction. A drawing that holds the leading half stops at the content beside it, line or no line, and one in a card or with margins has no use for it. An open inspector ends the ground at its edge: it takes its width as the trailing safe area, and a ground that ignores that runs under its glass. At the top it stops at the bar, whose title then reads on the bar's own ground. Never a color given bare, `.background(DesignTokens.Colors.surfaceRow)`: that ignores every safe area edge, the bar's and the inspector's among them. A door's blue given so stood behind the bar's title (3.66:1) and coloured the iPad's whole inspector (2.65:1). A plain fill takes the line as a pattern does, `.background { DesignTokens.Colors.surfaceRow.ignoresSafeArea(edges: inspected ? .leading : .horizontal) }`, with no `.clipped()` after it, which cuts it at the safe area again.
     #|
     #|`notice` takes its `symbol` as a `String?` and has this body, as a `ContentUnavailableView` takes the whole window and a state's plate is as tall as its words:
     #|
