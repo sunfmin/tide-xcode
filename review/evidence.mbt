@@ -240,6 +240,11 @@ pub struct Capture {
   /// A map its screen draws live got no tiles: a blank or a bare grid
   /// stands in its place, which is the capture's lack and not the app's.
   mapless : Bool
+  /// Where each scroll view that scrolls sideways stands in the window: what
+  /// it holds runs past the window's edge at rest and scrolls into view.
+  /// None where no view does, and in evidence written before its host said
+  /// where, whose `beyond` may still name the width one leaves out.
+  sideways : Array[Box]
   /// The ground each line of its picture shows, read off it by `review`
   /// (`Evidence::read_off`) where the plan's Reference is measured on a wide
   /// window; none until read.
@@ -499,10 +504,17 @@ let roles : Array[String] = [
 fn box_or_none(o : @input.Obj, key : String) -> Box? raise @input.InputError {
   match o.items(key) {
     [] => None
-    [Number(x, ..), Number(y, ..), Number(w, ..), Number(h, ..)] =>
-      Some({ x, y, w, h, })
-    _ => raise @input.BadInput("\{o.at(key)} is not `[x, y, width, height]`")
+    items => Some(box_of(Json::array(items), o.at(key)))
   }
+}
+
+///|
+/// The box `json`, `[x, y, width, height]`, gives, which `path` names.
+fn box_of(json : Json, path : String) -> Box raise @input.InputError {
+  guard json is [Number(x, ..), Number(y, ..), Number(w, ..), Number(h, ..)] else {
+    raise @input.BadInput("\{path} is not `[x, y, width, height]`")
+  }
+  { x, y, w, h, }
 }
 
 ///|
@@ -577,7 +589,7 @@ fn platform(
 fn capture(json : Json, path : String) -> Capture raise @input.InputError {
   let o = @input.Obj::new(json, path, [
     "screen", "state", "variant", "host", "digest", "image", "elements", "right_to_left",
-    "beyond", "mapless",
+    "beyond", "mapless", "sideways",
   ])
   let v = match o.get("variant") {
     Some(v) =>
@@ -616,6 +628,9 @@ fn capture(json : Json, path : String) -> Capture raise @input.InputError {
       None => None
     },
     mapless: o.flag("mapless", false),
+    sideways: o
+    .items("sideways")
+    .mapi((i, b) => box_of(b, "\{o.at("sideways")}[\{i}]")),
     grounds: None,
     elements: FixedArray::from_array(
       o
@@ -947,7 +962,8 @@ fn DrawnElement::to_json(self : DrawnElement) -> Json {
 /// One capture as a host drew it, for `drawn`: its screen and state, its
 /// variant, whether it is laid out right to left, the host that drew it, its
 /// image and that image's SHA-256, what its screen holds beyond it, whether a
-/// live map lacks its tiles, and each element the host read.
+/// live map lacks its tiles, where its sideways scroll views stand, each
+/// framed as an element is, and each element the host read.
 #derive(Eq, Debug)
 pub(all) struct Drawn {
   screen : String
@@ -959,6 +975,7 @@ pub(all) struct Drawn {
   image : String
   beyond : Beyond?
   mapless : Bool
+  sideways : Array[Array[Double]]
   elements : Array[DrawnElement]
 }
 
@@ -987,6 +1004,9 @@ pub fn drawn(
       "elements": Json::array(c.elements.map(e => e.to_json())),
     }
     write_layout(capture, c.right_to_left, c.beyond, c.mapless)
+    if !c.sideways.is_empty() {
+      capture["sideways"] = ToJson::to_json(c.sideways)
+    }
     Json::object(capture)
   })
   let json : Map[String, Json] = {

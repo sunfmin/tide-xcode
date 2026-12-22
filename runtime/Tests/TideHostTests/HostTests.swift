@@ -1384,6 +1384,32 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(canvas.left.map { [$0.left, $0.right] }, [[100, 720]], "\(canvas.left)")
     }
 
+    /// A stack a button's words widen past the window is no sideways scroll
+    /// of the scroll view it is in, which scrolls down alone; a row in it
+    /// that scrolls sideways is, and says where it stands.
+    func testAStackWiderThanTheWindowIsNoSidewaysScrollAndARowInItIs() throws {
+        Accessibility.enable()
+        let canvas = Canvas(Variant("mac", platform: "Mac", width: 400, height: 300), whole: false)
+        defer { canvas.close() }
+        canvas.place(NSHostingView(rootView: ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                Button { } label: { Color.gray.frame(width: 600, height: 40) }.buttonStyle(.plain).accessibilityLabel("Wide").accessibilityIdentifier("wide")
+                ScrollView(.horizontal) {
+                    HStack { ForEach(0..<9, id: \.self) { i in Text(verbatim: "Page \(i)").frame(width: 120, height: 80) } }
+                }
+                .frame(width: 400)
+                Color.clear.frame(height: 900)
+            }
+        }))
+        for _ in 0..<5 { canvas.turn() }
+        let wide = try XCTUnwrap(canvas.found().first { $0.id == "wide" }).frame
+        XCTAssertEqual(wide.width, 600, "\(wide)")
+        let sideways = try XCTUnwrap(Beyond.sideways(canvas.left), "\(canvas.left)")
+        XCTAssertEqual(sideways.count, 1, "\(sideways)")
+        XCTAssertEqual(sideways[0][1], Int(wide.maxY.rounded()), "under the button: \(sideways), \(wide)")
+        XCTAssertEqual(sideways[0][2], 400)
+    }
+
     /// A split view lays its content pane under an inspector's column and a
     /// sidebar's, and a sideways scroll view in it runs on under them: what
     /// lies wholly there is past the frame and no element of it, whether the

@@ -1,0 +1,10 @@
+{
+  "tree": "0d43d054773b2fd2e81a00adbb6db390defe125e+73c4066f1429f085",
+  "lines": 89,
+  "serves": "tide-xcode#780",
+  "considered": "truncated (its explanation key would clear a cut box with cut words), beyond (one container, no place), held/columns/edge_named/window reused in review/rules.mbt; box_or_none and the new sideways field share one box reader",
+  "reviewer": "codex:01a29dc0-a8a7-7093-9b29-1723e1c25fac:default",
+  "author": "claude-code:5d0ac1a2-31a2-5b75-927e-e42bfa7a0984:opus",
+  "cut": "In review/rules.mbt, combine the identical Truncated and PastEdge guidance arms, and factor the shared window-width suffix out of both past_edge message branches. In review/review_test.mbt, give framed an optional role defaulting to button and delete the local column helper and separate image role assignments.",
+  "answer": "All made: one guidance arm, one suffix, framed takes a role, the column helper is gone; 97 lines became 89."
+}

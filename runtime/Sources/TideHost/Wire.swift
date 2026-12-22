@@ -319,6 +319,11 @@ public struct Capture: Codable, Equatable {
     /// True when a map the screen draws live got no tiles in time: the frame
     /// shows a blank or a bare grid in its place. None otherwise.
     public var mapless: Bool?
+    /// Where each scroll view that scrolls sideways stands in the frame
+    /// (`Beyond.sideways`), each framed as an element is: what it holds runs
+    /// past the window's edge at rest and scrolls into view. None when none
+    /// does.
+    public var sideways: [[Int]]? = nil
     /// The IDs of the elements the frame draws with a label and neither a
     /// role nor a value, which `elements` leaves out: an ID a scenario
     /// expects shown that is one of them is drawn, and wants a role
@@ -367,6 +372,14 @@ public struct Beyond: Codable, Equatable {
         var below: CGFloat
         var left: CGFloat = 0
         var right: CGFloat = 0
+    }
+
+    /// Where those of `containers` that leave out a point or more of their
+    /// width stand, each `[x, y, width, height]`: every one, where a
+    /// `Beyond` is of one container alone; nil where none does.
+    static func sideways(_ containers: [Left]) -> [[Int]]? {
+        let wide = containers.filter { max($0.left, 0) + max($0.right, 0) >= 1 }.map(\.shown)
+        return wide.isEmpty ? nil : wide.map { [$0.minX, $0.minY, $0.width, $0.height].map { Int($0.rounded()) } }
     }
 
     /// Of a frame scrolled to the item drawn at `target`, what the innermost
