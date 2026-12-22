@@ -23,8 +23,9 @@ final class MacHostTests: XCTestCase {
 
     override class func tearDown() { try? FileManager.default.removeItem(at: kept) }
 
-    /// APFS's clone of the directory `from` at `to`.
-    private static func clone(_ from: URL, to: URL) throws {
+    /// APFS's clone of the directory `from` at `to`, where nothing is yet.
+    nonisolated static func clone(_ from: URL, to: URL) throws {
+        try FileManager.default.createDirectory(at: to.deletingLastPathComponent(), withIntermediateDirectories: true)
         let cloned = try Command.run(["cp", "-cR", from.path, to.path])
         guard cloned.status == 0 else { throw HostError.build(cloned.output) }
     }

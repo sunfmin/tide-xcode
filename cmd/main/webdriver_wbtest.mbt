@@ -131,6 +131,10 @@ async fn install_client() -> Unit {
 }
 
 ///|
+/// The reference prototype's package.
+let tasks : String = "runtime/Examples/Tasks"
+
+///|
 /// Runs the WebdriverIO acceptance cases of acceptance/acceptance.mjs whose
 /// name holds `only`, against this binary's `webdriver` and the Tasks
 /// prototype: fails with what they printed unless every one passes. Nothing
@@ -140,6 +144,9 @@ async fn acceptance(only : String) -> Unit {
   build_starter()
   one_at_a_time.acquire()
   defer one_at_a_time.release()
+  if !@fs.exists("\{tasks}/.build") {
+    built_as_starter(tasks)
+  }
   let exe = binary()
   let host = tide_host()
   install_client()
@@ -147,7 +154,7 @@ async fn acceptance(only : String) -> Unit {
     "node",
     [
       "acceptance/acceptance.mjs", "--binary", exe, "--tide-host", host, "--package",
-      "runtime/Examples/Tasks", "--built", starter_build, "--only", only,
+      tasks, "--built", starter_build, "--only", only,
     ],
     stdout=Collect,
     stderr=Collect,
