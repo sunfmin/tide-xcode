@@ -11,8 +11,8 @@ import XCTest
 
 extension Drawings {
     /// Of `words` each in view whole, its lines not read.
-    init(pictures: [CGRect] = [], words: [CGRect], covered: [CGRect] = [], fills: [Fill] = [], shapes: [CGRect] = []) {
-        self.init(pictures: pictures, texts: words.map { Words(shown: $0, whole: $0) }, covered: covered, fills: fills, shapes: shapes)
+    init(pictures: [CGRect] = [], words: [CGRect], covered: [CGRect] = [], fills: [Fill] = [], shapes: [CGRect] = [], bezels: [Bezel] = []) {
+        self.init(pictures: pictures, texts: words.map { Words(shown: $0, whole: $0) }, covered: covered, fills: fills, shapes: shapes, bezels: bezels)
     }
 }
 
@@ -980,6 +980,32 @@ final class EvidenceTests: XCTestCase {
         }
     }
 
+    /// What a pill's round corners show of the ground outside it is none of
+    /// its words, though their layer is as tall as the pill, light and dark:
+    /// a `.bordered` button of Devanagari words at accessibility3 read
+    /// 1.32:1, the ground's color, in a 2026-12-22 QA trial (iPad). Words
+    /// too faint on the pill are still read as faint as they are.
+    func testTheGroundOutsideAPillsCornersIsNoneOfItsWords() throws {
+        func color(_ rgb: UInt32) -> NSColor {
+            NSColor(srgbRed: Double(rgb >> 16 & 0xFF) / 255, green: Double(rgb >> 8 & 0xFF) / 255, blue: Double(rgb & 0xFF) / 255, alpha: 1)
+        }
+        let label = "हिसाब चुकाईं", pill = CGRect(x: 16, y: 37, width: 216.5, height: 62)
+        // Each ground, its pill, and words on it, legible then faint.
+        for (wall, fill, legible, faint) in [(UInt32(0xF4E9D6), UInt32(0xE3C8B2), UInt32(0x97330F), UInt32(0xB09078)), (0x2B241C, 0x604537, 0xFFA98A, 0x907060)] {
+            for tint in [legible, faint] {
+                let words = NSAttributedString(string: label, attributes: [.font: NSFont.systemFont(ofSize: 38), .foregroundColor: color(tint)])
+                let size = words.size()
+                let at = CGRect(x: pill.midX - size.width / 2, y: pill.midY - size.height / 2, width: size.width, height: size.height)
+                let png = try EvidenceTests.png(drawing: [(words, at)], on: (color(fill), pill), rounded: 31, ground: color(wall))
+                let drawings = Drawings(words: [pill.insetBy(dx: 12, dy: 0)], bezels: [.init(frame: pill, opaque: false)])
+                let read = Evidence.elements([Found(id: "pay", role: "button", label: label, frame: pill)], png: png, scale: 2, window: CGSize(width: 500, height: 200), drawings: drawings)[0]
+                let (text, on) = (try XCTUnwrap(read.foreground, "\(read)"), try XCTUnwrap(read.background, "\(read)"))
+                let drawn = TideHost.Pixels.contrast(try XCTUnwrap(UInt32(text.dropFirst(), radix: 16)), try XCTUnwrap(UInt32(on.dropFirst(), radix: 16)))
+                XCTAssertEqual(drawn, TideHost.Pixels.contrast(tint, fill), accuracy: 0.3, "\(read)")
+            }
+        }
+    }
+
     /// A drawing is a control's own when at least half of it is in the
     /// control: not one beside it that reaches into it.
     func testADrawingIsAControlsOwnWhenHalfOfItIsInIt() {
@@ -1204,10 +1230,10 @@ final class EvidenceTests: XCTestCase {
         try png(drawing: [(text, frame)], on: nil)
     }
 
-    /// Each text drawn at its frame's top left on white, over `fill`'s
+    /// Each text drawn at its frame's top left on `ground`, over `fill`'s
     /// color in its rect, its corners `rounded` and its edges smoothed, a
     /// 500 by 200 pt window at 2x.
-    static func png(drawing texts: [(NSAttributedString, CGRect)], on fill: (NSColor, CGRect)?, rounded: CGFloat = 0) throws -> Data {
+    static func png(drawing texts: [(NSAttributedString, CGRect)], on fill: (NSColor, CGRect)?, rounded: CGFloat = 0, ground: NSColor = .white) throws -> Data {
         let bitmap = try XCTUnwrap(NSBitmapImageRep(
             bitmapDataPlanes: nil, pixelsWide: 1000, pixelsHigh: 400, bitsPerSample: 8, samplesPerPixel: 4,
             hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
@@ -1216,7 +1242,7 @@ final class EvidenceTests: XCTestCase {
         NSGraphicsContext.saveGraphicsState()
         defer { NSGraphicsContext.restoreGraphicsState() }
         NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
-        NSColor.white.setFill()
+        ground.setFill()
         NSRect(x: 0, y: 0, width: 500, height: 200).fill()
         if let (color, rect) = fill {
             color.setFill()

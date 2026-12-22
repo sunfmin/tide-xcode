@@ -306,8 +306,8 @@ enum Evidence {
     /// answered, one that shows no ink at the contrast it does show
     /// (`Pixels.faint`): a shape beside it is none of either. Words half or
     /// more on one of `grounds`, a shape or a picture of the control's own
-    /// (a bubble, a fill or a `Canvas`, behind an answer), are read inside
-    /// it, on it: their layer runs past it, 2 points on a Mac, and the row
+    /// (a bubble, a fill or a `Canvas`, behind an answer) or its style's
+    /// bezel, are read inside it, on it, what its round corners show left out: their layer runs past it, 2 points on a Mac, and the row
     /// it shows there was read as their ink, an iPhone row at 1.05:1 in a
     /// 2026-12-18 QA trial.
     private static func ink(_ item: Found, among shown: [Found], pixels: Pixels?, scene: CGRect, bars: [CGRect], faded: [CGRect], parts: [CGRect], grounds: [CGRect], lettering: [CGRect], clip: CGRect? = nil) -> (text: String, on: String)? {
@@ -332,9 +332,9 @@ enum Evidence {
                 let ground = grounds.filter { !own([words], in: $0).isEmpty }.min { $0.width * $0.height < $1.width * $1.height }
                 let (rect, beside) = ground.map { g in (words.intersection(g), others.filter { $0 != g }) } ?? (words, others)
                 // Cut at the ground's edge, the rect's top or foot is its
-                // outline or its rounded corners, where the row shows.
+                // outline, where the row shows.
                 let outlined = ground.map { !$0.contains(words) } ?? false
-                return pixels.ink(in: rect, excluding: beside, label: true, outlined: outlined) ?? pixels.faint(in: rect, excluding: beside)
+                return pixels.ink(in: rect, excluding: beside, label: true, outlined: outlined, on: ground) ?? pixels.faint(in: rect, excluding: beside, on: ground)
             }
             : (message ? lettering : [drawn]).compactMap { pixels.ink(in: $0, excluding: others, label: label) }
         return inks.min { $0.contrast < $1.contrast }.map { ($0.text, $0.on) }
@@ -670,7 +670,8 @@ enum Evidence {
                 return !item.scrolls.isEmpty && drawings.texts.first { $0.shown == words }?.scroll == nil ? nil : words
             }
             let ink = covered || unlettered && item.words == nil ? nil
-                : ink(item, among: shown, pixels: pixels, scene: scene, bars: bars, faded: faded, parts: parts + own + icons, grounds: shapes + own,
+                : ink(item, among: shown, pixels: pixels, scene: scene, bars: bars, faded: faded, parts: parts + own + icons,
+                      grounds: shapes + own + Evidence.own(drawings.bezels.map(\.frame), in: drawn),
                       lettering: clear, clip: clear == lettering ? nil : clear.reduce(CGRect.null) { $0.union($1) })
             // An ellipsis is read only in lines shown whole: past the edge of
             // the window or of a scroll view, the dots over letters cut off
@@ -1240,8 +1241,9 @@ struct Pixels {
     /// the faintest run wide enough to be words is the one answered. One at
     /// the rect's top or bottom is the control's own outline, where the rect
     /// is `outlined`: a text's own is not, and a comma ends at its foot.
-    func ink(in rect: CGRect, excluding: [CGRect], label: Bool, outlined: Bool = true) -> (text: String, on: String, contrast: Double)? {
-        guard let drawn = contrasts(in: rect, excluding: excluding) else { return nil }
+    /// What the corners of `shape`, the one it is drawn on, show is no ink.
+    func ink(in rect: CGRect, excluding: [CGRect], label: Bool, outlined: Bool = true, on shape: CGRect? = nil) -> (text: String, on: String, contrast: Double)? {
+        guard let drawn = contrasts(in: rect, excluding: excluding, on: shape) else { return nil }
         let s = Double(scale)
         let (x0, y0, columns, rows, contrast, ground) = (drawn.x, drawn.y, drawn.columns, drawn.rows, drawn.contrast, drawn.ground)
         let on = String(format: "#%06X", ground)
@@ -1289,9 +1291,9 @@ struct Pixels {
     /// of 1.02:1 on a selected row's fill) is read at what it shows and not
     /// as its ground, where the row was passed on its white words (a QA
     /// trial of 0.1.87, an iPad List). Nil where any pixel is ink, or none
-    /// differs from the ground: nothing of the text shows.
-    func faint(in rect: CGRect, excluding: [CGRect]) -> (text: String, on: String, contrast: Double)? {
-        guard let drawn = contrasts(in: rect, excluding: excluding),
+    /// differs from the ground: nothing of the text shows. `shape` as `ink`'s.
+    func faint(in rect: CGRect, excluding: [CGRect], on shape: CGRect?) -> (text: String, on: String, contrast: Double)? {
+        guard let drawn = contrasts(in: rect, excluding: excluding, on: shape),
               let most = drawn.contrast.indices.max(by: { drawn.contrast[$0] < drawn.contrast[$1] }),
               drawn.contrast[most] > 1, drawn.contrast[most] <= Pixels.inked else { return nil }
         let rgb = color(drawn.x + most % drawn.columns, drawn.y + most / drawn.columns)
@@ -1377,12 +1379,13 @@ struct Pixels {
     private typealias Contrasts = (x: Int, y: Int, columns: Int, rows: Int, contrast: [Double], ground: UInt32)
 
     /// Each pixel of `rect` by its contrast with `ground`, the color most of
-    /// the rect shows, row by row from the pixel `x`, `y`; 1 in `excluding`.
+    /// the rect shows, row by row from the pixel `x`, `y`; 1 in `excluding`,
+    /// and `outside` the `shape` it is drawn on.
     /// Nil when none of the rect is in the frame.
-    private func contrasts(in rect: CGRect, excluding: [CGRect]) -> Contrasts? {
+    private func contrasts(in rect: CGRect, excluding: [CGRect], on shape: CGRect? = nil) -> Contrasts? {
         let s = Double(scale)
-        let (x0, x1) = (max(0, Int(rect.minX * s)), min(width, Int((rect.maxX * s).rounded(.up))))
-        let (y0, y1) = (max(0, Int(rect.minY * s)), min(height, Int((rect.maxY * s).rounded(.up))))
+        let (xs, ys) = box(rect)
+        let (x0, x1, y0, y1) = (xs.lowerBound, xs.upperBound, ys.lowerBound, ys.upperBound)
         guard x1 > x0, y1 > y0, let on = dominant(in: rect, excluding: excluding), let ground = UInt32(on.dropFirst(), radix: 16) else { return nil }
         let (columns, rows) = (x1 - x0, y1 - y0)
         // Each color's contrast with the ground, worked out once.
@@ -1398,7 +1401,35 @@ struct Pixels {
                 contrast[y * columns + x] = found
             }
         }
+        for at in shape.map({ outside($0, of: ground) }) ?? [] where xs.contains(at % width) && ys.contains(at / width) {
+            contrast[(at / width - y0) * columns + at % width - x0] = 1
+        }
         return (x0, y0, columns, rows, contrast, ground)
+    }
+
+    /// The columns and the rows of the pixels `rect` covers, any part of
+    /// each, in the frame; empty where it lies outside.
+    private func box(_ rect: CGRect) -> (xs: Range<Int>, ys: Range<Int>) {
+        let s = Double(scale)
+        let (x0, y0) = (max(0, Int(rect.minX * s)), max(0, Int(rect.minY * s)))
+        return (x0..<max(x0, min(width, Int((rect.maxX * s).rounded(.up)))), y0..<max(y0, min(height, Int((rect.maxY * s).rounded(.up)))))
+    }
+
+    /// The pixels in the box of `shape`, filled with `fill`, that show what
+    /// it stands on, each as its place in the frame: those that are ink on
+    /// the fill and that ink joins to a corner of the box. Words inside the
+    /// shape touch none, whatever their color.
+    private func outside(_ shape: CGRect, of fill: UInt32) -> Set<Int> {
+        let (xs, ys) = box(shape)
+        guard let right = xs.last, let foot = ys.last else { return [] }
+        var found: Set<Int> = []
+        var next = [(xs.lowerBound, ys.lowerBound), (right, ys.lowerBound), (xs.lowerBound, foot), (right, foot)]
+        while let (x, y) = next.popLast() {
+            guard xs.contains(x), ys.contains(y), !found.contains(y * width + x), Pixels.contrast(color(x, y), fill) > Pixels.inked else { continue }
+            found.insert(y * width + x)
+            next += [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)]
+        }
+        return found
     }
 
     /// The runs of `all` that are `on`, two no more than `gap` apart one.
