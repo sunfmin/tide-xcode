@@ -2351,6 +2351,18 @@ async test "help screens keeps the states of a first screen that is a drawing in
       msg=kind,
     )
   }
+  // Its ground goes on under iPhone Duo's column, said once, in the drawing.
+  for
+    line in [
+      "A drawing that reaches one side of the window reaches the other as well",
+      ".background { Weave().ignoresSafeArea(edges: inspected ? .leading : .horizontal) }",
+      "its things, the words and the controls stay in the safe area",
+    ] {
+    assert_true(states.contains(line), msg=line)
+  }
+  let (_, layout, _) = run(["help", "layout"])
+  let duo = "a drawing's ground alone goes on under it (`tide-xcode help screens`, The states of a drawing)"
+  assert_true(layout.contains(duo), msg=duo)
   // What it deletes and what its code calls are the template's.
   let tests = @project.template_text(
     "Tests/TideStarterAppTests/ScenarioTests.swift",
