@@ -166,15 +166,6 @@ fn overlap_of(json : Json, path : String) -> Overlap raise @input.InputError {
 }
 
 ///|
-/// The overlaps the field `name` of `o` lists.
-fn overlaps_of(
-  o : @input.Obj,
-  name : String,
-) -> Array[Overlap] raise @input.InputError {
-  o.items(name).mapi((i, j) => overlap_of(j, "\{o.at(name)}[\{i}]"))
-}
-
-///|
 /// Whether `self` has no semantic id, only the one its host gives it: its
 /// role, numbered from the second on (`text`, `text-5`).
 fn Element::anonymous(self : Element) -> Bool {
@@ -545,6 +536,10 @@ fn element(json : Json, path : String) -> Element raise @input.InputError {
     )
   }
   let frame = box_or_none(o, "frame")
+  fn overlaps(name : String) -> Array[Overlap] raise @input.InputError {
+    o.items(name).mapi((i, j) => overlap_of(j, "\{o.at(name)}[\{i}]"))
+  }
+
   {
     id: o.string("id"),
     role,
@@ -570,8 +565,8 @@ fn element(json : Json, path : String) -> Element raise @input.InputError {
     cut: o.string_or_none("cut"),
     broken: o.flag("broken", false),
     covered: o.flag("covered", false),
-    overlaps: overlaps_of(o, "overlaps"),
-    under: overlaps_of(o, "under"),
+    overlaps: overlaps("overlaps"),
+    under: overlaps("under"),
     hidden: o.flag("hidden", false),
     enabled: o.flag("enabled", true),
     prominent: o.flag("prominent", false),

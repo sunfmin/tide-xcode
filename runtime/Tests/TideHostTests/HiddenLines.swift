@@ -26,7 +26,7 @@ struct HiddenLines: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 0) { name("hidden", height: 40); button("over") }
-            VStack(alignment: .leading, spacing: 0) { name("cut-at-its-feet", height: 43); button("under-its-feet") }
+            VStack(alignment: .leading, spacing: 0) { name("cut-at-its-feet", height: 42); button("under-its-feet") }
             VStack(alignment: .leading, spacing: 0) { name("touching", height: 45); button("beside") }
             VStack(alignment: .leading, spacing: 0) { name("on-a-card", height: 40); rust.frame(width: 160, height: 30) }
             ScrollView {

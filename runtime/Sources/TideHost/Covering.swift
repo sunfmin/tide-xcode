@@ -133,21 +133,17 @@ struct Covering {
             words[index].seen.removeAll(where: hidden)
             guard place.scrolls.starts(with: words[index].scrolls), words[index].open.contains(where: hidden) else { continue }
             words[index].open.removeAll(where: hidden)
-            if hiddenShare(of: words[index].layer, by: hidden) >= Covering.leastHidden { hiding.append((index, shown)) }
+            if hidesALine(of: words[index].layer, hidden) { hiding.append((index, shown)) }
         }
     }
 
-    /// The share `hidden` hides of the ink of the line of `layer` it hides
-    /// most of. The lines share the layer's height alike.
-    private func hiddenShare(of layer: CALayer, by hidden: (CGPoint) -> Bool) -> Double {
+    /// Whether `hidden` hides `leastHidden` or more of the ink of a line of
+    /// `layer`. The lines share the layer's height alike.
+    private func hidesALine(of layer: CALayer, _ hidden: (CGPoint) -> Bool) -> Bool {
         let lines = max(1, DrawnFonts.lines(of: layer).count), box = layer.bounds
-        var (ink, lost) = ([Int](repeating: 0, count: lines), [Int](repeating: 0, count: lines))
-        for point in Drawings.inked(layer) {
-            let line = min(lines - 1, Int((point.y - box.minY) / box.height * CGFloat(lines)))
-            ink[line] += 1
-            if hidden(layer.convert(point, to: root)) { lost[line] += 1 }
+        return Dictionary(grouping: Drawings.inked(layer)) { min(lines - 1, Int(($0.y - box.minY) / box.height * CGFloat(lines))) }.values.contains { ink in
+            Double(ink.filter { hidden(layer.convert($0, to: root)) }.count) >= Covering.leastHidden * Double(ink.count)
         }
-        return zip(lost, ink).map { $1 == 0 ? 0 : Double($0) / Double($1) }.max() ?? 0
     }
 
     /// Whether `layer` draws each point of its part `rect` opaque, read
