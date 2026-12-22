@@ -2072,6 +2072,12 @@ source = "docs/adr/0125-what-a-layout-moves-is-no-new-card-or-ground.md:7"
 check = ["test card: what reaches the inspector beside it is a pane, as what reaches the window's side; a card inset in the content, or in the inspector, is a card"]
 
 [[promise]]
+name = "a-drawing-of-named-pictures-is-no-card"
+says = "`card` leaves out a container that holds two or more marks, at most one plain button, and nothing else."
+source = "docs/adr/0130-a-named-picture-is-a-mark.md:7"
+check = ["test card: on the Mac a drawing whose marks carry their names is no card, one plain button on it aside; a filled box round plain worded buttons is"]
+
+[[promise]]
 name = "a-fill-an-accessibility-size-stacks-is-no-ground"
 says = "at an accessibility text size, a fill is no ground where the same screen, state and variant at `large` shows it in a container and nowhere full width."
 source = "docs/adr/0125-what-a-layout-moves-is-no-new-card-or-ground.md:8"

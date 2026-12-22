@@ -19,4 +19,4 @@ Telling the drawing by its marks (a grid of worded buttons): its empty, loading 
 
 ## Limits
 
-A drawing with worded marks, inset on every side in a Mac's window, is still a card. One full width at `large` too, as on an iPhone, is still a second ground.
+A drawing with worded marks, inset on every side in a Mac's window, is still a card, unless each mark holds a picture beside its words ([ADR 0130](0130-a-named-picture-is-a-mark.md)). One full width at `large` too, as on an iPhone, is still a second ground.

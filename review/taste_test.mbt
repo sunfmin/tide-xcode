@@ -2992,6 +2992,82 @@ test "card: on the Mac a drawing of the subject's container round its marks is n
 }
 
 ///|
+test "card: on the Mac a drawing whose marks carry their names is no card, one plain button on it aside; a filled box round plain worded buttons is" {
+  // Nanduti's cloth in the trial of 0.1.204 (macOS 27.3, 1160x850), inset in
+  // its frame: each wheel a button, its drawing over its name and a line.
+  let window = el("container", "container", [0, 0, 1160, 850])
+  let cloth = el("cloth", "container", [28, 80, 1104, 742], fields={
+    "background": "#FCF8EF",
+  })
+  let button = (
+    id : String,
+    label : String,
+    frame : Array[Double],
+    points : Double,
+  ) => {
+    el(id, "button", frame, fields={
+      "label": Json::string(label),
+      "points": Json::number(points),
+      "foreground": "#67676A",
+      "background": "#FCF8EF",
+      "measured": true,
+    })
+  }
+  let cards = (held : Array[Map[String, Json]]) => {
+    finds("card", [window, cloth, ..held], platform="macOS", size="1160x850")
+  }
+  let wheels = [
+    button("guava", "Guava Flower, For Lucía", [186, 134, 151, 189], 10),
+    button(
+      "moon",
+      "Full Moon, For Ña Celsa, In the sun",
+      [823, 134, 151, 207],
+      10,
+    ),
+  ]
+  let cut = button("cut", "Cut It Free", [536, 331, 88, 24], 13)
+  let string = button("string", "String a Wheel", [636, 331, 110, 24], 13)
+  assert_eq(cards(wheels), [])
+  assert_eq(cards([..wheels, cut]), [])
+  // Many wheels scroll: the scroll bar macOS draws is none of the app's.
+  let scroller = el("button", "button", [1118, 401, 11, 418], fields={
+    "label": "scroll bar",
+    "part": true,
+  })
+  assert_eq(cards([..wheels, cut, scroller]), [])
+  assert_eq(cards([wheels[0], scroller]), ["card:S/s#cloth"])
+  // A List's rows are no marks, however tall for their words.
+  let rows = wheels.map(w => {
+    let r = w.copy()
+    r["hit"] = [28, 130, 1104, 215]
+    r
+  })
+  assert_eq(cards(rows), ["card:S/s#cloth"])
+  // Two plain buttons are a card's, alone or under the marks, as are one mark
+  // and one button.
+  assert_eq(cards([cut, string]), ["card:S/s#cloth"])
+  assert_eq(cards([..wheels, cut, string]), ["card:S/s#cloth"])
+  assert_eq(cards([wheels[0], cut]), ["card:S/s#cloth"])
+  // Tall for its words alone: a paragraph wrapped in its width holds no
+  // picture, nor does a push button framed to iOS's target.
+  let prose = "Jaguar's footprint the way my grandmother wove it in Guarambaré, before the road came and the market moved"
+  assert_eq(
+    cards([
+      button("a", prose, [186, 134, 100, 96], 13),
+      button("b", prose, [345, 134, 100, 96], 13),
+    ]),
+    ["card:S/s#cloth"],
+  )
+  assert_eq(
+    cards([
+      button("a", "Add", [186, 134, 120, 64], 13),
+      button("b", "Undo", [345, 134, 120, 64], 13),
+    ]),
+    ["card:S/s#cloth"],
+  )
+}
+
+///|
 /// Dudhiya's house front on the Mac, an evening opened in the inspector
 /// beside it (macOS 27.3, 1080x700): the door its days are chalked on, from
 /// the toolbar to the foot, each day a button with its words over its strokes.

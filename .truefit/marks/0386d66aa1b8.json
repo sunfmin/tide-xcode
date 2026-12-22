@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "`card` leaves out a container that holds two or more marks, at most one plain button, and nothing else.",
+  "source": "docs/adr/0130-a-named-picture-is-a-mark.md:7"
+}
