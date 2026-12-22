@@ -330,7 +330,11 @@ test "reference: a row alone, or a container not stacked on another, is no row" 
 
 ///|
 /// A plot of a place in a regular-width iPad's window, its marks to `foot`.
-fn place(foot : Double, platform~ : String = "iPadOS") -> Json {
+fn place(
+  foot : Double,
+  platform~ : String = "iPadOS",
+  text_size~ : String = "large",
+) -> Json {
   loaded(
     [
       {
@@ -344,6 +348,7 @@ fn place(foot : Double, platform~ : String = "iPadOS") -> Json {
     ],
     platform~,
     size="1032x1376",
+    text_size~,
   )
 }
 
@@ -358,10 +363,13 @@ test "reference: a plan of a place leaving a wide window bare under its marks wa
   assert_eq(referenced([(place(845.0), white)], Some(followed)), [
     "reference:list/list-loaded#bare",
   ])
-  // No grid of cells: the content is told to grow, `Fit`.
+  // No grid of cells: the place is told to be drawn to the edges.
   let fixes = bare_fixes(place(845.0), followed)
   assert_eq(fixes.length(), 1)
-  assert_true(fixes[0].contains("Fit"))
+  assert_true(
+    fixes[0].has_prefix("draw the place to the window's edges"),
+    msg=fixes[0],
+  )
   // Down to the window's foot: none.
   assert_eq(referenced([(place(1300.0), white)], Some(followed)), [])
   // A departure naming the iPad's window, or a kind whose content keeps
@@ -465,6 +473,22 @@ test "reference: a plan drawn in part of the window leaves the window's own grou
   )
   // A rule across the bare ground does not fill it.
   assert_eq(said([(0, 840, 1200, 4)], false).length(), 1)
+  // A mark that reaches one edge leaves no line past it, and hides nothing
+  // of what is bare at the other.
+  assert_eq(planned([], rock, wide=1200.0).length(), 1)
+  assert_eq(planned([], rock, foot=860.0).length(), 1)
+}
+
+///|
+test "a picture's grounds are read only of a wide window on the first screen holding content, at the base text size" {
+  let white = picture((255, 255, 255), [])
+  let read = (json : Json) => {
+    let c = evidence("r1", [json]).captures()[0]
+    c.read_off(white) != c
+  }
+  assert_true(read(place(845.0)))
+  assert_false(read(place(845.0, platform="iOS")))
+  assert_false(read(place(845.0, text_size="accessibility3")))
 }
 
 ///|

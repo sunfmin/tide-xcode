@@ -1,0 +1,34 @@
+{
+  "tip": "db05d9b5287a0cf639b9a4b8488d510a33087cce",
+  "from": "3e0ba2f54c12ee395c99d1cd2306c67dc515d1ed",
+  "pool": 60,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "review/reference.mbt:493:51: replace && with || in followed [m-68513ad8eeb827a6]",
+        "outcome": "unviable",
+        "at": "493:51"
+      },
+      {
+        "name": "review/workflow.mbt:898:23: replace && with || in Record::other_version [m-3dac348319404cde]",
+        "outcome": "killed",
+        "at": "898:23"
+      },
+      {
+        "name": "review/reference.mbt:420:46: replace * with / in Capture::bare [m-b14ea2586eba0a72]",
+        "outcome": "killed",
+        "at": "420:46"
+      },
+      {
+        "name": "review/ground.mbt:71:6: replace picked == 0 with true in undrawn [m-e0f07ce5d824fc2f]",
+        "outcome": "killed",
+        "at": "71:6"
+      },
+      {
+        "name": "review/workflow.mbt:1666:6: replace !record.answers(ToJson::to_json(request), request.digest) with true in judge [m-2215506e5d1399f0]",
+        "outcome": "killed",
+        "at": "1666:6"
+      }
+    ]
+  }
+}
