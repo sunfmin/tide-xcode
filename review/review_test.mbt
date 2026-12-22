@@ -2283,8 +2283,8 @@ test "the reviewer is told that what lies beyond a capture is no finding, on any
   let told = @review.instructions
   for
     line in [
-      "What you could not see or judge is no finding", "none whose fix is only another capture",
-      "A fault in the part a capture does show is a finding as any other", "nor does a question its captures cannot answer",
+      "or that you could not judge the rest, is no finding by itself", "neither is a wish for another capture",
+      "What a capture does show is judged in full, and so is what its first view leaves a person to scroll for",
     ] {
     assert_true(told.contains(line), msg=line)
   }
