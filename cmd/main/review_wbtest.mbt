@@ -1112,7 +1112,8 @@ async test "help gives a quiet second button and a Mac's hard scroll edge, code 
   for
     line in [
       "On a ground of the app's own", "`.clipped()` on each vertical `ScrollView` under the bar",
-      ".background { ClearTitlebar() }", "not `HardTopEdge`",
+      "`.modifier(ClearTitlebar())`", "not `HardTopEdge`", "its captures draw the same",
+      "in the app and in its captures",
     ] {
     assert_true(layout.contains(line), msg=line)
   }
@@ -1124,7 +1125,7 @@ async test "help gives a quiet second button and a Mac's hard scroll edge, code 
   let source =
     $|import SwiftUI
     $|\{code(layout, "struct HardTopEdge")}
-    $|\{code(layout, "#if os(macOS)\nstruct ClearTitlebar")}
+    $|\{code(layout, "struct ClearTitlebar")}
     #|enum DesignTokens {
     #|    enum Controls { static let minimumTarget: CGFloat = 44 }
     #|    enum Colors { static let textPrimary = Color.primary }

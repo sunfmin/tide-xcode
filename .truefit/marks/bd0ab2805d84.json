@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "A scroll view's pocket is drawn only where the views over it leave it in view: that of a scroll view clipped at the bar's foot, nowhere.",
+  "source": "docs/adr/0127-a-mac-windows-title-bar-is-its-contents.md:11"
+}

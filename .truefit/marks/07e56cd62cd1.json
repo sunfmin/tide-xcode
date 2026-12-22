@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "SwiftUI gives a title bar what the content asks with `toolbarBackground` for `.windowToolbar` only in the windows it makes for an app (macOS 27.3). The macOS host reads what was asked from its hosting view, by reflection, and gives its own window the same: a clear bar where the background is hidden or a color, and that color across the bar unless hidden.",
+  "source": "docs/adr/0127-a-mac-windows-title-bar-is-its-contents.md:7"
+}

@@ -218,6 +218,8 @@ final class Canvas {
     /// window SwiftUI makes for a sheet, take the process's otherwise.
     private var variant: Variant { didSet { window.variant = variant } }
     private var locale: Locale { Locale(identifier: variant.locale) }
+    /// The title bar's ground, as the content asks.
+    private let toolbar = WindowToolbar()
 
     init(_ variant: Variant, whole: Bool) {
         self.whole = whole
@@ -260,6 +262,7 @@ final class Canvas {
             + (AppDirection.available || variant.layoutDirection == .leftToRight ? [] : ["the window's title bar, toolbar and fields are laid out left to right: this macOS's AppKit does not ask for the app's direction where the host answers it"])
             + AppLanguage.approximations(of: Locale(identifier: variant.locale))
             + AppAccent.approximations
+            + WindowToolbar.approximations
     }
 
     /// Turns to `variant`. One in another locale or of the other appearance
@@ -332,6 +335,7 @@ final class Canvas {
         RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(waiting))
         frame.layoutSubtreeIfNeeded()
         frame.display()
+        let recleared = toolbar.give(window)
         var relocalized = false, refaced = AppLanguage.give(frame, locale)
         for sheet in sheets {
             sheet.appearance = window.appearance
@@ -343,9 +347,9 @@ final class Canvas {
             sheet.contentView?.layoutSubtreeIfNeeded()
         }
         keepMapsDrawing()
-        // What was given its locale or its language's face is drawn in it at
+        // What was given its bar, its locale or its language's face is drawn in it at
         // the next turn, once for a face: that turn may set the font anew.
-        if relocalized || (refaced && !faced) { settle(faced: refaced) }
+        if recleared || relocalized || (refaced && !faced) { settle(faced: refaced) }
     }
 
     /// One turn of the run loop, waiting a few milliseconds for work queued

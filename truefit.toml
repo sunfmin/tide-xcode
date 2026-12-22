@@ -2173,3 +2173,21 @@ name = "a-stale-record-names-the-version-that-can-check-it"
 says = "Where an upgrade alone may have made a record stale or incomplete, `check` names the version that made it as a way to finish."
 source = "docs/adr/0123-an-upgrade-asks-again-only-the-guidance-it-changed.md:13"
 check = ["test a record whose catalog an upgrade changed in one entry is asked again of that entry alone, and every other finding stands", "test a record whose evidence, plan or own edits changed beside one entry of the catalog is stale"]
+
+[[promise]]
+name = "a-mac-windows-title-bar-is-its-contents"
+says = "The macOS host reads what was asked from its hosting view, by reflection, and gives its own window the same: a clear bar where the background is hidden or a color, and that color across the bar unless hidden."
+source = "docs/adr/0127-a-mac-windows-title-bar-is-its-contents.md:7"
+check = ["test HostTests/testAMacCapturesTitleBarTakesTheToolbarBackgroundItsContentAsksFor", "test HostTests/testAMacCapturesTitleBarFollowsItsContent"]
+
+[[promise]]
+name = "a-title-bar-not-told-is-an-approximation"
+says = "A macOS whose SwiftUI does not tell what was asked is named among the capture's approximations, and the bar is then the system's."
+source = "docs/adr/0127-a-mac-windows-title-bar-is-its-contents.md:9"
+check = ["test HostTests/testAToolbarBackgroundTheHostCannotReadIsAnApproximation"]
+
+[[promise]]
+name = "a-clipped-scroll-views-pocket-is-not-drawn"
+says = "A scroll view's pocket is drawn only where the views over it leave it in view: that of a scroll view clipped at the bar's foot, nowhere."
+source = "docs/adr/0127-a-mac-windows-title-bar-is-its-contents.md:11"
+check = ["test HostTests/testAMacCaptureDrawsNoPocketOfAClippedScrollView"]
