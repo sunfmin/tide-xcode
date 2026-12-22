@@ -92,7 +92,7 @@ pub fn concept_problems(
   drawn~ : Array[String],
   platforms~ : Array[@design.Platform] = [],
 ) -> Array[String] {
-  let how = "`tide-xcode help design`, \"Concepts\""
+  let how = "`tide-xcode help concepts`"
   guard section(plan, "## Concepts") is Some(lines) else {
     return [
       "the design plan has no `## Concepts`: write 3 to 5 concepts that differ in kind before the layout (\{how})",
