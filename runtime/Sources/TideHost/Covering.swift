@@ -103,13 +103,12 @@ struct Covering {
     static func scrolls(_ layer: CALayer) -> (x: Bool, y: Bool)? {
         #if os(macOS)
         guard let clip = (layer.delegate as? NSClipView) ?? (layer.delegate as? NSScrollView)?.contentView else { return nil }
-        let content = clip.documentView?.frame.size ?? .zero, port = clip.bounds.size
+        let inset = clip.contentInsets, port = clip.bounds.size, size = clip.documentView?.frame.size ?? .zero
         #else
         guard let scroll = layer.delegate as? UIScrollView else { return nil }
-        let inset = scroll.adjustedContentInset, port = scroll.bounds.size
-        let content = CGSize(width: scroll.contentSize.width + inset.left + inset.right, height: scroll.contentSize.height + inset.top + inset.bottom)
+        let inset = scroll.adjustedContentInset, port = scroll.bounds.size, size = scroll.contentSize
         #endif
-        return (content.width > port.width + 0.5, content.height > port.height + 0.5)
+        return (size.width + inset.left + inset.right > port.width + 0.5, size.height + inset.top + inset.bottom > port.height + 0.5)
     }
 
     /// Takes `layer`, `shown` of it drawn after every layer before it: words

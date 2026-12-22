@@ -1851,6 +1851,40 @@ final class MacCanvasInkTests: XCTestCase {
         try ClippedWords.check(elements(ClippedWords(), height: 600), "Mac")
     }
 
+    /// The title bar's height is an inset of the page that scrolls under it:
+    /// a page, or an inspector's Form, shorter than the window but taller
+    /// than what the bar leaves of it scrolls, and its last row, past the
+    /// foot, is not cut. One that fits below the bar does not scroll, and
+    /// words placed past the foot are cut; nor does the bar's inset make a
+    /// page scroll sideways.
+    func testAPageTheTitleBarMakesScrollCutsNoRow() throws {
+        func barred(_ view: some View) -> some View {
+            view.navigationTitle("Thread").toolbar { ToolbarItem { Button("Add", systemImage: "plus") {} } }
+        }
+        func page(_ height: CGFloat, past: CGFloat) -> some View {
+            NavigationStack {
+                barred(ScrollView {
+                    Color.clear.frame(height: height)
+                        .overlay(alignment: .bottom) { Text(verbatim: "Open the clam").accessibilityIdentifier("last").offset(y: past) }
+                        .overlay(alignment: .topTrailing) { Text(verbatim: "The black pipe trap").fixedSize().accessibilityIdentifier("side").offset(x: 40) }
+                })
+            }
+        }
+        let form = Form { Section { Color.clear.frame(height: 550); Button("Open the clam") {}.accessibilityIdentifier("last") } }.formStyle(.grouped)
+        let inspector = NavigationStack { barred(Color.white).inspector(isPresented: .constant(true)) { form.inspectorColumnWidth(300) } }
+        // The bar's 52 pt stand over the 600: the window's foot is at 652.
+        let cases: [(String, AnyView, String?)] = [
+            ("scrolls", AnyView(page(610, past: 0)), nil), ("fits", AnyView(page(500, past: 110)), "bottom"), ("inspector", AnyView(inspector), nil),
+        ]
+        for (name, view, cut) in cases {
+            let shown = try elements(view, height: 600)
+            let last = try XCTUnwrap(shown.first { $0.id == "last" }, "\(name): \(shown)")
+            XCTAssertGreaterThan(last.frame[1] + last.frame[3], 653, "\(name), past the foot: \(last)")
+            XCTAssertEqual(last.cut, cut, "\(name): \(last)")
+            if name != "inspector" { XCTAssertEqual(shown.first { $0.id == "side" }?.cut, "right", "\(name): \(shown)") }
+        }
+    }
+
     /// A button's words a sideways row's `.clipped()` room cuts to less than
     /// half have no color to judge; a whole one's, however faint, are read.
     func testWordsARoomCutsToLessThanHalfHaveNoColor() throws {
