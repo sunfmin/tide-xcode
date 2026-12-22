@@ -24,6 +24,30 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|
     #|Why: what a person comes for is seen first and alone; every extra choice in the first view is one more thing to read past.
     #|
+    #|## The parts of a drawing
+    #|
+    #|Where the parts of a drawing open (marks on sand, names beside a mill, motifs on a house), the screen says so at rest, or it is read as a finished illustration with captions. The sign is a small chevron right after the part's name, in the name's colour: the words stay a caption beside what they name, where a chevron at the window's edge makes rows of them. The part's picture and its words are one button.
+    #|
+    #|- iPhone, and iPhone Duo folded: the chevron after every name, at every text size.
+    #|- iPad, Mac and iPhone Duo unfolded: the same chevron, whether or not the inspector is open; the open part is ringed too. The window may start with its first part open beside the drawing, as an addition.
+    #|- The Mac's pointer and a hover state add to it, never the only sign: a person who has not moved the pointer sees neither.
+    #|- Parts with no name in words: one line in the subject's own words where the drawing is bare ("Press the mark you see"), gone after the first press.
+    #|
+    #|```swift
+    #|/// The name of a part that opens, its chevron right after its last word.
+    #|struct OpeningName: View {
+    #|    let name: String
+    #|
+    #|    var body: some View {
+    #|        // Joined to the last word, so it never starts a line of its own.
+    #|        (Text(verbatim: name + "\u{2060}\u{00A0}") + Text(Image(systemName: "chevron.forward")).font(.caption2.weight(.semibold)))
+    #|            .accessibilityLabel(Text(verbatim: name))
+    #|    }
+    #|}
+    #|```
+    #|
+    #|Why: Tisreo's ten marks on sand (QA trial of 0.1.201), redrawn with each sign and shown to fresh reviewers asked what can be pressed. As built, every answer was a guess. The names in the accent, and the first mark open and ringed beside the others, were each "maybe" in every answer. The chevron after the name was "sure" in every one, on the iPhone, the unfolded Duo and the Mac, and at the default text size the screen still read as a picture. The line was "sure" too, but not for a mark flagged to be left alone.
+    #|
     #|## The states of a drawing
     #|
     #|Where the first screen is a drawing of a place or a thing, or a tool's figure is one (a plan of a place, a log, a collection or a reference drawn as one object, words on the object they are kept on, a tool of one value whose figure is the thing itself), its empty, loading and failed states stay in that drawing, at the size and place it has loaded, never a small picture of it in the middle of a blank window. The first thing a new user sees is then the app's strongest screen, and nothing changes ground as loading ends.

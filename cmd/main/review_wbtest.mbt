@@ -2357,6 +2357,27 @@ async test "help screens says a tool of one value's empty state is its readout a
 }
 
 ///|
+async test "help screens says how a part of a drawing shows that it opens, on each display, and help design points there" {
+  let (code, out, err) = run(["help", "screens"])
+  assert_eq((code, err), (0, ""))
+  let at = out.find("## The parts of a drawing\n").unwrap()
+  let said = out[at + 3:].to_owned()
+  let parts = said[:said.find("\n## ").unwrap()].to_owned()
+  for
+    line in [
+      "a small chevron right after the part's name", "struct OpeningName: View",
+      "- iPhone, and iPhone Duo folded:", "- iPad, Mac and iPhone Duo unfolded:",
+      "never the only sign", "gone after the first press",
+    ] {
+    assert_true(parts.contains(line), msg=line)
+  }
+  let (_, design, _) = run(["help", "design"])
+  assert_true(
+    design.contains("`tide-xcode help screens`, The parts of a drawing"),
+  )
+}
+
+///|
 async test "help screens keeps the states of a first screen that is a drawing in that drawing, for each kind it holds for" {
   let (code, out, err) = run(["help", "screens"])
   assert_eq((code, err), (0, ""))
