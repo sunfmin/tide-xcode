@@ -126,8 +126,7 @@ fn Rule::guidance(self : Rule) -> FixedArray[String] {
     Label => ["AD-082"]
     Localized => ["AD-097", "AD-122"]
     Coverage => ["AD-024", "AD-074", "AD-122"]
-    Truncated => ["AD-074", "AD-124"]
-    PastEdge => ["AD-074", "AD-124"]
+    Truncated | PastEdge => ["AD-074", "AD-124"]
     Covered => ["AD-013", "AD-187"]
     Overlapping => ["AD-013", "AD-074"]
     Scaling => ["AD-074", "AD-121"]
@@ -711,13 +710,12 @@ fn Capture::past_edge(self : Capture, e : Element) -> String? {
   let edge = self.edge_named(if right { "right" } else { "left" })
   // From the leading edge, whichever side it is on.
   let start = if self.right_to_left { wb.w - b.x - b.w } else { b.x }
-  Some(
-    if edge == "trailing" {
-      "\{edge} edge: it ends \{(start + b.w).round()} pt from the leading one, and the window is \{wb.w} pt wide"
-    } else {
-      "\{edge} edge: it starts \{(-start).round()} pt before it, and the window is \{wb.w} pt wide"
-    },
-  )
+  let how = if edge == "trailing" {
+    "ends \{(start + b.w).round()} pt from the leading one"
+  } else {
+    "starts \{(-start).round()} pt before it"
+  }
+  Some("\{edge} edge: it \{how}, and the window is \{wb.w} pt wide")
 }
 
 ///|

@@ -433,19 +433,22 @@ fn laid_out(capture : Json, fields : Map[String, Json]) -> Json raise {
 }
 
 ///|
-/// A button of `id` framed `frame`.
-fn framed(id : String, frame : Array[Double]) -> Map[String, Json] {
+/// An element of `id` and `role` framed `frame`.
+fn framed(
+  id : String,
+  frame : Array[Double],
+  role~ : String = "button",
+) -> Map[String, Json] {
   let e = button(id)
+  e["role"] = Json::string(role)
   e["frame"] = ToJson::to_json(frame)
   e
 }
 
 ///|
 test "past_edge: a button and a picture wider than the window are warnings naming the element, its trailing edge and the window's width" {
-  let picture = framed("pot.tins", [0, 180, 488, 330])
-  picture["role"] = "image"
   let wide = [
-    picture,
+    framed("pot.tins", [0, 180, 488, 330], role="image"),
     framed("pot-supper", [16, 520, 456, 160]),
     framed("fits", [16, 700, 375, 44]),
   ]
@@ -509,13 +512,7 @@ test "past_edge: nothing a sideways scroll view holds is found, and what stands 
 
 ///|
 test "past_edge: what runs under a column's glass, a hidden picture, what the system lays out and a point over are not found" {
-  let column = (id : String, role : String, frame : Array[Double]) => {
-    let e = framed(id, frame)
-    e["role"] = Json::string(role)
-    e
-  }
-  let bleed = framed("mat", [-40, 100, 1200, 300])
-  bleed["role"] = "image"
+  let bleed = framed("mat", [-40, 100, 1200, 300], role="image")
   bleed["hidden"] = true
   let part = framed("scroller", [1000, 500, 60, 20])
   part["part"] = true
@@ -524,8 +521,8 @@ test "past_edge: what runs under a column's glass, a hidden picture, what the sy
       capture("list", "s", elements, platform="iPadOS", size="1032x1376"),
     ]).map(f => f.0)
   }
-  let inspector = column("inspector", "container", [592, 0, 440, 1376])
-  let sidebar = column("side", "sidebar", [10, 10, 300, 1356])
+  let inspector = framed("inspector", [592, 0, 440, 1376], role="container")
+  let sidebar = framed("side", [10, 10, 300, 1356], role="sidebar")
   assert_eq(
     at([
       // The pane's, read before the column it lies wholly under.
@@ -537,8 +534,8 @@ test "past_edge: what runs under a column's glass, a hidden picture, what the sy
       bleed,
       part,
       framed("point-over", [900, 300, 133, 44]),
-      column("pane", "container", [-39, 0, 1071, 1376]),
-      column("bar", "toolbar", [-39, 0, 1100, 100]),
+      framed("pane", [-39, 0, 1071, 1376], role="container"),
+      framed("bar", [-39, 0, 1100, 100], role="toolbar"),
     ]),
     [],
   )
