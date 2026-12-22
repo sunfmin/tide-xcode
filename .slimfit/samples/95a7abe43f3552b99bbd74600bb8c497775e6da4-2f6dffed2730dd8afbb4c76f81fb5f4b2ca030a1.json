@@ -1,0 +1,34 @@
+{
+  "tip": "95a7abe43f3552b99bbd74600bb8c497775e6da4",
+  "from": "2f6dffed2730dd8afbb4c76f81fb5f4b2ca030a1",
+  "pool": 75,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "review/workflow.mbt:1036:35: replace && with || in Record::older_way [m-303adddbfa71f7ab]",
+        "outcome": "unviable",
+        "at": "1036:35"
+      },
+      {
+        "name": "review/workflow.mbt:1019:13: replace stands && self.request != request.digest with false in Record::other_version [m-59acebcbc7be6285]",
+        "outcome": "killed",
+        "at": "1019:13"
+      },
+      {
+        "name": "review/workflow.mbt:1038:39: replace && with || in Record::older_way [m-cae6430a4caca336]",
+        "outcome": "unviable",
+        "at": "1038:39"
+      },
+      {
+        "name": "review/workflow.mbt:1161:6: replace !entries.is_empty() && !self.unexamined().is_empty() with true in Record::lacks [m-737a56851934450a]",
+        "outcome": "killed",
+        "at": "1161:6"
+      },
+      {
+        "name": "review/workflow.mbt:1845:25: replace || with && in judge [m-471560c61d1c2eea]",
+        "outcome": "killed",
+        "at": "1845:25"
+      }
+    ]
+  }
+}
