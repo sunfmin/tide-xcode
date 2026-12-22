@@ -4,7 +4,8 @@
 # from one gate to the next so a landing fetches it only when the lock moves.
 cache = ["acceptance/node_modules"]
 [gate]
-fast = "./gate.sh"
+# Once it is green, scripts/measured.sh keeps its measurement for [idle].
+fast = "./gate.sh && . scripts/moon-path && scripts/measured.sh keep"
 # Set as `tide-cli help gate` says: about twice what `./gate.sh` takes cold,
 # timed at the load this host's gates run at, and never under the floor it
 # gives. Write the load and the times measured here.
@@ -33,14 +34,23 @@ regenerated = [".slimfit/baseline.json", ".docfit/baseline.json", ".truefit/mode
 # lists no tasks; then its `next` files that version's regressions against
 # the one before. It is no step: a busy host's overdue run skips the steps
 # (`factorium help factorium-toml`), and from 2026-12-17 to 2026-12-21 every
-# run was one, so no version was measured. Timed 2026-12-14 from a cold
-# _build at load 28-37% (start-end): the build and the benchmark 327 s (the
-# benchmark 300 s of it), the rest of the tasks line 353 s, 680 s in all;
-# an app measured twice (a step slower) adds its own time, all three about
-# 300 s more. The overdue runs of 2026-12-18 to 2026-12-21, without the
-# benchmark, took 559-914 s. The limit is the hold bound. Every 4 hours: the
-# benchmark measures a version once, so a run with no new version costs its
-# build and the tasks line.
+# run was one, so no version was measured.
+# The base's tip is a landing its gate has measured, so the line first takes
+# what that gate kept (scripts/measured.sh, last in [gate] fast), and slimfit
+# reads it in place of running the tests again; with none kept, they run.
+# Timed 2026-12-23, each in a fresh worktree of one commit, no _build, every
+# step green, load in % of 18 cores from start to end:
+#   none kept, 135-194: 2633 s. slimfit 1953, truefit 1, docfit 0, tide-cli
+#     4, the release build 98, the benchmark 574, its next 1, the QA trial 1
+#   kept, 162-149: 639 s, the same tasks. slimfit 2, the build 59, the
+#     benchmark 572
+# slimfit's --sample draws nothing here (`slimfit next --help`): 0 s.
+# 5400 is twice the run with none kept. Only that run passes the host's
+# hold_bound, 1800 s, by 833 s: it is then ended if another command has
+# waited that long for the host; the run with one kept is well under it.
+# Every 4 hours: a run with one kept is under 5 % of that, and the benchmark
+# measures a version once, so one with no new version costs its build and
+# the lists.
 # The benchmark draws iPhone and iPad captures in simulators leased from
 # simhangar, which shuts them down once idle. [idle] has no `resources`, so
 # it runs outside the host's simhangar slots, waiting in simhangar's own
@@ -50,9 +60,9 @@ regenerated = [".slimfit/baseline.json", ".docfit/baseline.json", ".truefit/mode
 # (below): it files "QA trial of v<X>" for the version installed, when the
 # cut's did not; it answers no task.
 [idle]
-tasks = "trap 'scripts/scratch-left.sh sweep' EXIT; trap 'exit 143' TERM; . scripts/moon-path && tide-cli --version && slimfit --version && truefit --version && docfit --version && slimfit next --all --sample 5 && truefit next --all && docfit next --all && tide-cli next --all && { moon build --target native --release && moon run --target native --release cmd/benchmark -- run; } >&2 && moon run --target native --release cmd/benchmark -- next && scripts/qa-trial-next.sh"
+tasks = "trap 'scripts/scratch-left.sh sweep' EXIT; trap 'exit 143' TERM; . scripts/moon-path && tide-cli --version && slimfit --version && truefit --version && docfit --version && scripts/measured.sh take && slimfit next --all --sample 5 && truefit next --all && docfit next --all && tide-cli next --all && { moon build --target native --release && moon run --target native --release cmd/benchmark -- run; } >&2 && moon run --target native --release cmd/benchmark -- next && scripts/qa-trial-next.sh"
 every = 14400
-limit = 1800
+limit = 5400
 
 # A release: packaging/release.sh builds tide-xcode for macOS arm64 in the
 # step (`prepare`, the host's part), then, as `wait`, outside the heavy
