@@ -305,6 +305,20 @@ let layout_topic : @help.Topic = @help.Topic::new(
     #|
     #|When width limits the side, `Fit` can leave room under the last row. `reference` does not count that remainder as bare, a cell's height and its spacing under a grid. Do not stretch the cells taller than their content to fill it.
     #|
+    #|On the Mac a drawing that starts a few points under the window's toolbar, as a scroll view's content, leaves a grey smudge at rest in the toolbar's band: macOS 26 and later blur a scroll view's content into the bar over it, the soft edge the system picks. A roof's ridge 12 pt below the bar drew it up to 10 levels of 255 off the white window in the capture (macOS 27.3), and up to 4 in dark; with the inspector open the bar draws a hard edge of its own, and no smudge. Put `.modifier(HardTopEdge())` on that `ScrollView`: the band is then the window's ground to within a level, a hairline (`#E5E5E5` in light) at its foot. `.scrollEdgeEffectStyle` is macOS 26's, so the starter's macOS 14 needs the check; on iPhone and iPad it changes nothing:
+    #|
+    #|```swift
+    #|struct HardTopEdge: ViewModifier {
+    #|    func body(content: Content) -> some View {
+    #|        #if os(macOS)
+    #|        if #available(macOS 26.0, *) { content.scrollEdgeEffectStyle(.hard, for: .top) } else { content }
+    #|        #else
+    #|        content
+    #|        #endif
+    #|    }
+    #|}
+    #|```
+    #|
     #|Some content is short: a few items reach `most` and stop, centred in the width, with room under them. The plan says what the room left holds, in its Layout: the opened item (the first opened beside it), a summary the items add up to (a week's totals, the month's rain), or nothing, blank on purpose, as a short list keeps its size and the window may open smaller (the design system's `window`). It is not left blank by default, nor filled by a drawing set larger than the pictures bear.
     #|
     #|`closes` is a parameter the detail screen gains, `false` unless `wide` sets it: the inspector has no Back, and without a Close its bar's only button is the trash, which a person wanting the full width back may press looking for the way out. With it, the iPhone's and iPad's bar draws a Close at the bar's cancellation side (the Mac's is the toolbar's Hide Inspector, above), sending `.back`, a 44 pt target in the label's color as the trash is (the bar of a sheet with detents draws it 42 pt wide whatever its frame, a width `target_size` takes as the bar's), its word "Close" added to the string catalog in every locale the app has:
