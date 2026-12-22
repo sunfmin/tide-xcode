@@ -1795,6 +1795,71 @@ final class SimulatorTests: XCTestCase {
         }
     }
 
+    /// A half-height sheet over a colored screen, its Form scrolled to the
+    /// end, has the color of its own ground, a token's in light and the
+    /// app's own in dark, never that of the dimmed screen its round corners
+    /// show: a picture scrolled under its bar left those alone to read (a QA
+    /// trial of 0.1.205). Opt in as the tests above.
+    func testAHalfHeightSheetScrolledToItsEndHasItsOwnGroundsColor() throws {
+        try optIn()
+        let copy = try IOSHostTests.copyOfTasks()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        func edit(_ file: String, _ old: String, _ new: String) throws {
+            let url = copy.appendingPathComponent("Sources/TasksApp/\(file)")
+            let text = try String(contentsOf: url, encoding: .utf8)
+            XCTAssertTrue(text.contains(old), old)
+            try text.replacingOccurrences(of: old, with: new).write(to: url, atomically: true, encoding: .utf8)
+        }
+        try edit("Screens.swift", "    public var body: some View {\n        Form {\n            Text(item.title)", """
+            @Environment(\\.colorScheme) private var scheme
+
+            public var body: some View {
+                Color(red: 0.8, green: 0.5, blue: 0.1).ignoresSafeArea().sheet(isPresented: .constant(true)) {
+                    NavigationStack {
+                        ScrollViewReader { proxy in
+                            Form {
+                                Section { Color.green.frame(height: 200).listRowInsets(EdgeInsets()).accessibilityElement().accessibilityLabel(Text(verbatim: "Cones")).accessibilityAddTraits(.isImage) }
+                                Section { ForEach(0..<4) { Text(verbatim: "Setting \\($0)") } }
+                                Section { TextField("Notes", text: .constant("For Noor")).semantic("notes") } header: { Text(verbatim: "Note") }
+                            }
+                            .scrolls(proxy)
+                        }
+                        .scrollContentBackground(.hidden)
+                        .navigationTitle(Text(verbatim: "Grandad")).navigationBarTitleDisplayMode(.inline)
+                    }
+                    .presentationDetents([.medium])
+                    .presentationBackground(scheme == .dark ? Color(red: 0.4, green: 0.2, blue: 0.6) : Color(red: 0.949, green: 0.949, blue: 0.969))
+                }
+            }
+
+            private var plain: some View {
+                Form {
+                    Text(item.title)
+        """)
+        try edit("Tasks.swift", "                SemanticItem(TasksID.delete, role: \"button\", label: \"Delete\"),\n",
+                 "                SemanticItem(TasksID.delete, role: \"button\", label: \"Delete\"),\n                SemanticItem(\"notes\", role: \"field\", label: \"Notes\"),\n")
+        try edit("Scenarios.swift", "        Scenario(\n            \"complete-task\",", """
+                Scenario(
+                    "detail-end", "A task opened, its end", state: TasksState(path: [.detail("task-groceries")], list: .loaded(sample)),
+                    fixtures: loadsSample, scroll: "notes"
+                ),
+                Scenario(
+                    "complete-task",
+        """)
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try leased(copy, scratch)
+        defer { hosts.close() }
+        for (scheme, ground) in [("light", "#F2F2F7"), ("dark", "#663399")] {
+            for scenario in ["detail", "detail-end"] {
+                let variant = Variant("iphone-\(scheme)", platform: "iPhone", width: 393, height: 852, dark: scheme == "dark")
+                let drawn = try Captures.capture(hosts, scenario, store: variant, to: scratch.appendingPathComponent("\(scenario)-\(scheme).png").path)
+                let sheet = try XCTUnwrap(drawn.elements.first { $0.role == "container" }, "\(drawn.elements)")
+                XCTAssertGreaterThan(sheet.frame[1], 300, "half the screen's height: \(sheet)")
+                XCTAssertEqual(sheet.background, ground, "\(scenario), \(scheme): \(drawn.elements)")
+            }
+        }
+    }
+
     /// A Form whose notes field lies past the foot of iPhone Duo's outer
     /// display at accessibility3: the List keeps its row in a hidden cell
     /// laid over the rows above (iOS 27.2), which is drawn nowhere, so the

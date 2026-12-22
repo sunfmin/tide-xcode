@@ -1095,6 +1095,38 @@ final class EvidenceTests: XCTestCase {
         XCTAssertEqual(fill(2, 8, bar: 30), "#FFFFFF", "above a bar at the foot")
     }
 
+    /// A half-height sheet's bar, in the window's lower half, fades what
+    /// scrolls up to the sheet's top and not down to the window's foot: the
+    /// sheet has the color it shows below the bar, a token's or not, though
+    /// a picture scrolled under the bar leaves only its corners above it.
+    func testASheetsBarFadesToTheSheetsOwnTop() throws {
+        let sheet = CGRect(x: 100, y: 110, width: 300, height: 90)
+        let found = [
+            Found(role: "container", frame: sheet), Found(role: "toolbar", frame: CGRect(x: 100, y: 120, width: 300, height: 20)),
+            Found(role: "image", label: "Cones", frame: CGRect(x: 115, y: 60, width: 270, height: 70), port: sheet),
+        ]
+        for (ground, color) in [("#F2F2F7", NSColor(deviceRed: 242 / 255, green: 242 / 255, blue: 247 / 255, alpha: 1)), ("#663399", NSColor(deviceRed: 0.4, green: 0.2, blue: 0.6, alpha: 1))] {
+            let png = try EvidenceTests.png(drawing: [], on: (color, sheet), rounded: 35, ground: .brown)
+            XCTAssertEqual(Evidence.elements(found, png: png, scale: 2, window: CGSize(width: 500, height: 200))[0].background, ground)
+        }
+    }
+
+    /// Where a picture and a row leave a sheet little but its round corners
+    /// to read, what shows outside them is none of its color.
+    func testWhatASheetsRoundCornersShowIsNoneOfItsColor() throws {
+        let sheet = CGRect(x: 100, y: 110, width: 300, height: 90)
+        let png = try EvidenceTests.png(drawing: [], on: (NSColor(deviceRed: 0.4, green: 0.2, blue: 0.6, alpha: 1), sheet), rounded: 35, ground: .brown)
+        func background(radius: CGFloat) -> String? {
+            let found = [
+                Found(role: "container", frame: sheet, radius: radius), Found(role: "image", label: "Cones", frame: CGRect(x: 115, y: 60, width: 270, height: 70), port: sheet),
+                Found(role: "container", frame: CGRect(x: 100, y: 130, width: 300, height: 70)),
+            ]
+            return Evidence.elements(found, png: png, scale: 2, window: CGSize(width: 500, height: 200))[0].background
+        }
+        XCTAssertEqual(background(radius: 0), "#996633", "the screen behind it")
+        XCTAssertEqual(background(radius: 35), "#663399")
+    }
+
     /// A pane's container that runs under a sidebar has the color the pane
     /// shows beside it, though the sidebar's covers more of it; one of the
     /// sidebar's own, past the window's foot, has the sidebar's.

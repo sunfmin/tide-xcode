@@ -211,6 +211,9 @@ struct Found {
     /// What those show, together, in the window's points: nothing of it is
     /// drawn outside.
     var port = CGRect.infinite
+    /// The radius of the corners it is clipped to, the largest of the four,
+    /// as a half-height sheet is: outside them the screen behind it shows.
+    var radius: CGFloat = 0
 
     /// The part of `rect`, its frame or a part of it, its scroll views show.
     func shown(_ rect: CGRect) -> CGRect { port.contains(rect) ? rect : rect.intersection(port) }
@@ -543,10 +546,14 @@ enum Evidence {
         var counts: [String: Int] = [:]
         let bars = shown.filter { $0.role == "toolbar" }.map(\.frame)
         // What a bar covers or fades of what scrolls by it: the scroll edge
-        // effect runs from the bar to the window's nearer edge (ADR 0039).
-        let faded = bars.map { bar in
-            bar.union(CGRect(x: bar.minX, y: bar.midY < scene.midY ? scene.minY : scene.maxY, width: bar.width, height: 0))
+        // effect runs from the bar to the nearer edge of the window (ADR
+        // 0039), or of the sheet it is in: the smallest container around it.
+        let fades = bars.map { bar in
+            let plane = shown.filter { $0.role == "container" }.map(seen).filter { $0.contains(bar) }.min { $0.width * $0.height < $1.width * $1.height } ?? scene
+            let up = bar.midY < plane.midY
+            return (rect: bar.union(CGRect(x: bar.minX, y: up ? plane.minY : plane.maxY, width: bar.width, height: 0)), up: up)
         }
+        let faded = fades.map(\.rect)
         // A Table's cell holds words, and is none of a control's drawing.
         let parts = shown.filter { $0.part && !planes.contains($0.role) }.map { $0.shown($0.frame) }
         let ids = shown.map { item in
@@ -587,7 +594,7 @@ enum Evidence {
                 let glassy = columns.contains { $0.contains(own) } ? onGlass : nil
                 let system = glassy?.clear(in: own, excluding: covered) == true
                 if !system, open(own, outside: covered) {
-                    background = pixels?.dominant(in: own, excluding: covered) { glassy?.drawn(at: $0) ?? true }
+                    background = pixels?.dominant(in: own, excluding: covered) { Evidence.rounded(item.frame, item.radius, holds: $0) && glassy?.drawn(at: $0) ?? true }
                 }
             }
             let drawn = item.shown(item.frame), line = item.words ?? item.frame
@@ -712,9 +719,9 @@ enum Evidence {
                 let edgeBelow = item.frame.maxY > seenOf.maxY + 0.5 && rect.maxY >= seenOf.maxY - 0.5
                 guard !item.scrolls.isEmpty else { return (rect, edgeAbove, edgeBelow) }
                 var (top, bottom) = (rect.minY, rect.maxY)
-                for fade in faded where fade.intersects(rect) {
+                for (fade, up) in fades where fade.intersects(rect) {
                     guard fade.minX <= rect.minX, fade.maxX >= rect.maxX else { return nil }
-                    if fade.minY <= scene.minY { top = max(top, fade.maxY) } else { bottom = min(bottom, fade.minY) }
+                    if up { top = max(top, fade.maxY) } else { bottom = min(bottom, fade.minY) }
                 }
                 guard top < bottom else { return nil }
                 return (CGRect(x: rect.minX, y: top, width: rect.width, height: bottom - top), top > rect.minY || edgeAbove, bottom < rect.maxY || edgeBelow)
@@ -805,6 +812,12 @@ enum Evidence {
                 return area.contains(square) && !covered.contains(where: square.intersects)
             }
         }
+    }
+
+    /// Whether `point` of `rect` is inside its corners, rounded by `radius`.
+    static func rounded(_ rect: CGRect, _ radius: CGFloat, holds point: CGPoint) -> Bool {
+        let (x, y) = (radius - min(point.x - rect.minX, rect.maxX - point.x), radius - min(point.y - rect.minY, rect.maxY - point.y))
+        return x <= 0 || y <= 0 || x * x + y * y <= radius * radius
     }
 
     /// How `words`, those said for an element of `role` or an empty field's

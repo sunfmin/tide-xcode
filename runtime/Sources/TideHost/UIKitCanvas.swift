@@ -488,7 +488,7 @@ final class Canvas {
                     // UIKit gives a List's or Form's section header the
                     // trait on its cell whatever it holds; SwiftUI gives it
                     // to a `Text` in it and not to a `Label` (iOS 27.2).
-                    found.append(Found(id: id, role: "container", frame: box(view), heading: view.accessibilityTraits.contains(.header), port: port))
+                    found.append(Found(id: id, role: "container", frame: box(view), heading: view.accessibilityTraits.contains(.header), port: port, radius: Canvas.radius(of: view)))
                 }
                 // One control: its days and its wheels are the system's.
                 if let picker = view as? UIDatePicker {
@@ -730,6 +730,18 @@ final class Canvas {
     /// The UIKit controls SwiftUI draws inside a control's own element: a
     /// `Toggle`'s switch beside the label of its `Form` row.
     private static let stockControls: [AnyClass] = [UISwitch.self]
+
+    /// The largest radius of the corners `view` is clipped to, by itself or
+    /// by a view of its frame around it, as a sheet's drop shadow view clips
+    /// all it holds; 0 before iOS 26, where no view tells it.
+    private static func radius(of view: UIView) -> CGFloat {
+        guard #available(iOS 26, *) else { return 0 }
+        func box(_ view: UIView) -> CGRect { view.convert(view.bounds, to: nil) }
+        let whole = box(view)
+        return sequence(first: view, next: \.superview).prefix { whole.insetBy(dx: -0.5, dy: -0.5).contains(box($0)) && box($0).insetBy(dx: -0.5, dy: -0.5).contains(whole) }
+            .filter(\.clipsToBounds)
+            .flatMap { clip in [UIRectCorner.topLeft, .topRight, .bottomLeft, .bottomRight].map { clip.effectiveRadius(corner: $0) } }.max() ?? 0
+    }
 
     /// The window's layers a later one covers: UIKit draws each presentation
     /// in a subview of the window, and a sheet's, dimming what is behind it,

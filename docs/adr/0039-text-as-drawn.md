@@ -12,7 +12,7 @@ Where pixels do not tell, the fields are left out. `review request` and `review 
 
 A measured color is near its token's, not equal to it, so `off_token` judges no text of a capture.
 
-A container's fill is read where no bar covers or fades it. iOS 27.2 fades what scrolls from a bar to the window's nearer edge, white to #F8F8F9, so a container wholly there has no fill, and is counted unjudged. Nor has one with less than 3 points left in the open: a separator's edge was read as a section's fill.
+A container's fill is read where no bar covers or fades it. iOS 27.2 fades what scrolls from a bar to its window's or sheet's nearer edge, white to #F8F8F9, so a container wholly there has no fill and is unjudged. Nor has one with less than 3 points left in the open: a separator's edge was read as a section's fill.
 
 ## Text the system draws
 
