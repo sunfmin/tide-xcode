@@ -111,9 +111,8 @@ async fn step(
 /// or whose concepts are not each whole and judged by another call, and
 /// each key the sources use that the string catalog has no entry for, and
 /// each set of the string or sample catalog's keys that name one string
-/// symbol, all in one
-/// refusal; then runs each of the project's checks in order, timing
-/// each, and stops at the first that fails; answers with each string the
+/// symbol, and each of their keys that has none, all in one refusal; then
+/// runs each of the project's checks in order, timing each, and stops at the first that fails; answers with each string the
 /// sources use that a locale of the manifest lacks, and what its sample
 /// lacks there, and warns of a signature interaction whose state changes
 /// with no haptic or motion of its own (ADR 0096), and of each screenshot the
@@ -179,17 +178,13 @@ async fn check(dir : String, no_build~ : Bool) -> @core.Answer {
   let strings = strings(dir, seen.manifest)
   let found = strings.missing(locales)
   let catalog = @project.strings_catalog(seen.manifest)
-  let keys = merged(
-    merged(
-      lacking(found, strings.untyped(), catalog),
-      colliding(strings.same_symbol(), catalog, what="string catalog"),
-    ),
-    colliding(
-      strings.sample_same_symbol(),
-      @project.xcstrings_path(seen.manifest.name, "Sample"),
-      what="sample catalog",
-    ),
-  )
+  let samples = @project.xcstrings_path(seen.manifest.name, "Sample")
+  let keys = [
+    colliding(strings.same_symbol(), catalog, what="string catalog"),
+    colliding(strings.sample_same_symbol(), samples, what="sample catalog"),
+    nameless(strings.no_symbol(), catalog, what="string catalog"),
+    nameless(strings.sample_no_symbol(), samples, what="sample catalog"),
+  ].fold(init=lacking(found, strings.untyped(), catalog), merged)
   // Each is read from the sources alone: named together, so one run tells
   // all that a build would wait in the queue to refuse.
   if !tasks.is_empty() {
@@ -270,13 +265,7 @@ fn colliding(
   what~ : String,
 ) -> @core.Answer? {
   let faults : Array[@core.Fault] = sets.map(keys => {
-    let named = keys.map(k => {
-      if k.1 is [] {
-        "\"\{k.0}\""
-      } else {
-        "\"\{k.0}\" (used at \{k.1.join(", ")})"
-      }
-    })
+    let named = keys.map(with_uses)
     {
       code: BuildFailed,
       message: "\{named.join(" and ")} name one string symbol in \{catalog}, which the build refuses",
@@ -290,6 +279,40 @@ fn colliding(
       faults=FixedArray::from_array(faults),
     ),
   )
+}
+
+///|
+/// The refusal of each of `keys` (`Strings::no_symbol` or
+/// `Strings::sample_no_symbol`) of the catalog at `catalog`, the `what`
+/// catalog, each with where the sources use it: the build's string-symbol
+/// generation has no name to give it. None when there is no such key.
+fn nameless(
+  keys : Array[(String, Array[String])],
+  catalog : String,
+  what~ : String,
+) -> @core.Answer? {
+  let faults : Array[@core.Fault] = keys.map(k => {
+    code: BuildFailed,
+    message: "\{with_uses(k)} has no string symbol in \{catalog}, as it holds no letter or digit but its format specifiers', which the build refuses",
+    fix: "put a word in the key (`%@ and %@`), in \{catalog} and every source that uses it, or take it out of \{catalog} and join the texts with no key of their own (`Text(verbatim: \"\\(first), \\(second)\")`), then run `check` again",
+  })
+  guard faults is [first, ..] else { None }
+  Some(
+    Refused(
+      error="the \{what} has \{faults.length()} key(s) the build's string-symbol generation has no name for: \{first.message}",
+      faults=FixedArray::from_array(faults),
+    ),
+  )
+}
+
+///|
+/// The catalog key `k`, quoted, with where the sources use it, if they do.
+fn with_uses(k : (String, Array[String])) -> String {
+  if k.1 is [] {
+    "\"\{k.0}\""
+  } else {
+    "\"\{k.0}\" (used at \{k.1.join(", ")})"
+  }
 }
 
 ///|

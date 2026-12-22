@@ -30,10 +30,12 @@ priv struct Localization {
 
 ///|
 /// One entry of a string catalog: its key, whether it is to be translated,
-/// and its string in each locale it has one in.
+/// whether the build generates a string symbol for it, and its string in
+/// each locale it has one in.
 priv struct Entry {
   key : String
   translate : Bool
+  symbol : Bool
   localizations : Array[Localization]
 }
 
@@ -41,7 +43,8 @@ priv struct Entry {
 /// The catalog's entry `e` of `key`. A locale's state is its string unit's
 /// (`translated`, `needs_review`, `new`); a string with plural or device
 /// variations keeps its states in them, and is translated once the locale
-/// has it.
+/// has it. The build generates a symbol for each entry written by hand
+/// (`manual`), unless it says not to.
 fn Entry::read(key : String, e : Map[String, Json]) -> Entry {
   let localizations = match e.get("localizations") {
     Some(Object(ls)) =>
@@ -70,7 +73,13 @@ fn Entry::read(key : String, e : Map[String, Json]) -> Entry {
       })
     _ => []
   }
-  { key, translate: !(e.get("shouldTranslate") is Some(False)), localizations, }
+  {
+    key,
+    translate: !(e.get("shouldTranslate") is Some(False)),
+    symbol: e.get("extractionState") is Some(String("manual")) &&
+    !(e.get("generatesSymbol") is Some(False)),
+    localizations,
+  }
 }
 
 ///|
@@ -342,11 +351,15 @@ pub fn Strings::untyped(self : Strings) -> Array[UntypedString] {
 pub fn Strings::same_symbol(
   self : Strings,
 ) -> Array[Array[(String, Array[String])]] {
-  same_symbol(self.entries, e => {
-    self.uses
-    .filter(u => self.entry(u) is Some(found) && found.key == e.key)
-    .map(u => "\{u.path}:\{u.line}")
-  })
+  same_symbol(self.entries, e => self.used_at(e))
+}
+
+///|
+/// Every place the sources use the entry `e`, `<path>:<line>`.
+fn Strings::used_at(self : Strings, e : Entry) -> Array[String] {
+  self.uses
+  .filter(u => self.entry(u) is Some(found) && found.key == e.key)
+  .map(u => "\{u.path}:\{u.line}")
 }
 
 ///|
@@ -361,15 +374,101 @@ pub fn Strings::sample_same_symbol(
 }
 
 ///|
+/// Each key of the catalog the build is to generate a string symbol for and
+/// that has none, which it refuses: one of format specifiers, spaces and
+/// punctuation alone (`%@, %@`). Each with every place the sources use it,
+/// `<path>:<line>`, in the catalog's order.
+pub fn Strings::no_symbol(self : Strings) -> Array[(String, Array[String])] {
+  self.entries
+  .filter(e => e.symbol && !names_symbol(e.key))
+  .map(e => (e.key, self.used_at(e)))
+}
+
+///|
+/// Each such key of the sample catalog, as `no_symbol` reads the string
+/// catalog's, with no uses.
+pub fn Strings::sample_no_symbol(
+  self : Strings,
+) -> Array[(String, Array[String])] {
+  self.samples
+  .filter(e => e.symbol && !names_symbol(e.key))
+  .map(e => (e.key, []))
+}
+
+///|
+/// Whether a string symbol can be named after `key`: whether it holds, but
+/// for its format specifiers, a character the generator keeps.
+fn names_symbol(key : String) -> Bool {
+  let cs = catalog_shape(key).to_array()
+  for i, c in cs {
+    // A specifier's kind, after its mark.
+    let kind = i > 0 && cs[i - 1] == '\u{1}'
+    if !kind && in_symbol(c) {
+      return true
+    }
+  }
+  false
+}
+
+///|
+/// The characters past ASCII the generator drops from a symbol's name, each
+/// range's first and last: symbols, punctuation and spaces Swift allows in
+/// no name. Read from `xcstringstool generate-symbols` (Xcode's), each
+/// character a key of its own.
+let dropped : Array[(Char, Char)] = [
+  ('\u{80}', '\u{A7}'),
+  ('\u{A9}', '\u{A9}'),
+  ('\u{AB}', '\u{AC}'),
+  ('\u{AE}', '\u{AE}'),
+  ('\u{B0}', '\u{B1}'),
+  ('\u{B6}', '\u{B6}'),
+  ('\u{BB}', '\u{BB}'),
+  ('\u{BF}', '\u{BF}'),
+  ('\u{D7}', '\u{D7}'),
+  ('\u{F7}', '\u{F7}'),
+  ('\u{1680}', '\u{1680}'),
+  ('\u{180E}', '\u{180E}'),
+  ('\u{2000}', '\u{2001}'),
+  ('\u{2004}', '\u{200A}'),
+  ('\u{200E}', '\u{2029}'),
+  ('\u{202F}', '\u{203E}'),
+  ('\u{2041}', '\u{2053}'),
+  ('\u{2055}', '\u{205F}'),
+  ('\u{2190}', '\u{245F}'),
+  ('\u{2500}', '\u{2775}'),
+  ('\u{2794}', '\u{2BFF}'),
+  ('\u{2E00}', '\u{2E7F}'),
+  ('\u{3000}', '\u{3003}'),
+  ('\u{3008}', '\u{3020}'),
+  ('\u{3030}', '\u{3030}'),
+  ('\u{E000}', '\u{F8FF}'),
+  ('\u{FD3E}', '\u{FD3F}'),
+  ('\u{FDD0}', '\u{FDEF}'),
+  ('\u{FE45}', '\u{FE46}'),
+  ('\u{FFFE}', '\u{FFFF}'),
+]
+
+///|
+/// Whether the generator keeps `c` in a symbol's name.
+fn in_symbol(c : Char) -> Bool {
+  if c.is_ascii() {
+    word(c) || c == '$'
+  } else {
+    !dropped.iter().any(r => c >= r.0 && c <= r.1)
+  }
+}
+
+///|
 /// Each set of `entries` whose keys name one string symbol, each key with
 /// what `at` answers for its entry; the sets in the order of their first
-/// key.
+/// key. A key that names none is in no set.
 fn same_symbol(
   entries : Array[Entry],
   at : (Entry) -> Array[String],
 ) -> Array[Array[(String, Array[String])]] {
   let sets : Array[(String, Array[(String, Array[String])])] = []
   for e in entries {
+    guard names_symbol(e.key) else { continue }
     // The symbol's name: the key's letters and digits, case folded.
     let name = String::from_iter(
       e.key
@@ -549,7 +648,7 @@ fn within(text : String, run : String) -> Bool {
 ///|
 /// A catalog key's shape: each format specifier (`%@`, `%lld`, `%1$@`) a
 /// `\u{1}` and its kind, the conversion that ends it (`@`, `d` for `%lld`
-/// and `%i`, `f` for `%.1f` and `%lf`); `%*`, of a value of a type the
+/// and `%i`, `f` for `%.1f`, `%+.1f` and `%lf`); `%*`, of a value of a type the
 /// sources do not tell, `\u{1}*`.
 fn catalog_shape(key : String) -> String {
   let cs = key.to_array()
@@ -564,7 +663,13 @@ fn catalog_shape(key : String) -> String {
       }
       let mut j = i + 1
       while j < cs.length() &&
-            ((cs[j] >= '0' && cs[j] <= '9') || cs[j] == '$' || cs[j] == '.') {
+            (
+              (cs[j] >= '0' && cs[j] <= '9') ||
+              cs[j] == '$' ||
+              cs[j] == '.' ||
+              cs[j] == '+' ||
+              cs[j] == '-'
+            ) {
         j += 1
       }
       while j < cs.length() && (cs[j] == 'l' || cs[j] == 'h' || cs[j] == 'q') {

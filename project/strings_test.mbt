@@ -589,6 +589,87 @@ test "check: sample catalog keys that differ only in case name one string symbol
 }
 
 ///|
+/// A catalog of `keys`, each written by hand (`manual`), as the build
+/// generates a symbol for.
+fn by_hand(keys : Array[String]) -> String {
+  let strings : Map[String, Json] = Map([])
+  for key in keys {
+    strings[key] = { "extractionState": "manual" }
+  }
+  let o : Json = { "sourceLanguage": "en", "strings": Json::object(strings) }
+  o.stringify()
+}
+
+///|
+test "check: a key of specifiers and punctuation alone has no string symbol, named once with its uses" {
+  let source =
+    #|struct Thread: View {
+    #|    let first: String
+    #|    let second: String
+    #|    var body: some View {
+    #|        Text("\(first), \(second)", bundle: .module)
+    #|    }
+    #|}
+  let refused = [
+    "%@, %@", "%@ %@", "%lld", "%1$@ %2$@", "%+.1f", "%lld%%", "%.1f × %.1f", "—",
+    "%ld°", "",
+  ]
+  let strings = @project.Strings::new(
+    catalog=Some(by_hand(refused)),
+    samples=by_hand(["…", "Dash"]),
+    sources=[("Sources/KeysApp/Thread.swift", source)],
+  )
+  assert_eq(
+    strings.no_symbol(),
+    refused.map(key => {
+      (
+        key,
+        if key == "%@, %@" {
+          ["Sources/KeysApp/Thread.swift:5"]
+        } else {
+          []
+        },
+      )
+    }),
+  )
+  assert_eq(strings.sample_no_symbol(), [("…", [])])
+  // Named by that fault alone, never as keys of one symbol too.
+  assert_eq(strings.same_symbol(), [])
+}
+
+///|
+test "check: a key with a letter, a digit or another character of a Swift name has a string symbol" {
+  let strings = @project.Strings::new(
+    catalog=Some(
+      by_hand([
+        "%@ and %@", "%lld cm", "%lld 3", "%@ 你", "é", "ნ", "🙂", "½", "_",
+        "%@ · %@", "$", "100%",
+      ]),
+    ),
+    sources=[],
+  )
+  assert_eq(strings.no_symbol(), [])
+}
+
+///|
+test "check: a key the build generates no string symbol for is not refused for having none" {
+  let strings = @project.Strings::new(
+    catalog=Some(
+      (
+        #|{"sourceLanguage": "en", "strings": {
+        #|  "%@, %@": {},
+        #|  "%@ %@": {"extractionState": "stale"},
+        #|  "%@": {"extractionState": "manual", "generatesSymbol": false}
+        #|}}
+      ),
+    ),
+    sources=[],
+  )
+  assert_eq(strings.no_symbol(), [])
+  assert_eq(strings.same_symbol(), [])
+}
+
+///|
 test "check: a let of an integer literal in another file, and arithmetic of Int operands, are Ints" {
   let model =
     #|public let n = 108
