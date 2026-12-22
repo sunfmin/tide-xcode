@@ -9,7 +9,8 @@
 # field of its own, `note`;
 # `other` answers another request; `garbage` answers no JSON; `fail` exits 3;
 # `twice` prints its verdict twice, an empty line between, as a reviewer once
-# did; `differ` prints it and then one whose finding differs.
+# did; `differ` prints it and then one whose finding differs; `before` and
+# `after` print a sentence on that side of it, an empty line between.
 # A verdict request whose capture's detail file is missing exits 4.
 # A comparison it answers with the capture shown first, whatever the order:
 # a tie, as a judge led by position makes, echoing REVIEWER_ECHO as its
@@ -97,6 +98,8 @@ verdict=$(printf '{"kind":"tide-xcode.verdict","version":1,"request":"%s","exami
     "$digest" "$examined" "$severity" "$guidance" "$first" "$element" "$note")
 case $mode in
     twice) printf '%s\n\n%s\n' "$verdict" "$verdict" ;;
+    before) printf 'I opened every capture. My verdict:\n\n%s\n' "$verdict" ;;
+    after) printf '%s\n\nThe JSON verdict above is final.\n' "$verdict" ;;
     differ) printf '%s\n%s\n' "$verdict" "$(printf '%s' "$verdict" | sed 's/compete for attention/differ/')" ;;
     *) printf '%s\n' "$verdict" ;;
 esac

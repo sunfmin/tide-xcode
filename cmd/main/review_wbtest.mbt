@@ -1537,7 +1537,7 @@ async test "one comparison answered badly costs that comparison alone: a wrong i
 }
 
 ///|
-async test "a verdict printed twice, byte for byte, is that verdict: recorded with no second ask" {
+async test "a verdict printed twice, or with a sentence before or after it, is that verdict: recorded with no second ask" {
   let exe = binary()
   @scratch.with_dir("twice", async fn(dir) {
     let (_, request) = tide(
@@ -1545,28 +1545,34 @@ async test "a verdict printed twice, byte for byte, is that verdict: recorded wi
       ["review", "request", ..change("r2", "r2", base="r1")],
     )
     let request_path = save(dir, "request.json", request)
-    let ran = @process.run(
-      exe,
-      ["review", "run", "--request", request_path],
-      extra_env=reviewer("twice"),
-      stdin=Empty,
-      stdout=Collect,
-      stderr=Collect,
-      accepted_exit_code=_ => true,
-    )
-    let err = ran.stderr_text()
-    let record = @json.parse(ran.stdout_text())
-    assert_eq((ran.exit_code, field(record, "kind")), (0, "tide-xcode.review"))
-    assert_true(
-      !err.contains("no verdict") && !err.contains("once more"),
-      msg=err,
-    )
     let (_, once) = tide(
       exe,
       ["review", "run", "--request", request_path],
       env=reviewer("review"),
     )
-    assert_eq(field(record, "verdict"), field(once, "verdict"))
+    for mode in ["twice", "before", "after"] {
+      let ran = @process.run(
+        exe,
+        ["review", "run", "--request", request_path],
+        extra_env=reviewer(mode),
+        stdin=Empty,
+        stdout=Collect,
+        stderr=Collect,
+        accepted_exit_code=_ => true,
+      )
+      let err = ran.stderr_text()
+      let record = @json.parse(ran.stdout_text())
+      assert_eq(
+        (ran.exit_code, field(record, "kind")),
+        (0, "tide-xcode.review"),
+        msg="\{mode}: \{err}",
+      )
+      assert_true(
+        !err.contains("no verdict") && !err.contains("once more"),
+        msg="\{mode}: \{err}",
+      )
+      assert_eq(field(record, "verdict"), field(once, "verdict"), msg=mode)
+    }
   })
 }
 

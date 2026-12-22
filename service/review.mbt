@@ -206,14 +206,14 @@ fn quoted(text : String) -> String {
 
 ///|
 /// A reviewer's stdout `out` read as the one JSON value it answers, `what`
-/// naming it in a refusal: also when it printed one JSON object more than
-/// once, whitespace between, as a reviewer once printed its verdict twice,
-/// byte for byte. Refused when it is not JSON, and when it holds objects
-/// that differ, naming the first two.
+/// naming it in a refusal: also when it printed one JSON object with words
+/// before or after it, or more than once, as reviewers have: the object is
+/// whole, and its reader checks it as any other. Refused when it holds no
+/// whole object, and when it holds objects that differ, naming the first two.
 fn reviewer_json(out : String, what : String) -> Json raise @input.InputError {
   @input.parse(out, what) catch {
     e => {
-      guard objects(out) is Some(texts) && texts.length() > 1 else { raise e }
+      guard objects(out) is Some(texts) && !texts.is_empty() else { raise e }
       let values = texts.map(t => @json.parse(t) catch { _ => raise e })
       for i, value in values {
         if value != values[0] {
@@ -228,10 +228,10 @@ fn reviewer_json(out : String, what : String) -> Json raise @input.InputError {
 }
 
 ///|
-/// The JSON objects `text` holds one after another, whitespace between and
-/// around, each its own text; none when it holds anything else, or an
-/// object it does not close. Only the braces outside strings are counted:
-/// each object is parsed after.
+/// The JSON objects `text` holds one after another, whatever words between
+/// and around, each its own text; none when a brace is left unpaired, as by
+/// an object cut short at either end. Only the braces outside an object's
+/// strings are counted: each object is parsed after.
 fn objects(text : String) -> Array[String]? {
   let found = []
   let current = StringBuilder()
@@ -240,7 +240,7 @@ fn objects(text : String) -> Array[String]? {
   let mut escaped = false
   for c in text {
     if depth == 0 && c != '{' {
-      guard c is (' ' | '\t' | '\n' | '\r') else { return None }
+      guard c != '}' else { return None }
       continue
     }
     current.write_char(c)
