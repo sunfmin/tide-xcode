@@ -1412,6 +1412,7 @@ fn manual() -> @help.Help[Command] {
   .constant("inspector_rule", @review.inspector_rule)
   .constant("edit_tint_rule", @review.edit_tint_rule)
   .constant("mac_detail_rule", @review.mac_detail_rule)
+  .constant("opening_name_sign", @review.opening_name_sign)
   .constant("script_scale", @review.script_scale)
   .constant("script_largest", @review.script_largest)
   .constant("blocked", @core.blocked_exit().get())

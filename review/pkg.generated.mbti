@@ -75,6 +75,10 @@ pub fn notes(Record?, Array[(String, String)]) -> Array[Judged]
 
 pub fn one_version(Bytes, Bytes) -> Bool
 
+pub let opening_name_rule : String
+
+pub let opening_name_sign : String
+
 pub fn orders_agree(Preference, Preference) -> Bool
 
 pub fn pictured(String, String) -> @json.Json

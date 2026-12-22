@@ -2781,6 +2781,20 @@ test "the reviewer is told the starter's Mac detail, commands under the last box
 }
 
 ///|
+test "the reviewer is told the chevron after a drawing's part is the sign help screens gives, on the Mac too, and a Mac list row's is still AD-166's" {
+  let told = @review.instructions
+  assert_true(told.contains(@review.opening_name_rule))
+  assert_true(@review.opening_name_rule.contains(@review.opening_name_sign))
+  for
+    line in [
+      "Raise nothing about those chevrons being there, on the Mac", "iPhone habit (AD-166)",
+      "(AD-150)", "no `fix` drops them", "trailing edge of a plain list's", "still AD-166's",
+    ] {
+    assert_true(@review.opening_name_rule.contains(line), msg=line)
+  }
+}
+
+///|
 test "the reviewer is told iPhone Duo keeps an 84 pt column for its bars, empty on a top-level screen, as help layout gives it" {
   let told = @review.instructions
   assert_true(told.contains(@review.duo_column_rule))

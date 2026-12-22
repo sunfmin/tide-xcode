@@ -26,10 +26,10 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|
     #|## The parts of a drawing
     #|
-    #|Where the parts of a drawing open (marks on sand, names beside a mill, motifs on a house), the screen says so at rest, or it is read as a finished illustration with captions. The sign is a small chevron right after the part's name, in the name's colour: the words stay a caption beside what they name, where a chevron at the window's edge makes rows of them. The part's picture and its words are one button.
+    #|Where the parts of a drawing open (marks on sand, names beside a mill, motifs on a house), the screen says so at rest, or it is read as a finished illustration with captions. {const:opening_name_sign} The reviewer is told so. The part's picture and its words are one button.
     #|
     #|- iPhone, and iPhone Duo folded: the chevron after every name, at every text size.
-    #|- iPad, Mac and iPhone Duo unfolded: the same chevron, whether or not the inspector is open; the open part is ringed too. The window may start with its first part open beside the drawing, as an addition.
+    #|- iPad, Mac and iPhone Duo unfolded: the open part keeps its chevron and is ringed too. The window may start with its first part open beside the drawing, as an addition.
     #|- The Mac's pointer and a hover state add to it, never the only sign: a person who has not moved the pointer sees neither.
     #|- Parts with no name in words: one line in the subject's own words where the drawing is bare ("Press the mark you see"), gone after the first press.
     #|
