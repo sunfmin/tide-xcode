@@ -53,7 +53,8 @@ struct Drawings {
         /// Its words, read only where it is one of `overlaps`.
         var said: String? = nil
         /// The part of `shown` its glyphs are drawn in, read only where its
-        /// box meets another's (`overlap`); `shown` where it draws none.
+        /// box meets another's (`overlap`); null, which meets nothing, where it
+        /// draws none, as a blank text does.
         var ink: CGRect? = nil
         /// The edge of the window, `left`, `right`, `top` or `bottom`, past
         /// which a view that clips it (`.clipped()`, a scroll view) cuts its
@@ -261,8 +262,7 @@ extension Drawings {
         func inked(_ index: Int) -> Words {
             if texts[index].ink == nil {
                 let layer = drawn[index]
-                texts[index].ink = Drawings.ink(of: layer).map { inScene(layer.convert($0, to: root)).intersection(texts[index].shown) }
-                    .flatMap { $0.isNull ? nil : $0 } ?? texts[index].shown
+                texts[index].ink = Drawings.ink(of: layer).map { inScene(layer.convert($0, to: root)).intersection(texts[index].shown) } ?? .null
             }
             var words = texts[index]
             words.shown = words.ink!
