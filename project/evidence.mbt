@@ -97,7 +97,8 @@ pub fn evidence_variant(
 /// its text `localized: false` where `strings` says the variant's locale
 /// lacks it, or, the window's or bar's title or an empty field's prompt, has it in other words, or
 /// where it holds inside it the source words of a string the locale has in
-/// other words, those its `passed_over`; and each scenario a host's drawing crashed in, uncovered with
+/// other words, those its `passed_over`, as are the source words of a sample
+/// text it draws or, with no text, its label says; and each scenario a host's drawing crashed in, uncovered with
 /// the crash; each scenario a host drew `failing`, with the host's reasons;
 /// each platform whose host `failed`, drawing none of it; and
 /// each the run `left_out`.
@@ -156,9 +157,15 @@ pub fn evidence(
         }),
         mapless: c.mapless.unwrap_or(false),
         elements: elements.map(e => {
-          let passed_over = e.text.bind(t => {
-            strings.passed_over_within(v.locale, t)
-          })
+          let passed_over = match
+            e.text.bind(t => strings.passed_over_within(v.locale, t)) {
+            Some(words) => Some(words)
+            // A row that is one button has its texts in its label alone.
+            None =>
+              (if e.text is None { e.label } else { e.text }).bind(t => {
+                strings.sample_passed_over(v.locale, t)
+              })
+          }
           {
             id: e.id,
             role: e.role,

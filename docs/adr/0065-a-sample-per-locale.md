@@ -10,9 +10,12 @@ A host builds each scenario in its variant's locale: `ModuleRequest.locale`, rea
 
 `check` answers `samples`: per locale, the keys still to write, or `one_language` when no source looks a sample up, as in a project upgraded from an older starter, whose own `Sample.swift` is kept.
 
+Amended 2026-12-22, after a Rusyn capture drew the day a reducer looked up as "Sunday": the locale holds only while the scenarios are built, so a word the reducer needs is kept in the fixtures. `evidence` marks a sample text drawn in the source's words, though its entry in the capture's locale has others, `passed_over`, and `localized` names it.
+
 ## Rejected
 
 - A `Sample` value per locale, chosen by a `scenarios(in:)` requirement: an upgrade that rewrites the starter's `Scenarios.swift` beside a project's own `Sample.swift` would not compile.
+- Running a scenario's steps in its locale too: its captures would read right while the app, whose reducer runs outside any scenario, kept the source's words.
 - Localizing the item's title as it is drawn: it is the user's text, and the semantics would keep the source's words.
 - A Swift file per locale: no tool could tell which locale lacks what.
 

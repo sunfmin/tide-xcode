@@ -478,12 +478,60 @@ pub fn Strings::passed_over_within(
 }
 
 ///|
+/// The source language's words of a sample text that `text`, drawn in
+/// `locale`, is or holds between punctuation (a row's texts are read joined
+/// by commas), though the sample catalog has other words there, translated
+/// or to review: a word a reducer looked up after its scenario was built
+/// (`SampleLocale.words`). A name that only starts with the word (`Cirrus
+/// uncinus`), and either catalog's own words in the locale, are none of it.
+pub fn Strings::sample_passed_over(
+  self : Strings,
+  locale : String,
+  text : String,
+) -> String? {
+  guard locale != self.source else { None }
+  let own = [..self.entries, ..self.samples].filter_map(e => e.words(locale))
+  self.samples
+  .iter()
+  .filter(e => e.translate)
+  .filter_map(e => {
+    let source = e.words(self.source).unwrap_or(e.key)
+    guard e.words(locale) is Some(w) &&
+      w != source &&
+      source.iter().any(c => letter(c) && !c.is_ascii_digit()) &&
+      text.contains(source) else {
+      None
+    }
+    let rest = own
+      .filter(w => w.contains(source))
+      .fold(init=text, (t, w) => t.replace_all(old=w, new="\u{0}"))
+    // Its neighbors are read past the spaces: another word is no end.
+    if within(
+        rest.replace_all(old=" ", new=""),
+        source.replace_all(old=" ", new=""),
+      ) {
+      Some(source)
+    } else {
+      None
+    }
+  })
+  .next()
+}
+
+///|
+/// Whether `c` is a letter or a digit; any character but ASCII's is read as
+/// one, but the middle dot and Unicode's general and CJK punctuation.
+fn letter(c : Char) -> Bool {
+  match c {
+    '\u{B7}' | '\u{2000}'..<='\u{206F}' | '\u{3000}'..<='\u{303F}' => false
+    _ => !c.is_ascii() || c.is_ascii_alphabetic() || c.is_ascii_digit()
+  }
+}
+
+///|
 /// Whether `text` holds `run` with no letter or digit just before or after
 /// it.
 fn within(text : String, run : String) -> Bool {
-  let letter = (c : Char) => {
-    !c.is_ascii() || c.is_ascii_alphabetic() || c.is_ascii_digit()
-  }
   let parts = text.split(run).map(p => p.to_owned()).collect()
   for i in 1..<parts.length() {
     let before = parts[i - 1].rev_iter().next()

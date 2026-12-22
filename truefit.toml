@@ -1565,6 +1565,18 @@ source = "docs/adr/0065-a-sample-per-locale.md:9"
 check = ["test SampleLocaleTests/testAScenarioStartsAndFinishesInTheLocaleAsked"]
 
 [[promise]]
+name = "a-sample-locale-holds-while-scenarios-are-built"
+says = "Amended 2026-12-22, after a Rusyn capture drew the day a reducer looked up as \"Sunday\": the locale holds only while the scenarios are built, so a word the reducer needs is kept in the fixtures."
+source = "docs/adr/0065-a-sample-per-locale.md:13"
+check = ["test SampleLocaleTests/testAScenarioStartsAndFinishesInTheLocaleAsked"]
+
+[[promise]]
+name = "a-sample-word-in-the-sources-words-is-named"
+says = "`evidence` marks a sample text drawn in the source's words, though its entry in the capture's locale has others, `passed_over`, and `localized` names it."
+source = "docs/adr/0065-a-sample-per-locale.md:13"
+check = ["test evidence: a row that reads a sample word in the source's words, in its label alone, is a `localized` error naming it", "test evidence: a sample text drawn in the source's words is passed over whole or beside others, unless it reads the same there or is not to translate"]
+
+[[promise]]
 name = "the-plan-names-the-reference-it-follows"
 says = "The plan's `## Reference` names the kind its first screen follows, the numbers it takes, and each departure with its reason."
 source = "docs/adr/0067-the-plan-follows-a-reference-of-screens.md:7"
