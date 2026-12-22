@@ -2864,6 +2864,19 @@ test "type_scale: a heading under a screen's figure is its section's, judged aga
   figure["frame"] = [16, 461, 206.5, 33.5]
   assert_eq(scale(log), [])
   figure["frame"] = [16, 98, 206.5, 33.5]
+  // Joined with its words for VoiceOver, it is told by its largest text
+  // (Kapoaka's readout, 96 pt over lines of 17 and 15); words alone are no
+  // figure.
+  figure["points"] = 15.0
+  assert_eq(scale(log), ["type_scale:S/s#text"])
+  figure["largest"] = 96.0
+  assert_eq(scale(log), [])
+  // So is a heading joined with a smaller line.
+  let joined = heading(line("joined", "Well", [16, 98, 62, 18], points=15.0))
+  let words = line("words", "Enough for 36 evenings", [16, 130, 228.5, 20.5])
+  assert_eq(scale([joined, words]), ["type_scale:S/s#joined"])
+  joined["largest"] = 28.0
+  assert_eq(scale([joined, words]), [])
   // A row under it, drawn larger, is still judged; one under the next
   // heading is that heading's.
   next["points"] = 17.0

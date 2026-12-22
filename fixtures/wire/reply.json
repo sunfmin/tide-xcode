@@ -62,6 +62,7 @@
         ],
         "id" : "add",
         "label" : "Add",
+        "largest" : 28,
         "multiline" : false,
         "part" : false,
         "points" : 17,

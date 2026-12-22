@@ -47,6 +47,9 @@ pub struct Element {
   passed_over : String?
   verbatim : Bool
   points : Double?
+  /// The size of the largest of the texts it sets, where that is more than
+  /// its `points`, as of a readout joined with its words for VoiceOver.
+  largest : Double?
   weight : String
   foreground : String?
   background : String?
@@ -112,6 +115,16 @@ pub struct Element {
   /// `review` (`Evidence::read_off`) where it is one of the marks
   /// `leading_marks` weighs; none until read.
   fill : (Int32, Int32, Int32)?
+}
+
+///|
+/// The size of its largest text, which a hierarchy of sizes is read by;
+/// its `points`, the smallest's, are what contrast is asked by.
+fn Element::largest_points(self : Element) -> Double? {
+  match self.largest {
+    Some(_) => self.largest
+    None => self.points
+  }
 }
 
 ///|
@@ -496,9 +509,9 @@ fn box_or_none(o : @input.Obj, key : String) -> Box? raise @input.InputError {
 fn element(json : Json, path : String) -> Element raise @input.InputError {
   let o = @input.Obj::new(json, path, [
     "id", "role", "text", "label", "prompt", "value", "localized", "passed_over",
-    "verbatim", "points", "weight", "foreground", "background", "frame", "truncated",
-    "cut", "broken", "covered", "overlaps", "hidden", "enabled", "prominent", "heading",
-    "selected", "part", "multiline", "hit", "measured",
+    "verbatim", "points", "largest", "weight", "foreground", "background", "frame",
+    "truncated", "cut", "broken", "covered", "overlaps", "hidden", "enabled", "prominent",
+    "heading", "selected", "part", "multiline", "hit", "measured",
   ])
   let role = o.string("role")
   guard roles.iter().any(r => r == role) else {
@@ -518,6 +531,7 @@ fn element(json : Json, path : String) -> Element raise @input.InputError {
     passed_over: o.string_or_none("passed_over"),
     verbatim: o.flag("verbatim", false),
     points: o.number_or_none("points"),
+    largest: o.number_or_none("largest"),
     weight: o.string_or_none("weight").unwrap_or("regular"),
     foreground: o.string_or_none("foreground"),
     background: o.string_or_none("background"),
@@ -711,7 +725,7 @@ pub impl ToJson for Element with fn to_json(self) {
       None => Json::null()
     }
   }
-  {
+  let o : Map[String, Json] = {
     "id": Json::string(self.id),
     "role": Json::string(self.role),
     "text": opt(self.text),
@@ -747,6 +761,12 @@ pub impl ToJson for Element with fn to_json(self) {
     "part": Json::boolean(self.part),
     "multiline": Json::boolean(self.multiline),
   }
+  // Written only when so, as evidence of an older host has none: its review
+  // request stays the one its record answers (ADR 0123).
+  if self.largest is Some(largest) {
+    o["largest"] = Json::number(largest)
+  }
+  Json::object(o)
 }
 
 ///|
@@ -843,6 +863,8 @@ pub(all) struct DrawnElement {
   background : String?
   /// The size of its text, in points, and its weight, as its view says.
   points : Double?
+  /// The size of its largest text, as `Element.largest`.
+  largest : Double?
   weight : String?
   /// The color of its faintest text, read off the frame's pixels, its
   /// `background` then what that text is drawn on.
@@ -908,6 +930,9 @@ fn DrawnElement::to_json(self : DrawnElement) -> Json {
   }
   if self.points is Some(points) {
     o["points"] = Json::number(points)
+  }
+  if self.largest is Some(largest) {
+    o["largest"] = Json::number(largest)
   }
   if self.foreground is Some(_) {
     o["measured"] = Json::boolean(true)

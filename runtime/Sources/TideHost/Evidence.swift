@@ -107,6 +107,10 @@ public struct Element: Codable, Equatable {
     /// (`TextFont.drawing`); the smallest text's, where a control's label
     /// sets several.
     public var points: Double?
+    /// The size of its largest text, where that is more than `points`: a
+    /// readout's figure joined with its words for VoiceOver. Written only
+    /// when so.
+    public var largest: Double?
     public var weight: String?
     /// The color of its text, `#RRGGBB`, read off the frame's pixels
     /// (`Pixels.ink`), an empty field's its prompt's; left out where they do
@@ -188,6 +192,8 @@ struct Found {
     var confirmation = false
     /// Its text's font, as its view says, at the weight it is drawn in.
     var font: TextFont?
+    /// The points of the largest font its texts are set in.
+    var largest: Double?
     /// Where the system draws a `progress`'s spinner or bar, none of its
     /// text's ink; nil where no view says.
     var indicator: CGRect?
@@ -724,11 +730,13 @@ enum Evidence {
             let edge = texts.union(labelled).contains(item.role)
                 ? lettering.lazy.compactMap { words in drawings.texts.first { $0.shown == words }?.cut }.first : nil
             func points(_ f: CGRect) -> [Double] { [f.minX, f.minY, f.width, f.height].map { (Double($0) * 2).rounded() / 2 } }
+            func tenths(_ points: Double) -> Double { (points * 10).rounded() / 10 }
+            let size = item.font.map { tenths($0.points) }, largest = item.largest.map(tenths)
             return Element(
                 id: id, role: item.role, label: item.label, text: item.text, prompt: item.prompt, value: item.value,
                 frame: points(item.frame),
                 enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, multiline: item.multiline, truncated: item.truncated || cut || edge != nil, cut: edge, broken: (item.broken && !unlettered && !oneLined && !renamed && !readWhole) || drawnBroken ? true : nil, covered: covered ? true : nil, overlaps: overlaps[index], hidden: item.hidden ? true : nil, hit: item.hit.map(points), background: background ?? ink?.on,
-                points: item.font.map { ($0.points * 10).rounded() / 10 }, weight: item.font?.weight, foreground: ink?.text
+                points: size, largest: size.flatMap { size in largest.flatMap { $0 > size ? $0 : nil } }, weight: item.font?.weight, foreground: ink?.text
             )
         }
     }

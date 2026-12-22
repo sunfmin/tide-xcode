@@ -524,6 +524,7 @@ fn readout(
   platform~ : String = "iOS",
   text~ : String = "3:20",
   points~ : Double = 17.0,
+  largest~ : Double = points,
 ) -> Json {
   loaded(
     [
@@ -532,6 +533,7 @@ fn readout(
         "role": "text",
         "text": Json::string(text),
         "points": Json::number(points),
+        "largest": Json::number(largest),
         "frame": Json::array([0.0, 0.0, 100.0, 80.0].map(n => Json::number(n))),
       },
     ],
@@ -596,6 +598,9 @@ test "reference: a readout's size is the points its host read, whatever its digi
   // over figures of 64 pt type, and 64 pt said of type drawn at 50.
   assert_eq(found("12:40", 17.0, 90), [])
   assert_eq(found("12:40", 64.0, 70), off)
+  // Joined with a line of 15 pt, it is of its largest text's.
+  let joined = readout(text="١٢:٤٠, باقی", points=15.0, largest=64.0)
+  assert_eq(referenced([(joined, figures(100))], Some(followed)), [])
 }
 
 ///|

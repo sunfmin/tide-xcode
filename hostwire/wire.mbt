@@ -64,6 +64,9 @@ pub(all) struct Element {
   hit : Array[Double]?
   background : String?
   points : Double?
+  /// The size of its largest text, where that is more than `points`;
+  /// written only when so.
+  largest : Double?
   weight : String?
   foreground : String?
 }

@@ -1279,6 +1279,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         hit: None,
         background: None,
         points: None,
+        largest: None,
         weight: None,
         foreground: None,
       },
@@ -1305,6 +1306,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         hit: None,
         background: Some("#F2F2F7"),
         points: Some(34),
+        largest: Some(96),
         weight: Some("bold"),
         foreground: Some("#000000"),
       },
@@ -1331,6 +1333,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         hit: Some([0, 100, 393, 44]),
         background: None,
         points: None,
+        largest: None,
         weight: None,
         foreground: None,
       },
@@ -1357,6 +1360,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         hit: None,
         background: Some("#F2F2F7"),
         points: None,
+        largest: None,
         weight: None,
         foreground: None,
       },
@@ -1438,6 +1442,7 @@ test "evidence: the hosts' captures manifests read as the evidence `review reque
     (Some("#000000"), Some("#F2F2F7"), true),
   )
   assert_eq((read[1].points, read[1].weight), (Some(34.0), "bold"))
+  assert_eq((read[1].largest, read[3].largest), (Some(96.0), None))
   assert_eq((read[3].measured, read[3].points), (false, None))
   assert_eq((read[2].value, read[0].value), (Some("Empty"), None))
   assert_eq((read[2].prompt, read[0].prompt), (Some("Name"), None))

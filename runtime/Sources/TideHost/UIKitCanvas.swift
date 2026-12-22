@@ -531,6 +531,7 @@ final class Canvas {
                     let shown = input.flatMap { input in prompt.map { promptFrame($0, in: input) } }
                     let misfit = Evidence.misfit(role: role, words, prompt: prompt != nil, in: (shown ?? frame).size)
                     let holders = (element as? UIView)?.superview.map { sequence(first: $0, next: \.superview).map { String(describing: type(of: $0)) } } ?? []
+                    let fonts = Canvas.fonts(of: element, said: said, input: prompt ?? input)
                     let title = Evidence.isTitle(role: role, heading: traits.contains(.header), bar: bar, holders: holders)
                     found.append(Found(
                         id: Evidence.id(id, role: role, title: title),
@@ -552,7 +553,7 @@ final class Canvas {
                             weights: (element as? UIView).map(Canvas.labelWeights)
                                 ?? barItems.first { $0.frame.contains(CGPoint(x: frame.midX, y: frame.midY)) }?.weights ?? []
                         ),
-                        font: Canvas.font(of: element, said: said, input: prompt ?? input)?.drawing(words),
+                        font: TextFont.least(fonts)?.drawing(words), largest: fonts.map(\.points).max(),
                         indicator: indicator?.frame,
                         words: shown, scrolls: scrolls, port: port
                     ))
@@ -648,18 +649,18 @@ final class Canvas {
         return pieces.isEmpty ? nil : Evidence.joined(pieces)
     }
 
-    /// The font `element`'s text is drawn in: its `input`'s, a field or the
+    /// The fonts `element`'s text is drawn in: its `input`'s, a field or the
     /// prompt in it, that of the labels UIKit draws in it, or as what it
     /// `said`, its attributed label, names it.
-    private static func font(of element: NSObject, said: NSAttributedString?, input: UIView?) -> TextFont? {
+    private static func fonts(of element: NSObject, said: NSAttributedString?, input: UIView?) -> [TextFont] {
         func labels(_ view: UIView) -> [UIFont] { ((view as? UILabel)?.font).map { [$0] } ?? view.subviews.flatMap(labels) }
         let drawn = ((input as? UITextField)?.font ?? (input as? UITextView)?.font ?? (input as? UILabel)?.font).map { [$0] } ?? (element as? UIView).map(labels) ?? []
         let fonts = drawn.map { TextFont(name: $0.fontName, points: $0.pointSize) }
-        return TextFont.least(fonts.isEmpty ? TextFont.fonts(of: said) { tokens in
+        return fonts.isEmpty ? TextFont.fonts(of: said) { tokens in
             guard let name = tokens[NSAttributedString.Key("UIAccessibilityTokenFontName")] as? String,
                   let size = tokens[NSAttributedString.Key("UIAccessibilityTokenFontSize")] as? Double else { return nil }
             return (name, size)
-        } : fonts)
+        } : fonts
     }
 
     /// The font `name` names: the system's (`.SFUI-Semibold`) by its weight

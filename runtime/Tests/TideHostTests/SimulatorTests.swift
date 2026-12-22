@@ -1382,6 +1382,37 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual(named.map(\.broken), [true, nil], "\(named)")
     }
 
+    /// On an iPhone a readout combined with its words for VoiceOver keeps
+    /// its figure's size beside its words', as on the Mac
+    /// (`testAMacReadoutCombinedWithItsWordsKeepsItsFiguresSize`). Opt in as
+    /// the tests above.
+    func testAReadoutCombinedWithItsWordsKeepsItsFiguresSize() throws {
+        try optIn()
+        let copy = try IOSHostTests.copyOfTasks()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let screens = copy.appendingPathComponent("Sources/TasksApp/Screens.swift")
+        let text = try String(contentsOf: screens, encoding: .utf8)
+        let title = "            Text(item.title).font(.title2).accessibilityAddTraits(.isHeader).semantic(TasksID.detailTitle)\n"
+        XCTAssertTrue(text.contains(title))
+        try text.replacingOccurrences(of: title, with: """
+                    VStack(alignment: .leading) {
+                        Text(verbatim: "5").font(.system(size: 96, weight: .bold))
+                        Text(verbatim: "tins to go in").font(.system(size: 17))
+                        Text(verbatim: "7 of 12 in the pot").font(.system(size: 15))
+                    }.accessibilityElement(children: .combine).semantic("readout")
+                    Text(verbatim: "Other Pots").font(.system(size: 15)).semantic("plain")
+
+        """).write(to: screens, atomically: true, encoding: .utf8)
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try leased(copy, scratch)
+        defer { hosts.close() }
+        let variant = Variant("iphone-large", platform: "iPhone", width: 402, height: 874, textSize: "large")
+        let elements = try Captures.capture(hosts, "detail", store: variant, to: scratch.appendingPathComponent("large.png").path).elements
+        let texts = elements.filter { ["readout", "plain"].contains($0.id) }
+        XCTAssertEqual(texts.map(\.points), [15, 15], "\(elements)")
+        XCTAssertEqual(texts.map(\.largest), [96, nil], "\(elements)")
+    }
+
     /// A grid's cell too narrow for its name, a `Button` combining the name,
     /// a smaller grey line and a time, says the name is broken inside a word
     /// whether iOS hyphenates it ("Us-/tad") or draws a letter a line, and

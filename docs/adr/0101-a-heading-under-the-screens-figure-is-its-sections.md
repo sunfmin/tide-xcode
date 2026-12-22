@@ -10,6 +10,8 @@ Above and under are read within one split view's column, or the Mac's sheet, by 
 
 A heading with no figure above it, or nothing under it, is the screen's, compared with all its text. A Mac sheet is a screen of its own: neither its heading nor the window's is compared with the other's text. (Amended 2026-12-22, Claude for Felix.)
 
+An element that joins several texts, as a readout and its words for VoiceOver (`.accessibilityElement(children: .combine)`), is told by its largest text's size: the host writes it as `largest` beside `points`, which stay the smallest's, as contrast asks ([ADR 0039](0039-text-as-drawn.md)). Read by `points`, a 96 pt readout so joined was 15 pt, no figure, and the section under it warned. (Amended 2026-12-22, Claude for Felix, from the QA trial of 0.1.197.)
+
 ## Rejected
 
 Leaving every figure out of the comparison: a screen's title smaller than a text under it would no longer warn.
