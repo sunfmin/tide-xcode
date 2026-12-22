@@ -45,6 +45,19 @@ pub let duo_pushed_rule : String =
   #|On iPhone Duo's outer display, folded, a pushed screen draws its Back alone in the system's column down the side, below the top, while the navigation bar's items (an opened item's trash or Edit in `.primaryAction`) stay in a bar across the top of the content: that is the system's layout, the one Apple asks an app to keep, and an app could move those items beside the Back only with a bar drawn by hand or a forced placement (AD-211). Raise nothing about Back and the bar's items standing in two places, nor about Back not being first or topmost on the screen; judge the items themselves (their words, size and contrast) as anywhere.
 
 ///|
+/// The sign that a named part of a drawing opens: one sentence, `help
+/// screens`' for the author and `opening_name_rule`'s for the reviewer.
+pub let opening_name_sign : String =
+  #|The sign is a small chevron right after the part's name, in the name's colour, on every display, the Mac too, whether or not the inspector is open: the words stay a caption beside what they name, where a chevron at the window's edge makes rows of them.
+
+///|
+/// The chevron after the name of a drawing's part: the reviewer is told it
+/// is the sign `help screens` has the author draw, and that a list row's
+/// chevron on the Mac is still an iPhone habit.
+pub let opening_name_rule : String =
+  $|Where the parts of a drawing open (marks on sand, names beside a mill, motifs on a house), `tide-xcode help screens` has the author say so at rest. \{opening_name_sign} It says that the part opens, in an inspector, a sheet or a push alike, and a hover state adds to it, never stands in for it. Raise nothing about those chevrons being there, on the Mac or anywhere: not as an iPhone habit (AD-166), not as an arrow after a button's words (AD-150), not as one mark repeated after every name; and no `fix` drops them. Judge the names themselves (their size, contrast and place) as any other text. A chevron at the trailing edge of a plain list's or a form's row on the Mac is not this sign: it is the iPhone's, and still AD-166's.
+
+///|
 /// The kind of the review request `review request` answers.
 pub let request_kind : String = "tide-xcode.review-request"
 
@@ -173,7 +186,7 @@ pub let instructions : String = {
     #|The plan's `## Reference` names the kind of screen its first screen follows in `tide-xcode help screens` (a log, a collection, a collection of words, a plan of a place, a reference, a tool of one value, a conversation, an opened item, a form), the numbers it takes from it, and each departure with its reason. Weigh the first capture of scope of the main screen that holds content against those numbers: how many things its first view offers, its type sizes, its rows' height and what they carry, its margins and spacing, and what a regular-width iPad's or the Mac's width holds. Where it departs from a number the Reference takes, by what is read off the capture, raise one `review` on that capture, AD-145 in its `guidance` and its `element` null, naming the number taken and the one drawn; a departure the plan names with its reason is no finding. The rule `reference` measures some of these numbers itself, off that screen's captures (its `findings`): a row's things and lines of text, the share of a wide window a log, a collection or a plan of a place leaves bare, and a tool of one value's readout; raise no `review` for a number it measures, and weigh the rest. When the plan has no Reference, raise one `review` on that capture, AD-145 and AD-152 in its `guidance`, saying the plan names no kind of screen it follows. Raise nothing else from the Reference: a kind chosen is the plan's to argue, not yours.
     #|
     #|A kind's layout in `tide-xcode help screens` is its fallback, not its answer: the first screen leads with what only its subject has (a log: its own picture of its latest state and trend, a well's water against its depth, a gauge's tube, a creel's tally board, a practice calendar; a collection of words: the thing of parts drawn whole with its parts marked, or the place where the things are kept). `shape`, when the request has it, is the plan's kind (`kind`) and the shape its first screen takes filled in with any subject's words (`shape`). When the first capture of scope of the main screen that holds content is only that shape filled with other words, its skeleton the shape's whatever its drawings, figures and rows hold of the subject, raise one `review` on that capture, AD-148 first in its `guidance` and its `element` null, naming the shape it fills: any app could show it, as a missing signature. Raise it whatever the plan calls its signature, when that signature is the shape's own part (a log's figure, bars or range; a collection of words' drawn card or the rows' glyphs). Raise nothing about it when the first screen leads with a picture of the subject's own, when the plan's `## Reference` says why that shape is its subject's own form and the reason holds for the subject, or when the request has no `shape`.
-  "\{before} \{severity_rule} \{after}\n\n\{inspector_rule}\n\n\{edit_tint_rule}\n\n\{conversation_tint_rule}\n\n\{conversation_dock_rule}\n\n\{mac_detail_rule}\n\n\{duo_column_rule}\n\n\{duo_pushed_rule}"
+  "\{before} \{severity_rule} \{after}\n\n\{inspector_rule}\n\n\{edit_tint_rule}\n\n\{conversation_tint_rule}\n\n\{conversation_dock_rule}\n\n\{mac_detail_rule}\n\n\{duo_column_rule}\n\n\{duo_pushed_rule}\n\n\{opening_name_rule}"
 }
 
 ///|

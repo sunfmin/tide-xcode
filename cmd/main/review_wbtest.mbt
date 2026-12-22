@@ -2365,9 +2365,8 @@ async test "help screens says how a part of a drawing shows that it opens, on ea
   let parts = said[:said.find("\n## ").unwrap()].to_owned()
   for
     line in [
-      "a small chevron right after the part's name", "struct OpeningName: View",
-      "- iPhone, and iPhone Duo folded:", "- iPad, Mac and iPhone Duo unfolded:",
-      "never the only sign", "gone after the first press",
+      @review.opening_name_sign, "struct OpeningName: View", "- iPhone, and iPhone Duo folded:",
+      "- iPad, Mac and iPhone Duo unfolded:", "never the only sign", "gone after the first press",
     ] {
     assert_true(parts.contains(line), msg=line)
   }
