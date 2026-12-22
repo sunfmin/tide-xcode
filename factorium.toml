@@ -8,14 +8,16 @@ fast = "./gate.sh"
 # Set as `tide-cli help gate` says: about twice what `./gate.sh` takes cold,
 # timed at the load this host's gates run at, and never under the floor it
 # gives. Write the load and the times measured here.
-# Timed 2026-12-13, 23:00-23:52, cold (build directories emptied,
-# .mooncakes and acceptance/node_modules kept), each under `factorium worker
-# exclusive` beside the host's other gates: 1090 s at load 178-131%,
-# 1228 s at 104-158%, 346 s at 149-124% (factorium's load, % of 18 cores,
-# start-end). slimfit's moonbit suite took 953, 1048 and 208 s of them: it
-# alone makes the spread. Twice the median, 1090 s: 2200. It covers the
-# slowest recent landing gate, 615 s (cut at 600, 2026-12-13), with room.
-fast_limit = 2200
+# From factorium's heavy runs of 2026-12-22 (load at the start, % of 18
+# cores): green alone or nearly so in 874 s (103), 881 s (113), 1019 s (163)
+# and 1103 s (73); green with three or four stacked, or beside another repo's
+# mutation run, in 1992-2211 s over seven gates (129-297). One ended by the
+# limit of then, 2200 s (137), had its moonbit suite done after about 1630 s
+# and the runtime's at test 185 of 355 after 8 min: it needed 2700 s or more.
+# The suites did not grow over those landings (753 moonbit and 354 runtime
+# tests): the host's sharing makes the spread. 3600 covers the slowest seen
+# under load, with room.
+fast_limit = 3600
 # Records a command rewrites whole: on a merge conflict take either side and
 # run it again.
 regenerated = [".slimfit/baseline.json", ".docfit/baseline.json", ".truefit/models/*.json"]
