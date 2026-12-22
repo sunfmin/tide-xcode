@@ -96,15 +96,21 @@ source = "docs/adr/0036-ios-host-linked-with-its-sdk.md:17"
 check = ["test EvidenceTests/testAPanesContainerUnderASidebarHasTheColorShownBesideIt, SimulatorTests/testAFormLowInAnIPadsPaneHasTheColorShownBesideTheSidebar"]
 
 [[promise]]
+name = "a-hidden-row-fills-nothing-on-glass"
+says = "One UIKit keeps hidden is none: a row past the window's foot lies where it last did, over a header as tall as the inspector, which read as filled by it (2026-12-22)."
+source = "docs/adr/0057-an-ipads-inspector.md:9"
+check = ["test SimulatorTests/testAHeaderFillingAnInspectorHasABackgroundOnlyWhereTheAppFillsIt"]
+
+[[promise]]
 name = "a-row-on-glass-has-what-the-app-draws"
 says = "A row or a column the app fills over most of itself keeps the color most of what it draws shows, the glass around it left out, and is judged: the glass is never the app's, though a bubble narrower than its row leaves more glass than fill (2026-12-18)."
-source = "docs/adr/0057-an-ipads-inspector.md:9"
+source = "docs/adr/0057-an-ipads-inspector.md:11"
 check = ["test EvidenceTests/testARowHalfFilledOnASidebarsGlassHasItsFillsColor, EvidenceTests/testOnlyWhatIsFilledOnASidebarsGlassHasABackground"]
 
 [[promise]]
 name = "a-buttons-bezel-is-none-of-its-rows-background"
 says = "A stock button's bezel is none of its row's `background`, on iOS as on the Mac: a `.bordered` button alone in a row fills most of it with a grey no token can correct."
-source = "docs/adr/0057-an-ipads-inspector.md:11"
+source = "docs/adr/0057-an-ipads-inspector.md:13"
 check = ["test MacCanvasInkTests/testAFormsFilledButtonIsProminentAndNoneOfItsSectionsFill, SimulatorTests/testOnlyWhatTheAppFillsInAnIPadsInspectorHasABackground"]
 
 [[promise]]
