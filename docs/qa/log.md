@@ -20,6 +20,7 @@ Write no issue numbers in it: the comment on your issue names them (`docs/qa/tri
 Append one line, a JSON object: `version`, `app`, `platforms`, `locales`, `kind` (its `help screens` kind), `start` (epoch), `total_s` and `queue_s` (the log's, from the clock), `runs_s` (heavy runs), `reviewer_s`, `shape` (the first screen with content, in its capture, not the opened item: what is on top, under it, and what leads a row), `captures` (the final evidence's), `review` (`pass` or `blocked`; `not reached` only when the host failed), `moonlight` (the project's name). Then the fields of its concepts (`tide-xcode help concepts`):
 
 - `sketch_s`: the sketches' seconds, the calls that name, pick, check and judge, and the draft.
+- `concept_times`: three epochs from the records' file times, which must rise: the finish check's last answer, the last judge's, the first capture of a built screen. Where they do not, say why under "Sketches".
 - `sketch_matched`: whether the built first screen matches its sketch.
 - `concept_won`: the winner's letter.
 - `concept_first`: `true` when it was the author's own first idea, `false` when another of theirs or a fresh call's (the plan's `Drawn from:`).

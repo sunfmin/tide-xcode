@@ -459,6 +459,28 @@ async test "a draft draws only the scenario and variant named, answers the rules
       msg=other,
     )
     assert_eq(@fs.read_text("\{root}/ran"), "")
+    // While the concepts' sketches are declared, a built screen is refused
+    // before any host, drafted or in the whole evidence, and what was drawn
+    // stays.
+    @fs.write_text(
+      at(dir, "Sources/TodoApp/Sketches.swift"),
+      "let sketches = [Scenario(\"sketch-a\", state: .loaded)]\n",
+      create_mode=CreateOrTruncate,
+    )
+    for
+      asked in [
+        draft(label),
+        ToJson::to_json(handle(Evidence(dir~, platforms=[]))),
+      ] {
+      let said = asked.stringify()
+      assert_true(
+        said.contains("bad_project") && said.contains("`sketch-a`"),
+        msg=said,
+      )
+    }
+    assert_eq(@fs.read_text("\{root}/ran"), "")
+    assert_true(@fs.exists(path))
+    assert_eq(snapshot(out), whole)
     @fs.remove(root, recursive=true)
   })
 }

@@ -2102,6 +2102,24 @@ source = "docs/adr/0117-a-concept-is-sketched-on-each-platforms-first-display.md
 check = ["test a concept of a project of several platforms names a sketch on the first display of each"]
 
 [[promise]]
+name = "no-built-screen-is-drawn-while-the-sketches-are-declared"
+says = "`tide-xcode evidence` refuses with `bad_project`, before any host runs, to draw another scenario while the app's sources declare a `sketch-<letter>` one."
+source = "docs/adr/0129-the-sketches-are-judged-before-any-screen-is-built.md:9"
+check = ["test while an app declares its concepts' sketches, no other scenario is drawn", "test a draft draws only the scenario and variant named, answers the rules' findings on it, and none once fixed"]
+
+[[promise]]
+name = "the-finish-check-stands-before-the-judges"
+says = "`tide-xcode check` refuses an app's own plan with no `Finish:` line before its `Judged by:`, or one that names a letter while `Judged by:` does not say the finish was left out."
+source = "docs/adr/0129-the-sketches-are-judged-before-any-screen-is-built.md:11"
+check = ["test the finish check's answer stands before the judge's, and a sketch it still names has the judges leave the finish out"]
+
+[[promise]]
+name = "a-concept-says-its-picked-line-and-what-it-dropped"
+says = "`tide-xcode check` refuses an app's own concept that lacks either"
+source = "docs/adr/0129-the-sketches-are-judged-before-any-screen-is-built.md:13"
+check = ["test an app's concept that does not say the line it was picked by, or what it dropped of it, is refused"]
+
+[[promise]]
 name = "words-cut-from-view-have-no-color"
 says = "Words more than half of whose box a view that clips them cuts, and words that scroll under the glass of a sidebar or an inspector on iOS, wholly or partly, give their element no color."
 source = "docs/adr/0120-words-cut-from-view-have-no-color.md:7"

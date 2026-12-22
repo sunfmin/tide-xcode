@@ -19,7 +19,9 @@ async fn evidence(
   platforms : FixedArray[@design.Platform],
   tool~ : String,
 ) -> @core.Answer {
-  let left_out = left_out(see(dir).manifest, platforms)
+  let manifest = see(dir).manifest
+  let left_out = left_out(manifest, platforms)
+  refuse_unjudged(dir, manifest, [])
   let out = at(
     dir,
     if left_out.length() == 0 {
@@ -126,6 +128,7 @@ async fn draft(
       ),
     )
   }
+  refuse_unjudged(dir, seen.manifest, scenarios)
   let out = at(dir, @project.draft_evidence_dir)
   @fs.remove(out, recursive=true, allow_missing=true)
   let { path, evidence, failing, steps, .. } = draw(
@@ -157,6 +160,25 @@ async fn draft(
     failed=evidence.failed,
     steps~,
   )
+}
+
+///|
+/// Refuses to draw a built screen, one of `scenarios` or, with none named,
+/// every one, while the project's concepts are sketched and none has won.
+async fn refuse_unjudged(
+  dir : String,
+  m : @project.Manifest,
+  scenarios : Array[String],
+) -> Unit {
+  let sources = swift_under(dir, @project.strings_dir(m))
+  if @project.unjudged_screens(sources, scenarios) is Some(problem) {
+    raise Stop(
+      @core.Answer::bad_project(
+        [problem],
+        fix="draw the `sketch-<letter>` scenarios alone until the judges have answered, then delete the sketches' views, scenarios and switch and draw the winner's screens (`tide-xcode help concepts`)",
+      ),
+    )
+  }
 }
 
 ///|

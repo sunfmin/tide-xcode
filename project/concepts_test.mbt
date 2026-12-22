@@ -1,6 +1,6 @@
 ///|
-/// A tea shelf's concepts, each with all eight fields and the capture of its
-/// sketched first screen, judged on words and sketches in both orders by a
+/// A tea shelf's concepts, each with all its fields, the capture of its
+/// sketched first screen and the line it was picked by, judged on words and sketches in both orders by a
 /// call that wrote none of them.
 let shelf_concepts : String =
   #|# Design plan
@@ -17,6 +17,8 @@ let shelf_concepts : String =
   #|- Core tasks: find how hot the water is, see the steep, add a tea.
   #|- Follows: Apple's Weather list, its leading figure and range bar.
   #|- Sketch: `design/sketches/a.png`
+  #|- Picked: "The shelf as a thermometer: every tea a tick on one scale." It answers how hot at a glance.
+  #|- Dropped: nothing
   #|
   #|B. A tin shelf.
   #|- Copies: the tins on a kitchen shelf, each with its label.
@@ -28,6 +30,8 @@ let shelf_concepts : String =
   #|- Core tasks: see what is in the tins, add a tin, open one.
   #|- Follows: Apple Books' grid of covers, its shelf of fronts.
   #|- Sketch: `design/sketches/b.png`
+  #|- Picked: "A shelf of tins, life-size, each lid lifting." It is the shelf the person owns.
+  #|- Dropped: life-size, as eight tins at true size leave no room for their names.
   #|
   #|C. The kettle alone.
   #|- Copies: a variable-temperature kettle's dial and its readout.
@@ -39,6 +43,10 @@ let shelf_concepts : String =
   #|- Core tasks: choose a brew, read its temperature, read its steep.
   #|- Follows: Dropset's one readout, its single number at hero size.
   #|- Sketch: `design/sketches/c.png`
+  #|- Picked: "One kettle's dial, the brew chosen by turning it." One value read across a kitchen.
+  #|- Dropped: nothing.
+  #|
+  #|Finish: none. Each drawing is whole and its words are clear of it.
   #|
   #|Judged by: a fresh call of the reviewer that wrote none of them, given the words and the sketches, labels shuffled, both orders.
   #|- A against B: A, then A. Tins say what a person owns, not how hot its water is.
@@ -238,4 +246,110 @@ test "a concept of a project of several platforms names a sketch on the first di
   )
   assert_eq(found.length(), 1, msg=found.join(" | "))
   assert_true(found[0].contains("design/sketches/b-mac.png"), msg=found[0])
+}
+
+///|
+test "an app's concept that does not say the line it was picked by, or what it dropped of it, is refused" {
+  let plan = shelf_concepts
+    .replace(
+      old="- Picked: \"A shelf of tins, life-size, each lid lifting.\" It is the shelf the person owns.\n",
+      new="",
+    )
+    .replace(old="- Dropped: nothing\n", new="")
+    .replace(
+      old="- Dropped: life-size, as eight tins at true size leave no room for their names.",
+      new="- Dropped: life-size",
+    )
+  let found = @project.concept_problems(plan, drawn=all_drawn)
+  assert_eq(found.length(), 3, msg=found.join(" | "))
+  assert_true(found[0].contains("concept A names no `Dropped:`"), msg=found[0])
+  assert_true(found[1].contains("concept B names no `Picked:`"), msg=found[1])
+  // A loss named with no reason is a stub; `nothing` alone is whole.
+  assert_true(
+    found[2].contains("concept B's `Dropped:` is 1 words"),
+    msg=found[2],
+  )
+}
+
+///|
+test "the finish check's answer stands before the judge's, and a sketch it still names has the judges leave the finish out" {
+  let finish = "Finish: none. Each drawing is whole and its words are clear of it.\n"
+  let judged = "Judged by: a fresh call of the reviewer that wrote none of them, "
+  let problems = (plan : String) => {
+    @project.concept_problems(plan, drawn=all_drawn)
+  }
+  let missing = problems(shelf_concepts.replace(old=finish, new=""))
+  // Run beside the judges and written after them, it decided nothing.
+  let after = problems(
+    shelf_concepts
+    .replace(old=finish, new="")
+    .replace(old="- A against B:", new="\{finish}- A against B:"),
+  )
+  for found in [missing, after] {
+    assert_eq(found.length(), 1, msg=found.join(" | "))
+    assert_true(
+      found[0].contains("no `Finish:` before its `Judged by:`"),
+      msg=found[0],
+    )
+  }
+  for head in ["mostly even", "A, D", ""] {
+    let unread = problems(
+      shelf_concepts.replace(old="Finish: none.", new="Finish: \{head}."),
+    )
+    assert_eq(unread.length(), 1, msg=unread.join(" | "))
+    assert_true(unread[0].contains("`Finish:`"), msg=unread[0])
+  }
+  let reasonless = problems(
+    shelf_concepts.replace(old=finish, new="Finish: none.\n"),
+  )
+  assert_eq(reasonless.length(), 1, msg=reasonless.join(" | "))
+  assert_true(reasonless[0].contains("`Finish:`"), msg=reasonless[0])
+  let uneven = shelf_concepts.replace(
+    old=finish,
+    new="Finish: A, C. After two drafts A's names still break in slivers.\n",
+  )
+  let found = problems(uneven)
+  assert_eq(found.length(), 1, msg=found.join(" | "))
+  assert_true(found[0].contains("leave the finish out"), msg=found[0])
+  assert_eq(
+    problems(
+      uneven.replace(old=judged, new="\{judged}told to leave the finish out, "),
+    ),
+    [],
+  )
+}
+
+///|
+test "while an app declares its concepts' sketches, no other scenario is drawn" {
+  let sketching = [
+    (
+      "Scenarios.swift", "Scenario(\"list-loaded\", state)\nScenario(\"sketch-a\", a)\nScenario(\"sketch-b\", b)",
+    ),
+  ]
+  assert_eq(
+    @project.unjudged_screens(sketching, ["sketch-a", "sketch-b"]),
+    None,
+  )
+  // None named draws every scenario, the built screens among them.
+  for asked in [["list-loaded"], ["sketch-a", "list-loaded"], []] {
+    guard @project.unjudged_screens(sketching, asked) is Some(m) else {
+      fail("drawn: \{asked.join(", ")}")
+    }
+    assert_true(m.contains("`sketch-a`, `sketch-b`"), msg=m)
+  }
+  // Declared in a loop, their letter is the loop's.
+  assert_true(
+    @project.unjudged_screens(
+      [("S.swift", "Scenario(\"sketch-\\(letter)\", s)")],
+      ["list-loaded"],
+    )
+    is Some(_),
+  )
+  // A sketchbook's own scenario is no concept's sketch.
+  assert_eq(
+    @project.unjudged_screens([("S.swift", "Scenario(\"sketch-opened\", s)")], [
+      "list-loaded",
+    ]),
+    None,
+  )
 }
