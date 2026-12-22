@@ -923,7 +923,7 @@ fn Record::unasked(
     return None
   }
   let now = entries(request)
-  let was = Array::from_fixed_array(self.guidance)
+  let was = self.guidance
   let asked = now.filter(e => !was.contains(e)).map(e => e.0)
   if was.is_empty() ||
     asked.is_empty() ||
@@ -1007,17 +1007,14 @@ fn applying(request : Json, asked : Array[String]) -> Array[String] {
 
 ///|
 /// That another tide-xcode made the request the record answers than made
-/// `request`, naming both, and, when the record `stands` though the
-/// instructions differ, why: none when one made both, or `request` names
-/// none.
-fn Record::other_version(
-  self : Record,
-  request : Request,
-  stands~ : Bool,
-) -> String? {
+/// `request`, naming both, and, when the record stands all the same, why:
+/// none when one made both, or `request` names none.
+fn Record::other_version(self : Record, request : Request) -> String? {
   guard request.made_by is Some(now) && self.made_by != Some(now) else { None }
   let was = self.made_by.unwrap_or("a tide-xcode from before requests named it")
-  let why = if stands && self.changed(ToJson::to_json(request)).is_empty() {
+  let json = ToJson::to_json(request)
+  let stands = self.unasked(json, request.digest) is Some([])
+  let why = if stands && self.changed(json).is_empty() {
     "; the guidance the upgrade changed was asked again, so the record stands"
   } else if stands && self.request != request.digest {
     "; only the reviewer's instructions differ, which are the tool's, so the record stands"
@@ -1559,7 +1556,8 @@ pub(all) enum Reviewer {
   /// The record does not match its digest, or its verdict another request.
   Altered
   /// The verdict leaves a capture of scope unexamined, or a changed capture
-  /// uncompared with its approved one in an order.
+  /// uncompared with its approved one in an order; or an upgrade changed
+  /// guidance entries since, to be asked again.
   Incomplete
   /// A finding of the verdict cites no entry, an unknown one, or a capture
   /// outside scope.
@@ -1589,11 +1587,11 @@ pub impl @help.Table for Reviewer with fn help(self) {
     Missing =>
       "No review record was given: run `review run` on this request. When the reviewer is unavailable, the change waits; nothing stands in for the review."
     Stale =>
-      "The record answers another request: the evidence, the design system, the design plan, the base or the tool's rules changed since. Run `review request` and `review run` again. When only an upgrade changed it, the tide-xcode that made the record can still check it."
+      "The record answers another request: the evidence, the design system, the design plan, the base or the tool's rules changed since. Run `review request` and `review run` again."
     Altered =>
       "The record does not match its digest, or its verdict names another request: it was not written as `review run` wrote it. Run `review run` again."
     Incomplete =>
-      "The verdict leaves a capture of scope unexamined, or the record lacks a comparison of a changed capture with its approved one, in either order: run `review run` again with `--last` the record on the same request, which asks only what it lacks. Or an upgrade changed entries of the guidance since: run `review request` again first, and `--last` asks only of those entries."
+      "A capture of scope is unexamined, a changed capture is not compared with its approved one in both orders, or an upgrade changed guidance entries (then `review request` again). Run `review run` with `--last` the record: it asks only what is lacking."
     Invalid =>
       "A finding of the verdict cites no catalog entry, an unknown one, or a capture outside scope. Run `review run` again."
     Done => "The record answers this request, every capture of scope examined."
@@ -1968,11 +1966,7 @@ pub fn check(
     why,
     other_version: match record {
       Some(record) if !(reviewer is (NotNeeded | Altered)) =>
-        record.other_version(
-          request,
-          stands=record.unasked(ToJson::to_json(request), request.digest)
-            is Some([]),
-        )
+        record.other_version(request)
       _ => None
     },
     errors: FixedArray::from_array(errors),
