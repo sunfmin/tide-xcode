@@ -1844,6 +1844,35 @@ final class MacCanvasInkTests: XCTestCase {
         try HiddenLines.check(elements(HiddenLines(), height: 600), "Mac")
     }
 
+    /// A line's hidden share is of its own ink, not of both lines', wherever
+    /// its layer's bounds begin: a fill over 1.5 of a line's 20 points of
+    /// ink hides part of it, being 0.075 of that line and 0.0375 of the two.
+    func testAHiddenLineIsToldWhereverItsLayersBoundsBegin() {
+        // Named as SwiftUI's own are, by which `Drawings` knows them.
+        final class CGDrawingLayer: CALayer {
+            override func draw(in context: CGContext) {
+                for (line, foot) in [("Kammrad", 35.0), ("Daag", 5.0)] {
+                    context.fill(CGRect(x: 0, y: bounds.minY + foot, width: 100, height: 20))
+                    context.textPosition = CGPoint(x: 5, y: bounds.minY + foot + 6)
+                    CTLineDraw(CTLineCreateWithAttributedString(NSAttributedString(string: line, attributes: [.font: NSFont.systemFont(ofSize: 12)])), context)
+                }
+            }
+        }
+        final class _SwiftUILayerDelegate: NSObject, CALayerDelegate {}
+        let swiftUI = _SwiftUILayerDelegate()
+        for bottom in [0.0, 30] {
+            let (root, words, fill) = (CALayer(), CGDrawingLayer(), CALayer())
+            root.frame = CGRect(x: 0, y: 0, width: 100, height: 60)
+            words.frame = root.bounds
+            words.bounds.origin.y = bottom
+            fill.frame = CGRect(x: 0, y: 0, width: 100, height: 6.5)
+            fill.backgroundColor = CGColor(gray: 0, alpha: 1)
+            fill.delegate = swiftUI
+            root.sublayers = [words, fill]
+            XCTAssertEqual(Drawings(under: root).under.map(\.1), [fill.frame], "from \(bottom)")
+        }
+    }
+
     /// Words past the trailing edge of a `.clipped()` room, where no scroll
     /// brings them into view, are cut there; none whole inside it, nor a
     /// page or a row past a scroll view's edge, is.

@@ -1,21 +1,21 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 29421,
-      "test_lines": 24964,
-      "tests": 769,
+      "prod_lines": 29779,
+      "test_lines": 25591,
+      "tests": 779,
       "failures": 0,
       "test_seconds": 0.948,
-      "covered_lines": 8734,
+      "covered_lines": 8855,
       "uncovered_lines": 195
     },
     "runtime": {
-      "prod_lines": 7550,
-      "test_lines": 8836,
-      "tests": 356,
+      "prod_lines": 7667,
+      "test_lines": 9157,
+      "tests": 369,
       "failures": 0,
       "test_seconds": 19.329,
-      "covered_lines": 4319,
+      "covered_lines": 4421,
       "uncovered_lines": 265
     },
     "starter": {
@@ -684,14 +684,6 @@
       "reason": "run through the built program by cmd/main/live_wbtest.mbt's 'live starts a project's hosts, each registered and the iOS one signed unasked...' and 'live replaces another version's endpoint, removes a dead one's file, and serves the Mac when the iOS host fails': registration files of real webdriver processes, read by curl and kill(pid, 0)"
     },
     {
-      "suite": "moonbit",
-      "file": "service/project.mbt",
-      "start": 634,
-      "end": 711,
-      "hash": "211dda216b953e39",
-      "reason": "run through the built program by cmd/main/project_wbtest.mbt's 'rollback puts back the last upgrade: replaced files, created ones and the ledger' and 'rollback of an upgrade left in conflict removes the text it offered beside', and modules_wbtest.mbt's 'an edited module file survives upgrade, and rollback undoes an add, manifest and all'"
-    },
-    {
       "suite": "runtime",
       "file": "runtime/Sources/TideHost/IOSHost.swift",
       "start": 668,
@@ -829,20 +821,20 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 2620,
-      "test_seconds": 1425.402
+      "uncovered_lines": 2619,
+      "test_seconds": 911.225
     },
     "runtime": {
       "uncovered_lines": 799,
-      "test_seconds": 582.279
+      "test_seconds": 545.427
     },
     "starter": {
       "uncovered_lines": 287,
-      "test_seconds": 14.172
+      "test_seconds": 16.842
     },
     "tasks": {
       "uncovered_lines": 186,
-      "test_seconds": 0.601
+      "test_seconds": 0.828
     }
   }
 }
