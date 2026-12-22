@@ -1628,6 +1628,53 @@ test "evidence: a German Mac capture of a title the catalog has only in English 
 }
 
 ///|
+test "evidence: a row that reads a sample word in the source's words, in its label alone, is a `localized` error naming it" {
+  let m = @project.Manifest::{
+    ..manifest(),
+    platforms: [MacOS],
+    locales: ["en", "de"],
+  }
+  let system = @tokens.read(@json.parse(@project.seed_design_system(m)))
+  let captures = ["mac-light-en-large", "mac-light-de-large"].map(variant => {
+    let c = host_capture(variant, "macOS")
+    let row = {
+      ..c.elements.unwrap()[1],
+      id: "turn-1",
+      role: "button",
+      text: None,
+      label: Some("Vier hoch., Sunday"),
+    }
+    @hostwire.Capture::{ ..c, platform: "Mac", elements: Some([row]), }
+  })
+  let e = @review.Evidence::read(
+    @project.evidence(
+      "r1",
+      [captures_manifest("macOS", captures)],
+      @project.evidence_variants(m, system),
+      strings=@project.Strings::new(
+        catalog=None,
+        samples="{\"sourceLanguage\": \"en\", \"strings\": {\"Sunday\": {\"localizations\": {\"de\": {\"stringUnit\": {\"state\": \"translated\", \"value\": \"Sonntag\"}}}}}}",
+        sources=[],
+      ),
+    ),
+    "the evidence",
+  )
+  let found = @review.run(e.captures(), e.captures().map(c => c.id()), system).filter(f => {
+      f.finding().key().has_prefix("localized")
+    },
+  )
+  assert_eq(found.map(f => (f.finding().key(), f.captures())), [
+    (
+      "localized:list/list-loaded#turn-1",
+      ["list/list-loaded@macOS,880x560,light,de,large"],
+    ),
+  ])
+  assert_true(
+    ToJson::to_json(found[0].finding()).stringify().contains("Sunday"),
+  )
+}
+
+///|
 test "evidence: a Korean Mac capture titled in English, its catalog holding the Korean, is a `localized` error" {
   let m = @project.Manifest::{
     ..manifest(),

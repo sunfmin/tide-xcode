@@ -684,6 +684,38 @@ test "evidence: a locale's string is passed over within a text only as its sourc
 }
 
 ///|
+test "evidence: a sample text drawn in the source's words is passed over whole or beside others, unless it reads the same there or is not to translate" {
+  let samples =
+    #|{"sourceLanguage": "en", "strings": {
+    #|  "Sunday": {"localizations": {"de": {"stringUnit": {"state": "needs_review", "value": "Sonntag"}}}},
+    #|  "Hem": {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Hem"}}}},
+    #|  "Cirrus": {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Federwolke"}}}},
+    #|  "Rest": {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Pause"}}}},
+    #|  "Waist": {"shouldTranslate": false, "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Taille"}}}},
+    #|  "Chest": {}
+    #|}}
+  let strings = @project.Strings::new(
+    catalog=Some(catalog([("Remainder", "translated", "Rest")])),
+    samples~,
+    sources=[],
+  )
+  for text in ["Sunday", "Vier hoch., Hem, Sunday", "Sunday · 46 kg"] {
+    assert_eq(strings.sample_passed_over("de", text), Some("Sunday"), msg=text)
+  }
+  for
+    text in [
+      "Vier hoch., Hem, Sonntag", "Hem", "Waist", "Chest",
+      // A longer name of the locale's own that holds the word.
+       "Cirrus uncinus, 5 km", "Ein Sunday",
+      // The locale's own word for another string.
+       "Rest, 4 km",
+    ] {
+    assert_eq(strings.sample_passed_over("de", text), None, msg=text)
+  }
+  assert_eq(strings.sample_passed_over("en", "Sunday"), None)
+}
+
+///|
 test "check: a call to a function the sources declare is of the type it returns; one they do not declare is still to be chosen" {
   let source =
     #|struct Hive: View {

@@ -42,7 +42,8 @@ pub struct Element {
   localized : Bool
   /// The source words of a string its locale has in other words, drawn as
   /// they are inside its text (a word looked up as a `String` in a
-  /// translated sentence); none in evidence written before.
+  /// translated sentence), or of a sample text, in its text or its label;
+  /// none in evidence written before.
   passed_over : String?
   verbatim : Bool
   points : Double?

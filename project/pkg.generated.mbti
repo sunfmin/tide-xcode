@@ -411,6 +411,7 @@ pub fn Strings::new(catalog~ : String?, samples? : String, sources~ : Array[(Str
 pub fn Strings::passed_over_within(Self, String, String) -> String?
 pub fn Strings::passes_over(Self, String, String) -> Bool
 pub fn Strings::same_symbol(Self) -> Array[Array[(String, Array[String])]]
+pub fn Strings::sample_passed_over(Self, String, String) -> String?
 pub fn Strings::sample_same_symbol(Self) -> Array[Array[(String, Array[String])]]
 pub fn Strings::samples(Self, Array[String]) -> Array[SampleGap]
 pub fn Strings::untyped(Self) -> Array[UntypedString]
