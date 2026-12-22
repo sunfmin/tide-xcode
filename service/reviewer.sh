@@ -38,7 +38,7 @@ request=$log/$stamp.json
 cat > "$request"
 cd "$scratch"
 export TMPDIR="$scratch"
-prompt="You are an independent UI reviewer. The file $request holds one review request (JSON) from tide-xcode. Read it, follow its \"instructions\" field exactly, look at every capture image (PNG path) it names that you must judge, and answer with ONLY the single JSON object the instructions ask for: no prose, no code fences. Write every file you make on the way (a montage, a script, notes) only under $scratch, never elsewhere in /tmp: it is removed as you end."
+prompt="You are an independent UI reviewer. The file $request holds one review request (JSON) from tide-xcode. Read it, follow its \"instructions\" field exactly, look at every capture image (PNG path) it names that you must judge, and answer with ONLY the single JSON object the instructions ask for: no prose before or after it, no code fences. Use only the programs this host has: install and download nothing, and start nothing in the background, so that your last message is that object. Write every file you make on the way (a montage, a script, notes) only under $scratch, never elsewhere in /tmp: it is removed as you end."
 ask() {
     case $engine in
     claude)
