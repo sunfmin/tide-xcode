@@ -283,6 +283,19 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|
     #|Its icon is `text.secondary` too: left alone it takes the starter's root tint, the accent, and the root's tint marks what can be pressed; a fact is read, not pressed, so an accent icon on it is decoration, the `review check` warning AD-159 on every row (QA trial of 0.1.130).
     #|
+    #|A quiet second button in the content (Start Again, once the work its prominent one did is done) is words on the row's own ground, `.buttonStyle(.borderless)`, its whole row the target:
+    #|
+    #|```swift
+    #|Button { send(.startAgain(id: item.id)) } label: {
+    #|    Text("Start Again", bundle: .module)
+    #|        .frame(maxWidth: .infinity, minHeight: DesignTokens.Controls.minimumTarget)
+    #|        .contentShape(Rectangle())
+    #|}
+    #|.buttonStyle(.borderless)
+    #|```
+    #|
+    #|Not `.bordered` in the accent: it fills with a wash of its own tint, a ground no pair of the design system covers, so `tokens check` passes what `review check`'s `contrast` fails. In light, in an iPad's inspector (iPadOS 27.3), an accent of `#96371A` reads 3.92:1 on its bordered button (`#C8BABD`), an error, and 5.10:1 borderless on the row (`#D3D7E1`); the starter's `#0A5FCC` reads 3.26:1 and 4.14:1. So an accent under 6.5:1 on white is under 4.5:1 on that row too: give the button `.tint(DesignTokens.Colors.textPrimary)` there. In dark, and in the Mac's inspector (macOS 27.3), both accents pass in both styles, 4.93:1 the least; borderless reads the higher in each.
+    #|
     #|Wide: beside its list in the split view's pane, or in an inspector beside a drawing; on the Mac grouped rows at most 552 pt wide (`ItemDetailScreen.readable`), labels beside values in one column (AD-168, AD-170). At an accessibility size iOS stacks a row's value under its label; `review check` still reads the two as one row (`repeated_text`). Why: an item is opened to be read; it should show what its row could not, and say each thing once.
     #|
     #|## A form

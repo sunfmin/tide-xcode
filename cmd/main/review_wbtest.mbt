@@ -1097,6 +1097,54 @@ async test "help screens and help design say how a conversation's opened thread 
 }
 
 ///|
+async test "help gives a quiet second button and a Mac's hard scroll edge, code that compiles at the starter's deployment targets" {
+  let (_, screens, _) = run(["help", "screens"])
+  let (_, layout, _) = run(["help", "layout"])
+  for
+    line in [
+      "Not `.bordered` in the accent", "3.92:1 on its bordered button", "an accent under 6.5:1 on white",
+    ] {
+    assert_true(screens.contains(line), msg=line)
+  }
+  assert_true(layout.contains("a grey smudge at rest"))
+  fn code(page : String, first : String) -> String {
+    let rest = page[page.find(first).unwrap():].to_owned()
+    rest[:rest.find("\n```").unwrap()].to_owned()
+  }
+
+  let source =
+    $|import SwiftUI
+    $|\{code(layout, "struct HardTopEdge")}
+    #|enum DesignTokens { enum Controls { static let minimumTarget: CGFloat = 44 } }
+    #|enum Action { case startAgain(id: String) }
+    #|extension Bundle { static var module: Bundle { .main } }
+    #|struct Quiet: View {
+    #|    let item: (id: String, title: String)
+    #|    let send: (Action) -> Void
+    #|    var body: some View {
+    $|\{code(screens, "Button { send(.startAgain")}
+    #|    }
+    #|}
+  for
+    target in [
+      ("macosx", "macos14.0"),
+      ("iphonesimulator", "ios17.0-simulator"),
+    ] {
+    let (sdk, os) = target
+    let ran = @process.run(
+      "sh",
+      [
+        "-c", "printf '%s' \"$1\" | xcrun --sdk \"$2\" swiftc -typecheck -target \"arm64-apple-$3\" -",
+        "sh", source, sdk, os,
+      ],
+      stdout=Collect,
+      stderr=Collect,
+    )
+    assert_eq(ran.stderr_text(), "", msg=os)
+  }
+}
+
+///|
 async test "help screens gives an opened item's property row as the starter's PropertyRow, and says why not LabeledContent" {
   let (code, out, err) = run(["help", "screens"])
   assert_eq((code, err), (0, ""))
