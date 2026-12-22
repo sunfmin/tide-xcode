@@ -1217,6 +1217,12 @@ source = "docs/adr/0031-ios-elements-as-touched.md:7"
 check = ["test SimulatorTests/testAnIPadSheetAndABarsStockItemsAreReadAsUIKitHitsThem"]
 
 [[promise]]
+name = "controls-answer-before-a-window"
+says = "The first session's window waits until UIKit gives a control its accessibility elements, about 0.5 s after a launch"
+source = "docs/adr/0031-ios-elements-as-touched.md:15"
+check = ["test SimulatorTests/testAnIPadSheetAndABarsStockItemsAreReadAsUIKitHitsThem"]
+
+[[promise]]
 name = "field-of-its-own-layer"
 says = "An element is a field only by a text input of its own layer"
 source = "docs/adr/0031-ios-elements-as-touched.md:9"
@@ -2245,6 +2251,12 @@ name = "a-clipped-scroll-views-pocket-is-not-drawn"
 says = "A scroll view's pocket is drawn only where the views over it leave it in view: that of a scroll view clipped at the bar's foot, nowhere."
 source = "docs/adr/0127-a-mac-windows-title-bar-is-its-contents.md:11"
 check = ["test HostTests/testAMacCaptureDrawsNoPocketOfAClippedScrollView"]
+
+[[promise]]
+name = "simulator-tests-run-at-idle"
+says = "The answer is kept, and printed again without a run while the runtime, the app template, Xcode and the simulator runtimes are the same."
+source = "docs/adr/0132-the-simulator-tests-run-at-idle.md:9"
+check = ["test idle lists a task for each simulator test that is red, and runs none again until what they test changes"]
 
 [[promise]]
 name = "a-drawings-arrangement-is-chosen-once"

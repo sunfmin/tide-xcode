@@ -1932,7 +1932,7 @@ final class SimulatorTests: XCTestCase {
         }
         func sidebar(_ elements: [Element]) throws -> Element { try XCTUnwrap(elements.first { $0.role == "sidebar" }, "\(elements)") }
         for (locale, textSize, width) in [("en", "large", 280.0), ("en", "accessibility3", 420), ("fa", "large", 280), ("fa", "accessibility3", 420)] {
-            for scenario in ["list-loaded", "list-empty", "new-item", "detail"] {
+            for scenario in ["list-loaded", "list-empty", "detail"] {
                 let iPad = Variant("ipad", platform: "iPad", width: 1032, height: 1376, textSize: textSize, locale: locale)
                 let path = scratch.appendingPathComponent("edge.png").path
                 let shown = try Captures.capture(hosts, scenario, store: iPad, to: path).elements
@@ -1974,6 +1974,7 @@ final class SimulatorTests: XCTestCase {
         // title's field in it, nothing added to the list before its Add.
         for _ in 0..<5 {
             let editing = try elements("new-item")
+            XCTAssertNil(editing.first { $0.role == "sidebar" }, "the sheet covers it: \(editing)")
             XCTAssertNotNil(editing.first { $0.id == "editor.title-field" }, "\(editing)")
             XCTAssertNil(editing.first { $0.id == "item-1" })
         }
