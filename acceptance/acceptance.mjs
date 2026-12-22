@@ -3,8 +3,9 @@
 // conformance suite, then the Tasks prototype's production views and what the
 // endpoint promises beside the profile. Each case starts its own endpoint, as
 // a client on this Mac would, and ends it by closing its stdin.
-const usage = `usage: node acceptance.mjs --binary <tide-xcode> --tide-host <tide-host> --package <dir> [--only <text>] [--list]
+const usage = `usage: node acceptance.mjs --binary <tide-xcode> --tide-host <tide-host> --package <dir> [--built <dir>] [--only <text>] [--list]
 Exits 0 when every case passes, 1 when one fails. Each case is one line, ok or not ok;
+--built names a build directory of the app template, which a package a case copies starts from;
 the transport case also prints {"transport": …}.`
 import assert from 'node:assert/strict'
 import { spawn, execFileSync } from 'node:child_process'
@@ -22,7 +23,7 @@ import { cases as conformance } from 'moonlight-protocol/conformance/suite.mjs'
 const args = process.argv.slice(2)
 const given = (name) => { const i = args.indexOf(name); return i < 0 ? undefined : args[i + 1] }
 // Paths as absolute ones: the endpoint and its host run from elsewhere.
-const opt = (name) => (['--binary', '--tide-host', '--package'].includes(name) && given(name) ? resolve(given(name)) : given(name))
+const opt = (name) => (['--binary', '--tide-host', '--package', '--built'].includes(name) && given(name) ? resolve(given(name)) : given(name))
 const SEMANTIC = profile.locatorStrategies[0].name
 const SECRET = 'hunter2'
 const SENTINEL = 'sentinel-token-7f3a'
@@ -32,6 +33,10 @@ const SENTINEL = 'sentinel-token-7f3a'
 const scratchRoot = process.env.TIDE_CLI_SCRATCH || join(process.env.XDG_CACHE_HOME || join(homedir(), '.cache'), 'tide-xcode-scratch')
 mkdirSync(scratchRoot, { recursive: true })
 const scratchDir = (name) => mkdtempSync(join(scratchRoot, `tide-xcode-acceptance-${name}.${process.pid}.`))
+
+// Gives the package copied to `pkg` the build it starts from, when one is
+// given, so its first build leaves the system's modules out.
+const startBuilt = (pkg) => { if (opt('--built')) execFileSync('cp', ['-cR', opt('--built'), join(pkg, '.build')]) }
 
 // The registry of every endpoint started here: their own, so no Moonlight on
 // this Mac shows a test's endpoint or registers its app in Factorium.
@@ -239,6 +244,7 @@ const cases = [
     const pkg = scratchDir('project')
     ctx.cleanup.push(() => rmSync(pkg, { recursive: true, force: true }))
     cpSync('bench/habit-streaks/app', pkg, { recursive: true, filter: (path) => !path.endsWith('/.build') })
+    startBuilt(pkg)
     const matrix = ['light', 'dark'].flatMap((appearance) => ['en', 'es'].map((locale) => ({
       id: `mac-${appearance}-${locale}-large`, platform: 'Mac', width: 1440, height: 900, dark: appearance === 'dark', textSize: 'large', locale,
     })))
@@ -349,6 +355,7 @@ const cases = [
     for (const part of ['Sources', 'Tests']) cpSync(join(from, part), join(pkg, part), { recursive: true })
     const runtime = join(from, '..', '..')
     writeFileSync(join(pkg, 'Package.swift'), readFileSync(join(from, 'Package.swift'), 'utf8').replace('path: "../.."', `path: ${JSON.stringify(runtime)}`))
+    startBuilt(pkg)
     const e = await ctx.endpoint({ pkg })
     const b = await open(e.url, { 'moonlight:scenario': 'list-loaded' })
     await b.sessionSubscribe({ events: ['moonlight:scene.reloaded'] })

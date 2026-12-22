@@ -8,13 +8,44 @@ import XCTest
 /// `tide-host draw` on the reference prototype, stopped or ended mid-run.
 @MainActor
 final class MacHostTests: XCTestCase {
+    /// The build directory of an unedited copy of the starter, where every
+    /// copy stands (`IOSHostTests.copy`), built once for the whole case from
+    /// a clone of the starter's own build.
+    private static let copysBuild = Result {
+        let starter = IOSHost.runtimePackage.deletingLastPathComponent().appendingPathComponent("templates/app")
+        _ = try Builder(package: starter, product: "TideStarterScenes").build()
+        let copy = try IOSHostTests.copy(of: starter)
+        try clone(starter.appendingPathComponent(".build"), to: copy.appendingPathComponent(".build"))
+        _ = try Builder(package: copy, product: "TideStarterScenes").build()
+        try clone(copy.appendingPathComponent(".build"), to: kept)
+    }
+    private static let kept = FileManager.default.temporaryDirectory.appendingPathComponent("tide-mac-host-build-\(UUID().uuidString)")
+
+    override class func tearDown() { try? FileManager.default.removeItem(at: kept) }
+
+    /// APFS's clone of the directory `from` at `to`, where nothing is yet.
+    nonisolated static func clone(_ from: URL, to: URL) throws {
+        try FileManager.default.createDirectory(at: to.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let cloned = try Command.run(["cp", "-cR", from.path, to.path])
+        guard cloned.status == 0 else { throw HostError.build(cloned.output) }
+    }
+
+    /// The copy of the starter `copy` makes, given the build of an unedited
+    /// one: what the test edits is built, and what needs it, no more.
+    private static func built(_ copy: @autoclosure () throws -> URL) throws -> URL {
+        try copysBuild.get()
+        let copy = try copy()
+        try clone(kept, to: copy.appendingPathComponent(".build"))
+        return copy
+    }
+
     /// Every scenario of the starter, unedited, passes on the Mac: its
     /// capture shows all it expects, and a new project owes no correction
     /// before its first review.
     func testEveryScenarioOfTheStarterPassesOnTheMac() throws {
         let out = IOSHostTests.scratch
         defer { try? FileManager.default.removeItem(at: out) }
-        let copy = try IOSHostTests.copy(of: IOSHost.runtimePackage.deletingLastPathComponent().appendingPathComponent("templates/app"))
+        let copy = try Self.built(IOSHostTests.copy(of: IOSHost.runtimePackage.deletingLastPathComponent().appendingPathComponent("templates/app")))
         let executable = Bundle(for: MacHostTests.self).bundleURL.deletingLastPathComponent().appendingPathComponent("tide-host")
         let host = try MacHost(Builder(package: copy, product: "TideStarterScenes"), executable: executable,
                                scratch: out.appendingPathComponent("scratch"))
@@ -32,7 +63,7 @@ final class MacHostTests: XCTestCase {
     func testTheStartersStatusReadsInAMacInspector() throws {
         let out = IOSHostTests.scratch
         defer { try? FileManager.default.removeItem(at: out) }
-        let copy = try IOSHostTests.copyWithDetailInspector()
+        let copy = try Self.built(IOSHostTests.copyWithDetailInspector())
         let executable = Bundle(for: MacHostTests.self).bundleURL.deletingLastPathComponent().appendingPathComponent("tide-host")
         let host = try MacHost(Builder(package: copy, product: "TideStarterScenes"), executable: executable,
                                scratch: out.appendingPathComponent("scratch"))
@@ -62,7 +93,7 @@ final class MacHostTests: XCTestCase {
     func testAScrollTargetInAMacInspectorsFormIsScrolledTo() throws {
         let out = IOSHostTests.scratch
         defer { try? FileManager.default.removeItem(at: out) }
-        let copy = try IOSHostTests.copyWithDetailInspector()
+        let copy = try Self.built(IOSHostTests.copyWithDetailInspector())
         func edit(_ file: String, _ old: String, _ new: String) throws {
             let url = copy.appendingPathComponent("Sources/TideStarterApp/\(file)")
             let text = try String(contentsOf: url, encoding: .utf8)
@@ -112,7 +143,7 @@ final class MacHostTests: XCTestCase {
     func testTheHelpsComposerFieldIsNamedInTheVariantsLanguageAndTheMacsTarget() throws {
         let out = IOSHostTests.scratch
         defer { try? FileManager.default.removeItem(at: out) }
-        let copy = try IOSHostTests.copyWithHelpsComposer()
+        let copy = try Self.built(IOSHostTests.copyWithHelpsComposer())
         let executable = Bundle(for: MacHostTests.self).bundleURL.deletingLastPathComponent().appendingPathComponent("tide-host")
         let host = try MacHost(Builder(package: copy, product: "TideStarterScenes"), executable: executable,
                                scratch: out.appendingPathComponent("scratch"))

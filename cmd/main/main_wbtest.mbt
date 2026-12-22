@@ -9,8 +9,23 @@ fn mutated() -> Bool {
 }
 
 ///|
-/// The binary built for native: the path of its executable.
+/// The real binary's path, once a test of this run has had it built: a build
+/// with nothing to do still costs over a second of CPU, and near every test
+/// here asks for it.
+let built_binary : Ref[String?] = Ref(None)
+
+///|
+/// Held while the binary is built: moon runs a package's async tests at once.
+let building_binary : @async.Mutex = @async.Mutex()
+
+///|
+/// The binary built for native, once a run: the path of its executable.
 async fn binary() -> String {
+  building_binary.acquire()
+  defer building_binary.release()
+  if built_binary.val is Some(path) {
+    return path
+  }
   let built = @process.run(
     "moon",
     ["build", "--target", "native", "cmd/main"],
@@ -31,6 +46,7 @@ async fn binary() -> String {
   guard path.next() is Some(path) else {
     fail("`moon build` named no main.exe: \{built.stdout_text()}")
   }
+  built_binary.val = Some(path)
   path
 }
 

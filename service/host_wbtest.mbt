@@ -63,8 +63,21 @@ async fn holding(path : String, marker : String) -> String {
 }
 
 ///|
+/// `digest` under `root` as a build of it leaves it: a `tide-host` that says
+/// `one`, and the stamp naming it.
+async fn stamped(root : String, digest : String) -> Unit {
+  let exe = "\{root}/\{digest}/tide-host"
+  @fs.mkdir("\{root}/\{digest}", recursive=true)
+  @fs.write_text(exe, "#!/bin/sh\necho one\n")
+  @fs.chmod(exe, 0o755)
+  @fs.write_text("\{root}/\{digest}/stamp", "\{exe}\n")
+}
+
+///|
 async test "ensure leaves a digest another process holds, and removes it once unheld and unused past the bound" {
   @scratch.with_dir("hostbuild", async fn(root) {
+    // Each digest is there as an earlier run built it: no swift runs here.
+    stamped(root, "d1")
     let first = ensure_files(tiny("one"), "d1", tool="t", root~)
     // This process holds d1; a test stands for another, so it lets go of it.
     in_use.get("\{root}/d1.use").unwrap().close()
@@ -72,6 +85,7 @@ async test "ensure leaves a digest another process holds, and removes it once un
     // Another tide-xcode runs d1's host: it holds d1, last used long ago.
     let pid = holding("\{root}/d1.use", "\{root}/held")
     @fs.write_text("\{root}/d1.use", "0\n")
+    stamped(root, "d2")
     let _ = ensure_files(tiny("two"), "d2", tool="t", root~, unused_ms=0)
     let ran = @process.run(first.exe, [], stdout=Collect)
     assert_eq(ran.stdout_text().trim(), "one")
@@ -79,11 +93,13 @@ async test "ensure leaves a digest another process holds, and removes it once un
     @process.run("kill", [pid]) |> ignore
     @async.sleep(200)
     @fs.write_text("\{root}/d1.use", "\{@env.now()}\n")
+    stamped(root, "d3")
     let _ = ensure_files(tiny("three"), "d3", tool="t", root~)
     assert_true(@fs.exists(first.exe))
     // Unheld and unused past the bound: removed. d2, held by this process,
     // stays whatever its age.
     @fs.write_text("\{root}/d1.use", "0\n")
+    stamped(root, "d4")
     let _ = ensure_files(tiny("four"), "d4", tool="t", root~, unused_ms=0)
     assert_false(@fs.exists("\{root}/d1"))
     assert_true(@fs.exists("\{root}/d2/stamp"))

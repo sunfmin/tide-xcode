@@ -228,7 +228,13 @@ final class IOSHostSetupTests: XCTestCase {
     /// (ADR 0052).
     func testTheAppAndTheLibraryAreBuiltForIOS() throws {
         let (library, app) = try IOSHost.builders(HostTests.package, "TasksScenes", [], forSimulator: false)
-        let executable = try app.executable().0, scenes = try library.build().library
+        let executable = try app.executable().0
+        // The library's first build starts from a copy of the app's, for the
+        // same SDK: the system's modules are not built a second time.
+        if !FileManager.default.fileExists(atPath: library.scratch) {
+            try MacHostTests.clone(URL(fileURLWithPath: app.builder.scratch), to: URL(fileURLWithPath: library.scratch))
+        }
+        let scenes = try library.build().library
         for built in [executable, scenes] {
             XCTAssertEqual(try IOSHostSetupTests.linked(built).platform, "IOS", built.lastPathComponent)
         }
