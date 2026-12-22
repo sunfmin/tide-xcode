@@ -518,7 +518,7 @@ let scripts_topic : @help.Topic = @help.Topic::new(
 
 ///|
 /// The topic of the design plan's concepts: how they are taken, sketched and
-/// judged (ADR 0125).
+/// judged (ADR 0126).
 let concepts_topic : @help.Topic = @help.Topic::new(
   "concepts",
   (
@@ -526,7 +526,7 @@ let concepts_topic : @help.Topic = @help.Topic::new(
     #|
     #|## Take them
     #|
-    #|Take them before you prefer any (ADR 0125), as an author who has settled on one writes and draws the others to lose: once the Brief is the app's own, a fresh `tide-xcode reviewer` call given it alone names 8 to 10 first screens in a line each, differing in kind (what each is built around, its key object, how the core act is done); add your own as lines alike, shuffled among them; a second fresh call picks the three most worth drawing, told nothing of who wrote which: each answers the brief at a glance, reads in one drawing, belongs to no other app. Letter them by a shuffle, not yours first.
+    #|Take them before you prefer any (ADR 0126), as an author who has settled on one writes and draws the others to lose: once the Brief is the app's own, a fresh `tide-xcode reviewer` call given it alone names 8 to 10 first screens in a line each, differing in kind (what each is built around, its key object, how the core act is done); add your own as lines alike, shuffled among them; a second fresh call picks the three most worth drawing, told nothing of who wrote which: each answers the brief at a glance, reads in one drawing, belongs to no other app. Letter them by a shuffle, not yours first.
     #|
     #|## Write them
     #|

@@ -1,4 +1,4 @@
-# 0125 · Concepts are taken before any is preferred
+# 0126 · Concepts are taken before any is preferred
 
 Accepted 2026-12-22, Claude for Felix, from his finding that the concepts step had never chosen: in the 30 trial logs from 0.1.161 to 0.1.198 that record it, the concept written first won every judgement, in both orders. In 19 of 20 displays its sketch was also the most drawn, at a median 2.2 times the others. One author, settled on the first idea, wrote and drew its rivals. Full fields ([ADR 0089](0089-concepts-are-equal-and-judged-by-another.md)) do not make a rival.
 
