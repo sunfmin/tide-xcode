@@ -533,70 +533,64 @@ async test "undrawn names the plural forms Foundation never picks, in every lang
 ///|
 async test "inspect, upgrade and check tell of a plural form a locale never draws" {
   @scratch.with_dir("undrawn", async fn(root) {
-    for locale in ["nds", "de"] {
-      let project = "\{root}/\{locale}"
-      handle(
-        New(dir=project, options={
-          name: "Mohl",
-          bundle_id: "com.example.mohl",
-          summary: "",
-          platforms: ["macOS"],
-          locales: ["en", locale],
-          editions: ["main"],
-        }),
-      )
-      |> ignore
-      let path = "\{project}/Sources/MohlApp/Localizable.xcstrings"
-      guard @json.parse(existing(path).unwrap_or("")) is Object(catalog) else {
-        fail("the catalog is no object")
-      }
-      guard catalog.get("strings") is Some(Object(strings)) else {
-        fail("the catalog has no strings")
-      }
-      let one : Json = {
-        "stringUnit": { "state": "translated", "value": "%lld Deel" },
-      }
-      let other : Json = {
-        "stringUnit": { "state": "translated", "value": "%lld Delen" },
-      }
-      let forms : Json = {
-        "variations": { "plural": { "one": one, "other": other } },
-      }
-      strings["%lld parts left"] = {
-        "localizations": Json::object(Map::from_array([(locale, forms)])),
-      }
-      put(path, Json::object(catalog).stringify(indent=2))
-      let expected : Array[@project.Undrawn] = if locale == "nds" {
-        [{ locale, key: "%lld parts left", forms: ["one"], }]
-      } else {
-        []
-      }
-      guard handle(
-          Inspect(dir=project, verdicts=None, captures=[], approved=[]),
-        )
-        is Inspected(undrawn~, ..) else {
-        fail("inspect answered no project")
-      }
-      assert_eq(Array::from_fixed_array(undrawn), expected)
-      guard handle(
-          Upgrade(
-            dir=project,
-            verb=Apply(dry_run=true, resolved=[], replay=false),
-          ),
-        )
-        is Upgraded(undrawn~, ..) else {
-        fail("upgrade answered no plan")
-      }
-      assert_eq(Array::from_fixed_array(undrawn), expected)
-      guard handle(Check(dir=project, no_build=true)) is Built(warnings~, ..) else {
-        fail("check refused the project")
-      }
-      assert_eq(
-        Array::from_fixed_array(warnings).filter(w => w.contains("plural")),
-        expected.map(_ => {
-          "\"%lld parts left\": its plural form `one` in `nds` is never drawn, as the platform picks it there for no number; remove it from Sources/MohlApp/Localizable.xcstrings, and where that leaves `other` alone, word it so that no word agrees with the number (\"Parts left: %lld\")"
-        }),
-      )
+    let project = "\{root}/Mohl"
+    handle(
+      New(dir=project, options={
+        name: "Mohl",
+        bundle_id: "com.example.mohl",
+        summary: "",
+        platforms: ["macOS"],
+        locales: ["en", "nds", "de"],
+        editions: ["main"],
+      }),
+    )
+    |> ignore
+    let path = "\{project}/Sources/MohlApp/Localizable.xcstrings"
+    guard @json.parse(existing(path).unwrap_or("")) is Object(catalog) else {
+      fail("the catalog is no object")
     }
+    guard catalog.get("strings") is Some(Object(strings)) else {
+      fail("the catalog has no strings")
+    }
+    let one : Json = {
+      "stringUnit": { "state": "translated", "value": "%lld Deel" },
+    }
+    let other : Json = {
+      "stringUnit": { "state": "translated", "value": "%lld Delen" },
+    }
+    let forms : Json = {
+      "variations": { "plural": { "one": one, "other": other } },
+    }
+    strings["%lld parts left"] = {
+      "localizations": { "nds": forms, "de": forms },
+    }
+    put(path, Json::object(catalog).stringify(indent=2))
+    let expected : Array[@project.Undrawn] = [
+      { locale: "nds", key: "%lld parts left", forms: ["one"], },
+    ]
+    guard handle(Inspect(dir=project, verdicts=None, captures=[], approved=[]))
+      is Inspected(undrawn~, ..) else {
+      fail("inspect answered no project")
+    }
+    assert_eq(Array::from_fixed_array(undrawn), expected)
+    guard handle(
+        Upgrade(
+          dir=project,
+          verb=Apply(dry_run=true, resolved=[], replay=false),
+        ),
+      )
+      is Upgraded(undrawn~, ..) else {
+      fail("upgrade answered no plan")
+    }
+    assert_eq(Array::from_fixed_array(undrawn), expected)
+    guard handle(Check(dir=project, no_build=true)) is Built(warnings~, ..) else {
+      fail("check refused the project")
+    }
+    assert_eq(
+      Array::from_fixed_array(warnings).filter(w => w.contains("plural")),
+      [
+        "\"%lld parts left\": its plural form `one` in `nds` is never drawn, as the platform picks it there for no number; remove it from Sources/MohlApp/Localizable.xcstrings, and where that leaves `other` alone, word it so that no word agrees with the number (\"Parts left: %lld\")",
+      ],
+    )
   })
 }

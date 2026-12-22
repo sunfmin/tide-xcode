@@ -28,17 +28,12 @@ let plural_rules : Array[(Array[String], String)] = [
 /// The plural forms the platform picks in `locale`, whose region or script
 /// changes none: the rules are its language's.
 fn plural_forms(locale : String) -> Array[String] {
-  let language = locale
-    .split("-")
-    .next()
-    .map(l => l.to_owned())
-    .unwrap_or(locale)
-  let picked = plural_rules
-    .iter()
-    .find_first(r => r.1.split(" ").any(l => l == language))
-    .map(r => r.0)
-    .unwrap_or([])
-  ["zero", ..picked, "other"]
+  for rule in plural_rules {
+    if rule.1.split(" ").any(l => "\{locale}-".has_prefix("\{l}-")) {
+      return ["zero", ..rule.0, "other"]
+    }
+  }
+  ["zero", "other"]
 }
 
 ///|
