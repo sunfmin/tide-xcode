@@ -2304,7 +2304,9 @@ async test "help screens says a tool of one value's empty state is its readout a
       "no narrower than that content's least plus the inspector's `min`", "opens its item in a sheet instead",
       "never the phone's column scaled up", "the value with its control stand side by side",
       "a real column or shelf", "never a strip of 40 pt glyphs", "about two thirds of the window's width",
-      "a `Departs:` line naming the iPad's window",
+      "a `Departs:` line naming the iPad's window", "where the figure is a drawing of the thing",
+      "in the frame it has loaded (The states of a drawing, above), and `testTheStackCentresAFailure` is deleted too",
+      "where it is a figure and controls alone, they keep the starter's centred notice, and that test",
     ] {
     assert_true(tool.contains(line), msg=line)
   }
@@ -2333,8 +2335,10 @@ async test "help screens keeps the states of a first screen that is a drawing in
   let states = section("The states of a drawing")
   for
     line in [
-      "func on(_ drawing: some View, ground: Color) -> some View", "- Empty:", "- Loading:",
-      "- Failed:", "A list of rows or words", "its ground stays",
+      "func on(_ drawing: some View, ground: Color, least: CGFloat? = nil) -> some View",
+      "minHeight: least", "a tool of one value whose figure is the thing itself",
+      "in the frame it has loaded", "a tool that is a figure and controls alone",
+      "- Empty:", "- Loading:", "- Failed:", "A list of rows or words", "its ground stays",
     ] {
     assert_true(states.contains(line), msg=line)
   }
@@ -2375,7 +2379,7 @@ async test "help design says where a state's own picture goes, in the starter's 
   for
     line in [
       "A state's picture of the app's own goes inside `ListStatus`", "in `.loading` over the `ProgressView`, both in one `VStack`",
-      "as the icon of `stateHeading`'s `Label`", "That picture, in an app whose first screen is no drawing, is 210 pt tall at most",
+      "as the icon of `stateHeading`'s `Label`", "That picture, in an app whose states stay in no drawing, is 210 pt tall at most",
       "`tide-xcode help screens`, The states of a drawing", "`ViewThatFits(in: .vertical)` around the whole `ContentUnavailableView`",
     ] {
     assert_true(out.contains(line), msg=line)
