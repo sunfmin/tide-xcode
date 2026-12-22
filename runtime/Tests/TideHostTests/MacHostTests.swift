@@ -8,19 +8,33 @@ import XCTest
 /// `tide-host draw` on the reference prototype, stopped or ended mid-run.
 @MainActor
 final class MacHostTests: XCTestCase {
-    /// The starter's own build directory, built once for the whole case.
-    private static let starterBuild = Result {
+    /// The build directory of an unedited copy of the starter, where every
+    /// copy stands (`IOSHostTests.copy`), built once for the whole case from
+    /// a clone of the starter's own build.
+    private static let copysBuild = Result {
         let starter = IOSHost.runtimePackage.deletingLastPathComponent().appendingPathComponent("templates/app")
         _ = try Builder(package: starter, product: "TideStarterScenes").build()
-        return starter.appendingPathComponent(".build")
+        let copy = try IOSHostTests.copy(of: starter)
+        try clone(starter.appendingPathComponent(".build"), to: copy.appendingPathComponent(".build"))
+        _ = try Builder(package: copy, product: "TideStarterScenes").build()
+        try clone(copy.appendingPathComponent(".build"), to: kept)
+    }
+    private static let kept = FileManager.default.temporaryDirectory.appendingPathComponent("tide-mac-host-build-\(UUID().uuidString)")
+
+    override class func tearDown() { try? FileManager.default.removeItem(at: kept) }
+
+    /// APFS's clone of the directory `from` at `to`.
+    private static func clone(_ from: URL, to: URL) throws {
+        let cloned = try Command.run(["cp", "-cR", from.path, to.path])
+        guard cloned.status == 0 else { throw HostError.build(cloned.output) }
     }
 
-    /// `copy`, of the starter and not built yet, given a copy (APFS's clone)
-    /// of the starter's build: its own sources are all built there still,
-    /// the system's modules not again.
-    private static func built(_ copy: URL) throws -> URL {
-        let cloned = try Command.run(["cp", "-cR", starterBuild.get().path, copy.appendingPathComponent(".build").path])
-        XCTAssertEqual(cloned.status, 0, cloned.output)
+    /// The copy of the starter `copy` makes, given the build of an unedited
+    /// one: what the test edits is built, and what needs it, no more.
+    private static func built(_ copy: @autoclosure () throws -> URL) throws -> URL {
+        try copysBuild.get()
+        let copy = try copy()
+        try clone(kept, to: copy.appendingPathComponent(".build"))
         return copy
     }
 
