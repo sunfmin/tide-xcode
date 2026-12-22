@@ -26,7 +26,7 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|
     #|## The states of a drawing
     #|
-    #|Where the first screen is a drawing of a place or a thing (a plan of a place, a collection or a reference drawn as one object, a log's well, words on the object they are kept on), its empty, loading and failed states stay in that drawing, at the size and place it has loaded, never a small picture of it in the middle of a blank window. The first thing a new user sees is then the app's strongest screen, and nothing changes ground as loading ends.
+    #|Where the first screen is a drawing of a place or a thing (a plan of a place, a log, a collection or a reference drawn as one object, words on the object they are kept on), its empty, loading and failed states stay in that drawing, at the size and place it has loaded, never a small picture of it in the middle of a blank window. The first thing a new user sees is then the app's strongest screen, and nothing changes ground as loading ends.
     #|
     #|- Empty: the same drawing with nothing in it (the river bend with no traps, the bare stand, the unwoven loom), one sentence and one button on it, where the content will come.
     #|- Loading: the same bare drawing, a short progress line on it.
@@ -86,7 +86,7 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|
     #|## A log
     #|
-    #|Entries in time, newest first: nights slept, sets swum, a well's water, a diary. The first screen leads with the subject's own picture of its latest state and its trend: a well's water drawn against its depth and the pump's foot, a rain gauge's tube, a creel's tally board, a practice calendar of the days played. What only this subject has is the lead; a figure and the rows serve it. Where that picture is most of the screen, the states stay in it (The states of a drawing, above).
+    #|Entries in time, newest first: nights slept, sets swum, a well's water, a diary. The first screen leads with the subject's own picture of its latest state and its trend: a well's water drawn against its depth and the pump's foot, a rain gauge's tube, a creel's tally board, a practice calendar of the days played. What only this subject has is the lead; a figure and the rows serve it. Drawn as one object (a well, a cord with a knot an entry), its states are that object, bare (The states of a drawing, above).
     #|
     $|The fallback, for a subject with no picture of its own, is \{@review.Kind::Log.shape().unwrap()}. It is the shape any log takes filled in with other words, and the reviewer is given it: a first screen that is only it is a `review` under AD-148, any app could show it, whatever the plan calls its signature. Three log trials of four drew it, a rain gauge's millimetres, a practice's hours and a creel's lobsters alike (QA trials of 0.1.145, 0.1.153 and 0.1.169); the one remembered drew a stone well, its water at 2.81 m (0.1.162).
     #|
