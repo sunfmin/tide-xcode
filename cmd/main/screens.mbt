@@ -17,16 +17,82 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|- A row carries three things at most: a leading picture or symbol, a title with an optional grey line under it, and one trailing value, control or chevron. A row a `NavigationLink` pushes draws the system's disclosure chevron trailing, and `review check`'s `reference` counts it as a thing: a pushed row with a trailing value carries no leading picture, or the plan's `## Reference` names the departure, `- Departs: its rows carry four things, the picture, the day over its place, the value and the chevron, as Settings' rows do.` Its height follows its class: 44 to 54 pt for one line, 52 to 64 with a second, 60 to 64 led by a 48 pt picture. The starter's inset grouped rows are 52 pt at body, at a 16 pt margin.
     #|- A section's title sits 12 pt over its content (8 for a group's label), and sections 24 to 28 pt apart. One margin an app: 16 pt, or 20 as Apple's own apps (Podcasts' library).
     #|- On a regular-width iPad and the Mac the content decides which side gets the room (`tide-xcode help design`): rows of words in a sidebar, a drawing, a grid or a chart across the window, the item it opens in an inspector of 320 to 480 pt. The Mac's sidebar rows are 13 pt body on a 30 to 32 pt pitch.
-    #|- Where the wide layout has no sidebar (a log, a collection, a plan of a place, a tool of one value, a conversation of one thread), the starter's `Tests/<Name>AppTests/StarterListTests.swift` goes with the sidebar: every one of its tests builds the split view's sidebar or its pane (`ItemListScreen(sidebar:)`, `AppRoot.pane`, `AppRoot.sidebarWidth`, `TickableRow`), its tests of the undo bar, the states and the readable column among them, so none compiles without it. Delete the file whole, with the sidebar (`tide-xcode help design`, `wide`); `ScenarioTests.swift` keeps what any shape keeps (the states on the stack, the window's toolbar and title) and passes unedited, but a tool of one value's empty list (below), and so do the tests of the starter's flows an app keeps, each a file of its own deleted whole with its flow: `EditorTests.swift` (which finds the item an add puts in the list by its id, the one the sample lacks, wherever `save` places it: at the foot as the starter's, or first in a log or a conversation, newest first, so either passes it unedited), `UndoTests.swift` (the undo bar over the content), `RecoveryTests.swift`, and the tick's `TickTests.swift`, which a kind whose items are not ticked (a log, a reference, a tool of one value) deletes with `Item.done` and `toggle` (`tide-xcode help design`). A kind that keeps the sidebar keeps the file: a collection of words, a reference (which deletes or edits tests of it, below), a conversation of several threads.
+    #|- Where the wide layout has no sidebar (a log, a collection, a plan of a place, a tool of one value, a conversation of one thread), the starter's `Tests/<Name>AppTests/StarterListTests.swift` goes with the sidebar: every one of its tests builds the split view's sidebar or its pane (`ItemListScreen(sidebar:)`, `AppRoot.pane`, `AppRoot.sidebarWidth`, `TickableRow`), its tests of the undo bar, the states and the readable column among them, so none compiles without it. Delete the file whole, with the sidebar (`tide-xcode help design`, `wide`); `ScenarioTests.swift` keeps what any shape keeps (the states on the stack, the window's toolbar and title) and passes unedited, but a drawing's states and a tool of one value's empty list (both below), and so do the tests of the starter's flows an app keeps, each a file of its own deleted whole with its flow: `EditorTests.swift` (which finds the item an add puts in the list by its id, the one the sample lacks, wherever `save` places it: at the foot as the starter's, or first in a log or a conversation, newest first, so either passes it unedited), `UndoTests.swift` (the undo bar over the content), `RecoveryTests.swift`, and the tick's `TickTests.swift`, which a kind whose items are not ticked (a log, a reference, a tool of one value) deletes with `Item.done` and `toggle` (`tide-xcode help design`). A kind that keeps the sidebar keeps the file: a collection of words, a reference (which deletes or edits tests of it, below), a conversation of several threads.
     #|- Two of that file's tests hold the to-do's sidebar, not every sidebar's. `testARowsWordsStartEveryLineAtOneEdge` builds the to-do's row with its check, `TickableRow(item:inset:toggle:open:)`: an app that drops the check from its rows (`tide-xcode help design`, Layout), and with it `TickableRow`, deletes the test, or puts its own row in the place of `row(_:)`'s, as the test holds a row with no symbol to one edge alone. `testTheSidebarHoldsARowWithNoItems` counts the sidebar's table rows, one an item: a list grouped in `Section`s draws one more for each section's header, so its last line counts `sample.count + sections.count`, the sections the sample falls in. A flat list keeps it unedited.
     #|
     #|- Each kind below holds what its screens must do, with the numbers and the reasons trials measured, and a layout that is its fallback, not its answer. The first screen leads with what only its subject has (`tide-xcode help design`, the signature): a plan of a place already does, as its place is the picture. A kind's layout filled with another subject's words is the same screen any app of the kind could show, and the reviewer is given the shape of such a kind (`review request`'s `shape`) to tell it.
     #|
     #|Why: what a person comes for is seen first and alone; every extra choice in the first view is one more thing to read past.
     #|
+    #|## The states of a drawing
+    #|
+    #|Where the first screen is a drawing of a place or a thing (a plan of a place, a collection or a reference drawn as one object, a log's well, words on the object they are kept on), its empty, loading and failed states stay in that drawing, at the size and place it has loaded, never a small picture of it in the middle of a blank window. The first thing a new user sees is then the app's strongest screen, and nothing changes ground as loading ends.
+    #|
+    #|- Empty: the same drawing with nothing in it (the river bend with no traps, the bare stand, the unwoven loom), one sentence and one button on it, where the content will come.
+    #|- Loading: the same bare drawing, a short progress line on it.
+    #|- Failed: the bare drawing too, with a sign the empty state lacks, a heading that says it failed, the reason and Try Again: told from empty by the sign and the words, never by a colour alone.
+    #|- Where the drawing itself is what is missing (a cave with no survey yet), its ground stays (the turf and the rock, edge to edge) and the words stand on it.
+    #|- A list of rows or words, and a grid of separate cells, keep the starter's centred notice (`tide-xcode help layout`), and so do the loading and failure of a tool of one value (below).
+    #|
+    #|So the drawing takes no items (`RiverBend(items: [])`) and draws its ground, its banks, its posts without them. In the starter's `Screens.swift` the list screen gives it to `ListStatus`, in place of `ListStatus(list: list, send: send).alone()`:
+    #|
+    #|```swift
+    #|ListStatus(list: list, send: send).on(RiverBend(items: []), ground: DesignTokens.Colors.riverBank)
+    #|```
+    #|
+    #|`ListStatus` gains `on` in place of `alone`. Its `notice` becomes a stack as tall as its words, as a `ContentUnavailableView` takes the whole window:
+    #|
+    #|```swift
+    #|/// On the list's own drawing with nothing in it, its size and place the
+    #|/// loaded one's: the words on a plate of the drawing's ground, so no line of
+    #|/// it runs through them, scrolling where they are taller than the room.
+    #|func on(_ drawing: some View, ground: Color) -> some View {
+    #|    let plate = padding(.vertical, DesignTokens.Spacing.m)
+    #|        .background(ground, in: RoundedRectangle(cornerRadius: DesignTokens.Spacing.m))
+    #|        .frame(maxWidth: ItemDetailScreen.readable)
+    #|        .padding(DesignTokens.Spacing.m)
+    #|    return ViewThatFits(in: .vertical) {
+    #|        plate
+    #|        ScrollView { plate.frame(maxWidth: .infinity) }
+    #|    }
+    #|    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    #|    .background { drawing.accessibilityHidden(true).ignoresSafeArea(edges: .bottom) }
+    #|}
+    #|
+    #|/// A state's words and its one action, as tall as they are; only a failure
+    #|/// has a sign, so it is told from an empty list with no color.
+    #|private func notice(
+    #|    _ symbol: String?, _ title: Text, _ description: Text, id: String,
+    #|    button: (Text, String, AppAction)
+    #|) -> some View {
+    #|    VStack(spacing: DesignTokens.Spacing.s) {
+    #|        if let symbol {
+    #|            Image(systemName: symbol).font(.largeTitle).foregroundStyle(DesignTokens.Colors.textPrimary).accessibilityHidden(true)
+    #|        }
+    #|        title.font(.title2.bold()).foregroundStyle(DesignTokens.Colors.textPrimary)
+    #|        description.foregroundStyle(DesignTokens.Colors.textSecondary).semantic(id)
+    #|        action(button.0, button.1, button.2).padding(.top, DesignTokens.Spacing.s)
+    #|    }
+    #|    .multilineTextAlignment(.center)
+    #|    .padding(.horizontal, DesignTokens.Spacing.m)
+    #|}
+    #|```
+    #|
+    #|In its `body` the empty case is a notice with no sign, in the app's own words, and the loading case drops its `.frame(maxWidth: .infinity, maxHeight: .infinity)`, which would stretch the plate over the drawing; the failed case stays:
+    #|
+    #|```swift
+    #|case .loaded(let items) where items.isEmpty:
+    #|    notice(nil, Text("No Traps Set", bundle: .module), Text("Set the first where the bend slows.", bundle: .module),
+    #|           id: StarterID.empty, button: (Text(StarterWord.addItem), StarterID.addFirst, .add))
+    #|```
+    #|
+    #|The loaded drawing and the bare one are laid out in one room: the bare one takes the size it is offered, as a `Canvas` or a `GeometryReader` does, where a stack of a fixed height runs under the title. `on` fills it to the window's foot, as a loaded drawing that takes `.ignoresSafeArea(edges: .bottom)` does; drop that line where the loaded one stops at the safe area. `ground` is the colour of the drawing the words stand on, a token of the design system, and `contrast` in it declares `text.primary` and `text.secondary` on that ground. Where the content will come somewhere else than the middle, the alignment of the last `.frame` puts the plate there.
+    #|
+    #|Two of the starter's tests hold a to-do's states alone in the middle of a blank stack, and are deleted: `testTheStackCentresAFailure` and `testTheStackCentresAnEmptyListAsAFailure`. The rest of `ScenarioTests.swift` passes unedited, its two tests of a wrapped loading message among them: they draw `ListStatus` without the drawing.
+    #|
     #|## A log
     #|
-    #|Entries in time, newest first: nights slept, sets swum, a well's water, a diary. The first screen leads with the subject's own picture of its latest state and its trend: a well's water drawn against its depth and the pump's foot, a rain gauge's tube, a creel's tally board, a practice calendar of the days played. What only this subject has is the lead; a figure and the rows serve it.
+    #|Entries in time, newest first: nights slept, sets swum, a well's water, a diary. The first screen leads with the subject's own picture of its latest state and its trend: a well's water drawn against its depth and the pump's foot, a rain gauge's tube, a creel's tally board, a practice calendar of the days played. What only this subject has is the lead; a figure and the rows serve it. Where that picture is most of the screen, the states stay in it (The states of a drawing, above).
     #|
     $|The fallback, for a subject with no picture of its own, is \{@review.Kind::Log.shape().unwrap()}. It is the shape any log takes filled in with other words, and the reviewer is given it: a first screen that is only it is a `review` under AD-148, any app could show it, whatever the plan calls its signature. Three log trials of four drew it, a rain gauge's millimetres, a practice's hours and a creel's lobsters alike (QA trials of 0.1.145, 0.1.153 and 0.1.169); the one remembered drew a stone well, its water at 2.81 m (0.1.162).
     #|
@@ -73,7 +139,7 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|
     #|## A collection
     #|
-    #|Things a person owns or keeps: books, pots, jars, plants. On the iPhone a grid of two columns, 160 to 167 pt cells with 8 pt between them where they read as one grid (12 to 16 as separate cards), each picture at its own ratio (a cover's, 4:5, 3:4, square) and its name in subheadline or footnote with one grey caption line under it (Apple Podcasts' library: 161 pt squares, 12 apart, at a 20 pt margin; Apple Books, Pinterest, Kitchen Stories).
+    #|Things a person owns or keeps: books, pots, jars, plants. On the iPhone a grid of two columns, 160 to 167 pt cells with 8 pt between them where they read as one grid (12 to 16 as separate cards), each picture at its own ratio (a cover's, 4:5, 3:4, square) and its name in subheadline or footnote with one grey caption line under it (Apple Podcasts' library: 161 pt squares, 12 apart, at a 20 pt margin; Apple Books, Pinterest, Kitchen Stories). Drawn as one object instead (a stand of bangles, a chest of quilts), its states are that object, bare (The states of a drawing, above).
     #|
     #|Wide: the cells grow before their count, up to two or three times the phone's (help design's `Fit`): Thota's eighteen pots five to a row of 190 pt on the 13-inch iPad. No sidebar, so `StarterListTests.swift` goes with the sidebar (Every kind). Why: what is kept is recognised by its picture faster than by its name, and one geometry a screen lets the eye run down it.
     #|
@@ -81,7 +147,7 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|
     #|Things known by their names more than their pictures, and a thing of parts: songs, a pantry's staples, a bike's parts, a kit, an instrument's strings. On the iPhone rows led by a picture or symbol, 60 to 64 pt with a grey line under the name (Apple Music's 48 pt art on a 56 pt pitch); the symbol may carry the thing's own state (a part's wear as a ring, a string's age). The one thing to act on first may stand over the rows as a figure, in an element of its own or alone in the list's first section, at least 1.3 times the rows' height or in a larger type (a part due to be replaced).
     #|
-    #|The first screen may instead lead with what only the subject has: a thing of parts drawn whole, its parts marked on it (as Swurd drew its barge on the iPad, QA trial of 0.1.164), or the place where the things are kept (a yard of vats sunk in the earth, a rack, a shelf), each thing a mark on it, its rows under it or in the pane.
+    #|The first screen may instead lead with what only the subject has: a thing of parts drawn whole, its parts marked on it (as Swurd drew its barge on the iPad, QA trial of 0.1.164), or the place where the things are kept (a yard of vats sunk in the earth, a rack, a shelf), each thing a mark on it, its rows under it or in the pane; its states are then that drawing with no mark on it (The states of a drawing, above).
     #|
     $|The fallback, for a subject whose rows are its own form, is \{@review.Kind::Words.shape().unwrap()}. It is the shape any collection of words takes filled in with other words, whatever is drawn in the card, and the reviewer is given it: a first screen that is only it is a `review` under AD-148, unless the plan's `## Reference` says why a list is that subject's own form (a songbook read down by title) and the reason holds. Three trials of the kind in a row drew it, a knife's blade, a bell with a cracked stay and an indigo vat's liquor in the card (QA trials of 0.1.156, 0.1.173 and 0.1.179).
     #|
@@ -89,13 +155,13 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|
     #|## A plan of a place
     #|
-    #|Where things stand: a terrace's pots, a garden's beds, a hall's seats, a route. The place fills the screen edge to edge; its things are marks on it labelled in footnote bold, its controls 40 to 56 pt discs at one edge, and the opened thing rises as a sheet that stops at about a third, a half and the whole (Google Maps, Uber, Flighty, komoot). A one-line key, if any, over the place, as Thota's.
+    #|Where things stand: a terrace's pots, a garden's beds, a hall's seats, a route. The place fills the screen edge to edge; its things are marks on it labelled in footnote bold, its controls 40 to 56 pt discs at one edge, and the opened thing rises as a sheet that stops at about a third, a half and the whole (Google Maps, Uber, Flighty, komoot). A one-line key, if any, over the place, as Thota's. Empty, loading or failed, the place stays, edge to edge with nothing on it (The states of a drawing, above).
     #|
     #|Wide: the place takes the whole window, the opened thing in an inspector beside it, never in a sidebar. `StarterListTests.swift` goes with the sidebar (Every kind). Why: where a thing is, is the content; a list of the same things says less and takes the same room.
     #|
     #|## A reference
     #|
-    #|Entries looked up and read: recipes, birds, a glossary, articles. On the iPhone rows of a title in subheadline to body, three lines at most, and a thumbnail always trailing at one size (84 to 109 pt wide: the stack's, measured on the iPhone; the sidebar's is below), so the titles make one column; a byline or time in caption (Apple News, The Athletic). The opened entry is text at body, its column no wider than about 80 characters (AD-169), at a 20 pt margin, 24 to 38 for long reading (Apple Books' reader at 38, Bear).
+    #|Entries looked up and read: recipes, birds, a glossary, articles. On the iPhone rows of a title in subheadline to body, three lines at most, and a thumbnail always trailing at one size (84 to 109 pt wide: the stack's, measured on the iPhone; the sidebar's is below), so the titles make one column; a byline or time in caption (Apple News, The Athletic). The opened entry is text at body, its column no wider than about 80 characters (AD-169), at a 20 pt margin, 24 to 38 for long reading (Apple Books' reader at 38, Bear). Drawn as one object instead (a house front whose parts are the entries), its states are that object, bare (The states of a drawing, above).
     #|
     #|Wide: the entries in a sidebar of words, the opened entry in the wide pane, the row's thumbnail 44 pt square in the sidebar: in the starter's 280 pt sidebar on the 13-inch iPad an 84 pt one beside a 16 pt margin and gap leaves the title about 150 pt, where a 17 pt name as "Black peppercorns" wraps, and 44 pt keeps it on one line (Rekado, 88 px of 560 at 2×, `list-loaded/ipad-13-light-en-large.png`); on the Mac the same 44 pt in its 280 pt sidebar beside a 13 pt title and its grey line, the rows on a 60 pt pitch, two of the Mac's 30 to 32 pt one-line rows (Rekado, `list-loaded/mac-light-en-large.png`). The opened entry's text is held to its readable column; the first entry opened beside the list, so the pane is never empty for a reader: `AppRoot.opened(in:)`'s return ends with `?? state.items.first`, and the starter's `testTheEmptyPaneBesideTheListSaysNoItemSelected` is deleted (`tide-xcode help design`, the pane). Its rows of a title, a grey line and a trailing thumbnail drop the check, so `testARowsWordsStartEveryLineAtOneEdge` is deleted with `TickableRow`, or builds the reference's row (Every kind); entries grouped in sections, as a handbook's index, edit `testTheSidebarHoldsARowWithNoItems`'s count to `sample.count + sections.count` (Every kind). A legend under the sidebar's drawing and a row of the opened entry naming its key in the same words (`Dry` in the legend, Monsoon `Dry` in the pane) are two facts: name the value in the legend's words, as `repeated_text` reads a pane's row value against the sidebar (`tide-xcode help rules`). Why: a reference is read, so the line's length decides more than the window's width.
     #|

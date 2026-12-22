@@ -2241,14 +2241,68 @@ async test "help screens says a tool of one value's empty state is its readout a
 }
 
 ///|
+async test "help screens keeps the states of a first screen that is a drawing in that drawing, for each kind it holds for" {
+  let (code, out, err) = run(["help", "screens"])
+  assert_eq((code, err), (0, ""))
+  let section = heading => {
+    let at = out.find("## \{heading}\n").unwrap()
+    let said = out[at + 3:].to_owned()
+    said[:said.find("\n## ").unwrap_or(said.length())].to_owned()
+  }
+  let states = section("The states of a drawing")
+  for
+    line in [
+      "func on(_ drawing: some View, ground: Color) -> some View", "`testTheStackCentresAFailure`",
+      "`testTheStackCentresAnEmptyListAsAFailure`", "- Empty:", "- Loading:", "- Failed:",
+      "A list of rows or words", "its ground stays",
+    ] {
+    assert_true(states.contains(line), msg=line)
+  }
+  for
+    kind in [
+      "A log", "A collection", "A collection of words", "A plan of a place", "A reference",
+    ] {
+    assert_true(
+      section(kind).contains("(The states of a drawing, above)"),
+      msg=kind,
+    )
+  }
+  // What it deletes and what its code calls are the template's.
+  let tests = @project.template_text(
+    "Tests/TideStarterAppTests/ScenarioTests.swift",
+  )
+  for
+    name in [
+      "testTheStackCentresAFailure", "testTheStackCentresAnEmptyListAsAFailure",
+    ] {
+    assert_true(tests.contains("func \{name}()"), msg=name)
+  }
+  let screens = @project.template_text("Sources/TideStarterApp/Screens.swift")
+  for
+    name in [
+      "private func notice(", "private func action(_ label: Text, _ id: String, _ sent: AppAction)",
+      "ListStatus(list: list, send: send).alone()", "static let readable: CGFloat",
+    ] {
+    assert_true(screens.contains(name), msg=name)
+  }
+  // The 210 pt picture is no longer said of those kinds.
+  let (_, layout, _) = run(["help", "layout"])
+  assert_true(
+    layout.contains("`tide-xcode help screens`, The states of a drawing"),
+  )
+  assert_true(
+    layout.contains("That picture, in an app whose first screen is no drawing,"),
+  )
+}
+
+///|
 async test "help design says where a state's own picture goes, in the starter's ListStatus" {
   let (code, out, err) = run(["help", "layout"])
   assert_eq((code, err), (0, ""))
   for
     line in [
       "A state's picture of the app's own goes inside `ListStatus`", "in `.loading` over the `ProgressView`, both in one `VStack`",
-      "as the icon of `stateHeading`'s `Label`", "That picture is 210 pt tall at most",
-      "`ViewThatFits(in: .vertical)` around the whole `ContentUnavailableView`",
+      "as the icon of `stateHeading`'s `Label`", "is 210 pt tall at most", "`ViewThatFits(in: .vertical)` around the whole `ContentUnavailableView`",
     ] {
     assert_true(out.contains(line), msg=line)
   }
