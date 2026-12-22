@@ -1,0 +1,7 @@
+{
+  "tree": "d495e369ed5eb861a58f7e30dea578f56d47dc8c+d1fba762150c532c",
+  "picker": "codex:01a29bcd-5d13-72d1-8aba-e488ccde8aae:default",
+  "author": "claude-code:485b2c9b-704d-5cf4-bc24-dabdcf066493:opus",
+  "none": "The change revises reviewer instructions, help text and their tests, and slimfit lists no mutation candidates in any suite.",
+  "added_lines": 3
+}
