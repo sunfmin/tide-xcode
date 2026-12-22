@@ -28,8 +28,7 @@ struct Drawings {
     /// level. None is a button style's bezel, which SwiftUI draws in
     /// a layer of the same kind (`isBezel`).
     var shapes: [CGRect] = []
-    /// Each button style's bezel on the Mac (`isDoubled`); none is read on
-    /// iOS.
+    /// Each button style's bezel (`isBezel`).
     var bezels: [Bezel] = []
     /// Each two of `texts` drawn over each other (`overlap`), the one drawn
     /// first first: labels an app positions round a
@@ -240,8 +239,9 @@ extension Drawings {
             } else if layer.contents != nil || layer.backgroundColor != nil, !shown.isEmpty {
                 fills.append(Fill(frame: inScene(shown), over: pictures.count))
                 if Drawings.isShape(layer) {
-                    if Drawings.isDoubled(layer) { bezels.append(Bezel(frame: inScene(shown), opaque: (layer.backgroundColor?.alpha ?? 0) >= 0.5)) }
-                    if !Drawings.isBezel(layer) { shapes.append(inScene(shown)) }
+                    if Drawings.isBezel(layer) {
+                        bezels.append(Bezel(frame: inScene(shown), opaque: (layer.backgroundColor?.alpha ?? 0) >= 0.5))
+                    } else { shapes.append(inScene(shown)) }
                 }
             }
             let clip = layer.masksToBounds ? clip.intersection(rect) : clip

@@ -8,6 +8,8 @@ An iPad's inspector is the window-high `container` on the window's trailing edge
 
 UIKit draws the inspector as a split view's column, over glass. The column and a stock grouped `Form`'s sections on it carry no `background`, as a sidebar's glass carries none, and are not counted unjudged. A stock section is a cell whose background has no view of the app's and is the system's section color. A row or a column the app fills over most of itself keeps the color most of what it draws shows, the glass around it left out, and is judged: the glass is never the app's, though a bubble narrower than its row leaves more glass than fill (2026-12-18).
 
+A stock button's bezel is none of its row's `background`, on iOS as on the Mac: a `.bordered` button alone in a row fills most of it with a grey no token can correct. What the app fills behind the button, out to the row's sides, is the row's (2026-12-22).
+
 Rejected: naming the fills by value in the rules. A dark section is drawn one level apart at two widths, and an app's own fill of that value would pass.
 
 iOS draws a section's footer 17.5 pt over the next section, on an iPhone too, a gap of the system's: `spacing` judges no `container` ([ADR 0063](0063-spacing-judges-what-it-can-know.md)).
