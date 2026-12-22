@@ -210,7 +210,7 @@ pub impl @help.Table for Rule with fn help(self) {
     PastEdge =>
       "Warning. A shown element whose frame runs more than a point past the window's leading or trailing edge at rest, where no sideways scroll view holds it: a screen laid out wider than its window, as a button whose words may not wrap (`.fixedSize()`) widens the stack of a vertical `ScrollView`, and the picture and the buttons beside it with it. The message names the element, how far its edge is from the window's leading one, and the window's width. One wide element widens its whole stack, so several are found together: look for the one that cannot narrow, which may stand below the frame. Left out: what a sideways scroll view holds (the evidence's `sideways`, each `[x, y, width, height]`; in evidence whose `beyond` names a width and that does not say where, the whole capture), what runs on under an inspector's or a sidebar's column at that edge, a hidden element (a decorative picture bleeding off the edge), a stock control's `part`, a `container`, `toolbar` or `sidebar`, whose own content is judged, and an element whose words the host already names cut at a side edge (`truncated`'s `cut`). A described picture that fills the window past its edges by design is found, and explained. Words cut inside the window are `truncated`'s (AD-074, AD-124)."
     Covered =>
-      "Warning. An element the host marks `covered`: more than half of its words, or of one of the texts its label joins, lies under what SwiftUI draws opaque after them (a filled shape, a color, a gradient, an image, the part of a `Canvas` it fills), as a loading message under a picture in an `.overlay`. A text that runs out of its own tile and under the next is marked on the one it lies under. The host reads each drawing's own opacity, so words beside or on a picture, under a translucent one, or half covered or less are not marked, nor are those of a row scrolled under a bar that stays, or of a screen under a sheet. A covered element's color is not read, so `contrast` counts it under `unjudged`. Not seen, and left to the image: words under glass, a material, or a drawing that is faded, masked, blended or filtered, words under a view of AppKit's or UIKit's, and words those draw themselves (a bar's title, a field's) (AD-013, AD-187)."
+      "Warning. An element the host marks `covered`: more than half of its words, or of one of the texts its label joins, lies under what SwiftUI draws opaque after them (a filled shape, a color, a gradient, an image, the part of a `Canvas` it fills), as a loading message under a picture in an `.overlay`. A text that runs out of its own tile and under the next is marked on the one it lies under. Or one it marks `under`: half of a text or less is hidden, but a twentieth or more of the ink of one of its lines lies under what another control draws opaque after it, as a squeezed name's last line runs past its frame and under the filled button below; the finding, keyed `:under`, names the words, their element and the control. The host reads each drawing's own opacity, so words beside or on a picture, under a translucent one, that only touch a control's edge, or half covered or less by what is no control's are not marked, nor are those of a row scrolled under a bar that stays, or of a screen under a sheet. A covered element's color is not read, so `contrast` counts it under `unjudged`. Not seen, and left to the image: words under glass, a material, or a drawing that is faded, masked, blended or filtered, words under a view of AppKit's or UIKit's, and words those draw themselves (a bar's title, a field's) (AD-013, AD-187)."
     Overlapping =>
       "Warning. An element the host marks `overlaps`: a text of it drawn over another text, its own or another element's, the parts of the two shown meeting by more than a point each way, as labels an app positions (`.position`, `.offset`) round a wheel crowd each other at an accessibility text size. The host reads each text SwiftUI draws, so two texts one element joins (a button's label, `.accessibilityElement(children: .combine)`) are judged too; the pair is named on the element of the text drawn first, by both texts' words and the other's element. Not marked: one text drawn twice in one box (a shadow), a text and one that scrolls under it, words an opaque drawing hides (`covered`), and a text over a picture or a shape, left to the image. Its fix moves or grows the layout (a radius or a frame that grows with the text, a stack); capping the text's Dynamic Type size (`.dynamicTypeSize(...)`) is no fix, as `text_scaling` and AD-074 hold that words a person reads follow the text size (AD-013, AD-074)."
     Scaling =>
@@ -1394,6 +1394,25 @@ pub fn run(
             at,
             "words are hidden in `\{e.id}`: something opaque is drawn over more than half of a text there",
             "lay the two out one beside the other (a `VStack`, not an `.overlay` or an offset), give a text that runs out of the view above the height it needs, or explain why the words may be covered",
+          ),
+          id,
+        )
+      }
+      // Keyed apart from a text hidden whole: an explanation of the one
+      // never clears the other.
+      if !e.under.is_empty() {
+        let hidden = e.under.map(o => {
+          match o.element {
+            Some(control) =>
+              "\"\{o.words}\" of `\{e.id}` under `\{control}` (\"\{o.over}\")"
+            None => "\"\{o.words}\" under `\{e.id}` (\"\{o.over}\")"
+          }
+        })
+        gather.add(
+          Covered.finding(
+            "\{at}:under",
+            "a control hides part of a line of text: \{hidden.join("; ")}",
+            "give the text the height it needs (`.fixedSize(horizontal: false, vertical: true)` where a frame or a stack squeezes it) and set the control clear of it, or explain why the words may be hidden",
           ),
           id,
         )

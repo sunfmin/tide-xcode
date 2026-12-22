@@ -33,6 +33,7 @@ struct Covering {
     /// A text drawn: its box, the points of it nothing that scrolls with it
     /// yet hides, and those nothing at all yet hides.
     private struct Words {
+        var layer: CALayer
         var box: CGRect
         var scrolls: [ObjectIdentifier]
         var points: Int
@@ -51,16 +52,30 @@ struct Covering {
     /// The layer whose points every box here is in.
     let root: CALayer
     private var words: [Words] = []
+    /// Each layer that hides `leastHidden` or more of a line of words it
+    /// scrolls with, and which words, counted in the order drawn.
+    private var hiding: [(words: Int, cover: CGRect)] = []
+
+    /// The least share of a line's ink whose loss is seen as a line hidden
+    /// in part: a cover that reaches its letters' feet hides 0.066 or more
+    /// of it, one that meets only a tail or two below them 0.031 or less.
+    private static let leastHidden = 0.05
 
     init(root: CALayer) { self.root = root }
 
     /// The boxes of the words hidden by more than half.
-    var covered: [CGRect] { words.filter { $0.open.count * 2 < $0.points }.map(\.box) }
+    var covered: [CGRect] { words.filter(Covering.isCovered).map(\.box) }
+
+    /// The words, none of them `covered`, a line of which a later drawing
+    /// hides part of, and that drawing's box.
+    var under: [(words: Int, cover: CGRect)] { hiding.filter { !Covering.isCovered(words[$0.words]) } }
+
+    private static func isCovered(_ words: Words) -> Bool { words.open.count * 2 < words.points }
 
     /// The words what does not scroll with them hides any of, none of them
     /// `covered`.
     var behind: [Behind] {
-        words.filter { $0.open.count * 2 >= $0.points && $0.seen.count < $0.open.count }.map { words in
+        words.filter { !Covering.isCovered($0) && $0.seen.count < $0.open.count }.map { words in
             Behind(box: words.box, shown: words.seen.count * 2 < words.points ? nil
                    : words.seen.reduce(CGRect.null) { $0.union(CGRect(origin: $1, size: .zero)) }.insetBy(dx: -1, dy: -1).intersection(words.box))
         }
@@ -107,7 +122,7 @@ struct Covering {
             let points = stride(from: shown.minY + 1, to: shown.maxY, by: 2).flatMap { y in
                 stride(from: shown.minX + 1, to: shown.maxX, by: 2).map { CGPoint(x: $0, y: y) }
             }
-            words.append(Words(box: shown, scrolls: place.scrolls, points: points.count, open: points, seen: points))
+            words.append(Words(layer: layer, box: shown, scrolls: place.scrolls, points: points.count, open: points, seen: points))
             return
         }
         guard place.solid, Drawings.isSwiftUIs(layer), type(of: layer) != CALayer.self || layer.backgroundColor != nil || layer.contents != nil else { return }
@@ -116,8 +131,23 @@ struct Covering {
             guard !under.isEmpty, let opaque = Covering.opaque(layer, in: layer.convert(under, from: root)) else { continue }
             let hidden = { (point: CGPoint) in under.contains(point) && opaque(layer.convert(point, from: root)) }
             words[index].seen.removeAll(where: hidden)
-            if place.scrolls.starts(with: words[index].scrolls) { words[index].open.removeAll(where: hidden) }
+            guard place.scrolls.starts(with: words[index].scrolls), words[index].open.contains(where: hidden) else { continue }
+            words[index].open.removeAll(where: hidden)
+            if hiddenShare(of: words[index].layer, by: hidden) >= Covering.leastHidden { hiding.append((index, shown)) }
         }
+    }
+
+    /// The share `hidden` hides of the ink of the line of `layer` it hides
+    /// most of. The lines share the layer's height alike.
+    private func hiddenShare(of layer: CALayer, by hidden: (CGPoint) -> Bool) -> Double {
+        let lines = max(1, DrawnFonts.lines(of: layer).count), box = layer.bounds
+        var (ink, lost) = ([Int](repeating: 0, count: lines), [Int](repeating: 0, count: lines))
+        for point in Drawings.inked(layer) {
+            let line = min(lines - 1, Int((point.y - box.minY) / box.height * CGFloat(lines)))
+            ink[line] += 1
+            if hidden(layer.convert(point, to: root)) { lost[line] += 1 }
+        }
+        return zip(lost, ink).map { $1 == 0 ? 0 : Double($0) / Double($1) }.max() ?? 0
     }
 
     /// Whether `layer` draws each point of its part `rect` opaque, read

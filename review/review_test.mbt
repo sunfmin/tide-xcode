@@ -375,6 +375,41 @@ test "covered: words more than half under an opaque drawing are a warning, whate
 }
 
 ///|
+test "covered: a line partly under a button is a warning naming both, keyed apart from words hidden whole" {
+  // A part's late line, its foot under the button below it; and a text no
+  // element has, told on the button.
+  let part = text("part-brake", label="Kammrad, 3 Daag to laat")
+  part["covered"] = true
+  part["under"] = [
+    {
+      "words": "3 Daag to laat",
+      "over": "Kammen wassen",
+      "element": "mill.tend-next",
+    },
+  ]
+  let next = button("mill.tend-next")
+  next["under"] = [{ "words": "Due", "over": "Kammen wassen" }]
+  let e = evidence("r1", [capture("S", "s", [part, next])])
+  assert_eq(
+    @review.run(e.captures(), [], system())
+    .map(f => f.finding())
+    .filter(f => f.key().has_prefix("covered"))
+    .map(f => (f.key(), f.message())),
+    [
+      (
+        "covered:S/s#part-brake", "words are hidden in `part-brake`: something opaque is drawn over more than half of a text there",
+      ),
+      (
+        "covered:S/s#part-brake:under", "a control hides part of a line of text: \"3 Daag to laat\" of `part-brake` under `mill.tend-next` (\"Kammen wassen\")",
+      ),
+      (
+        "covered:S/s#mill.tend-next:under", "a control hides part of a line of text: \"Due\" under `mill.tend-next` (\"Kammen wassen\")",
+      ),
+    ],
+  )
+}
+
+///|
 test "overlap: positioned labels drawn over each other at accessibility3 are a warning naming both, with no reviewer" {
   // A wheel's note names, one element joining them, crowd each other; and a
   // name of its own drawn over another element's.

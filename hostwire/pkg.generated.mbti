@@ -166,6 +166,7 @@ pub(all) struct Element {
   broken : Bool?
   covered : Bool?
   overlaps : Array[Overlap]?
+  under : Array[Overlap]?
   hidden : Bool?
   hit : Array[Double]?
   background : String?

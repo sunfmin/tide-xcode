@@ -1006,6 +1006,12 @@ final class SimulatorTests: XCTestCase {
         try capture("CoveredWords()", declared: CoveredWords.source, CoveredWords.check)
     }
 
+    /// A line whose foot a button's own fill hides is `under` that button
+    /// on iPhone and iPad, as on the Mac. Opt in as the tests above.
+    func testALineAButtonHidesPartOfIsUnderIt() throws {
+        try capture("HiddenLines()", declared: HiddenLines.source, HiddenLines.check)
+    }
+
     /// A selectable text, as the starter's note, is one `text` on iPhone
     /// and iPad, never a `text` and a `progress` (a 2026-12-21 QA trial read
     /// the note as both). Opt in as the tests above.

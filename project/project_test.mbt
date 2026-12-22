@@ -1275,6 +1275,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         broken: None,
         covered: None,
         overlaps: None,
+        under: None,
         hidden: None,
         hit: None,
         background: None,
@@ -1302,6 +1303,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         broken: None,
         covered: None,
         overlaps: None,
+        under: None,
         hidden: None,
         hit: None,
         background: Some("#F2F2F7"),
@@ -1329,6 +1331,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         broken: Some(true),
         covered: Some(true),
         overlaps: Some([{ words: "Add", over: "Name", element: Some("text"), }]),
+        under: Some([{ words: "Add", over: "Save", element: Some("button"), }]),
         hidden: Some(true),
         hit: Some([0, 100, 393, 44]),
         background: None,
@@ -1356,6 +1359,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         broken: None,
         covered: None,
         overlaps: None,
+        under: None,
         hidden: None,
         hit: None,
         background: Some("#F2F2F7"),
@@ -1461,6 +1465,11 @@ test "evidence: the hosts' captures manifests read as the evidence `review reque
     { words: "Add", over: "Name", element: Some("text"), },
   ])
   assert_eq(read[0].overlaps, [])
+  // And a text a control hides part of, by the control's label and id.
+  assert_eq(read[2].under, [
+    { words: "Add", over: "Save", element: Some("button"), },
+  ])
+  assert_eq(read[0].under, [])
   // What a Mac sheet is drawn over is kept, and no rule judges it.
   assert_eq((read[2].hidden, read[0].hidden), (true, false))
   // Each capture's direction is its host's word, none read as left to right.

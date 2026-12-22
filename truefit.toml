@@ -1952,6 +1952,12 @@ source = "docs/adr/0100-words-under-an-opaque-drawing-are-covered.md:7"
 check = ["test covered: words more than half under an opaque drawing are a warning, whatever else they pass", "test MacCanvasInkTests/testWordsAnOpaqueDrawingHidesAreCovered, SimulatorTests/testWordsAnOpaqueDrawingHidesAreCovered"]
 
 [[promise]]
+name = "a-line-a-control-hides-part-of-is-covered-too"
+says = "A text half hidden or less, a twentieth or more of the ink of one of its lines under what another control draws opaque after it, marks its element `under` that control, by the text's words and the control's label and id. The rule `covered` warns, naming both, keyed apart (`:under`) from words hidden whole."
+source = "docs/adr/0128-a-line-a-control-hides-part-of-is-covered-too.md:7"
+check = ["test covered: a line partly under a button is a warning naming both, keyed apart from words hidden whole", "test MacCanvasInkTests/testALineAButtonHidesPartOfIsUnderIt, SimulatorTests/testALineAButtonHidesPartOfIsUnderIt"]
+
+[[promise]]
 name = "a-progress-is-read-where-its-words-are-drawn"
 says = "A `progress`'s message is placed and read where its words are drawn, never in its frame"
 source = "docs/adr/0100-words-under-an-opaque-drawing-are-covered.md:13"

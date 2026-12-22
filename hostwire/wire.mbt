@@ -59,6 +59,9 @@ pub(all) struct Element {
   /// Each of its texts drawn over another text; written only when there is
   /// one.
   overlaps : Array[Overlap]?
+  /// Each of its texts a control hides part of, half or less: the control's
+  /// label and id; written only when there is one.
+  under : Array[Overlap]?
   /// Drawn over by a Mac sheet, half of it or more; written only when so.
   hidden : Bool?
   hit : Array[Double]?

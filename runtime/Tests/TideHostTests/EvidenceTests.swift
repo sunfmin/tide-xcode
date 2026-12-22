@@ -1838,6 +1838,12 @@ final class MacCanvasInkTests: XCTestCase {
         try CoveredWords.check(elements(CoveredWords(), height: 600), "Mac")
     }
 
+    /// A line whose foot a button's own fill hides is `under` that button;
+    /// one that only touches it, or scrolls under it, is not.
+    func testALineAButtonHidesPartOfIsUnderIt() throws {
+        try HiddenLines.check(elements(HiddenLines(), height: 600), "Mac")
+    }
+
     /// Words past the trailing edge of a `.clipped()` room, where no scroll
     /// brings them into view, are cut there; none whole inside it, nor a
     /// page or a row past a scroll view's edge, is.

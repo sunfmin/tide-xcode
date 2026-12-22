@@ -83,6 +83,10 @@ pub struct Element {
   /// Each of its texts drawn over another text, its own or another
   /// element's; none where its host does not read it.
   overlaps : Array[Overlap]
+  /// Each of its texts a control hides part of, half or less, by the
+  /// control's label and id; where the text is no element's, the control's
+  /// own, naming no element. None where its host does not read it.
+  under : Array[Overlap]
   hidden : Bool
   enabled : Bool
   /// Drawn as the screen's prominent action (`.borderedProminent`, the
@@ -159,6 +163,15 @@ fn overlap_of(json : Json, path : String) -> Overlap raise @input.InputError {
     over: o.string("over"),
     element: o.string_or_none("element"),
   }
+}
+
+///|
+/// The overlaps the field `name` of `o` lists.
+fn overlaps_of(
+  o : @input.Obj,
+  name : String,
+) -> Array[Overlap] raise @input.InputError {
+  o.items(name).mapi((i, j) => overlap_of(j, "\{o.at(name)}[\{i}]"))
 }
 
 ///|
@@ -522,8 +535,8 @@ fn element(json : Json, path : String) -> Element raise @input.InputError {
   let o = @input.Obj::new(json, path, [
     "id", "role", "text", "label", "prompt", "value", "localized", "passed_over",
     "verbatim", "points", "largest", "weight", "foreground", "background", "frame",
-    "truncated", "cut", "broken", "covered", "overlaps", "hidden", "enabled", "prominent",
-    "heading", "selected", "part", "multiline", "hit", "measured",
+    "truncated", "cut", "broken", "covered", "overlaps", "under", "hidden", "enabled",
+    "prominent", "heading", "selected", "part", "multiline", "hit", "measured",
   ])
   let role = o.string("role")
   guard roles.iter().any(r => r == role) else {
@@ -557,9 +570,8 @@ fn element(json : Json, path : String) -> Element raise @input.InputError {
     cut: o.string_or_none("cut"),
     broken: o.flag("broken", false),
     covered: o.flag("covered", false),
-    overlaps: o
-    .items("overlaps")
-    .mapi((i, j) => overlap_of(j, "\{o.at("overlaps")}[\{i}]")),
+    overlaps: overlaps_of(o, "overlaps"),
+    under: overlaps_of(o, "under"),
     hidden: o.flag("hidden", false),
     enabled: o.flag("enabled", true),
     prominent: o.flag("prominent", false),
@@ -781,6 +793,9 @@ pub impl ToJson for Element with fn to_json(self) {
   if self.largest is Some(largest) {
     o["largest"] = Json::number(largest)
   }
+  if !self.under.is_empty() {
+    o["under"] = ToJson::to_json(self.under)
+  }
   Json::object(o)
 }
 
@@ -871,6 +886,8 @@ pub(all) struct DrawnElement {
   covered : Bool
   /// Its texts drawn over each other's, as `Element.overlaps`.
   overlaps : Array[Overlap]
+  /// Its texts partly under a control, as `Element.under`.
+  under : Array[Overlap]
   /// Drawn over by a Mac sheet, as `Element.hidden`.
   hidden : Bool
   /// Where a click acts on it, as `Element.hit`, framed as `frame` is.
@@ -939,6 +956,9 @@ fn DrawnElement::to_json(self : DrawnElement) -> Json {
   }
   if !self.overlaps.is_empty() {
     o["overlaps"] = ToJson::to_json(self.overlaps)
+  }
+  if !self.under.is_empty() {
+    o["under"] = ToJson::to_json(self.under)
   }
   if self.hidden {
     o["hidden"] = Json::boolean(true)
