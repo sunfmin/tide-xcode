@@ -124,7 +124,7 @@ fn Capture::measured(self : Capture) -> Bool {
 /// uncompressed bitmap (BMP): each chart that draws nothing but its axes,
 /// grid and text is `blank`; each `image` leading a row gets its `fill`;
 /// on the first screen holding content, each `container` and `text` gets
-/// its `ink`. A picture that is no bitmap leaves it unread.
+/// its `ink`, and a wide window its `grounds`. A picture that is no bitmap leaves it unread.
 pub fn Capture::read_off(self : Capture, bitmap : Bytes) -> Capture {
   guard Bitmap::read(bitmap) is Some(bitmap) else { self }
   let window = window_width(self.variant.size)
@@ -132,6 +132,11 @@ pub fn Capture::read_off(self : Capture, bitmap : Bytes) -> Capture {
   let leading = self.leading_marks().unwrap_or([])
   {
     ..self,
+    grounds: if measured && self.wide() {
+      bitmap.grounds(window)
+    } else {
+      None
+    },
     elements: self.elements.map(e => {
       guard !e.hidden && e.box() is Some(frame) else { e }
       if e.role == "image" && leading.contains(e) {

@@ -382,6 +382,107 @@ test "reference: a plan of a place leaving a wide window bare under its marks wa
 }
 
 ///|
+/// The messages of the bare findings on a plan of a place in the Mac's
+/// window, 1200 by 860, one mark on it, `wide` points from the leading edge
+/// and its foot at `foot`: `drawn` painted in `color` on the ground `window`,
+/// each `(x, y, width, height)` in points.
+fn planned(
+  drawn : Array[(Int32, Int32, Int32, Int32)],
+  color : (Int32, Int32, Int32),
+  window~ : (Int32, Int32, Int32) = (255, 255, 255),
+  appearance~ : String = "light",
+  foot~ : Double = 300.0,
+  wide~ : Double = 600.0,
+  right_to_left~ : Bool = false,
+  kind~ : String = "a plan of a place",
+) -> Array[String] raise {
+  let x = if right_to_left { 1200.0 - wide } else { 0.0 }
+  let mark : Map[String, Json] = {
+    "id": "pitch",
+    "role": "button",
+    "label": "Last Rope",
+    "frame": Json::array([x, foot - 32.0, wide, 32.0].map(n => Json::number(n))),
+  }
+  guard loaded([mark], platform="macOS", size="1200x860") is Object(o) &&
+    o["variant"] is Object(variant) else {
+    fail("no capture")
+  }
+  variant["appearance"] = Json::string(appearance)
+  o["right_to_left"] = Json::boolean(right_to_left)
+  // The picture at a pixel for four points.
+  let bitmap = picture(
+    window,
+    drawn.map(d => ((d.0 / 4, d.1 / 4, d.2 / 4, d.3 / 4), color)),
+    w=300,
+    h=215,
+  )
+  let e = evidence("r1", [Json::object(o)])
+  @review.run(
+    e.read_off(e.pictured().map(c => c.read_off(bitmap))).captures(),
+    [],
+    system(),
+    reference?=@review.Reference::read(plan(["Follows: \{kind}."])),
+  )
+  .map(f => f.finding())
+  .filter(f => f.key() == "reference:list/list-loaded#bare")
+  .map(f => f.message())
+}
+
+///|
+test "reference: a place's plain ground drawn to the window's edges is not bare, whatever its marks leave" {
+  // Pozu's: rock under the title bar to the window's foot, its marks far
+  // from the foot and the trailing edge.
+  let whole = [(0, 108, 1200, 752)]
+  let rock = (228, 222, 210)
+  assert_eq(planned(whole, rock).length(), 0)
+  assert_eq(planned(whole, rock, right_to_left=true).length(), 0)
+  // In dark, the rock near the window's own grey.
+  assert_eq(
+    planned(whole, (56, 52, 47), window=(30, 30, 30), appearance="dark").length(),
+    0,
+  )
+  // Under the bar too, no pixel left of the window's own.
+  assert_eq(planned([(0, 0, 1200, 860)], rock).length(), 0)
+  // A log's ground is no content: its rows take the window or do not.
+  assert_eq(planned(whole, rock, kind="a log").length(), 1)
+}
+
+///|
+test "reference: a plan drawn in part of the window leaves the window's own ground bare" {
+  let rock = (228, 222, 210)
+  let said = (drawn, right_to_left) => planned(drawn, rock, right_to_left~)
+  let share = (found : Array[String]) => {
+    found.map(m => m.has_prefix("the content leaves 35% of the 1200x860 window"))
+  }
+  // 301 of 860 points under it; 420 of 1200 beside it, on either side.
+  assert_eq(share(said([(0, 108, 1200, 452)], false)), [true])
+  assert_eq(share(said([(0, 0, 780, 860)], false)), [true])
+  assert_eq(share(said([(420, 0, 780, 860)], true)), [true])
+  // In dark, where the design system's base is black, the Mac's own grey.
+  assert_eq(
+    planned([], rock, window=(30, 30, 30), appearance="dark").length(),
+    1,
+  )
+  // A rule across the bare ground does not fill it.
+  assert_eq(said([(0, 840, 1200, 4)], false).length(), 1)
+}
+
+///|
+test "reference: the share left bare is written over the limit the message names" {
+  let said = (foot : Double) => planned([], (0, 0, 0), foot~, wide=900.0)
+  // 25.1% under the mark, beside 25%: over the limit, so never `25%`.
+  guard said(644.0) is [over] else { fail("no bare") }
+  assert_true(
+    over.has_prefix(
+      "the content leaves 26% of the 1200x860 window of macOS bare below or beside it, more than the 25% a plan of a place may",
+    ),
+    msg=over,
+  )
+  // A quarter is within it.
+  assert_eq(said(645.0), [])
+}
+
+///|
 /// A readout whose figures are `tall` pixels tall, in a window 100 points
 /// wide.
 fn figures(tall : Int32) -> Bytes {

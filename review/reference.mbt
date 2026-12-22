@@ -338,8 +338,10 @@ fn Capture::wide_words(self : Capture) -> Array[String] {
 /// capture, or it holds none. Under a grid one row is not counted, its
 /// cell's height and the spacing above it: `Fit` grows the cells until
 /// every item fits and stops at a whole number of columns, so it leaves up
-/// to a row under the last.
-fn Capture::bare(self : Capture) -> (Double, Bool)? {
+/// to a row under the last. Given `own`, the colors of the window's own
+/// ground, what the picture shows drawn on another is not bare either: a
+/// place's rock, water or floor, which no element holds.
+fn Capture::bare(self : Capture, own? : Array[@tokens.Rgb]) -> (Double, Bool)? {
   guard self.beyond is None && window(self.variant) is Some(w) else {
     return None
   }
@@ -394,15 +396,28 @@ fn Capture::bare(self : Capture) -> (Double, Bool)? {
       .fold(init=None, (m : Double?, r) => Some(@cmp.minimum(m.unwrap_or(r), r)))
     _ => None
   }
-  let below = @cmp.maximum(0.0, w.h - foot - row.unwrap_or(0.0)) / w.h
-  let beside = (led.x + w.w - trail) / (led.x + w.w - lead)
+  // The part of the room under the content, and of that beside it, that the
+  // picture shows no drawing in: all of it where that is not asked, or read.
+  let (under, past) = match (own, self.grounds) {
+    (Some(own), Some(grounds)) =>
+      (
+        undrawn(grounds.rows, w.h, own, y => y >= foot),
+        undrawn(grounds.columns, w.w, own, x => {
+          { x, y: 0.0, w: 1.0, h: w.h, }.led(rtl).x >= trail
+        }),
+      )
+    _ => (1.0, 1.0)
+  }
+  let below = @cmp.maximum(0.0, (w.h - foot) * under - row.unwrap_or(0.0)) / w.h
+  let beside = (led.x + w.w - trail) * past / (led.x + w.w - lead)
   Some((@cmp.maximum(below, beside), row is Some(_)))
 }
 
 ///|
-/// A percentage as the messages write it.
-fn percent(share : Double) -> String {
-  "\{(share * 100.0).round().to_int()}%"
+/// A share over a limit, as a percentage: rounded up, so that it never reads
+/// as one within it.
+fn percent_over(share : Double) -> String {
+  "\{(share * 100.0 - 1.0e-9).ceil().to_int()}%"
 }
 
 ///|
@@ -413,6 +428,7 @@ fn percent(share : Double) -> String {
 fn followed(
   captures : Array[Capture],
   followed : Reference,
+  system : @tokens.DesignSystem,
   gather : Gather,
 ) -> Unit {
   let kind = followed.kind
@@ -461,24 +477,31 @@ fn followed(
         c.id(),
       )
     }
-    // A wide window the content takes whole.
+    // A wide window the content takes whole. A place's ground is content.
+    let own = if kind is Place {
+      Some(system.window_grounds(c.variant.platform, c.variant.appearance))
+    } else {
+      None
+    }
     if kind.takes_window() &&
       c.wide() &&
       !followed.departs(c.wide_words()) &&
-      c.bare() is Some((share, grid)) &&
+      c.bare(own?) is Some((share, grid)) &&
       share > bare_most {
       let departs = "name the departure in the plan's `## Reference`: a `Departs:` line saying what the window of \{c.variant.platform.name()} holds and why"
       // A grid grows already: a `Fit` at its `most` leaves the room under
       // it to what the plan's Layout says it holds.
       let fix = if grid {
         "put in the room under the grid what the plan's Layout says it holds (the opened item, a summary the items add up to: `tide-xcode help layout`, of short content), or \{departs}"
+      } else if kind is Place {
+        "draw the place to the window's edges, its own ground under the marks (a grid of plots grows by `tide-xcode help layout`, Fit), or \{departs}"
       } else {
         "let the content grow with the window (`tide-xcode help layout`, Fit), or \{departs}"
       }
       gather.add(
         Referenced.finding(
           "\{place}#bare",
-          "the content leaves \{percent(share)} of the \{c.variant.size} window of \{c.variant.platform.name()} bare below or beside it, where \{kind.phrase()} takes the whole window (\{screens})",
+          "the content leaves \{percent_over(share)} of the \{c.variant.size} window of \{c.variant.platform.name()} bare below or beside it, more than the \{bare_most * 100.0}% \{kind.phrase()} may, as it takes the whole window (\{screens})",
           fix,
         ),
         c.id(),
