@@ -1,0 +1,16 @@
+{
+  "tree": "e9b80f8a1f7f7069257a80c597ddd9790da42136+d1fba762150c532c",
+  "picker": "codex:01a29b66-3b95-7e62-b888-44dfa2ab2a45:default",
+  "author": "claude-code:49504646-abd8-5ba9-b195-72856abbde62:opus",
+  "picks": {
+    "starter": [
+      {
+        "name": "Sources/TideStarterApp/Screens.swift:1134:40: replace != with == in View.named",
+        "why": "Reverses when ordinary bars become opaque, while the new inspector test exercises a branch that ignores scrolled and title checks can still pass.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 46
+}

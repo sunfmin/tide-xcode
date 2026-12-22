@@ -1,30 +1,30 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 28821,
-      "test_lines": 24152,
-      "tests": 749,
+      "prod_lines": 28942,
+      "test_lines": 24287,
+      "tests": 753,
       "failures": 0,
       "test_seconds": 0.948,
-      "covered_lines": 8556,
+      "covered_lines": 8562,
       "uncovered_lines": 195
     },
     "runtime": {
-      "prod_lines": 7486,
-      "test_lines": 8554,
-      "tests": 346,
+      "prod_lines": 7521,
+      "test_lines": 8750,
+      "tests": 354,
       "failures": 0,
       "test_seconds": 19.329,
-      "covered_lines": 4260,
+      "covered_lines": 4294,
       "uncovered_lines": 265
     },
     "starter": {
-      "prod_lines": 3559,
-      "test_lines": 1663,
-      "tests": 106,
+      "prod_lines": 3714,
+      "test_lines": 1731,
+      "tests": 109,
       "failures": 0,
       "test_seconds": 0.368,
-      "covered_lines": 1703,
+      "covered_lines": 1805,
       "uncovered_lines": 117
     },
     "tasks": {
@@ -121,6 +121,13 @@
       "from": 0.0,
       "to": 1.0,
       "reason": "tide-xcode#724: Canvas.openInspector's && to || differs only for a collapsed split view without an inspector at compact width, a width round trip only the opt-in simulator test could observe"
+    },
+    {
+      "suite": "starter",
+      "metric": "survived_mutants",
+      "from": 0.0,
+      "to": 1.0,
+      "reason": "Screens.swift:1134 (View.named, place != .below) is compiled only #if !os(macOS), so the starter suite's macOS swift test never builds it, and the mutant draws the same: .toolbarBackground's .automatic already shows the given ground once content passes under the bar, and at rest that ground is the Form's own. In 51 captures of the opt-in SimulatorTests.testTheStartersBarsTakeTheNameOnceItsHeadingHasScrolledOut (iPhone, both iPhone Duo displays, light and dark, large and accessibility3, at rest, scrolled, wheeled) it is within 1 level of 255 of the unmutated, as a repeat run is, where .hidden differs by 18 to 248 on every scrolled one (run 2026-12-22)"
     }
   ],
   "kept": [
@@ -748,15 +755,6 @@
     },
     {
       "suite": "starter",
-      "file": "templates/app/Sources/TideStarterApp/Screens.swift",
-      "start": 900,
-      "end": 904,
-      "function": "$s14TideStarterApp16ItemEditorScreenV4bodyQrvg7SwiftUI4ViewPAEE7toolbar7contentQrqd__yXE_tAE14ToolbarContentRd__lFQOyAgEE15navigationTitleyQrAE4TextVFQOyAgEE9formStyleyQrqd__AE04FormS0Rd__lFQOyAE0T0VyAE05TupleJ0VyAE7SectionVyAE05EmptyJ0VAgEE4task4name8priority4file4line_QrSSSg_ScPSSSiyyYaYAcntFQOyAgEE7focusedyQrAE10FocusStateV7BindingVySb_GFQOyAG0A5SceneE9focusableyQrSSFQOyAC5field33_242CC1F5BFE2C407A423E1C8A309A6F4LLyQrAE18LocalizedStringKeyV_SSAA0C6ActionOSSctFQOy_Qo__Qo__Qo__Qo_AGA8_E8semanticyQrSSFQOyAM_Qo_SgG_AUyAwGA8_EA9_yQrSSFQOyAgEE9lineLimityQrs16PartialRangeFromVySiGFQOyA16__Qo__Qo_AWGtGG_AE07GroupedtS0VQo__Qo__AE0J7BuilderV10buildBlockyQrxxQpRvzAeJRzlFZQOy_AE0mD0VyytAGA8_EA20_yQrSSFQOyAE6ButtonVyAMG_Qo_G_A41_yytAGA8_EA20_yQrSSFQOyAgEE4tintyQrqd__SgAE05ShapeS0Rd__lFQOyA44__AE5ColorVQo__Qo_GQPQo_Qo_yXEfU_A31_yXEfU_A22_yXEfU1_",
-      "hash": "df65c2ae066138c3",
-      "reason": "ItemEditorScreen's SwiftUI body, its footer closure: drawn only by a host or a real window; what it shows (the untitled prompt) is asserted through the editor's semantics and the host's captures, and a fast test could only run it"
-    },
-    {
-      "suite": "starter",
       "file": "templates/app/Sources/TideStarterApp/Data/DataStore.swift",
       "start": 104,
       "end": 107,
@@ -839,20 +837,20 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 2616,
-      "test_seconds": 1324.574
+      "uncovered_lines": 2615,
+      "test_seconds": 1255.337
     },
     "runtime": {
       "uncovered_lines": 799,
-      "test_seconds": 478.47
+      "test_seconds": 534.824
     },
     "starter": {
       "uncovered_lines": 287,
-      "test_seconds": 11.781
+      "test_seconds": 12.836
     },
     "tasks": {
       "uncovered_lines": 186,
-      "test_seconds": 0.624
+      "test_seconds": 0.53
     }
   }
 }
