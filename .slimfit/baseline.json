@@ -1,21 +1,21 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 28942,
-      "test_lines": 24293,
-      "tests": 753,
+      "prod_lines": 29124,
+      "test_lines": 24610,
+      "tests": 763,
       "failures": 0,
       "test_seconds": 0.948,
-      "covered_lines": 8562,
+      "covered_lines": 8635,
       "uncovered_lines": 195
     },
     "runtime": {
-      "prod_lines": 7548,
-      "test_lines": 8766,
+      "prod_lines": 7549,
+      "test_lines": 8770,
       "tests": 354,
       "failures": 0,
       "test_seconds": 19.329,
-      "covered_lines": 4318,
+      "covered_lines": 4319,
       "uncovered_lines": 265
     },
     "starter": {
@@ -669,14 +669,6 @@
     },
     {
       "suite": "moonbit",
-      "file": "service/review.mbt",
-      "start": 286,
-      "end": 649,
-      "hash": "e3955c41c0c7e8af",
-      "reason": "run through the built program by cmd/main/review_wbtest.mbt's 'review run asks the reviewer its verdict and comparisons at once, in a bounded pool, saying how far it is', 'one comparison answered badly costs that comparison alone...' and 'a fresh reviewer's record lets the change pass with warnings explained or corrected and review items carried', with a fixture reviewer program"
-    },
-    {
-      "suite": "moonbit",
       "file": "service/calibrate.mbt",
       "start": 8,
       "end": 111,
@@ -837,20 +829,20 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 2615,
-      "test_seconds": 1359.096
+      "uncovered_lines": 2610,
+      "test_seconds": 1670.869
     },
     "runtime": {
       "uncovered_lines": 799,
-      "test_seconds": 565.93
+      "test_seconds": 600.406
     },
     "starter": {
       "uncovered_lines": 287,
-      "test_seconds": 11.504
+      "test_seconds": 15.244
     },
     "tasks": {
       "uncovered_lines": 186,
-      "test_seconds": 0.485
+      "test_seconds": 0.574
     }
   }
 }
