@@ -2279,16 +2279,16 @@ test "the reviewer is told to weigh a wide grid drawn at the phone's size over a
 }
 
 ///|
-test "the reviewer is told `list-many`'s rest beyond its captures owes no finding, and any other screen's does" {
+test "the reviewer is told that what lies beyond a capture is no finding, on any screen, and that a fault in what it shows is" {
   let told = @review.instructions
-  let note = "when no capture of `scope` shows the rest, say so in one `review` finding for that screen."
-  assert_true(told.contains(note), msg=note)
-  let at = told.find(note).unwrap()
-  assert_true(
-    told[at:].contains(
-      "The scenario `list-many` owes none: it holds more items than its largest screen by design (`many_fits`)",
-    ),
-  )
+  for
+    line in [
+      "or that you could not judge the rest, is no finding by itself", "neither is a wish for another capture",
+      "What a capture does show is judged in full, and so is what its first view leaves a person to scroll for",
+    ] {
+    assert_true(told.contains(line), msg=line)
+  }
+  assert_false(told.contains("say so in one `review` finding"))
 }
 
 ///|
