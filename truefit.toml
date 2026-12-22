@@ -1217,6 +1217,12 @@ source = "docs/adr/0031-ios-elements-as-touched.md:7"
 check = ["test SimulatorTests/testAnIPadSheetAndABarsStockItemsAreReadAsUIKitHitsThem"]
 
 [[promise]]
+name = "controls-answer-before-a-window"
+says = "The first session's window waits until UIKit gives a control its accessibility elements, about 0.5 s after a launch"
+source = "docs/adr/0031-ios-elements-as-touched.md:15"
+check = ["test SimulatorTests/testAnIPadSheetAndABarsStockItemsAreReadAsUIKitHitsThem"]
+
+[[promise]]
 name = "field-of-its-own-layer"
 says = "An element is a field only by a text input of its own layer"
 source = "docs/adr/0031-ios-elements-as-touched.md:9"

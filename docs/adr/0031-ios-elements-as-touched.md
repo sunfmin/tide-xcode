@@ -12,6 +12,8 @@ A bar's own button carries the area UIKit's hit testing gives it, its `hit`. A p
 
 A `Stepper`'s halves are its parts, sized and spaced by the system.
 
+The first session's window waits until UIKit gives a control its accessibility elements, about 0.5 s after a launch: a control made before has none, and a sheet's `Stepper` was drawn and missing from the elements in most first captures.
+
 ## Limits
 
 The probe ran on iOS 27.2 in the kept iPad simulator. A popover and an alert were not measured.

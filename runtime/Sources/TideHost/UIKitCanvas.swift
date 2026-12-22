@@ -44,6 +44,26 @@ final class Canvas {
         unsafeBitCast(found, to: (@convention(c) (Int32) -> Void).self)(1)
     }
 
+    /// Whether UIKit gives its controls their accessibility elements; nil
+    /// until the first session's window, which waits for it.
+    private static var controlsAnswer: Bool?
+
+    /// Waits until UIKit gives a control its accessibility elements, which
+    /// it does some turns after a launch, accessibility on or not: about
+    /// 0.5 s (iOS 27.3). A control made before has none, read 0.2 s after
+    /// a new one has them too, while SwiftUI's own elements are there: the
+    /// first capture after a launch had a sheet's `Stepper` drawn and no
+    /// element of it.
+    /// For 5 s at most, and once: a capture says where they never came
+    /// (`approximations`).
+    private static func awaitControls() {
+        guard controlsAnswer == nil else { return }
+        controlsAnswer = false
+        controlsAnswer = Still.wait(within: 5, still: 0, busy: { UIStepper().accessibilityElementCount() == NSNotFound }, shown: { 0 }) {
+            RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.005))
+        }
+    }
+
     let window: UIWindow
     private let container = Container()
     private var controller: UIViewController?
@@ -115,6 +135,7 @@ final class Canvas {
 
     /// `whole` is the macOS host's: an iOS window has no bars of its own.
     init(_ variant: Variant, whole: Bool) {
+        Canvas.awaitControls()
         window = Canvas.scene.map { UIWindow(windowScene: $0) } ?? UIWindow(frame: .zero)
         window.rootViewController = container
         show(variant)
@@ -149,6 +170,9 @@ final class Canvas {
             found.append("controls are pressed and typed into through accessibility and UIKit's text input, not by touch")
         }
         found.append("a field the app focuses itself is captured without focus, its cursor and keyboard: only the session's own focus is drawn")
+        if controlsAnswer == false {
+            found.append("a UIKit control SwiftUI draws, such as a `Stepper`, may be missing from the elements: UIKit gave none its accessibility elements within 5 s of the first session")
+        }
         if variant.dynamicTypeSize != .large, !Canvas.textScales {
             found.append("text size \(variant.textSize) asked, but this runtime draws every text size as Large (measured at launch): text growth and wrapping at \(variant.textSize) stay pending on a device")
         }
