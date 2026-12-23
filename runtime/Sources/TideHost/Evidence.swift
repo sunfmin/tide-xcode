@@ -740,7 +740,11 @@ enum Evidence {
             // than its label needs: what its frame holds besides (its
             // fill's rounded edge, an icon) is none of them. A row's or a
             // control's label that holds an ellipsis of its own
-            // ("Counting…") is not read for one.
+            // ("Counting…") is not read for one. Each is read where its
+            // letters are drawn (`Drawings.Words.ink`), as its box runs under
+            // them over what the control draws there: a note's torn paper,
+            // its ragged hairline three dots alike (Sabat, a QA trial of
+            // 0.1.208, iPhone at accessibility3, ar).
             // Words the canvas tells clipped where the window's edge or its
             // scroll view's cuts the element, as iOS clips a List's, end at
             // that edge: the line it runs through shows in part, its top
@@ -748,8 +752,9 @@ enum Evidence {
             // dots over its ckb name's letters read three alike, a QA trial
             // of 0.1.156).
             let seenOf = seen(item)
-            func inView(_ rect: CGRect) -> (rect: CGRect, above: Bool, below: Bool)? {
-                guard !rect.isEmpty, item.shown(rect).intersection(scene) == rect else { return nil }
+            func inView(_ box: CGRect) -> (rect: CGRect, above: Bool, below: Bool)? {
+                let rect = drawings.texts.first { $0.shown == box }?.ink ?? box
+                guard !rect.isEmpty, item.shown(box).intersection(scene) == box else { return nil }
                 let edgeAbove = item.frame.minY < seenOf.minY - 0.5 && rect.minY <= seenOf.minY + 0.5
                 let edgeBelow = item.frame.maxY > seenOf.maxY + 0.5 && rect.maxY >= seenOf.maxY - 0.5
                 guard !item.scrolls.isEmpty else { return (rect, edgeAbove, edgeBelow) }
