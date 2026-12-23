@@ -105,6 +105,8 @@ pub(all) enum Request {
   /// `tide-xcode check <dir> [--no-build]`: runs the project's checks; with
   /// `no_build`, only its refusals that read the sources, before any build.
   Check(dir~ : String, no_build~ : Bool)
+  /// `tide-xcode clean <dir>`: removes the project's build products.
+  Clean(dir~ : String)
   /// `tide-xcode evidence <dir> [--platform <platform>]…`: captures the
   /// project's screens in every variant its design system requires, on each
   /// host its platforms need, and writes the evidence `review request` reads;
@@ -464,6 +466,9 @@ pub(all) enum Refusal {
   /// The service that keeps projects live is installed and does not run, or
   /// launchd did not load it.
   NoService
+  /// A process works in the project whose build products `clean` would
+  /// remove.
+  Busy
 }
 
 ///|
@@ -496,6 +501,7 @@ pub fn Refusal::all() -> Array[Refusal] {
     OutdatedTool,
     UnbindFailed,
     NoService,
+    Busy,
   ]
 }
 
@@ -528,6 +534,7 @@ pub impl @help.Table for Refusal with fn code(self) {
     OutdatedTool => "outdated_tool"
     UnbindFailed => "unbind_failed"
     NoService => "no_service"
+    Busy => "busy"
   }
 }
 
@@ -586,6 +593,8 @@ pub impl @help.Table for Refusal with fn help(self) {
       "`live --unbind` could not have Moonlight keep the app out of Factorium, so it served nothing: the message says what `moonlight unbind` answered."
     NoService =>
       "The service that keeps projects live does not run though its agent is installed, or launchd did not load or unload that agent: the message says which. A project `live` was asked for stays on the list."
+    Busy =>
+      "A process works in the project (a build, an endpoint, a shell standing in it), so `clean` removed nothing: the message names each by its pid and command. Run it again once they have ended."
   }
 }
 
@@ -599,6 +608,15 @@ pub(all) struct Ran {
   seconds : Double
   log : String
   phases : @project.Phases?
+}
+
+///|
+/// A directory `clean` removed, by its path in the project, and the bytes
+/// it took.
+#derive(Eq, Debug, ToJson)
+pub(all) struct Removed {
+  path : String
+  bytes : Double
 }
 
 ///|
@@ -739,6 +757,9 @@ pub(all) enum Answer {
     samples~ : FixedArray[@project.SampleGap],
     warnings~ : FixedArray[String],
   )
+  /// `clean`'s answer: each build product removed, and those left whole
+  /// because git tracks a file in them.
+  Cleaned(removed~ : FixedArray[Removed], tracked~ : FixedArray[String])
   /// `evidence`'s answer: where it wrote the evidence, the revision it is
   /// of, how many captures it holds, the scenarios whose expectations did
   /// not hold, those whose screen runs past their captures and where, those
@@ -901,6 +922,7 @@ pub fn Refusal::exit_code(
     OutdatedTool => ExitCode::new(25)
     UnbindFailed => ExitCode::new(26)
     NoService => ExitCode::new(27)
+    Busy => ExitCode::new(28)
   }
 }
 

@@ -76,6 +76,7 @@ pub impl ToJson for Request with fn to_json(self) {
         "dir": Json::string(dir),
         "no_build": Json::boolean(no_build),
       }
+    Clean(dir~) => { "command": "clean", "dir": Json::string(dir) }
     Evidence(dir~, platforms~) =>
       {
         "command": "evidence",
@@ -696,6 +697,12 @@ pub impl ToJson for Answer with fn to_json(self) {
         "strings": ToJson::to_json(strings),
         "samples": ToJson::to_json(samples),
         "warnings": ToJson::to_json(warnings),
+      }
+    Cleaned(removed~, tracked~) =>
+      {
+        "removed": ToJson::to_json(removed),
+        "bytes": Json::number(removed.fold(init=0.0, (n, r) => n + r.bytes)),
+        "tracked": ToJson::to_json(tracked),
       }
     Captured(
       evidence~,

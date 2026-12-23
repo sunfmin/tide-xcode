@@ -53,6 +53,7 @@ pub(all) enum Answer {
   Inspected(manifest~ : @project.Manifest, skeleton~ : Int32?, steps~ : FixedArray[@project.Step], checks~ : FixedArray[String], untranslated~ : FixedArray[@project.Untranslated], undrawn~ : FixedArray[@project.Undrawn], integration~ : FixedArray[Integration])
   RolledBack(restored~ : FixedArray[String], removed~ : FixedArray[String], kept~ : FixedArray[String])
   Built(steps~ : FixedArray[Ran], strings~ : FixedArray[@project.MissingString], samples~ : FixedArray[@project.SampleGap], warnings~ : FixedArray[String])
+  Cleaned(removed~ : FixedArray[Removed], tracked~ : FixedArray[String])
   Captured(evidence~ : String, revision~ : String, captures~ : Int32, failing~ : FixedArray[String], beyond~ : FixedArray[@review.StateVariants], mapless~ : FixedArray[@review.StateVariants], shared~ : FixedArray[@review.Shared], uncovered~ : FixedArray[@review.Uncovered], failed~ : FixedArray[@review.Failed], left_out~ : FixedArray[@design.Platform], steps~ : FixedArray[Ran])
   Drafted(evidence~ : String, revision~ : String, captures~ : Int32, findings~ : FixedArray[@review.Found], failing~ : FixedArray[String], uncovered~ : FixedArray[@review.Uncovered], failed~ : FixedArray[@review.Failed], steps~ : FixedArray[Ran])
   Measured(report~ : String, over~ : FixedArray[String], blocked~ : Bool)
@@ -253,6 +254,7 @@ pub(all) enum Refusal {
   OutdatedTool
   UnbindFailed
   NoService
+  Busy
 }
 pub fn Refusal::all() -> Array[Self]
 pub fn Refusal::exit_code(Self) -> ExitCode
@@ -272,6 +274,12 @@ pub fn ReleaseVerb::all() -> Array[Self]
 pub impl @help.Table for ReleaseVerb
 
 #derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Removed {
+  path : String
+  bytes : Double
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct Replay {
   scenarios : Int32
   changed : Array[@project.Changed]
@@ -289,6 +297,7 @@ pub(all) enum Request {
   Inspect(dir~ : String, verdicts~ : String?, captures~ : Array[String], approved~ : Array[String])
   Upgrade(dir~ : String, verb~ : UpgradeVerb)
   Check(dir~ : String, no_build~ : Bool)
+  Clean(dir~ : String)
   Evidence(dir~ : String, platforms~ : FixedArray[@design.Platform])
   Draft(dir~ : String, platforms~ : FixedArray[@design.Platform], scenarios~ : FixedArray[String], variants~ : FixedArray[String])
   Measure(dir~ : String, samples~ : Int32)

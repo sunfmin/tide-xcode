@@ -25,6 +25,7 @@ test "every request reads back from its JSON" {
     Reviewer,
     Check(dir="Todo", no_build=false),
     Check(dir="Todo", no_build=true),
+    Clean(dir="Todo"),
     Evidence(dir="Todo", platforms=[]),
     Evidence(dir="Todo", platforms=[MacOS, IPadOS]),
     Draft(dir="Todo", platforms=[IOS], scenarios=["detail"], variants=[
