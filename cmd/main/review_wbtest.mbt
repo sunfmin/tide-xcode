@@ -1017,7 +1017,8 @@ async test "help concepts takes the concepts before any is preferred, sketches t
       "Meanwhile write what every concept needs: the model, the sample, the strings",
       "its key object drawn from the concept's own viewpoint", "goes back to a call that has its concept alone",
       "`Picked:`, its line and the picking call's reason, as the calls gave them",
-      "`Dropped:`, what of that line it leaves out and why", "a line `Finish: <none, or the letters still less finished",
+      "`Dropped:`, what of that line it leaves out and why", "`Opens:`, what opening a part is in this concept",
+      "The losers' opened items are never drawn", "a line `Finish: <none, or the letters still less finished",
       "a line `Drawn from: ", "each pair judged twice, in both orders", "a pair whose two orders disagree is a tie",
       "of two tied at the top, the one that is not your own first idea", "why every other lost",
       "A field missing or under five words is written to lose: `check` refuses it",
@@ -1218,6 +1219,28 @@ async test "help gives a quiet second button and a Mac's hard scroll edge, code 
       stderr=Collect,
     )
     assert_eq(ran.stderr_text(), "", msg=os)
+  }
+}
+
+///|
+async test "help screens opens a drawing's part in the drawing, and keeps the panel of rows for words" {
+  let (code, out, err) = run(["help", "screens"])
+  assert_eq((code, err), (0, ""))
+  let at = out.find("## The opened part of a drawing").unwrap()
+  let end = out.find("## A form").unwrap()
+  let said = out[at:end]
+  for
+    line in [
+      "each fact written where it is true", "The panel of rows stays for collections of words, references and logs",
+      "one scrolling column", "none of its words", "hidden from VoiceOver", "`.keyboardShortcut(.cancelAction)`",
+      "disabled with none open", "the way back to the whole drawing",
+    ] {
+    assert_true(said.contains(line), msg=line)
+  }
+  for topic in ["design", "layout"] {
+    let (code, out, err) = run(["help", topic])
+    assert_eq((code, err), (0, ""))
+    assert_true(out.contains("The opened part of a drawing"), msg=topic)
   }
 }
 

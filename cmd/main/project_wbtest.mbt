@@ -429,7 +429,7 @@ async test "check refuses an app of its own Brief that keeps the starter's tasks
       plan,
       @fs.read_text(plan).replace(
         old="- Follows: Reminders, its inset grouped rows and the one `+` in the bar.\n",
-        new="- Follows: Reminders, its inset grouped rows and the one `+` in the bar.\n- Sketch: `design/sketches/a.png`\n- Picked: \"A field guide's plate.\" It answers at a glance.\n- Dropped: nothing\n",
+        new="- Follows: Reminders, its inset grouped rows and the one `+` in the bar.\n- Sketch: `design/sketches/a.png`\n- Picked: \"A field guide's plate.\" It answers at a glance.\n- Dropped: nothing\n- Opens: the plate turns to the kind held, its marks named on it.\n",
       ),
       create_mode=CreateOrTruncate,
     )

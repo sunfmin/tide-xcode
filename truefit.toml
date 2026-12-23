@@ -2263,3 +2263,15 @@ name = "a-drawings-arrangement-is-chosen-once"
 says = "The arrangement of a drawing's parts is chosen once, for the width with the inspector closed and for a number of places the app sets, and at most as many across as still read beside an open inspector."
 source = "docs/adr/0131-a-drawings-parts-keep-their-places.md:7"
 check = ["test help screens keeps a drawing's parts in place, and help layout's Fit for one keeps its columns as an item opens or is added"]
+
+[[promise]]
+name = "a-concept-says-what-opening-a-part-is"
+says = "Each concept of an app names `Opens:`, what opening a part is, and `tide-xcode check` refuses an app's own concept without it."
+source = "docs/adr/0134-a-drawings-part-opens-in-the-drawing.md:19"
+check = ["test an app's concept that does not say what opening a part is, is refused"]
+
+[[promise]]
+name = "only-the-winners-opened-item-is-drawn"
+says = "Only the winner's opened item is drawn, by a call, after the judges."
+source = "docs/adr/0134-a-drawings-part-opens-in-the-drawing.md:19"
+check = ["test help concepts takes the concepts before any is preferred, sketches them to one finish and judges the pairs by calls that wrote none"]

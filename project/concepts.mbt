@@ -12,6 +12,11 @@ let concept_fields : Array[String] = [
 let dropped_field : String = "Dropped"
 
 ///|
+/// The field of an app's own concept saying what opening a part of its first
+/// screen is (ADR 0134).
+let opens_field : String = "Opens"
+
+///|
 /// The field of a concept naming the capture of its sketched first screen, a
 /// PNG the project holds under `sketches_dir` (ADR 0115).
 let sketch_field : String = "Sketch"
@@ -151,8 +156,9 @@ fn finish_problem(
 /// concept names `- Sketch: `<png>``, one of `drawn` (the files under
 /// `sketches_dir`), one apiece for each of `platforms`, the project's, its
 /// first screen on that platform's first display (ADR 0117), the line
-/// it was `Picked:` by and what it `Dropped:` of it; `Judged by:` says the call saw the sketches, and the finish
-/// check's answer stands before it (`finish_problem`).
+/// it was `Picked:` by, what it `Dropped:` of it and how a part `Opens:`;
+/// `Judged by:` says the call saw the sketches, and the finish check's answer
+/// stands before it (`finish_problem`).
 pub fn concept_problems(
   plan : String,
   drawn~ : Array[String],
@@ -193,7 +199,7 @@ pub fn concept_problems(
   }
   let sketched = own_brief(plan)
   let named = if sketched {
-    [..concept_fields, "Picked", dropped_field]
+    [..concept_fields, "Picked", dropped_field, opens_field]
   } else {
     concept_fields
   }
