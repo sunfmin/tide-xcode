@@ -646,6 +646,22 @@ test "opens_scrolled: a button out of sight above its scroll view's top is one w
 }
 
 ///|
+test "opens_scrolled: a button with no semantic id is named with its label, one with neither by its role" {
+  let named = (id : String, label : String) => {
+    let screen = shafts()
+    screen[3] = framed(id, [89.5, 103.5, 201.5, 50])
+    screen[3]["label"] = Json::string(label)
+    opens_scrolled(screen).map(f => {
+      f.1.split(" top: ").to_array()[1].split(" out of").to_array()[0].to_owned()
+    })
+  }
+  assert_eq(named("button", "Shaft 0"), ["`button` \"Shaft 0\" is"])
+  assert_eq(named("button-2", "Shaft 1"), ["`button-2` \"Shaft 1\" is"])
+  assert_eq(named("shaft-mother", "Shaft 0"), ["`shaft-mother` is"])
+  assert_eq(named("button", ""), ["`button` is"])
+}
+
+///|
 test "opens_scrolled: at its top, scrolled by its scenario, to its selected row or to a conversation's latest turn, a screen is not found" {
   let top : Map[String, Json] = { "beyond": { "above": 0, "below": 49 } }
   assert_eq(opens_scrolled(shafts(), fields=top), [])
