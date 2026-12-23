@@ -2114,8 +2114,14 @@ source = "docs/adr/0113-help-design-is-the-workflow-its-fine-points-are-topics.m
 check = ["test help design is the workflow a newcomer reads whole, under 40 KB: the plan, the design system, evidence and the review, each fine point a topic it names"]
 
 [[promise]]
+name = "a-rule-is-on-one-topic-read-whole"
+says = "A rule names its one topic in its declaration, `Rule::topic`; the pages and `help rules` are derived from it."
+source = "docs/adr/0113-help-design-is-the-workflow-its-fine-points-are-topics.md:16"
+check = ["test each rule is on one page of the rules' topics alone, read whole, the one its declaration names, and help rules leads to it"]
+
+[[promise]]
 name = "a-rule-findings-fix-names-its-fine-points"
-says = "Every finding a rule makes ends its `fix` with the topic and the rule, `(the rule: `tide-xcode help rules`, `<code>`)`, written once in `Rule::finding`, so a finding leads to its fine points."
+says = "Every finding a rule makes ends its `fix` with the rule's topic and its code, `(the rule: `tide-xcode help <topic>`, `<code>`)`, written once in `Rule::finding`, so a finding leads to its fine points."
 source = "docs/adr/0113-help-design-is-the-workflow-its-fine-points-are-topics.md:16"
 check = ["test every rule's finding names in its fix the topic that holds the rule's fine points, and the rule"]
 

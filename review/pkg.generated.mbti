@@ -641,7 +641,19 @@ pub(all) enum Rule {
 }
 pub fn Rule::all() -> Array[Self]
 pub fn Rule::severity(Self) -> @design.Severity
+pub fn Rule::topic(Self) -> RuleTopic
 pub impl @help.Table for Rule
+
+#derive(Eq)
+pub(all) enum RuleTopic {
+  Reading
+  Controls
+  Style
+  Content
+}
+pub fn RuleTopic::all() -> Array[Self]
+pub fn RuleTopic::rules(Self) -> Array[Rule]
+pub impl @help.Table for RuleTopic
 
 #derive(Eq, @debug.Debug)
 pub struct Scope {
