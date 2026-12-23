@@ -627,7 +627,7 @@ async test "review run --last: the reviewer is asked which findings restate stan
 }
 
 ///|
-async test "review run: a review asked in parts asks which of their findings are one fault, and lists it once, every capture named; unanswered, apart" {
+async test "review run: a review asked in parts asks which of their findings are one fault, and lists it once, every capture named; unanswered, apart; one they weigh differently is as the reviewer settles it" {
   let exe = binary()
   @scratch.with_dir("parts", async fn(dir) {
     // r2's screens in five states: more captures than one reviewer is given.
@@ -659,22 +659,59 @@ async test "review run: a review asked in parts asks which of their findings are
     let reviewed = async fn(env : Map[String, String]) {
       let (code, record) = tide(exe, ["review", "run", "--request", path], env~)
       assert_eq(code, 0, msg=record.stringify())
-      let record = save(dir, "record.json", record)
+      let saved = save(dir, "record.json", record)
       let (_, json) = tide(
         exe,
-        ["review", "check", ..change, "--record", record],
+        ["review", "check", ..change, "--record", saved],
       )
-      field(json, "review")
+      (record, json)
     }
     let env = reviewer("review")
-    guard reviewed(env) is Array([item]) else { fail("not one item") }
+    let (record, json) = reviewed(env)
+    guard field(json, "review") is Array([item]) else { fail("not one item") }
+    assert_eq(field(record, "settled"), Json::null())
     guard field(item, "captures") is Array([first, second]) &&
       field(item, "also") is Array([also]) else {
       fail("\{item.stringify()}")
     }
     assert_eq((field(item, "capture"), field(also, "capture")), (first, second))
     env["REVIEWER_BAD"] = "tide-xcode.restatement"
-    assert_eq(keys(reviewed(env)).length(), 2)
+    assert_eq(keys(field(reviewed(env).1, "review")).length(), 2)
+    // The parts weigh it differently: it is what the reviewer settles on, and
+    // the warning one gave when that is unanswered.
+    let env = reviewer("uneven")
+    let gave : Json = [
+      { "finding": 0, "severity": "review" },
+      { "finding": 1, "severity": "warning" },
+    ]
+    for
+      c in [
+        ("review", "", "review"),
+        ("warning", "", "warnings"),
+        ("review", "tide-xcode.settlement", "warnings"),
+      ] {
+      let (severity, bad, listed) = c
+      env["REVIEWER_SETTLED"] = severity
+      env["REVIEWER_BAD"] = bad
+      let (record, json) = reviewed(env)
+      let mine = (list : String) => {
+        keys(field(json, list)).filter(k => k.has_prefix("reviewer:"))
+      }
+      assert_eq(mine("review").length() + mine("warnings").length(), 1)
+      assert_eq(mine(listed).length(), 1, msg="\{severity} \{bad}")
+      let settled : Json = if bad == "" {
+        [
+          {
+            "gave": gave,
+            "severity": Json::string(severity),
+            "why": "How far they compete is weighed.",
+          },
+        ]
+      } else {
+        Json::null()
+      }
+      assert_eq(field(record, "settled"), settled)
+    }
   })
 }
 

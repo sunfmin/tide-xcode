@@ -351,6 +351,12 @@ pub fn Found::captures(Self) -> Array[String]
 pub fn Found::finding(Self) -> @design.Finding
 pub impl @json.ToJson for Found
 
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct Gave {
+  finding : Int32
+  severity : @design.Severity
+}
+
 #derive(@debug.Debug)
 pub(all) enum Given {
   NoRecord
@@ -492,6 +498,7 @@ pub struct Record {
   findings : FixedArray[Judged]
   restated : FixedArray[Restated]
   refuted : FixedArray[Refuted]
+  settled : FixedArray[Settled]
   preferences : FixedArray[Preference]
   notes : FixedArray[Judged]
   uncompared : FixedArray[Uncompared]
@@ -504,7 +511,7 @@ pub struct Record {
 pub fn Record::completed(Self, Verdict?, Array[Preference], Array[Uncompared], refuted? : Array[Refuted], elements? : Array[(String, String)]) -> Self
 pub fn Record::intact(Self) -> Bool
 pub fn Record::lacks(Self, @json.Json, String) -> Lacked?
-pub fn Record::new(String, String, String, Verdict, preferences? : Array[Preference], captures? : Array[(String, String)], last? : Self, restated? : Array[Restated], joined? : Array[Restated], refuted? : Array[Refuted], uncompared? : Array[Uncompared], inputs? : Array[(String, String)], guidance? : Array[(String, String)], elements? : Array[(String, String)], made_by? : String) -> Self
+pub fn Record::new(String, String, String, Verdict, preferences? : Array[Preference], captures? : Array[(String, String)], last? : Self, restated? : Array[Restated], joined? : Array[Restated], refuted? : Array[Refuted], settled? : Array[Settled], uncompared? : Array[Uncompared], inputs? : Array[(String, String)], guidance? : Array[(String, String)], elements? : Array[(String, String)], made_by? : String) -> Self
 pub fn Record::read(@json.Json) -> Self raise @input.InputError
 pub fn Record::unexamined(Self) -> Array[String]
 pub impl @json.ToJson for Record
@@ -642,6 +649,20 @@ pub struct Seen {
   lead : Judged
   also : FixedArray[Judged]
 }
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct Settled {
+  gave : FixedArray[Gave]
+  severity : @design.Severity
+  why : String
+}
+
+pub struct Settlement {
+  text : String
+  faults : Array[Array[(Int32, Judged)]]
+}
+pub fn Settlement::new(Verdict, @json.Json, captures~ : Array[(String, String)], inputs~ : Array[(String, String)], last? : Record, restated? : Array[Restated], joined? : Array[Restated], refuted? : Array[Refuted]) -> Self?
+pub fn Settlement::read(Self, @json.Json) -> Array[Settled] raise @input.InputError
 
 #derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct Shared {

@@ -160,12 +160,27 @@ fn asking(
 }
 
 ///|
+/// The findings of `verdict` the record will list as its own, each with its
+/// place in it: none standing in `last`, none `restated` or `refuted` names.
+fn own_findings(
+  verdict : Verdict,
+  captures : Array[(String, String)],
+  inputs : Array[(String, String)],
+  last : Record?,
+  restated~ : Array[Restated],
+  refuted~ : Array[Refuted],
+) -> Array[(Int32, Judged)] {
+  Carried::new(verdict, captures, inputs, last, refuted~).others.filter(o => {
+    !restated.iter().any(r => r.finding == o.0)
+  })
+}
+
+///|
 /// The question to ask of `verdict`, joined of the parts several reviewers
-/// answered: each of its findings that the record will list as its own
-/// (none standing in `last`, none `restated` or `refuted` names), with the earlier ones
+/// answered: each of its own findings (`own_findings`), with the earlier ones
 /// on the same screen, in any state, whatever severity each was given: two
-/// parts may weigh one fault differently, and the entry is then the
-/// highest's (`Seen`). One of its own key is a candidate too,
+/// parts may weigh one fault differently, which `Settlement` then asks of.
+/// One of its own key is a candidate too,
 /// though they are one entry already: a reviewer that says so is right, and
 /// refused it would cost every other pair. None when no finding has a
 /// candidate of another key.
@@ -177,10 +192,7 @@ pub fn Restatement::between(
   restated~ : Array[Restated] = [],
   refuted~ : Array[Refuted] = [],
 ) -> Restatement? {
-  let own = Carried::new(verdict, captures, inputs, last, refuted~).others.filter(o => {
-      !restated.iter().any(r => r.finding == o.0)
-    },
-  )
+  let own = own_findings(verdict, captures, inputs, last, restated~, refuted~)
   let asked = []
   let mut apart = false
   for k, o in own {

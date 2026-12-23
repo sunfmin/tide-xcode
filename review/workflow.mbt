@@ -149,7 +149,7 @@ pub fn scope(current : Evidence, base : Evidence?) -> Scope {
 
 ///|
 /// What makes a reviewer's finding a `warning` or a `review`: the reviewer
-/// is told it, and `help layout` gives it.
+/// is told it, and `help design` gives it.
 pub let severity_rule : String =
   #|It is a `warning` when both hold: the `guidance` of an entry it cites itself names what must be, or must not be, there (a limit, a place, a part, a state); and the capture breaks that by what is read off it, a frame, a measured color or size, a cut word, a missing label, with nothing left to weigh; that its harm is small makes it no `review`. It is a `review` when someone has to weigh it: how clear, faint, crowded, alike, prominent or memorable a thing is, or what a person may think, miss or mistake. The app's signature is a `warning` as the paragraph on `plan` says. Any other no to a question of `rubric`, and the look of what the platform draws and the author does not set (a Mac sidebar's grey section header) are `review` always. In doubt, it is a `review`.
 
@@ -639,6 +639,22 @@ fn noted(
 }
 
 ///|
+/// The `severity` of `f`, at `path`, one a reviewer may give.
+fn reviewer_severity(
+  f : @input.Obj,
+  path : String,
+) -> @design.Severity raise @input.InputError {
+  match f.string("severity") {
+    "warning" => Warning
+    "review" => Review
+    s =>
+      raise @input.BadInput(
+        "\{path}.severity is `\{s}`: a reviewer raises `warning` or `review`, never an error, which only the tool's rules decide",
+      )
+  }
+}
+
+///|
 /// The finding `f`, at `path` of what holds it: of a record's, `keyed`,
 /// the `key` it was named when it is not its own.
 fn judged(
@@ -647,16 +663,8 @@ fn judged(
   keyed~ : Bool = false,
 ) -> Judged raise @input.InputError {
   let f = @input.Obj::new(f, path, judged_fields)
-  let severity = match f.string("severity") {
-    "warning" => @design.Severity::Warning
-    "review" => Review
-    s =>
-      raise @input.BadInput(
-        "\{path}.severity is `\{s}`: a reviewer raises `warning` or `review`, never an error, which only the tool's rules decide",
-      )
-  }
   let j = {
-    severity,
+    severity: reviewer_severity(f, path),
     guidance: FixedArray::from_array(f.strings("guidance")),
     capture: f.string("capture"),
     element: f.string_or_none("element"),
@@ -779,6 +787,9 @@ pub struct Record {
   /// The verdict's warnings their elements' own words contradict, left out
   /// of `findings`, each with those words.
   refuted : FixedArray[Refuted]
+  /// The faults the verdict's parts weighed differently, each with what they
+  /// gave it and the severity the reviewer, asked, settled on.
+  settled : FixedArray[Settled]
   /// The reviewer's answer to each comparison of the request.
   preferences : FixedArray[Preference]
   /// The last record's findings on captures drawn anew since, which each
@@ -808,7 +819,7 @@ pub struct Record {
 
 ///|
 /// The record's JSON, its digest aside: `captures`, `findings`,
-/// `restated` and `refuted` only when there are some.
+/// `restated`, `refuted` and `settled` only when there are some.
 fn Record::body(self : Record) -> Map[String, Json] {
   let body : Map[String, Json] = {
     "kind": Json::string(record_kind),
@@ -840,6 +851,9 @@ fn Record::body(self : Record) -> Map[String, Json] {
   }
   if self.refuted.length() > 0 {
     body["refuted"] = ToJson::to_json(self.refuted)
+  }
+  if self.settled.length() > 0 {
+    body["settled"] = ToJson::to_json(self.settled)
   }
   if self.notes.length() > 0 {
     body["notes"] = ToJson::to_json(self.notes)
@@ -1425,6 +1439,8 @@ fn Carried::new(
 /// it. One that `joined` names, the answer to `Restatement::between`, is
 /// listed with the key of the verdict's finding it states again. One that
 /// `refuted` names, the answer to the verdict's `Recheck`, is not listed.
+/// A warning of a fault that `settled`, the answer to the verdict's
+/// `Settlement`, finds a review item is listed as one.
 /// One `last` let by as a review item on the same element of the same
 /// capture stays one where only the rest of the screen was drawn anew, by
 /// `elements`, the `Spot::digest` of each element the verdict names.
@@ -1441,6 +1457,7 @@ pub fn Record::new(
   restated~ : Array[Restated] = [],
   joined~ : Array[Restated] = [],
   refuted~ : Array[Refuted] = [],
+  settled~ : Array[Settled] = [],
   uncompared~ : Array[Uncompared] = [],
   inputs~ : Array[(String, String)] = [],
   guidance~ : Array[(String, String)] = [],
@@ -1454,8 +1471,8 @@ pub fn Record::new(
     ..carried.others.filter_map(o => {
       match restated.iter().find_first(r => r.finding == o.0) {
         None => {
-          let severity = if last is Some(last) &&
-            last.let_by(o.1, inputs, elements) {
+          let severity = if settled_as_review(settled, o.0) ||
+            (last is Some(last) && last.let_by(o.1, inputs, elements)) {
             @design.Review
           } else {
             o.1.severity
@@ -1485,6 +1502,7 @@ pub fn Record::new(
     findings: FixedArray::from_array(findings),
     restated: FixedArray::from_array(restated),
     refuted: FixedArray::from_array(refuted),
+    settled: FixedArray::from_array(settled),
     preferences: FixedArray::from_array(preferences),
     notes: FixedArray::from_array(notes(last, captures)),
     uncompared: FixedArray::from_array(uncompared),
@@ -1531,8 +1549,8 @@ pub(all) enum Given {
 pub fn Record::read(json : Json) -> Record raise @input.InputError {
   let o = @input.Obj::stamped(json, "the review record", record_kind, 1, [
     "request", "revision", "reviewer", "captures", "verdict", "findings", "restated",
-    "refuted", "preferences", "notes", "uncompared", "inputs", "guidance", "named_elements",
-    made_by_field, "digest",
+    "refuted", "settled", "preferences", "notes", "uncompared", "inputs", "guidance",
+    "named_elements", made_by_field, "digest",
   ])
   let claimed = o.string("digest")
   let written = json is Object(fields) &&
@@ -1567,6 +1585,11 @@ pub fn Record::read(json : Json) -> Record raise @input.InputError {
       o
       .items("refuted")
       .mapi((i, r) => refuted(r, "the review record's refuted[\{i}]")),
+    ),
+    settled: FixedArray::from_array(
+      o
+      .items("settled")
+      .mapi((i, s) => settled(s, "the review record's settled[\{i}]")),
     ),
     preferences: FixedArray::from_array(
       o
