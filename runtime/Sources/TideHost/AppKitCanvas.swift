@@ -134,6 +134,10 @@ enum Accessibility {
     /// frame is not the label's, each run is set in the one
     /// `DrawnFonts.drawing` gives it.
     static func typeset(_ element: NSObject, text: String?, drawn: () -> [(name: String, points: Double)] = { [] }) -> (font: TextFont?, largest: Double?, words: NSAttributedString?) {
+        // A window with a toolbar gives its title's field cell by a proxy of
+        // another parent, which has neither font nor attributed text (macOS 27.3).
+        let real = NSSelectorFromString("realElement")
+        let element = element.responds(to: real) ? element.perform(real)?.takeUnretainedValue() as? NSObject ?? element : element
         if let own = (element as? NSCell)?.font ?? (element as? NSTextView)?.font ?? (element as? NSControl)?.font {
             return (TextFont(name: own.fontName, points: own.pointSize), own.pointSize, text.flatMap { $0.isEmpty ? nil : NSAttributedString(string: $0, attributes: [.font: own]) })
         }

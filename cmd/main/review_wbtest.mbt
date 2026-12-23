@@ -1260,6 +1260,10 @@ async test "help gives a quiet second button and a Mac's hard scroll edge, code 
       "On a ground of the app's own", "`.clipped()` on each vertical `ScrollView` under the bar",
       "`.modifier(ClearTitlebar())`", "not `HardTopEdge`", "its captures draw the same",
       "in the app and in its captures",
+      // A dark ground beside the pale one, and the ground under the bar.
+       "one that stops at the bar leaves the band white", "A ground dark in the light appearance",
+      "`.modifier(DarkTitlebar(ground: DesignTokens.Colors.clay))`", "a live window and its captures ignore it",
+      "put `.environment(\\.colorScheme, .dark)` last on it",
     ] {
     assert_true(layout.contains(line), msg=line)
   }
@@ -1272,6 +1276,7 @@ async test "help gives a quiet second button and a Mac's hard scroll edge, code 
     $|import SwiftUI
     $|\{code(layout, "struct HardTopEdge")}
     $|\{code(layout, "struct ClearTitlebar")}
+    $|\{code(layout, "struct DarkTitlebar")}
     #|enum DesignTokens {
     #|    enum Controls { static let minimumTarget: CGFloat = 44 }
     #|    enum Colors { static let textPrimary = Color.primary }

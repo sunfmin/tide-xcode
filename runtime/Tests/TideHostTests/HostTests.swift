@@ -555,6 +555,50 @@ final class HostTests: XCTestCase {
         }
     }
 
+    /// A Mac window's title over an app's own dark ground, light or dark:
+    /// AppKit's semibold 15 pt, read with its size so `contrast` judges it,
+    /// near black in light whatever `toolbarColorScheme` asks, as an app's
+    /// own window draws it (`screencapture -l`, macOS 27.3), and light
+    /// where the bar is given the dark appearance `help layout` writes.
+    func testAMacCapturesTitleIsReadWithItsFontAndTakesTheBarsOwnAppearance() throws {
+        let clay = Color(.sRGB, red: 0xA0 / 255, green: 0x47 / 255, blue: 0x2B / 255)
+        for (dark, own, light) in [(false, false, false), (false, true, true), (true, false, true), (true, true, true)] {
+            let variant = Variant("mac", platform: "Mac", width: 700, height: 300, dark: dark)
+            let canvas = Canvas(variant, whole: false)
+            defer { canvas.close() }
+            canvas.place(NSHostingView(rootView: NavigationStack {
+                clay.ignoresSafeArea()
+                    .navigationTitle("November 29")
+                    .toolbar { ToolbarItem { Button("Add", systemImage: "plus") {} } }
+                    .toolbarColorScheme(.dark, for: .windowToolbar)
+                    .modifier(Bar(visibility: .hidden))
+                    .background { if own { DarkTitlebar() } }
+            }.variant(variant)))
+            canvas.turn()
+            let elements = Evidence.elements(canvas.found(), png: try canvas.png(opaque: true).png, scale: 2, window: canvas.size, drawings: canvas.drawings)
+            let title = try XCTUnwrap(elements.first { $0.id == "navigation-title" }, "\(elements)")
+            let said = "dark \(dark), own \(own): \(title)"
+            XCTAssertEqual(title.points, 15, said)
+            XCTAssertEqual(title.weight, "semibold", said)
+            XCTAssertEqual(title.background, "#A0472B", said)
+            let red = try XCTUnwrap(title.foreground.flatMap { Int($0.dropFirst().prefix(2), radix: 16) }, said)
+            XCTAssertTrue(light ? red > 0xE0 : red < 0x30, said)
+        }
+    }
+
+    /// `help layout`'s dark bar.
+    private struct DarkTitlebar: NSViewRepresentable {
+        final class Setter: NSView {
+            override func viewDidMoveToWindow() {
+                super.viewDidMoveToWindow()
+                window?.contentView?.superview?.subviews.first { String(describing: type(of: $0)) == "NSTitlebarContainerView" }?
+                    .appearance = NSAppearance(named: .darkAqua)
+            }
+        }
+        func makeNSView(context: Context) -> Setter { Setter() }
+        func updateNSView(_ view: Setter, context: Context) {}
+    }
+
     /// The title bar follows the content from one state to the next, and is
     /// the content's own where that set it on the window itself.
     func testAMacCapturesTitleBarFollowsItsContent() throws {

@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "AppKit asks the window for it at every layout of the bar, so a stand-in would be in every capture.",
+  "source": "docs/adr/0138-a-mac-windows-title-is-read-as-small-text.md:27",
+  "why": "a way tried and left, no behaviour"
+}

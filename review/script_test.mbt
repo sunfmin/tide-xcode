@@ -3,7 +3,8 @@
 let tibetan : String = "གསེག་མ་མཐོ་པོའི་བྲག་བར་དུ་ཁེར་རྐྱང་སྐྱེ།"
 
 ///|
-/// The texts of Metok's opened flower on the Mac, in `words`: three labels
+/// The texts of Metok's opened flower on the Mac, in `words`: the window's
+/// title at the 15 pt macOS sets it in, whatever its script, three labels
 /// at `points` and a note whose size its host could not tell.
 fn flower(words : String, points : Double) -> Array[Map[String, Json]] {
   let labels : Array[Map[String, Json]] = ["text", "text-2", "text-4"].map(id => {
@@ -17,7 +18,13 @@ fn flower(words : String, points : Double) -> Array[Map[String, Json]] {
     "role": "text",
     "text": Json::string(words),
   }
-  [..labels, note]
+  let title : Map[String, Json] = {
+    "id": "navigation-title",
+    "role": "text",
+    "text": Json::string(words),
+    "points": 15.0,
+  }
+  [title, ..labels, note]
 }
 
 ///|

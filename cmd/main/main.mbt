@@ -348,7 +348,7 @@ let layout_topic : @help.Topic = @help.Topic::new(
     #|}
     #|```
     #|
-    #|On a ground of the app's own (a mud wall, `#F4E9D6`), not `HardTopEdge`: the band it draws there is a paler block over the scrolling column, and with the inspector open the bar draws near white (`#FFFDF9`) across the whole window, whatever `.scrollEdgeEffectStyle` or `.scrollEdgeEffectHidden` says. Take the bar's ground away, so the content's shows through it, and stop what scrolls at the bar's foot, as with no ground its words run sharp through the title: `.modifier(ClearTitlebar())` on the content that has the ground, inside the stack, and, on the Mac alone, `.clipped()` on each vertical `ScrollView` under the bar. The band is then the ground's own color, `#F4E9D6` in light and `#2B241C` in dark, inspector open or closed, scrolled or not (macOS 27.3, a live SwiftUI app's window), and its captures draw the same:
+    #|On a ground of the app's own (a mud wall, `#F4E9D6`), not `HardTopEdge`: the band it draws there is a paler block over the scrolling column, and with the inspector open the bar draws near white (`#FFFDF9`) across the whole window, whatever `.scrollEdgeEffectStyle` or `.scrollEdgeEffectHidden` says. Take the bar's ground away, so the content's shows through it, and stop what scrolls at the bar's foot, as with no ground its words run sharp through the title: `.modifier(ClearTitlebar())` on the content that has the ground, inside the stack, and, on the Mac alone, `.clipped()` on each vertical `ScrollView` under the bar. The band is then the ground's own color, `#F4E9D6` in light and `#2B241C` in dark, inspector open or closed, scrolled or not (macOS 27.3, a live SwiftUI app's window), and its captures draw the same. The ground itself runs under the bar, `.background { Wall().ignoresSafeArea() }`, its top edge among them: one that stops at the bar leaves the band white, `.hidden` or not:
     #|
     #|```swift
     #|struct ClearTitlebar: ViewModifier {
@@ -363,6 +363,42 @@ let layout_topic : @help.Topic = @help.Topic::new(
     #|```
     #|
     #|A color in place of `.hidden`, `.toolbarBackground(_:for: .windowToolbar)`, is drawn across the whole band, the inspector's part too, in the app and in its captures; `.visible` alone leaves the system's bar.
+    #|
+    #|A ground dark in the light appearance (a terracotta floor, `#A0472B`) takes the bar's words light too, by `.modifier(DarkTitlebar(ground: DesignTokens.Colors.clay))` in place of `ClearTitlebar`. Not by `.toolbarColorScheme(.dark, for: .windowToolbar)`: a live window and its captures ignore it (macOS 27.3), the title staying near black, 3.15:1, a `contrast` error. Nor by `.preferredColorScheme(.dark)`, which turns the content's colors dark with it. This gives the title bar alone the dark appearance: in a live window, light and dark, the title is near white, `#F0E3DF`, 4.88:1 on that clay, and Back and the toolbar's items light on dark glass, from one screen to the next, after a resize and a change of appearance; its captures draw the same. The iPhone's bar does take `.toolbarColorScheme(.dark, for: .navigationBar)`:
+    #|
+    #|```swift
+    #|struct DarkTitlebar: ViewModifier {
+    #|    let ground: Color
+    #|    @Environment(\.self) private var environment
+    #|    func body(content: Content) -> some View {
+    #|        #if os(macOS)
+    #|        // The window's own value of the token: the bar, dark, would take its dark one.
+    #|        content.toolbarBackground(Color(ground.resolve(in: environment)), for: .windowToolbar)
+    #|            .background { DarkBar().accessibilityHidden(true) }
+    #|        #else
+    #|        content
+    #|        #endif
+    #|    }
+    #|}
+    #|
+    #|#if os(macOS)
+    #|private struct DarkBar: NSViewRepresentable {
+    #|    final class Setter: NSView {
+    #|        override func viewDidMoveToWindow() {
+    #|            super.viewDidMoveToWindow()
+    #|            // AppKit's view of the title bar, its toolbar and the window's buttons; a macOS that
+    #|            // names it otherwise leaves the bar as it was, and `contrast` tells.
+    #|            window?.contentView?.superview?.subviews.first { String(describing: type(of: $0)) == "NSTitlebarContainerView" }?
+    #|                .appearance = NSAppearance(named: .darkAqua)
+    #|        }
+    #|    }
+    #|    func makeNSView(context: Context) -> Setter { Setter() }
+    #|    func updateNSView(_ view: Setter, context: Context) {}
+    #|}
+    #|#endif
+    #|```
+    #|
+    #|A drawn ground (tiles, a grain) that is to go on under the bar takes `.hidden` in place of the color, on a screen with no inspector: over an inspector's pale column the bar's light symbols are lost. The bar stays dark for the window's life, so every screen of the window has the dark ground. A toolbar button with `.keyboardShortcut` or `.disabled` on it takes the window's appearance and not the bar's, its symbol black on the dark glass in light, in the live window as in the capture, and no rule reads a symbol: put `.environment(\.colorScheme, .dark)` last on it, after them.
     #|
     #|Some content is short: a few items reach `most` and stop, centred in the width, with room under them. The plan says what the room left holds, in its Layout: the opened item (the first opened beside it), a summary the items add up to (a week's totals, the month's rain), or nothing, blank on purpose, as a short list keeps its size and the window may open smaller (the design system's `window`). It is not left blank by default, nor filled by a drawing set larger than the pictures bear.
     #|

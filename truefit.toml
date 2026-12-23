@@ -2319,6 +2319,30 @@ source = "docs/adr/0134-a-symbols-button-is-sized-by-its-frame.md:7"
 check = ["test mac_sizing: a button of one symbol framed 44 pt or more is sized to a touch target, plain or bordered; a drawing as tall is not"]
 
 [[promise]]
+name = "a-captures-title-is-the-live-windows"
+says = "The capture draws the title as a live window does: `toolbarColorScheme` changes nothing, and the appearance the content gives the title bar's own view is kept."
+source = "docs/adr/0138-a-mac-windows-title-is-read-as-small-text.md:19"
+check = ["test HostTests/testAMacCapturesTitleIsReadWithItsFontAndTakesTheBarsOwnAppearance"]
+
+[[promise]]
+name = "help-layout-gives-a-dark-bar"
+says = "`help layout` gives that view the dark appearance over a ground dark in light."
+source = "docs/adr/0138-a-mac-windows-title-is-read-as-small-text.md:19"
+check = ["test help gives a quiet second button and a Mac's hard scroll edge, code that compiles at the starter's deployment targets"]
+
+[[promise]]
+name = "a-mac-title-is-read-with-its-font"
+says = "The host reads the window's title with its font, AppKit's semibold 15 pt, so `contrast` holds it to 4.5:1."
+source = "docs/adr/0138-a-mac-windows-title-is-read-as-small-text.md:21"
+check = ["test HostTests/testAMacCapturesTitleIsReadWithItsFontAndTakesTheBarsOwnAppearance"]
+
+[[promise]]
+name = "script-size-leaves-the-mac-title-out"
+says = "`script_size` leaves the Mac window's title out: macOS sets it at one size in every script, and no app draws it larger."
+source = "docs/adr/0138-a-mac-windows-title-is-read-as-small-text.md:23"
+check = ["test script_size: Tibetan drawn 1.3 times larger on the Mac, as help scripts says, is no finding, nor English"]
+
+[[promise]]
 name = "a-review-item-stays-one-while-its-element-is-as-it-was"
 says = "When the next verdict names a Review item of the last record again as a warning, on the same capture and element with a shared guidance id, and that digest is the same, the record lists it as a Review item, in the new verdict's words."
 source = "docs/adr/0137-a-review-item-stays-one-while-its-element-is-as-it-was.md:9"

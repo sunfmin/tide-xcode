@@ -44,11 +44,16 @@ fn writes(words : String, first : Int32, last : Int32) -> Bool {
 /// The smallest size of the visible texts of `c` whose host told their
 /// size, of those that `keep` keeps; none where it holds none. The smallest
 /// is of a text style drawn larger, as a title, `script_largest` or more,
-/// may be drawn as Latin's.
+/// may be drawn as Latin's. A Mac window's title is not of them: macOS sets
+/// it at one size, whatever its script, and no app draws it larger.
 fn Capture::text_size_of(self : Capture, keep : (String) -> Bool) -> Double? {
   let mut least = None
   for e in self.elements {
-    if e.text is Some(t) && !e.hidden && e.points is Some(p) && keep(t) {
+    if e.text is Some(t) &&
+      !e.hidden &&
+      e.points is Some(p) &&
+      !(self.variant.platform is MacOS && e.id == "navigation-title") &&
+      keep(t) {
       least = Some(if least is Some(l) && l < p { l } else { p })
     }
   }
