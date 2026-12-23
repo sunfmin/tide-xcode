@@ -16,7 +16,7 @@ enum Borders {
 
     /// Runs `body`, which draws `views`, with each such border drawn by a
     /// layer of its path in its place, then gives the layers back as they were.
-    static func drawn(in views: [NSView], _ body: () -> Void) {
+    static func drawn(in views: [NSView], _ body: () throws -> Void) rethrows {
         let bordered = views.compactMap(\.layer).flatMap(meeting).map { (layer: $0, width: $0.borderWidth, ring: ring(of: $0)) }
         func draw(byRing: Bool) {
             CATransaction.begin()
@@ -28,8 +28,8 @@ enum Borders {
             CATransaction.commit()
         }
         draw(byRing: true)
-        body()
-        draw(byRing: false)
+        defer { draw(byRing: false) }
+        try body()
     }
 
     /// The layers under `layer`, itself among them, whose border's corners

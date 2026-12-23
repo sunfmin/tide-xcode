@@ -383,22 +383,26 @@ final class Canvas {
             return made
         }
         let drawn = try make(alpha: true)
-        Borders.drawn(in: [frame] + sheets.compactMap(\.contentView)) {
-            Vibrancy.hiding(placeholderLabels) {
-                // A column's glass and its content lie under the scroll pockets
-                // and the title bar; a tinted glass is the toolbar's own, over them.
-                var items: [NSView] = []
-                if #available(macOS 26, *) { items = Self.itemsOverColumns(of: frame) }
-                ScrollPocket.drawing(frame, in: bounds, into: drawn, leaving: items.compactMap(\.layer)) {
-                    frame.cacheDisplay(in: bounds, to: drawn)
-                    drawMarkers(of: frame, in: bounds, into: drawn)
-                    if #available(macOS 26, *) { fill(Self.columns(of: frame), of: frame, in: bounds, into: drawn) }
+        let shown = [frame] + sheets.compactMap(\.contentView)
+        try Borders.drawn(in: shown) {
+            try Vibrancy.hiding(placeholderLabels) {
+                // Of what the two above leave each layer.
+                try Filters.drawn(in: shown, scale: Double(scale)) {
+                    // A column's glass and its content lie under the scroll pockets
+                    // and the title bar; a tinted glass is the toolbar's own, over them.
+                    var items: [NSView] = []
+                    if #available(macOS 26, *) { items = Self.itemsOverColumns(of: frame) }
+                    ScrollPocket.drawing(frame, in: bounds, into: drawn, leaving: items.compactMap(\.layer)) {
+                        frame.cacheDisplay(in: bounds, to: drawn)
+                        drawMarkers(of: frame, in: bounds, into: drawn)
+                        if #available(macOS 26, *) { fill(Self.columns(of: frame), of: frame, in: bounds, into: drawn) }
+                    }
+                    if #available(macOS 26, *) {
+                        fill(Self.glasses(of: frame).filter { $0.tintColor != nil }, of: frame, in: bounds, into: drawn)
+                        draw(items, of: frame, in: bounds, into: drawn)
+                    }
+                    drawSheets(in: bounds, into: drawn)
                 }
-                if #available(macOS 26, *) {
-                    fill(Self.glasses(of: frame).filter { $0.tintColor != nil }, of: frame, in: bounds, into: drawn)
-                    draw(items, of: frame, in: bounds, into: drawn)
-                }
-                drawSheets(in: bounds, into: drawn)
             }
         }
         var bitmap = drawn
@@ -468,7 +472,9 @@ final class Canvas {
             // A column's vibrant layers, a mask each that the window server
             // paints through, are drawn by `Vibrancy` and left out of the
             // views' drawing, the two in turn as its layers lie.
-            let documents = Canvas.views(in: content).compactMap { ($0 as? NSScrollView)?.documentView }.filter { !$0.isHiddenOrHasHiddenAncestor }
+            let documents = Canvas.views(in: content).compactMap { ($0 as? NSScrollView)?.documentView }
+                // One in a view `Filters` pictures is in its picture.
+                .filter { view in !view.isHiddenOrHasHiddenAncestor && !sequence(first: view, next: \.superview).contains { $0.layer?.isHidden == true } }
             let passes = columns.contains(glass) ? Vibrancy.passes(in: content, shape: shape, frame: frame) : [Vibrancy.Pass()]
             for (index, pass) in passes.enumerated() {
                 NSGraphicsContext.current?.cgContext.flush()
@@ -601,9 +607,11 @@ final class Canvas {
     var glass: Glass? { nil }
 
     /// What is presented over the window that `png` does not draw, each
-    /// named (`an alert`): its capture shows the window without it.
+    /// named (`an alert`), and what it draws without an effect the screen
+    /// gives it (`Filters.undrawn`): its capture shows the window without it.
     var undrawn: [String] {
         presented.filter { !Canvas.isSheet($0) }.map { $0 is NSPanel && String(describing: type(of: $0)).contains("Alert") ? "an alert" : "a window (\(type(of: $0)))" }
+            + Filters.undrawn(in: ([window] + sheets).compactMap(\.contentView))
     }
 
     /// None: the Mac does not tell an element drawn with a label and no

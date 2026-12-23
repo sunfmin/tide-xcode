@@ -2415,7 +2415,7 @@ final class HostTests: XCTestCase {
         var alert = drawn
         alert.undrawn = ["an alert"]
         let failing = Captures.failing(host.catalog, [drawn, alert])
-        XCTAssertEqual(failing["list-two"], ["list-two presents an alert this host does not draw: its capture shows the screen without it (`tide-xcode help design`)"])
+        XCTAssertEqual(failing["list-two"], ["list-two presents an alert this host does not draw: its capture shows the screen without it (`tide-xcode help captures`)"])
     }
 
     /// A capture whose elements leave out what its scenario expects shown

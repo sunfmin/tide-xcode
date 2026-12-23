@@ -54,6 +54,18 @@ source = "docs/adr/0024-mac-host-linked-with-its-sdk.md:17"
 check = ["test HostTests/testAMacCaptureDrawsAnEmptyFieldsPlaceholderOnceInItsColor"]
 
 [[promise]]
+name = "mac-host-draws-a-layers-filter"
+says = "It is within 2 levels of 255 of a photographed window, light and dark (macOS 27.3)."
+source = "docs/adr/0139-a-mac-capture-draws-a-views-filter.md:7"
+check = ["test FilterTests/testAMacCaptureDrawsAFilteredViewAsAWindowDoes"]
+
+[[promise]]
+name = "mac-host-names-the-effects-it-leaves-out"
+says = "What the capture does not draw is named as left out, as an alert is, and fails its scenario"
+source = "docs/adr/0139-a-mac-capture-draws-a-views-filter.md:9"
+check = ["test FilterTests/testAMacCaptureNamesABlendModeAndAFilterItDoesNotDraw, HostTests/testACaptureMissingWhatItsScenarioPresentsFailsTheScenario"]
+
+[[promise]]
 name = "ios-host-linked-with-its-sdk"
 says = "The iOS host's app is linked recording the SDK it is built with, for the simulator and for iOS, on the Mac or a device."
 source = "docs/adr/0036-ios-host-linked-with-its-sdk.md:7"

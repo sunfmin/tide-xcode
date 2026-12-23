@@ -204,7 +204,7 @@ public enum Captures {
         var failing = Dictionary(uniqueKeysWithValues: catalog.scenarios.filter { !$0.failures.isEmpty }.map { ($0.id, $0.failures) })
         for capture in captures {
             var faults = (capture.undrawn ?? []).map {
-                "\(capture.scenario) presents \($0) this host does not draw: its capture shows the screen without it (`tide-xcode help design`)"
+                "\(capture.scenario) presents \($0) this host does not draw: its capture shows the screen without it (`tide-xcode help captures`)"
             }
             if let target = capture.presentation.scroll, !capture.elements.contains(where: { $0.id == target }) {
                 let mend: String
