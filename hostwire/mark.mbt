@@ -64,14 +64,14 @@ let count_every : Double = 10.0
 /// A host's run told to a person as its marks come: what it begins and has
 /// ended, and how many captures are drawn, at most once in `count_every`
 /// seconds.
-pub struct Telling {
+struct Telling {
   /// What each line begins with.
-  priv name : String
+  name : String
   /// The mark that began what the host is doing.
-  priv mut doing : Mark?
+  mut doing : Mark?
   /// The last count of captures heard, and when one was last told.
-  priv mut drawn : String
-  priv mut told : Double?
+  mut drawn : String
+  mut told : Double?
 }
 
 ///|

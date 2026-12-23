@@ -30,7 +30,8 @@ async fn existing(path : String) -> String? {
   let bytes = @fs.read_binary(path)
   Some(
     @utf8.decode(bytes) catch {
-      _ => "\u{0}binary \{bytes.length()} \{@project.digest(bytes.to_string())}"
+      _ =>
+        "\u{0}binary \{bytes.length()} \{@project.digest(Show::to_string(bytes))}"
     },
   )
 }

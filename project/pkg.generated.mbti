@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "tide-xcode/project"
 
 import {
@@ -412,9 +412,7 @@ pub struct Step {
 }
 pub impl @json.ToJson for Step
 
-pub struct Strings {
-  // private fields
-}
+type Strings
 pub fn Strings::lacks(Self, String, String) -> Bool
 pub fn Strings::missing(Self, Array[String]) -> Array[MissingString]
 pub fn Strings::new(catalog~ : String?, samples? : String, sources~ : Array[(String, String)]) -> Self
