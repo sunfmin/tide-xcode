@@ -1,0 +1,10 @@
+{
+  "tree": "0ba8dbcb239629807c316e38e88ec8bf3465a4b4+13a87a969ea8319e",
+  "lines": 155,
+  "serves": "tide-xcode#833",
+  "considered": "Record::holds and Judged::same reused for the fault, named_element, Bitmap::clip, bitmap_of and the evidence's SHA-256 guard for the element's pixels; asking the reviewer instead, a call per review",
+  "reviewer": "codex:01a2a1ee-ab8d-7713-9ed9-b9371f3abb2c:default",
+  "author": "claude-code:a152cd4a-6c80-5e52-b620-cdf985271552:opus",
+  "cut": "In review/workflow.mbt, reuse a single keyed digest comparison helper for plan_stands and let_by, preserving the missing-element guard, and replace with_kept plus the separate kept array with one merge that accepts a retention predicate. In service/frame.mbt, share the Picture::held and bitmap_of sequence between same_version and spot_digests. Repository access was unavailable, so this review covers the supplied diff only.",
+  "answer": "All three made: digest_of, Record::elements_with with its keep predicate, Picture::bitmap shared by same_version and spot_digests"
+}

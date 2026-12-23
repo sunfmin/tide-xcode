@@ -2317,3 +2317,15 @@ name = "a-symbols-button-is-a-mark-only-among-its-like"
 says = "A symbol's button is one of those marks only among others of a symbol, or where a button of none in its container is as large: the minus and plus stood in the shop's own container, beside the things drawn in it, and had passed as marks."
 source = "docs/adr/0134-a-symbols-button-is-sized-by-its-frame.md:7"
 check = ["test mac_sizing: a button of one symbol framed 44 pt or more is sized to a touch target, plain or bordered; a drawing as tall is not"]
+
+[[promise]]
+name = "a-review-item-stays-one-while-its-element-is-as-it-was"
+says = "When the next verdict names a Review item of the last record again as a warning, on the same capture and element with a shared guidance id, and that digest is the same, the record lists it as a Review item, in the new verdict's words."
+source = "docs/adr/0137-a-review-item-stays-one-while-its-element-is-as-it-was.md:9"
+check = ["test a review item stays one on a capture redrawn elsewhere while its element is as it was, and is judged anew once that is redrawn", "test review run --last: a review item called a warning on a capture redrawn elsewhere stays one, and blocks where its element was redrawn"]
+
+[[promise]]
+name = "only-a-rise-is-held-back-on-a-redrawn-capture"
+says = "Only a rise is held back."
+source = "docs/adr/0137-a-review-item-stays-one-while-its-element-is-as-it-was.md:13"
+check = ["test a review item stays one on a capture redrawn elsewhere while its element is as it was, and is judged anew once that is redrawn"]

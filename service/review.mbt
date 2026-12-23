@@ -666,8 +666,18 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
     })
     let (answers, uncompared) = compared
     let preferences = answers.filter_map(p => p)
+    let elements = match verdict.val {
+      Some(verdict) => spot_digests(@review.spots(request, verdict))
+      None => []
+    }
     if lacked is Some(_) && last is Some(last) {
-      return last.completed(verdict.val, preferences, uncompared, refuted~)
+      return last.completed(
+        verdict.val,
+        preferences,
+        uncompared,
+        refuted~,
+        elements~,
+      )
     }
     let orders = @review.agreement(answers)
     say(
@@ -687,6 +697,7 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
       uncompared~,
       inputs~,
       guidance=@review.entries(request),
+      elements~,
       made_by?=@review.made_by(request),
     )
   })

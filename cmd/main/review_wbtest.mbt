@@ -505,6 +505,85 @@ async test "review run --last: a review item stands when the next reviewer calls
 }
 
 ///|
+async test "review run --last: a review item called a warning on a capture redrawn elsewhere stays one, and blocks where its element was redrawn" {
+  let exe = binary()
+  @scratch.with_dir("redrawn", async fn(dir) {
+    // `one-drawn` and `one-settled` read as bitmaps, differ in no column before the fifth.
+    let reviewed = async fn(
+      image : String,
+      width : Int32,
+      mode : String,
+      last : Array[String],
+    ) {
+      let (path, bytes) = frame(image)
+      let evidence = save(dir, "\{image}.json", {
+        "kind": "tide-xcode.evidence",
+        "version": 1,
+        "revision": "a",
+        "captures": Json::array(
+          [("light", "en", "large"), ("dark", "zh-Hans", "accessibility3")].map(v => {
+              "screen": "Line",
+              "state": "open",
+              "variant": {
+                "platform": "iOS",
+                "size": "100x88",
+                "appearance": Json::string(v.0),
+                "locale": Json::string(v.1),
+                "text_size": Json::string(v.2),
+              },
+              "host": "iOS",
+              "digest": Json::string("sha256:\{@approval.sha256_hex(bytes)}"),
+              "image": Json::string(path),
+              "elements": [
+                {
+                  "id": "submit",
+                  "role": "image",
+                  "label": "The line",
+                  "frame": [0, 0, width, 88],
+                },
+              ],
+            },
+          ),
+        ),
+      })
+      let (_, request) = tide(exe, [
+        "review",
+        "request",
+        "--evidence",
+        evidence,
+        "--system",
+        "\{fixtures}/design-system.json",
+        "--revision",
+        "a",
+      ])
+      let (code, record) = tide(
+        exe,
+        [
+          "review",
+          "run",
+          "--request",
+          save(dir, "request.json", request),
+          ..last,
+        ],
+        env=reviewer(mode),
+      )
+      guard code == 0 else { fail(record.stringify()) }
+      record
+    }
+    for drawn in [(4, "review"), (100, "warning")] {
+      let (width, severity) = drawn
+      let first = reviewed("one-drawn", width, "review", [])
+      let last = ["--last", save(dir, "first.json", first)]
+      let second = reviewed("one-settled", width, "warning", last)
+      guard field(second, "findings") is Array([finding]) else {
+        fail("not one finding: \{second.stringify()}")
+      }
+      assert_eq(field(finding, "severity"), Json::string(severity))
+    }
+  })
+}
+
+///|
 async test "review run --last: the reviewer is asked which findings restate standing ones, and one that does is listed once; unanswered, it is listed apart" {
   let exe = binary()
   @scratch.with_dir("restated", async fn(dir) {

@@ -74,7 +74,7 @@ pub fn Recheck::new(
     let (n, finding) = other
     guard finding.severity == Warning &&
       finding.guidance.iter().any(g => spoken_entries.contains(g)) &&
-      named_element(request, finding) is Some(element) else {
+      named_element(request, finding) is Some((_, element)) else {
       continue
     }
     let spoken = spoken_fields.filter_map(f => {
@@ -106,9 +106,12 @@ pub fn Recheck::new(
 }
 
 ///|
-/// The element `finding` names, as `request` holds it on the capture it
-/// cites.
-fn named_element(request : Json, finding : Judged) -> Map[String, Json]? {
+/// The capture `finding` cites and the element it names there, as `request`
+/// holds them.
+fn named_element(
+  request : Json,
+  finding : Judged,
+) -> (Map[String, Json], Map[String, Json])? {
   guard finding.element is Some(id) &&
     request is Object({ "scope": Array(scope), .. }) else {
     return None
@@ -122,7 +125,7 @@ fn named_element(request : Json, finding : Judged) -> Map[String, Json]? {
     }
     for e in elements {
       if e is Object(e) && e.get("id") == Some(Json::string(id)) {
-        return Some(e)
+        return Some((c, e))
       }
     }
   }
