@@ -18,25 +18,18 @@ enum Borders {
     /// layer of its path in its place, then gives the layers back as they were.
     static func drawn(in views: [NSView], _ body: () -> Void) {
         let bordered = views.compactMap(\.layer).flatMap(meeting).map { (layer: $0, width: $0.borderWidth, ring: ring(of: $0)) }
-        func swap(_ change: () -> Void) {
+        func draw(byRing: Bool) {
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            change()
+            for border in bordered {
+                border.layer.borderWidth = byRing ? 0 : border.width
+                if byRing { border.layer.addSublayer(border.ring) } else { border.ring.removeFromSuperlayer() }
+            }
             CATransaction.commit()
         }
-        swap {
-            for border in bordered {
-                border.layer.borderWidth = 0
-                border.layer.addSublayer(border.ring)
-            }
-        }
+        draw(byRing: true)
         body()
-        swap {
-            for border in bordered {
-                border.ring.removeFromSuperlayer()
-                border.layer.borderWidth = border.width
-            }
-        }
+        draw(byRing: false)
     }
 
     /// The layers under `layer`, itself among them, whose border's corners

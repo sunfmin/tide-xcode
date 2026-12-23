@@ -1,0 +1,10 @@
+{
+  "tree": "b3224a990e992d6d67cb053b116922447873c361+c3902c75e5fb3fd1",
+  "lines": 44,
+  "serves": "tide-xcode#834",
+  "considered": "Vibrancy.hiding, which only hides layers and cannot stand one in for a border; setting the corner curve to circular while drawing, which draws another shape than the window server's; a radius a little smaller, which still draws the bars",
+  "reviewer": "codex:01a2a1e7-505b-7401-a394-5f28e2c43158:default",
+  "author": "claude-code:a93bffbf-259b-5fba-b59a-e3f7dfa4bdde:opus",
+  "cut": "runtime/Sources/TideHost/Borders.swift: replace the two swap closures and duplicated loops with one local setBorders(_ installed: Bool) function that wraps a single loop in the disabled-actions transaction, called before and after body().",
+  "answer": "Done: one local function, draw(byRing:), with a single loop in the transaction, called before and after body()"
+}
