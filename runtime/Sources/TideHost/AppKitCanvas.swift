@@ -379,21 +379,23 @@ final class Canvas {
             return made
         }
         let drawn = try make(alpha: true)
-        Vibrancy.hiding(placeholderLabels) {
-            // A column's glass and its content lie under the scroll pockets
-            // and the title bar; a tinted glass is the toolbar's own, over them.
-            var items: [NSView] = []
-            if #available(macOS 26, *) { items = Self.itemsOverColumns(of: frame) }
-            ScrollPocket.drawing(frame, in: bounds, into: drawn, leaving: items.compactMap(\.layer)) {
-                frame.cacheDisplay(in: bounds, to: drawn)
-                drawMarkers(of: frame, in: bounds, into: drawn)
-                if #available(macOS 26, *) { fill(Self.columns(of: frame), of: frame, in: bounds, into: drawn) }
+        Borders.drawn(in: [frame] + sheets.compactMap(\.contentView)) {
+            Vibrancy.hiding(placeholderLabels) {
+                // A column's glass and its content lie under the scroll pockets
+                // and the title bar; a tinted glass is the toolbar's own, over them.
+                var items: [NSView] = []
+                if #available(macOS 26, *) { items = Self.itemsOverColumns(of: frame) }
+                ScrollPocket.drawing(frame, in: bounds, into: drawn, leaving: items.compactMap(\.layer)) {
+                    frame.cacheDisplay(in: bounds, to: drawn)
+                    drawMarkers(of: frame, in: bounds, into: drawn)
+                    if #available(macOS 26, *) { fill(Self.columns(of: frame), of: frame, in: bounds, into: drawn) }
+                }
+                if #available(macOS 26, *) {
+                    fill(Self.glasses(of: frame).filter { $0.tintColor != nil }, of: frame, in: bounds, into: drawn)
+                    draw(items, of: frame, in: bounds, into: drawn)
+                }
+                drawSheets(in: bounds, into: drawn)
             }
-            if #available(macOS 26, *) {
-                fill(Self.glasses(of: frame).filter { $0.tintColor != nil }, of: frame, in: bounds, into: drawn)
-                draw(items, of: frame, in: bounds, into: drawn)
-            }
-            drawSheets(in: bounds, into: drawn)
         }
         var bitmap = drawn
         if opaque {
