@@ -280,9 +280,10 @@ fn quoted(text : String) -> String {
 ///|
 /// A reviewer's stdout `out` read as the one JSON value it answers, `what`
 /// naming it in a refusal: also when it printed one JSON object with words
-/// before or after it, or more than once, as reviewers have: the object is
-/// whole, and its reader checks it as any other. Refused when it holds no
-/// whole object, and when it holds objects that differ, naming the first two.
+/// before or after it, or more than once, or with a raw line break in a
+/// string, as reviewers have: the object is whole, and its reader checks it
+/// as any other. Refused when it holds no whole object, and when it holds
+/// objects that differ, naming the first two.
 fn reviewer_json(out : String, what : String) -> Json raise @input.InputError {
   @input.parse(out, what) catch {
     e => {
@@ -321,7 +322,9 @@ fn whole_objects(out : String) -> Array[(String, Json)]? {
 /// The JSON objects `text` holds one after another, whatever words between
 /// and around, each its own text; none when a brace is left unpaired, as by
 /// an object cut short at either end. Only the braces outside an object's
-/// strings are counted: each object is parsed after.
+/// strings are counted: each object is parsed after. A line break, carriage
+/// return or tab raw in a string, which can mean nothing but itself there,
+/// is written as JSON escapes it.
 fn objects(text : String) -> Array[String]? {
   let found = []
   let current = StringBuilder()
@@ -333,7 +336,12 @@ fn objects(text : String) -> Array[String]? {
       guard c != '}' else { return None }
       continue
     }
-    current.write_char(c)
+    match (in_string && !escaped, c) {
+      (true, '\n') => current.write_string("\\n")
+      (true, '\r') => current.write_string("\\r")
+      (true, '\t') => current.write_string("\\t")
+      _ => current.write_char(c)
+    }
     match (in_string, escaped, c) {
       (true, true, _) => escaped = false
       (true, false, '\\') => escaped = true
