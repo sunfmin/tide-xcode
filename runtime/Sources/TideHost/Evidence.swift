@@ -24,7 +24,8 @@ public struct Element: Codable, Equatable {
     /// What an empty field shows in its text's place. Read on iOS alone.
     public var prompt: String?
     /// Its accessibility value, as VoiceOver reads it after the label (a
-    /// row's "Done"); a field's is its `text`, a text's none.
+    /// row's "Done", the amount a figure's label names); a field's is its
+    /// `text`, and a text the app gives none has none.
     public var value: String?
     /// `[x, y, width, height]` in the window's points from its top left.
     public var frame: [Double]

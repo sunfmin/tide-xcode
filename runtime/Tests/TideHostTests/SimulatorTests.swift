@@ -1028,6 +1028,13 @@ final class SimulatorTests: XCTestCase {
         try capture("SelectableNote()", declared: SelectableNote.source, SelectableNote.check)
     }
 
+    /// A figure the app makes one element of, a text by its trait, keeps the
+    /// value the app gives it on iPhone and iPad, as on the Mac. Opt in as
+    /// the tests above.
+    func testATextTheAppGivesAValueHasIt() throws {
+        try capture("ValuedTexts()", declared: ValuedTexts.source, ValuedTexts.check)
+    }
+
     /// Words a `.clipped()` room cuts are `truncated` on iPhone and iPad, as
     /// on the Mac. Opt in as the tests above.
     func testWordsAClippedRoomCutsAreTruncated() throws {
