@@ -1,0 +1,9 @@
+{
+  "tree": "186b51daae59f502cc0bf49df8f3a2b3e48ef4d3+d1fba762150c532c",
+  "lines": 173,
+  "serves": "tide-xcode#848",
+  "considered": "one question with the joining (Restatement::between), which cannot ask a severity before its pairs are known; a rule in Seen::gather, which 21 of 26 measured faults speak against; Recheck and Restatement's reading and ask_twice, reused",
+  "reviewer": "grok:01a2a2ae-b41f-74e0-919e-2cd346952999:grok-4.7-build",
+  "author": "claude-code:ff66e1eb-655b-5193-9fee-f8067a662975:opus",
+  "as_is": "A mixed-severity fault needs its own question, answer check and record field; own_findings, reviewer_severity, numbered, first_said, Carried and ask_twice already hold the shared work, and the rest is the grouping, the asked-of check and threading settled through the record and review run."
+}

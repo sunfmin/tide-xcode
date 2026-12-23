@@ -588,6 +588,7 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
     let mut restated = []
     let mut joined = []
     let mut refuted = []
+    let mut settled = []
     let mut compared : (Array[@review.Preference?], Array[@review.Uncompared]) = (
       [],
       [],
@@ -655,6 +656,35 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
             say("review run: asking which findings of its parts are one fault")
             joined = restating(question, "joining")
           }
+          if parts > 1 &&
+            @review.Settlement::new(
+              answer,
+              request,
+              captures~,
+              inputs~,
+              last?,
+              restated~,
+              joined~,
+              refuted~,
+            )
+            is Some(question) {
+            say(
+              "review run: asking the severity of each fault its parts weighed differently",
+            )
+            settled = ask_twice(
+              reviewer,
+              question.text,
+              input="\{dir}/settlement.json",
+              question="the settlement question",
+              answer="settled list",
+              json => question.read(json),
+            ).unwrap_or([])
+            for s in settled {
+              say(
+                "review run: settled \{answer.findings[s.gave[0].finding].key()}, given \{s.gave.map(g => @help.Table::code(g.severity)).join(", ")}, as `\{@help.Table::code(s.severity)}`: \{s.why}",
+              )
+            }
+          }
         })
       }
       compared = compare_all(
@@ -694,6 +724,7 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
       restated~,
       joined~,
       refuted~,
+      settled~,
       uncompared~,
       inputs~,
       guidance=@review.entries(request),
