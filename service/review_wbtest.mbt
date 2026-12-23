@@ -78,3 +78,62 @@ test "reviewer_json names two long objects that differ by their heads, each with
     msg=message,
   )
 }
+
+///|
+/// What `ask` refuses the built-in reviewer with at a limit of 2 s, its
+/// engine the shell script `body`, which writes the pids it holds to
+/// `$dir/pids`; and which of those still run after.
+async fn overrun(body : String) -> (String, String) {
+  @scratch.with_dir("overrun", async fn(dir) {
+    let claude = "\{dir}/claude"
+    @fs.write_text(claude, "#!/bin/sh\ndir='\{dir}'\n\{body}\n")
+    @process.run("chmod", ["+x", claude]) |> ignore
+    let own = built_in(Claude, stablehand=false)
+    let reviewer = {
+      ..own,
+      program: "/usr/bin/env",
+      args: [
+        "PATH=\{dir}:/usr/bin:/bin",
+        "TMPDIR=\{dir}",
+        "TIDE_XCODE_REVIEWER_LOG=",
+        own.program,
+        ..own.args,
+      ],
+    }
+    let message = try
+      ask(reviewer, "{}", input="\{dir}/question.json", limit=2000)
+    catch {
+      Stop(Refused(error~, ..)) => error
+      e => raise e
+    } noraise {
+      (out, _) => fail("answered \{out}")
+    }
+    let pids = @fs.read_text("\{dir}/pids").trim().to_owned()
+    let left = @process.run(
+      "/bin/ps",
+      ["-o", "pid=,command=", "-p", pids.replace_all(old=" ", new=",")],
+      stdout=Collect,
+    )
+    (message, left.stdout_text())
+  })
+}
+
+///|
+async test "a reviewer ended at its limit is refused with the bytes it printed, and nothing it started is left, one that ignores TERM too" {
+  let held = "sleep 1000 &\necho $$ $! >\"$dir/pids\"\n"
+  let (message, left) = overrun(held + "printf '{\"a\": \"half'\nwait")
+  assert_true(
+    message.contains("11 bytes, no whole JSON object, within 2 s"),
+    msg=message,
+  )
+  assert_eq(left, "")
+  let (message, left) = overrun("trap '' TERM\n" + held + "wait")
+  assert_true(message.contains("answered nothing within 2 s"), msg=message)
+  assert_eq(left, "")
+}
+
+///|
+test "reviewer_json reads an object on lines of its own after words that hold braces" {
+  let value = reviewer_json("Set {a, b} {.\n```json\n{\"a\":1}\n```\n", "x")
+  assert_eq(value, { "a": 1 })
+}

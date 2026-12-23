@@ -14,6 +14,8 @@ The agent may read, and write only in a scratch directory that is its working di
 
 Amended 2026-12-21 by [ADR 0103](0103-a-first-review-of-hundreds-of-captures-finishes.md): claude was refused writes in its scratch directory too; it now has them, there alone.
 
+Amended 2026-12-24, Claude for Felix, from the QA trial of 0.1.219: an engine printed its whole answer, 42,811 bytes, and never exited, so 356 s later the call was refused as unanswered and four processes stayed. A reviewer that has printed a whole JSON object and then nothing for 3 s has answered. One at its limit is refused with the bytes it printed, unless they hold such an object. Either way every process it started is ended, by TERM, then KILL.
+
 ## Rejected
 
 The script installed by the formula, beside the binary: the binary would have to find it, and a build from source would lack it.

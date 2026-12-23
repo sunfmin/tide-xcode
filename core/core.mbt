@@ -64,6 +64,11 @@ pub fn Engine::in_stablehand(self : Engine) -> String {
 pub let reviewer_limit : Int32 = 900
 
 ///|
+/// The seconds a reviewer that has printed a whole JSON object and not ended
+/// may print nothing before that object is its answer.
+pub let reviewer_quiet : Int32 = 3
+
+///|
 /// How many reviewers `review run` keeps running at once: the verdict and the
 /// comparisons share them. A base review of 64 changed captures, 128
 /// comparisons of about 11 s each after a verdict of about 150 s, was on course
