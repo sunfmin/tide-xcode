@@ -2495,6 +2495,51 @@ test "mac_sizing: a plain button whose label is a drawing is as tall as it; one 
 }
 
 ///|
+test "mac_sizing: a row of equal buttons is drawings where the host reads no words off some; a keypad's row read whole is judged" {
+  // Mizan's rack of eight brass weights (QA trial of 0.1.218), a number
+  // struck on each, five of them read.
+  let row = (tall : Double, unread : Array[Int32]) => {
+    Array::makei(8, i => {
+      let x = 230.0 + i.to_double() * 55.0
+      let e = el("weight-\{i}", "button", [x, 508, 55, tall], fields={
+        "label": Json::string("\{i} g"),
+        "points": 13.0,
+      })
+      if !unread.contains(i) {
+        e["measured"] = true
+      }
+      e
+    })
+  }
+  let count = elements => {
+    finds("mac_sizing", elements, platform="macOS").length()
+  }
+  assert_eq(count(row(84, [2, 3, 4])), 0)
+  // Framed 44 pt, or with every key read, they are controls.
+  assert_eq(count(row(44, [])), 8)
+  assert_eq(count(row(44, [2, 3, 4])), 8)
+  assert_eq(count(row(84, [])), 8)
+  // A key whose words are covered, or that draws a symbol, is no drawing.
+  let covered = row(48, [2])
+  covered[2]["covered"] = true
+  assert_eq(count(covered), 7)
+  let delete = row(48, [7])
+  delete[7]["symbol"] = [635, 525, 13, 13]
+  assert_eq(count(delete), 8)
+  // Nor does a drawing answer for a button of another row, size or container.
+  for frame in [[230, 300, 55, 84], [700, 508, 60, 84], [700, 508, 55, 80]] {
+    let other = el("other", "button", frame.map(n => n.to_double()), fields={
+      "label": "Weigh",
+      "points": 13.0,
+      "measured": true,
+    })
+    assert_eq(count([row(84, [2])[2], other]), 1)
+  }
+  let tray = el("tray", "container", [220, 500, 125, 100])
+  assert_eq(count([tray] + row(84, [2])), 2)
+}
+
+///|
 test "starter_words: a sentence of the starter's left on a screen trips it; the app's own words and the starter's labels do not" {
   let starter = [
     "The server didn’t answer. Check your connection and try again.", "添加你想完成的第一件事。",
