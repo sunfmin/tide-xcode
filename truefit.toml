@@ -1385,6 +1385,12 @@ source = "docs/adr/0077-an-ellipsis-is-read-in-whole-lines.md:11"
 check = ["test MacCanvasInkTests/testANotesPaperUnderItsWordsIsNoEllipsisOfTheirs, SimulatorTests/testANotesPaperUnderItsWordsIsNoEllipsisOfTheirs"]
 
 [[promise]]
+name = "an-ellipsis-is-read-on-a-running-ground"
+says = "A text's lines are told apart by the rows between them that hold no letter's edge, never by a color, and each stretch of a line is read on its own ground."
+source = "docs/adr/0077-an-ellipsis-is-read-in-whole-lines.md:13"
+check = ["test MacCanvasInkTests/testARowOfTwoLinesOnARunningGroundIsNoCutLine, EvidenceTests/testAnEllipsisIsReadOnARunningGroundAndNoneInWholeLines, SimulatorTests/testARowOfTwoLinesOnARunningGroundIsNoCutLine"]
+
+[[promise]]
 name = "a-control-that-draws-no-words-has-no-text-color"
 says = "A control that draws no words of its own there, an image or shapes alone, has no text color: it is unjudged."
 source = "docs/adr/0053-a-picture-in-a-control.md:15"

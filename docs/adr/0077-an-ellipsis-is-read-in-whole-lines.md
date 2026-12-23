@@ -10,7 +10,7 @@ No ellipsis is read in a text, or a row, that the edge of the window or of a scr
 
 Of a text, only the part its letters are drawn in is read, not the box of its layer: in Arabic at 29 pt that box ends 6 pt under them. On an iPhone at accessibility3 it took in the foot of the torn paper a note stands on, whose ragged hairline read as three dots, on a note whole in view and on one scrolled under the head of its list (Sabat, a 2026-12-23 QA trial of 0.1.208).
 
-Two lines are told apart by the rows between them that hold no letter's edge, a step of color within two pixels, not by the rows of the ground's one color: Kelir's row of two lines, on lamplight running 1.6:1 from side to side, was read as one line, in which letters are as small as dots, and `truncated` with both lines whole (a 2026-12-24 QA trial of 0.1.219, iPad and Mac). A scenario's step only moved the row onto that part of the light.
+A text's lines are told apart by the rows between them that hold no letter's edge, never by a color, and each stretch of a line is read on its own ground. Kelir's row of two whole lines, on lamplight running 1.6:1 from side to side, was read as one line, its letters as small as dots, and `truncated` (a 2026-12-24 QA trial of 0.1.219, iPad and Mac); a line cut there was missed on an iPad.
 
 ## Rejected
 

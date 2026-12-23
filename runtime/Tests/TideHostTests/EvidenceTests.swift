@@ -757,6 +757,18 @@ final class EvidenceTests: XCTestCase {
         XCTAssertTrue(pixels.ellipsisOnALine(in: cut), "read whole")
     }
 
+    /// On a ground that runs from color to color, two lines drawn whole hold
+    /// no ellipsis, and the one that ends a cut line is read, its last dot
+    /// beside bare ground: `TurnedRows`, as an iPad draws it at scale 2
+    /// (`Fixtures/turned-rows-ipad.png`).
+    func testAnEllipsisIsReadOnARunningGroundAndNoneInWholeLines() throws {
+        let png = try Data(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/turned-rows-ipad.png"))
+        let pixels = try XCTUnwrap(TideHost.Pixels(png, scale: 2))
+        XCTAssertFalse(pixels.ellipsisOnALine(in: CGRect(x: 0, y: 2, width: 331, height: 35)), "two lines, whole")
+        XCTAssertTrue(pixels.ellipsisOnALine(in: CGRect(x: 0, y: 67, width: 331, height: 17)), "one, cut")
+    }
+
     /// A button's words over a sky that runs from color to color are read
     /// each line on the ground beside it, wherever their box ends: Ibala's
     /// cream name, `#F7EFE1` in three lines (`Fixtures/ibala-ios-name.png`,

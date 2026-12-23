@@ -1451,7 +1451,25 @@ struct Pixels {
         let tallest = lines.map(\.count).max() ?? 0
         if lastHeld, !cutBelow, lines.filter({ $0.count * 2 > tallest }).count > 1 { lines.removeLast() }
         return lines.filter { !(cutAbove && $0.lowerBound == 0) && !(cutBelow && $0.upperBound == drawn.rows) }
-            .contains { Pixels.ellipsis(drawn, rows: $0) }
+            .contains { line in stretched(drawn, rows: line).map { Pixels.ellipsis($0, rows: 0..<$0.rows) } ?? false }
+    }
+
+    /// The `rows` of `drawn`, a line of text, each stretch about twice as
+    /// wide as the line is tall by its contrast with its own ground: of a
+    /// whole line on a ground that runs from color to color, no color is as
+    /// common as the ink, which was read as the ground (`TurnedRows`' cut
+    /// line, on iPad). Its `grounds` are the first stretch's.
+    private func stretched(_ drawn: Contrasts, rows: Range<Int>) -> Contrasts? {
+        let count = max(1, drawn.columns / (2 * rows.count)), s = CGFloat(scale)
+        let parts = (0..<count).compactMap { part in
+            let (from, to) = (drawn.columns * part / count, drawn.columns * (part + 1) / count)
+            // Inside its outer pixels, so that no rounding takes in the next.
+            return contrasts(in: CGRect(x: (CGFloat(drawn.x + from) + 0.25) / s, y: (CGFloat(drawn.y + rows.lowerBound) + 0.25) / s,
+                                        width: (CGFloat(to - from) - 0.5) / s, height: (CGFloat(rows.count) - 0.5) / s), excluding: [])
+        }
+        guard parts.count == count, let first = parts.first else { return nil }
+        let contrast = (0..<first.rows).flatMap { y in parts.flatMap { $0.contrast[y * $0.columns..<(y + 1) * $0.columns] } }
+        return (first.x, first.y, drawn.columns, first.rows, contrast, first.grounds)
     }
 
     /// Whether the pixel `x`, `y` of `drawn` is ink of a letter's edge: its
