@@ -1,0 +1,34 @@
+{
+  "tip": "37c31a1553214f87344afa2dd2cbdd4a876b7bd8",
+  "from": "1b382cb965a3404eec4dcc4e5b262ca2441a000e",
+  "pool": 15,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "review/workflow.mbt:591:6: replace self.plan_lines.length() > 0 with false in to_json [m-3e9651287f179704]",
+        "outcome": "killed",
+        "at": "591:6"
+      },
+      {
+        "name": "review/workflow.mbt:1551:33: replace && with || in Record::new [m-2188758360e0ea82]",
+        "outcome": "unviable",
+        "at": "1551:33"
+      },
+      {
+        "name": "review/workflow.mbt:1396:6: replace request is Object({ \"plan\": String(plan), .. }) with false in plan_of [m-5dc2499ab55ced2e]",
+        "outcome": "unviable",
+        "at": "1396:6"
+      },
+      {
+        "name": "review/workflow.mbt:1356:31: replace > with < in Record::lines_stand [m-51fd273ae08d1ac4]",
+        "outcome": "killed",
+        "at": "1356:31"
+      },
+      {
+        "name": "review/workflow.mbt:1550:29: replace settled_as_review(settled, o.0) || (last is Some(last) && last.let_by(o.1, inputs, elements, plan)) with true in Record::new [m-6db24416ab088f5d]",
+        "outcome": "killed",
+        "at": "1550:29"
+      }
+    ]
+  }
+}

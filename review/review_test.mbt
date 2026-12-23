@@ -1444,6 +1444,20 @@ fn titled(title : Int32) -> Bytes {
 }
 
 ///|
+test "a finding that quotes no line of the plan is written without the field, so a digest from before it holds" {
+  let r = two_lined("d1", two_lines)
+  let written = (quotes : Array[String]) => {
+    let record = reviewed(r, [on_lines(r, "review", quotes)])
+    guard ToJson::to_json(record.findings[0]) is Object(f) else {
+      fail("no finding")
+    }
+    f.get("plan_lines")
+  }
+  assert_eq(written([]), None)
+  assert_eq(written(["States"]), Some(["States"]))
+}
+
+///|
 test "a review item on the plan stays one while the lines it quotes are as they were, and is judged anew once one changed" {
   let (toolbar, empty) = two_lines
   let r1 = two_lined("d1", two_lines)

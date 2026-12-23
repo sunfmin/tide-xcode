@@ -1,21 +1,21 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 30785,
-      "test_lines": 26856,
-      "tests": 812,
+      "prod_lines": 31058,
+      "test_lines": 27239,
+      "tests": 818,
       "failures": 0,
       "test_seconds": 0.948,
-      "covered_lines": 9053,
+      "covered_lines": 9154,
       "uncovered_lines": 195
     },
     "runtime": {
-      "prod_lines": 7952,
-      "test_lines": 10022,
-      "tests": 401,
+      "prod_lines": 7963,
+      "test_lines": 10126,
+      "tests": 406,
       "failures": 0,
       "test_seconds": 19.329,
-      "covered_lines": 4663,
+      "covered_lines": 4674,
       "uncovered_lines": 265
     },
     "starter": {
@@ -624,14 +624,6 @@
     },
     {
       "suite": "moonbit",
-      "file": "service/webdriver.mbt",
-      "start": 571,
-      "end": 804,
-      "hash": "389e0a3db3e671d0",
-      "reason": "run through the built program by cmd/main/webdriver_wbtest.mbt's acceptance tests ('webdriver drives the app template's own controls, each by its own semantic ID', 'webdriver adds with the app template's +'), which press controls in a live host session"
-    },
-    {
-      "suite": "moonbit",
       "file": "help/request.mbt",
       "start": 330,
       "end": 496,
@@ -743,6 +735,14 @@
       "function": "$s14TideStarterApp11FileStorageC18applicationSupportACyKFZ",
       "hash": "81e797a1ef6369af",
       "reason": "the live storage's one constructor: it creates the user's real Application Support directory, which no test may write; FileStorage itself is asserted at a scratch directory in DataTests.testFileStorageKeepsTheData"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/webdriver.mbt",
+      "start": 575,
+      "end": 808,
+      "hash": "389e0a3db3e671d0",
+      "reason": "run through the built program by cmd/main/webdriver_wbtest.mbt's acceptance tests ('webdriver drives the app template's own controls, each by its own semantic ID', 'webdriver adds with the app template's +'), which press controls in a live host session"
     }
   ],
   "kept_mutants": [
@@ -819,20 +819,20 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 2667,
-      "test_seconds": 750.208
+      "uncovered_lines": 2677,
+      "test_seconds": 802.742
     },
     "runtime": {
       "uncovered_lines": 798,
-      "test_seconds": 480.223
+      "test_seconds": 518.353
     },
     "starter": {
       "uncovered_lines": 285,
-      "test_seconds": 11.357
+      "test_seconds": 12.623
     },
     "tasks": {
       "uncovered_lines": 186,
-      "test_seconds": 0.46
+      "test_seconds": 0.476
     }
   }
 }

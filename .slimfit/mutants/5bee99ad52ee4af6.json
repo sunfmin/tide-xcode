@@ -1,0 +1,16 @@
+{
+  "tree": "37c31a1553214f87344afa2dd2cbdd4a876b7bd8+9f58165a4910c47d",
+  "picker": "grok:01a2a35a-fd9e-7301-a8e3-7c7b41943ec4:grok-4.7-build",
+  "author": "claude-code:b6fbc4ce-299b-51c5-86b6-c581092d71d1:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "review/workflow.mbt:591:6: replace self.plan_lines.length() > 0 with true in to_json [m-1bbbf18c3164e6c7]",
+        "why": "The new tests round-trip findings that quote a line and check severity, but never one with empty plan_lines, so always writing the key still reads back as no quotes.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 67
+}
