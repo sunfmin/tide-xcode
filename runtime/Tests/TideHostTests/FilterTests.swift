@@ -107,6 +107,7 @@ final class FilterTests: XCTestCase {
     /// The colors a capture's evidence gives a text, which `contrast` reads,
     /// are the filtered ones.
     func testATextsColorsAreReadFiltered() throws {
+        _ = NSApplication.shared
         Accessibility.enable()
         let canvas = canvas(Text(verbatim: "Dusk").font(.system(size: 30, weight: .black)).foregroundStyle(Color(red: 0.4, green: 0.2, blue: 0)).padding(20)
             .background { SwiftUI.Canvas { context, size in context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.white)) } }
