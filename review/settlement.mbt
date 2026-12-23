@@ -54,14 +54,21 @@ pub fn Settlement::new(
   verdict : Verdict,
   request : Json,
   captures~ : Array[(String, String)],
-  inputs~ : Array[(String, String)],
   last? : Record,
   restated~ : Array[Restated] = [],
   joined~ : Array[Restated] = [],
   refuted~ : Array[Refuted] = [],
 ) -> Settlement? {
   let by_key : Map[String, Array[(Int32, Judged)]] = Map([])
-  for o in own_findings(verdict, captures, inputs, last, restated~, refuted~) {
+  for
+    o in own_findings(
+      verdict,
+      captures,
+      plan_of(request),
+      last,
+      restated~,
+      refuted~,
+    ) {
     let key = verdict.findings[first_said(o.0, joined)].key()
     by_key.get_or_init(key, () => []).push(o)
   }

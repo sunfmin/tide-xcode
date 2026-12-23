@@ -1482,9 +1482,9 @@ check = ["test a finding on the app's signature never stands, and none hides it:
 
 [[promise]]
 name = "plan-finding-judged-anew-once-the-plan-changed"
-says = "Any other finding that weighs the capture against the plan, `on_plan` in the verdict, stands while the plan is the one it was judged on, and is judged anew once the plan changed."
+says = "Any other finding that weighs the capture against the plan, `on_plan` in the verdict, stands while what it rests on in the plan (ADR 0137) is as it was, and is judged anew once that changed."
 source = "docs/adr/0049-a-fault-stands-on-its-picture.md:15"
-check = ["test a finding that rests on the plan is judged anew once the plan changed, and one on the picture alone stands"]
+check = ["test a finding that rests on the plan is judged anew once the plan changed, and one on the picture alone stands, a finding on the plan stands on an unchanged capture while the lines it quotes are as they were, and is judged anew once one changed"]
 
 [[promise]]
 name = "a-review-item-rests-on-the-plan-lines-it-quotes"

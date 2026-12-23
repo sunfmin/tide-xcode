@@ -12,7 +12,7 @@ The reviewer stays fresh: it is told nothing of the last record, and its own ans
 
 A finding on the app's signature never stands, and none hides it: it rests on the plan and every screen that holds the signature, so a corrected plan clears it on the same picture. It may come back as a warning.
 
-Any other finding that weighs the capture against the plan, `on_plan` in the verdict, stands while the plan is the one it was judged on, and is judged anew once the plan changed. The reviewer says which, as no rule on its words can.
+Any other finding that weighs the capture against the plan, `on_plan` in the verdict, stands while what it rests on in the plan (ADR 0137) is as it was, and is judged anew once that changed. The reviewer says which, as no rule on its words can.
 
 ## Evidence
 

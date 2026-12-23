@@ -1143,7 +1143,7 @@ test "a finding that rests on the plan is judged anew once the plan changed, and
       last=reviewed(request("## Reference\n\nRows of 60 to 64 pt."), [
         judged(r, "review"),
       ]),
-      inputs=@review.inputs(json),
+      plan=@review.plan_of(json),
     )
     is Some(_)
   }
@@ -1376,6 +1376,81 @@ test "a review item on the plan stays one while the lines it quotes are as they 
 }
 
 ///|
+test "a finding on the plan stands on an unchanged capture while the lines it quotes are as they were, and is judged anew once one changed" {
+  let (toolbar, empty) = two_lines
+  let r1 = two_lined("d1", two_lines)
+  let key = "reviewer:AD-006:S/s#submit"
+  let quote = "States: an empty list says what will happen"
+  let followed = "- The iPad's All Keys carries the back chevron."
+  let said = "The button and the link look alike."
+  // What stands of a finding that quoted `quotes`, the plan now of `lines`,
+  // when the next reviewer answers `findings`.
+  let next = (
+    quotes : Array[String],
+    lines : (String, String),
+    findings : Array[Json],
+  ) => {
+    guard on_lines(r1, "review", quotes) is Object(first) else {
+      fail("no finding")
+    }
+    first["finding"] = Json::string(said)
+    let last = reviewed(r1, [Json::object(first)])
+    reviewed(two_lined("d1", lines), findings, last~).findings.map(f => {
+      (f.key(), f.severity, f.finding == said)
+    })
+  }
+  let stands : FixedArray[_] = [(key, @design.Review, true)]
+  // Another line changed, or the line quoted moved: it stands in its words.
+  assert_eq(next([quote], (followed, empty), []), stands)
+  assert_eq(next([quote], (empty, followed), []), stands)
+  // Said again as a warning, by other words of the plan, it is the one fault.
+  let r2 = two_lined("d1", (followed, empty))
+  for quotes in [[quote], ["an empty list says"], []] {
+    assert_eq(
+      next([quote], (followed, empty), [on_lines(r2, "warning", quotes)]),
+      stands,
+    )
+  }
+  // The line quoted changed, or is gone.
+  assert_eq(next([quote], (toolbar, "\{empty} It offers Add Key."), []), [])
+  assert_eq(next([quote], (toolbar, followed), []), [])
+  // It quotes nothing, or no words of the plan: the whole plan counts.
+  for quotes in [[], [" "], ["An empty list says nothing."]] {
+    assert_eq(next(quotes, (followed, empty), []), [])
+    assert_eq(next(quotes, two_lines, []), stands)
+  }
+  // It stands on through the reviews after, by the line it quotes.
+  let last = reviewed(r1, [on_lines(r1, "review", [quote])])
+  let second = reviewed(r2, [], last~)
+  let third = two_lined("d1", ("- The toolbar is gone.", empty))
+  assert_eq(reviewed(third, [], last=second).findings.map(f => f.key()), [key])
+}
+
+///|
+test "a finding on the plan is asked whether it restates one that stands by the lines it quotes" {
+  let (_, empty) = two_lines
+  let r1 = two_lined("d1", two_lines)
+  let asked = (quotes : Array[String]) => {
+    let last = reviewed(r1, [on_lines(r1, "review", quotes)])
+    let r2 = two_lined("d1", ("- The toolbar is gone.", empty))
+    guard on_lines(r2, "review", [empty]) is Object(other) else {
+      fail("no finding")
+    }
+    other["guidance"] = ["AD-075"]
+    let json = ToJson::to_json(r2)
+    let (_, _, captures) = @review.Request::read(json)
+    @review.Restatement::new(
+      verdict(r2, [Json::object(other)]),
+      captures~,
+      last~,
+      plan=@review.plan_of(json),
+    )
+    is Some(_)
+  }
+  assert_eq((asked([empty]), asked([])), (true, false))
+}
+
+///|
 test "a review item on lines of the plan that are as they were stays one where the parts' settlement answers a warning" {
   let (_, empty) = two_lines
   let r1 = two_lined("d1", two_lines)
@@ -1388,13 +1463,7 @@ test "a review item on lines of the plan that are as they were stays one where t
     ])
     let request = ToJson::to_json(r2)
     let (_, _, captures) = @review.Request::read(request)
-    guard @review.Settlement::new(
-        said,
-        request,
-        captures~,
-        inputs=@review.inputs(request),
-        last~,
-      )
+    guard @review.Settlement::new(said, request, captures~, last~)
       is Some(question) else {
       fail("no question")
     }
@@ -2276,7 +2345,7 @@ fn restating(
   guard @review.Restatement::new(
       verdict(r, findings),
       captures~,
-      inputs=@review.inputs(ToJson::to_json(r)),
+      plan=@review.plan_of(ToJson::to_json(r)),
       last~,
     )
     is Some(question) else {
@@ -2469,7 +2538,7 @@ test "no restatement is asked of a fault named by its parts, on a changed captur
     @review.Restatement::new(
       verdict(r, [finding]),
       captures~,
-      inputs=@review.inputs(ToJson::to_json(r)),
+      plan=@review.plan_of(ToJson::to_json(r)),
       last~,
     )
     is Some(_)
@@ -2503,7 +2572,7 @@ test "a restated list that pairs a finding with no candidate, or twice, is refus
   guard @review.Restatement::new(
       found,
       captures~,
-      inputs=@review.inputs(ToJson::to_json(r)),
+      plan=@review.plan_of(ToJson::to_json(r)),
       last~,
     )
     is Some(question) else {
@@ -3840,7 +3909,8 @@ test "one fault two parts weigh differently is one warning, every capture named,
       phone_empty, mac_empty,
     ]),
   ])
-  guard @review.Restatement::between(said, captures~, inputs~) is Some(question) else {
+  guard @review.Restatement::between(said, captures~, plan=None)
+    is Some(question) else {
     fail("no question")
   }
   let record = @review.Record::new(
@@ -3916,11 +3986,12 @@ test "one fault two parts weigh differently has the severity the reviewer settle
     ]),
   ])
   let joined = [(2, 0), (3, 2)]
-  guard @review.Restatement::between(said, captures~, inputs~) is Some(joining) else {
+  guard @review.Restatement::between(said, captures~, plan=None)
+    is Some(joining) else {
     fail("no joining question")
   }
   let joined = joining.read(restated_answer(joined))
-  guard @review.Settlement::new(said, request, captures~, inputs~, joined~)
+  guard @review.Settlement::new(said, request, captures~, joined~)
     is Some(question) else {
     fail("no question")
   }
@@ -3989,9 +4060,7 @@ test "one fault two parts weigh differently has the severity the reviewer settle
     assert_eq(keys("review"), review.map(k => Json::string(k)))
   }
   // Parts that agree are asked of nothing.
-  assert_true(
-    @review.Settlement::new(said, request, captures~, inputs~) is None,
-  )
+  assert_true(@review.Settlement::new(said, request, captures~) is None)
 }
 
 ///|
@@ -4008,7 +4077,8 @@ test "one fault two reviewers side by side name on other states and elements is 
     // The first one's key: listed with it already.
     on(r, mac_empty, Some("filter"), "AD-145"),
   ])
-  guard @review.Restatement::between(said, captures~, inputs~) is Some(question) else {
+  guard @review.Restatement::between(said, captures~, plan=None)
+    is Some(question) else {
     fail("no question")
   }
   let text = @input.parse(question.text, "the question")
@@ -4065,14 +4135,14 @@ test "one fault two reviewers side by side name on other states and elements is 
   )
   assert_eq(outcome(r, Some(next)).get("review"), o.get("review"))
   assert_true(
-    @review.Restatement::between(said, captures~, inputs~, last=read) is None,
+    @review.Restatement::between(said, captures~, plan=None, last=read) is None,
   )
   // One finding a key, or a screen, has none to be joined to.
   assert_true(
     @review.Restatement::between(
       verdict(r, [on(r, phone_empty, Some("filter"), "AD-145")]),
       captures~,
-      inputs~,
+      plan=None,
     )
     is None,
   )
@@ -4114,8 +4184,7 @@ test "a warning on an element's label or value is asked of beside what the evide
     warned(Some("cross"), "AD-083"),
     warned(Some("rock"), "AD-082"),
   ])
-  guard @review.Recheck::new(said, request, captures~, inputs~)
-    is Some(question) else {
+  guard @review.Recheck::new(said, request, captures~) is Some(question) else {
     fail("no question")
   }
   guard get(@input.parse(question.text, "the question"), "findings")
@@ -4194,7 +4263,7 @@ test "a warning on an element's label or value is asked of beside what the evide
     },
   ])
   // No other finding is joined to it, nor takes its key.
-  guard @review.Restatement::between(said, captures~, inputs~, refuted~)
+  guard @review.Restatement::between(said, captures~, plan=None, refuted~)
     is Some(joining) else {
     fail("no joining question")
   }
@@ -4221,7 +4290,6 @@ test "a warning on an element's label or value is asked of beside what the evide
       verdict(r, [warned(Some("rock"), "AD-082")]),
       request,
       captures~,
-      inputs~,
       last=read,
     )
     is None,
@@ -4269,13 +4337,7 @@ test "a warning on an element an earlier review asked to change is asked of besi
   let request = ToJson::to_json(r)
   let (_, _, captures) = @review.Request::read(request)
   let question = (findings, last) => {
-    @review.Recheck::new(
-      verdict(r, findings),
-      request,
-      captures~,
-      inputs=@review.inputs(request),
-      last~,
-    )
+    @review.Recheck::new(verdict(r, findings), request, captures~, last~)
   }
   let warned = (element, capture) => {
     on(r, capture, element, "AD-173", severity="warning")

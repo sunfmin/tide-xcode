@@ -499,8 +499,8 @@ async fn examine(
 /// request and lacks captures or comparisons is completed instead: only
 /// those are asked, or, when an upgrade changed guidance entries since, those
 /// entries (`Record::lacks`). Of the record at `last`, the findings
-/// on captures unchanged since stand, but those that rest on a plan changed
-/// since (`Record::stands`). The verdict's reviewer is told nothing
+/// on captures unchanged since stand, but those whose lines of the plan
+/// changed since (`Record::stands`). The verdict's reviewer is told nothing
 /// of them; once it has answered, one more is asked which of its findings
 /// restate them, and of a verdict in parts, another which of the rest
 /// restate each other; before both, which of its warnings their elements'
@@ -608,7 +608,7 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
             at_once=judging,
           )
           verdict.val = Some(answer)
-          if @review.Recheck::new(answer, request, captures~, inputs~, last?)
+          if @review.Recheck::new(answer, request, captures~, last?)
             is Some(question) {
             say(
               "review run: asking whether the evidence or an earlier fix contradicts a warning",
@@ -646,7 +646,7 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
             ).unwrap_or([])
           }
           if last is Some(last) &&
-            @review.Restatement::new(answer, captures~, inputs~, last~)
+            @review.Restatement::new(answer, captures~, plan~, last~)
             is Some(question) {
             say("review run: asking which findings restate standing ones")
             restated = restating(question, "restatement")
@@ -655,7 +655,7 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
             @review.Restatement::between(
               answer,
               captures~,
-              inputs~,
+              plan~,
               last?,
               restated~,
               refuted~,
@@ -669,7 +669,6 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
               answer,
               request,
               captures~,
-              inputs~,
               last?,
               restated~,
               joined~,
