@@ -467,11 +467,12 @@ final class Canvas {
         let texts = Canvas.texts(under: window.layer)
         // An element under an accessibility element is none of its own, as
         // VoiceOver reads it; a view drawn fully transparent shows nothing.
-        func walk(_ element: NSObject, bar: Bool, within: Bool, stepper: Bool, scrolls: [ObjectIdentifier], port: CGRect) {
+        func walk(_ element: NSObject, bar: Bool, within: Bool, stepper: Bool, segmented: Bool, scrolls: [ObjectIdentifier], port: CGRect) {
             guard visited.insert(ObjectIdentifier(element)).inserted else { return }
             if let view = element as? UIView, view.alpha < 0.01 { return }
             var bar = bar
             let stepper = stepper || element is UIStepper
+            let segmented = segmented || element is UISegmentedControl
             let id = Canvas.identifier(element)
             if let view = element as? UIView {
                 if let navigation = view as? UINavigationBar {
@@ -522,6 +523,9 @@ final class Canvas {
                 else if Evidence.isBack(id, bar: bar, button: traits.contains(.button)) { role = "back" }
                 // A menu `Picker`'s button, never a `Menu`'s.
                 else if (element as? UIButton)?.changesSelectionAsPrimaryAction == true { role = "picker" }
+                // A segment is a choice, as the Mac's is, though UIKit gives
+                // it a button's trait (iOS 27.2).
+                else if segmented, traits.contains(.button) { role = "tab" }
                 else if traits.contains(.button) { role = traits.contains(.toggleButton) ? "toggle" : "button" }
                 else if traits.contains(.link) { role = "link" }
                 else if traits.contains(.adjustable) { role = "slider" }
@@ -579,7 +583,10 @@ final class Canvas {
                         ),
                         font: TextFont.least(fonts)?.drawing(words), largest: fonts.map(\.points).max(),
                         indicator: indicator?.frame,
-                        words: shown, scrolls: scrolls, port: port
+                        // UIKit draws a segment's in a label of its own, which
+                        // `Drawings` places nowhere: off its frame, its
+                        // color would be two of the ground's.
+                        words: role == "tab" ? .null : shown, scrolls: scrolls, port: port
                     ))
                 } else if let id, label != nil, !roleless.contains(id) {
                     roleless.append(id)
@@ -589,9 +596,9 @@ final class Canvas {
             let inner = scroll.map { scrolls + [ObjectIdentifier($0)] } ?? scrolls
             // One made not to clip (`.scrollClipDisabled()`) draws past itself.
             let open = scroll.flatMap { $0.clipsToBounds ? port.intersection(box($0)) : nil } ?? port
-            for child in Canvas.children(element) { walk(child, bar: bar, within: within || element.isAccessibilityElement, stepper: stepper, scrolls: inner, port: open) }
+            for child in Canvas.children(element) { walk(child, bar: bar, within: within || element.isAccessibilityElement, stepper: stepper, segmented: segmented, scrolls: inner, port: open) }
         }
-        walk(window, bar: false, within: false, stepper: false, scrolls: [], port: .infinite)
+        walk(window, bar: false, within: false, stepper: false, segmented: false, scrolls: [], port: .infinite)
         Evidence.nameParts(&found, stock: stock)
         found = Evidence.withoutSelectionEchoes(found)
         found += sidebars(besides: covered).map { Found(id: nil, role: "sidebar", frame: $0.frame) }

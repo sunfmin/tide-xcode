@@ -211,7 +211,7 @@ struct Found {
     var indicator: CGRect?
     /// Where a control draws its words, when that is not all of its frame:
     /// an empty field's prompt, its border aside; null for one that draws
-    /// none, as a Mac's switch.
+    /// none, as a Mac's switch, or whose words nothing places, as a segment on iOS.
     var words: CGRect?
     /// The scroll views it is in, the outermost first.
     var scrolls: [ObjectIdentifier] = []

@@ -1373,6 +1373,12 @@ source = "docs/adr/0053-a-picture-in-a-control.md:19"
 check = ["test MacCanvasInkTests/testAButtonOnAColoredGroundIsNotProminentByIt, HostTests/testAToolbarButtonOnAColoredGroundIsNotProminentByIt, SimulatorTests/testAButtonOnAColoredGroundIsNotProminentByIt"]
 
 [[promise]]
+name = "a-segment-is-a-tab-on-ios"
+says = "A segment is a `tab` on iOS and iPadOS too, though UIKit gives it a button's trait: a choice, never an action, whatever its clear track shows."
+source = "docs/adr/0105-a-macs-radio-button-is-no-tab.md:9"
+check = ["test SimulatorTests/testASegmentOverAGradientIsATabAndNotProminent"]
+
+[[promise]]
 name = "a-controls-words-are-read-in-their-own-layers"
 says = "A control's text color, and what it is drawn on, are read inside the layers SwiftUI draws text in, a class no shape shares."
 source = "docs/adr/0053-a-picture-in-a-control.md:9"
