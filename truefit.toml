@@ -2393,7 +2393,7 @@ check = ["test a review item stays one on a capture redrawn elsewhere while its 
 [[promise]]
 name = "only-a-rise-is-held-back-on-a-redrawn-capture"
 says = "Only a rise is held back."
-source = "docs/adr/0137-a-review-item-stays-one-while-its-element-is-as-it-was.md:13"
+source = "docs/adr/0137-a-review-item-stays-one-while-its-element-is-as-it-was.md:15"
 check = ["test a review item stays one on a capture redrawn elsewhere while its element is as it was, and is judged anew once that is redrawn"]
 
 [[promise]]

@@ -1003,6 +1003,7 @@ fn reviewed(
     settled~,
     inputs=@review.inputs(json),
     elements~,
+    plan?=@review.plan_of(json),
   )
   // As `review run` saves it and the next command reads it.
   let read = @review.Record::read(ToJson::to_json(record))
@@ -1406,11 +1407,14 @@ test "a review item on lines of the plan that are as they were stays one where t
       settled~,
     )
     assert_eq(record.settled[0].severity, Warning)
-    outcome(r2, Some(record)).get("status")
+    record.findings.map(f => f.severity)
   }
   let followed = "- The iPad's All Keys carries the back chevron."
-  assert_eq(settled((followed, empty)), Some("pass"))
-  assert_eq(settled((followed, "\{empty} It offers Add Key.")), Some("blocked"))
+  assert_eq(settled((followed, empty)), [Review, Review])
+  assert_eq(settled((followed, "\{empty} It offers Add Key.")), [
+    Review,
+    Warning,
+  ])
 }
 
 ///|
