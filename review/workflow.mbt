@@ -1205,12 +1205,19 @@ pub fn Record::lacks(self : Record, request : Json, digest : String) -> Lacked? 
 }
 
 ///|
-/// The digests `now` of the elements named, and those of `kept` of others.
-fn with_kept(
+/// The digests `now` of the elements named, and those the record holds of
+/// others that `keep` keeps, by its name.
+fn Record::elements_with(
+  self : Record,
   now : Array[(String, String)],
-  kept : Array[(String, String)],
+  keep : (String) -> Bool,
 ) -> Array[(String, String)] {
-  [..now, ..kept.filter(k => !now.iter().any(n => n.0 == k.0))]
+  [
+    ..now,
+    ..self.elements
+    .iter()
+    .filter(e => digest_of(e.0, now.iter()) is None && keep(e.0)),
+  ]
 }
 
 ///|
@@ -1255,9 +1262,7 @@ pub fn Record::completed(
     ),
     preferences: FixedArray::from_array([..self.preferences, ..preferences]),
     uncompared: FixedArray::from_array(uncompared),
-    elements: FixedArray::from_array(
-      with_kept(elements, Array::from_fixed_array(self.elements)),
-    ),
+    elements: FixedArray::from_array(self.elements_with(elements, _ => true)),
     digest: "",
   }
   { ..r, digest: r.seal(), }
@@ -1303,9 +1308,14 @@ fn Record::plan_stands(
   finding : Judged,
   inputs : Array[(String, String)],
 ) -> Bool {
-  let plan = (i : (String, String)) => i.0 == "plan"
   !finding.on_plan ||
-  self.inputs.iter().find_first(plan) == inputs.iter().find_first(plan)
+  digest_of("plan", self.inputs.iter()) == digest_of("plan", inputs.iter())
+}
+
+///|
+/// The digest `digests` give `id`: none when they hold none.
+fn digest_of(id : String, digests : Iter[(String, String)]) -> String? {
+  digests.find_first(d => d.0 == id).map(d => d.1)
 }
 
 ///|
@@ -1319,10 +1329,11 @@ fn Record::let_by(
   inputs : Array[(String, String)],
   elements : Array[(String, String)],
 ) -> Bool {
-  guard finding.spot() is Some(spot) else { return false }
-  let now = elements.iter().find_first(e => e.0 == spot)
-  now is Some(_) &&
-  now == self.elements.iter().find_first(e => e.0 == spot) &&
+  guard finding.spot() is Some(spot) &&
+    digest_of(spot, elements.iter()) is Some(now) else {
+    return false
+  }
+  digest_of(spot, self.elements.iter()) == Some(now) &&
   self.findings
   .iter()
   .any(j => {
@@ -1436,15 +1447,6 @@ pub fn Record::new(
 ) -> Record {
   let carried = Carried::new(verdict, captures, inputs, last, refuted~)
   let s = carried.standing.length()
-  // Those of the standing findings, whose captures are as they were.
-  let kept = match last {
-    Some(last) =>
-      last.elements
-      .iter()
-      .filter(e => carried.standing.iter().any(j => j.spot() == Some(e.0)))
-      .collect()
-    None => []
-  }
   let findings = [
     ..carried.standing,
     ..carried.others.filter_map(o => {
@@ -1486,7 +1488,17 @@ pub fn Record::new(
     uncompared: FixedArray::from_array(uncompared),
     inputs: FixedArray::from_array(inputs),
     guidance: FixedArray::from_array(guidance),
-    elements: FixedArray::from_array(with_kept(elements, kept)),
+    // The last record's of the findings that stand: their captures are as
+    // they were.
+    elements: FixedArray::from_array(
+      match last {
+        Some(last) =>
+          last.elements_with(elements, e => {
+            carried.standing.iter().any(j => j.spot() == Some(e))
+          })
+        None => elements
+      },
+    ),
     made_by,
     digest: "",
   }

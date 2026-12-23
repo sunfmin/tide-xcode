@@ -16,10 +16,14 @@ fn Picture::named(path : String, digest : String) -> Picture? {
 }
 
 ///|
-/// Whether the file is there and still the one named.
-async fn Picture::held(self : Picture) -> Bool {
-  let bytes = @fs.read_binary(self.path) catch { _ => return false }
-  @approval.sha256_hex(bytes) == self.sha256
+/// The picture as a bitmap, by way of a file at `out`: none when its file is
+/// missing or no longer the one named, or `sips` does not read it.
+async fn Picture::bitmap(self : Picture, out : String) -> Bytes? {
+  let bytes = @fs.read_binary(self.path) catch { _ => return None }
+  guard @approval.sha256_hex(bytes) == self.sha256 else { None }
+  Some(bitmap_of(self.path, out)) catch {
+    _ => None
+  }
 }
 
 ///|
@@ -31,16 +35,10 @@ async fn same_version(a : Picture, b : Picture) -> Bool {
   if a.sha256 == b.sha256 {
     return true
   }
-  for picture in [a, b] {
-    if !picture.held() {
-      return false
-    }
-  }
   @scratch.with_dir("frames-", async fn(dir) {
-    @review.one_version(
-      bitmap_of(a.path, "\{dir}/a.bmp"),
-      bitmap_of(b.path, "\{dir}/b.bmp"),
-    )
+    a.bitmap("\{dir}/a.bmp") is Some(a) &&
+    b.bitmap("\{dir}/b.bmp") is Some(b) &&
+    @review.one_version(a, b)
   }) catch {
     _ => false
   }
@@ -111,11 +109,8 @@ async fn spot_digests(spots : Array[@review.Spot]) -> Array[(String, String)] {
       spots.mapi((i, spot) => {
         async fn() {
           guard Picture::named(spot.image, spot.picture) is Some(picture) &&
-            picture.held() else {
+            picture.bitmap("\{dir}/\{i}.bmp") is Some(bitmap) else {
             None
-          }
-          let bitmap = bitmap_of(spot.image, "\{dir}/\{i}.bmp") catch {
-            _ => return None
           }
           spot.digest(bitmap).map(d => (spot.name, d))
         }
