@@ -1098,6 +1098,8 @@ async test "help concepts takes the concepts before any is preferred, sketches t
       "the texts of the finish check's and the judges' calls", "A sketch that is back is compiled at once, not when the last is",
       "the project's minimum system versions (`platforms:` in its `Package.swift`)",
       "any API newer than those versions inside an `if #available` with a fallback",
+      "a `GeometryReader`'s first pass may be 0 × 0, so draw nothing then", "a `Canvas` clips at its frame, so make it larger than what hangs past the button",
+      "ask it for its edits alone, `{\"edits\": [{\"old\", \"new\"}]}`, not the whole file",
       "its key object drawn from the concept's own viewpoint", "goes back to a call that has its concept alone",
       "`Picked:`, its line and the picking call's reason, as the calls gave them",
       "`Dropped:`, what of that line it leaves out and why", "`Opens:`, what opening a part is in this concept",
@@ -1323,9 +1325,9 @@ async test "help screens opens a drawing's part in the drawing, and keeps the pa
       "one scrolling column", "none of its words", "hidden from VoiceOver", "`.keyboardShortcut(.cancelAction)`",
       "disabled with none open", "the way back to the whole drawing",
       // Every part is drawn close, not the one the capture shows (ADR 0136).
-       "every part of the sample with its facts", "a drawing each", "a call a part, at once",
-      "Never split a note at its full stops", "for every step of every part, or for none",
-      "Look at every part opened, in one draft on one variant, before the evidence",
+       "every part of the sample with its facts", "what a sketch's call is told of a `GeometryReader` and a `Canvas` (`tide-xcode help concepts`, Sketch them)",
+      "a drawing each", "a call a part, at once", "Never split a note at its full stops",
+      "for every step of every part, or for none", "Look at every part opened, in one draft on one variant, before the evidence",
       "--scenario opened-<id>", "`detail-other`",
     ] {
     assert_true(said.contains(line), msg=line)
