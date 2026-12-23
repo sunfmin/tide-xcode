@@ -608,6 +608,7 @@ pub impl ToJson for Answer with fn to_json(self) {
       replay~,
       untranslated~,
       undrawn~,
+      warnings~,
       git~,
       blocked~,
     ) =>
@@ -630,6 +631,7 @@ pub impl ToJson for Answer with fn to_json(self) {
         "checks": ToJson::to_json(checks),
         "untranslated": ToJson::to_json(untranslated),
         "undrawn": ToJson::to_json(undrawn),
+        "warnings": ToJson::to_json(warnings),
         "replay": optional_json(replay),
         "git": optional_json(git),
         "no_longer_run": ToJson::to_json(

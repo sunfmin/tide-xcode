@@ -49,7 +49,7 @@ pub(all) enum Answer {
   Asked(@review.Request)
   Recorded(@review.Record, blocked~ : Bool)
   Checked(@review.Outcome, blocked~ : Bool)
-  Upgraded(dry_run~ : Bool, steps~ : FixedArray[@project.Step], checks~ : FixedArray[String], app_version~ : String, build~ : Int32, replay~ : Replay?, untranslated~ : FixedArray[@project.Untranslated], undrawn~ : FixedArray[@project.Undrawn], git~ : Git?, blocked~ : Bool)
+  Upgraded(dry_run~ : Bool, steps~ : FixedArray[@project.Step], checks~ : FixedArray[String], app_version~ : String, build~ : Int32, replay~ : Replay?, untranslated~ : FixedArray[@project.Untranslated], undrawn~ : FixedArray[@project.Undrawn], warnings~ : FixedArray[String], git~ : Git?, blocked~ : Bool)
   Inspected(manifest~ : @project.Manifest, skeleton~ : Int32?, steps~ : FixedArray[@project.Step], checks~ : FixedArray[String], untranslated~ : FixedArray[@project.Untranslated], undrawn~ : FixedArray[@project.Undrawn], integration~ : FixedArray[Integration])
   RolledBack(restored~ : FixedArray[String], removed~ : FixedArray[String], kept~ : FixedArray[String])
   Built(steps~ : FixedArray[Ran], strings~ : FixedArray[@project.MissingString], samples~ : FixedArray[@project.SampleGap], warnings~ : FixedArray[String])

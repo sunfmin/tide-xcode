@@ -652,3 +652,111 @@ async test "inspect, upgrade and check tell of a plural form a locale never draw
     )
   })
 }
+
+///|
+/// Prints each language code Foundation has data for, a line each: of every
+/// two- and three-letter code, those it takes for a language it lists, and
+/// of those it names and lists or is given, any whose dates or direction are
+/// not the fallback's. Then `nearest <code>` for each `<code>=<locale>` it is
+/// given whose locale it has, in the script and region it takes the code to
+/// be of.
+let served_codes : String =
+  #|import Foundation
+  #|
+  #|let day = Date(timeIntervalSince1970: 0)
+  #|func date(_ id: String) -> String {
+  #|    day.formatted(Date.FormatStyle(date: .complete, time: .omitted, locale: Locale(identifier: id)))
+  #|}
+  #|func full(_ id: String) -> [Substring] { Locale.Language(identifier: id).maximalIdentifier.split(separator: "-") }
+  #|let pairs = CommandLine.arguments.dropFirst().map { $0.split(separator: "=").map(String.init) }
+  #|let ids = Locale.availableIdentifiers
+  #|let listed = Set(ids.compactMap { Locale(identifier: $0).language.languageCode?.identifier })
+  #|let letters = "abcdefghijklmnopqrstuvwxyz".map(String.init)
+  #|let two = letters.flatMap { a in letters.map { a + $0 } }
+  #|let codes = two + two.flatMap { a in letters.map { a + $0 } }
+  #|var served = Set(codes.filter { listed.contains(Locale(identifier: $0).language.languageCode?.identifier ?? "") })
+  #|let fallback = date("qqq")
+  #|let named = Set(Locale.LanguageCode.isoLanguageCodes.map(\.identifier)).union(pairs.map { $0[0] })
+  #|    .union(["iw", "ji", "mo", "mol", "sh", "tl"])
+  #|for code in named where date(code) != fallback
+  #|    || Locale.Language(identifier: code).characterDirection == .rightToLeft { served.insert(code) }
+  #|print(served.sorted().joined(separator: "\n"))
+  #|let locales = Set(ids.map(full))
+  #|for pair in pairs where locales.contains(full(pair[1])) && full(pair[0]).dropFirst() == full(pair[1]).dropFirst() {
+  #|    print("nearest \(pair[0])")
+  #|}
+
+///|
+async test "unserved names every language Foundation has no data for, and a nearest locale it has" {
+  @scratch.with_dir("served", async fn(root) {
+    let letters = "abcdefghijklmnopqrstuvwxyz".iter().map(c => "\{c}").collect()
+    let codes = []
+    for a in letters {
+      for b in letters {
+        codes.push(a + b)
+        for c in letters {
+          codes.push(a + b + c)
+        }
+      }
+    }
+    let unserved = @project.unserved(codes)
+    let near = unserved.filter(u => u.nearest is Some(_))
+    put("\{root}/served.swift", served_codes)
+    let ran = @process.run(
+      "swift",
+      [
+        "\{root}/served.swift",
+        ..near.map(u => "\{u.locale}=\{u.nearest.unwrap_or("")}"),
+      ],
+      stdout=Collect,
+    )
+    let lines = ran
+      .stdout_text()
+      .trim()
+      .split("\n")
+      .map(l => l.to_owned())
+      .to_array()
+    let served = lines.filter(l => !l.has_prefix("nearest "))
+    // The cause: Egyptian Arabic, whose nearest is Arabic's.
+    assert_true(served.contains("ar") && !served.contains("arz"))
+    // Each code that differs, not two lists of hundreds.
+    let without = Map::from_array(unserved.map(u => (u.locale, true)))
+    assert_eq(served.filter(c => without.contains(c)), [])
+    let with_data = Map::from_array(served.map(c => (c, true)))
+    assert_eq(
+      codes.filter(c => !without.contains(c) && !with_data.contains(c)),
+      [],
+    )
+    assert_eq(
+      near.map(u => u.locale).filter(c => !lines.contains("nearest \{c}")),
+      [],
+    )
+  })
+}
+
+///|
+async test "new warns of a locale the platform has no data for, and of no other" {
+  @scratch.with_dir("unserved", async fn(root) {
+    let warned = async fn(name : String, locales : FixedArray[String]) {
+      guard handle(
+          New(dir="\{root}/\{name}", options={
+            name,
+            bundle_id: "com.example.app",
+            summary: "",
+            platforms: ["macOS"],
+            locales,
+            editions: ["main"],
+          }),
+        )
+        is Upgraded(warnings~, blocked=false, ..) else {
+        fail("new wrote no project")
+      }
+      Array::from_fixed_array(warnings)
+    }
+    guard warned("Masri", ["en", "arz"]) is [w] else {
+      fail("not one warning of `arz`")
+    }
+    assert_true(w.contains("`arz`") && w.contains("`ar-EG`"), msg=w)
+    assert_eq(warned("Known", ["en", "ar-EG", "de"]), [])
+  })
+}

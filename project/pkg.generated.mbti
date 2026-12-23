@@ -170,6 +170,8 @@ pub fn unjudged_screens(Array[(String, String)], Array[String]) -> String?
 
 pub fn unnamed_screenshots(Manifest, Array[Shot], Array[(String, String)]) -> Array[Gap]
 
+pub fn unserved(Array[String]) -> Array[Unserved]
+
 pub fn untranslated(Manifest, Array[File], Array[Step], Array[(String, String)]) -> Array[Untranslated]
 
 pub fn used_categories(Array[(String, String)]) -> Array[(String, String, String)]
@@ -436,6 +438,13 @@ pub(all) struct Undrawn {
   key : String
   forms : Array[String]
 }
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Unserved {
+  locale : String
+  nearest : String?
+}
+pub fn Unserved::warning(Self) -> String
 
 #derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct Untranslated {
