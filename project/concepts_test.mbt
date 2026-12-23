@@ -19,6 +19,7 @@ let shelf_concepts : String =
   #|- Sketch: `design/sketches/a.png`
   #|- Picked: "The shelf as a thermometer: every tea a tick on one scale." It answers how hot at a glance.
   #|- Dropped: nothing
+  #|- Opens: the tick grows into the scale, its water and steep written on it.
   #|
   #|B. A tin shelf.
   #|- Copies: the tins on a kitchen shelf, each with its label.
@@ -32,6 +33,7 @@ let shelf_concepts : String =
   #|- Sketch: `design/sketches/b.png`
   #|- Picked: "A shelf of tins, life-size, each lid lifting." It is the shelf the person owns.
   #|- Dropped: life-size, as eight tins at true size leave no room for their names.
+  #|- Opens: the tin comes forward, lid off, its label turned to read.
   #|
   #|C. The kettle alone.
   #|- Copies: a variable-temperature kettle's dial and its readout.
@@ -45,6 +47,7 @@ let shelf_concepts : String =
   #|- Sketch: `design/sketches/c.png`
   #|- Picked: "One kettle's dial, the brew chosen by turning it." One value read across a kitchen.
   #|- Dropped: nothing.
+  #|- Opens: the dial stays, the brew's steep written round its rim.
   #|
   #|Finish: none. Each drawing is whole and its words are clear of it.
   #|
@@ -269,6 +272,17 @@ test "an app's concept that does not say the line it was picked by, or what it d
     found[2].contains("concept B's `Dropped:` is 1 words"),
     msg=found[2],
   )
+}
+
+///|
+test "an app's concept that does not say what opening a part is, is refused" {
+  let plan = shelf_concepts.replace(
+    old="- Opens: the tin comes forward, lid off, its label turned to read.\n",
+    new="",
+  )
+  let found = @project.concept_problems(plan, drawn=all_drawn)
+  assert_eq(found.length(), 1, msg=found.join(" | "))
+  assert_true(found[0].contains("concept B names no `Opens:`"), msg=found[0])
 }
 
 ///|
