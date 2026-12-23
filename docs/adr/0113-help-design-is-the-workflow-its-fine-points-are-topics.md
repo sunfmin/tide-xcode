@@ -9,11 +9,13 @@ Accepted 2026-12-21, Claude for Felix, from the QA trial of 0.1.174. `help desig
 - `taste`: the catalog's taste entries by platform, their basis and sources.
 - `layout`: a chart and its list, an opened item, the wide layout (`wide`, the Mac's Close, `Fit`) and iPhone Duo.
 - `captures`: the evidence element by element, a long screen, a map, what a Mac screen presents.
-- `rules`: every rule's conditions.
+- `rules`: which topic holds each rule's conditions: `rules-reading` (can what is drawn be read), `rules-controls` (what a person acts on), `rules-style` (colors, spacing, type) and `rules-content` (what a screen shows).
 - `scripts`: the scripts the system's text styles do not suit ([ADR 0121](0121-a-script-of-one-face-is-told-apart-by-size.md)).
 - `verdicts`: a finding across reviews, the owner's critiques, a reviewer program.
 
-Every finding a rule makes ends its `fix` with the topic and the rule, `(the rule: `tide-xcode help rules`, `<code>`)`, written once in `Rule::finding`, so a finding leads to its fine points.
+A rule names its one topic in its declaration, `Rule::topic`; the pages and `help rules` are derived from it. Every finding a rule makes ends its `fix` with the rule's topic and its code, `(the rule: `tide-xcode help <topic>`, `<code>`)`, written once in `Rule::finding`, so a finding leads to its fine points.
+
+Each of these topics is read whole, under 40,000 characters. One that nears it is split by what a reader comes for, its limit never raised and no rule's words cut for it: as one page the rules stood at the limit, and six commits in three days only cut words (amended 2026-12-24).
 
 ## Rejected
 

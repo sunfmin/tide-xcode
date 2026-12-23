@@ -1,0 +1,9 @@
+{
+  "tree": "3374707f3fc8a11af6f1a02eca64f09da5bd1e86+d1fba762150c532c",
+  "lines": 117,
+  "serves": "tide-xcode#870",
+  "considered": "@process.run with its timeout (answers only at exit, signals the shell alone); live.mbt's stop (one pid, no children); scripts/procs-left.sh (the gate's, not shipped in the binary); the awk filter and cat of reviewer.sh, deleted",
+  "reviewer": "grok:01a2a518-7c46-7ad0-85c2-a2cbca5f0ad0:grok-4.7-build",
+  "author": "claude-code:15bd5a58-3ab0-5bf4-a169-e4801da21c69:opus",
+  "as_is": "service/review.mbt must stream and scan for a finished object because process.run returns only at exit and reviewer.sh cannot keep a filter that holds the last line, which would hide that object from the quiet timer; service/process.mbt's ps walk is what ends descendants a signal to the shell alone leaves running; reviewer_quiet is the same one constant the help already uses for every limit."
+}

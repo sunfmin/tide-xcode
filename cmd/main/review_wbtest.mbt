@@ -144,6 +144,34 @@ async test "help design is the workflow a newcomer reads whole, under 40 KB: the
 }
 
 ///|
+/// The help topic of `rule`'s own page.
+fn rule_page(rule : @review.Rule) -> String raise {
+  manual().topic_help(@help.Table::code(rule.topic()))
+}
+
+///|
+test "each rule is on one page of the rules' topics alone, read whole, the one its declaration names, and help rules leads to it" {
+  let index = manual().topic_help("rules")
+  let pages = [("rules", index)]
+  for topic in @review.RuleTopic::all() {
+    let name = @help.Table::code(topic)
+    assert_true(index.contains("\n- `\{name}`: "), msg=name)
+    pages.push((name, manual().topic_help(name)))
+  }
+  for page in pages {
+    assert_true(page.1.length() < 40000, msg="\{page.0}: \{page.1.length()}")
+  }
+  for rule in @review.Rule::all() {
+    let code = @help.Table::code(rule)
+    let holding = pages
+      .filter(page => page.1.contains("\n- `\{code}`: "))
+      .map(page => page.0)
+    assert_eq(holding, [@help.Table::code(rule.topic())], msg=code)
+    assert_true(index.contains("`\{code}`"), msg=code)
+  }
+}
+
+///|
 async test "guidance answers the catalog offline, filtered, each entry with its source" {
   let exe = binary()
   let (code, json) = tide(exe, [
@@ -1069,7 +1097,7 @@ async test "help design lists the taste entries by platform, each with its metho
     ] {
     assert_true(design.contains(line), msg=line)
   }
-  let (_, rules, _) = run(["help", "rules"])
+  let rules = rule_page(Repeated)
   for
     line in [
       "Left out: a text that scrolls under a bar or its scroll edge to the window's edge, wholly or partly, as `contrast` leaves it unjudged",
@@ -2240,11 +2268,11 @@ async test "chart_empty: Somn's v1 chart, its grid and rule alone, warns on the 
 
 ///|
 async test "help design's chart_empty names both silent causes: height: on a numeric y, a .ratio width on a numeric scale" {
-  let (code, out, err) = run(["help", "rules"])
-  assert_eq((code, err), (0, ""))
-  guard out.split("\n").find_first(l => l.contains("`chart_empty`"))
+  guard rule_page(ChartEmpty)
+    .split("\n")
+    .find_first(l => l.has_prefix("- `chart_empty`: "))
     is Some(line) else {
-    fail("help rules has no `chart_empty` paragraph")
+    fail("its topic has no `chart_empty` paragraph")
   }
   let line = line.to_owned()
   assert_true(line.contains("`height:` on a numeric `y`"), msg=line)
@@ -2265,13 +2293,9 @@ async test "help design holds the review to two tiers: craft the gate, the bar m
     ] {
     assert_true(out.contains(line), msg=line)
   }
-  let (_, rules, _) = run(["help", "rules"])
-  for
-    line in [
-      "- `record_list`: Review, the bar.", "- `form_detail`: Review, the bar.", "- `leading_marks`: Review, the bar.",
-      "- `type_styles`: Review, the bar.",
-    ] {
-    assert_true(rules.contains(line), msg=line)
+  for rule in [@review.Rule::RecordList, FormDetail, LeadingMarks, TypeStyles] {
+    let line = "- `\{@help.Table::code(rule)}`: Review, the bar."
+    assert_true(rule_page(rule).contains(line), msg=line)
   }
 }
 
@@ -2775,7 +2799,7 @@ async test "help design says how a Tibetan locale is drawn larger under 28 pt on
     ] {
     assert_true(out.contains(line), msg=line)
   }
-  let (_, rules, _) = run(["help", "rules"])
+  let rules = rule_page(ScriptSize)
   assert_true(
     rules.contains(
       "- `script_size`: Warning. Text in a script that reads small at the system's sizes (Tibetan) drawn at less than 1.3 times",
