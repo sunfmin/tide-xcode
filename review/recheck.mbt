@@ -82,7 +82,7 @@ fn Record::asked_of(self : Record, finding : Judged) -> Array[Judged] {
 
 ///|
 /// The question to ask of `verdict`, given on `request`, the review request's
-/// JSON, of `captures` and `inputs`, when `last` is the record before it: each
+/// JSON, of `captures`, when `last` is the record before it: each
 /// of its warnings on an element that the record will list as its own and
 /// that cites an entry of `spoken_entries` on one with words, beside what the
 /// request holds of that element, or that `last` holds findings on
@@ -91,12 +91,11 @@ pub fn Recheck::new(
   verdict : Verdict,
   request : Json,
   captures~ : Array[(String, String)],
-  inputs~ : Array[(String, String)],
   last? : Record,
 ) -> Recheck? {
   let asked = []
   let held = []
-  for other in Carried::new(verdict, captures, inputs, last).others {
+  for other in Carried::new(verdict, captures, plan_of(request), last).others {
     let (n, finding) = other
     guard finding.severity == Warning && finding.element is Some(_) else {
       continue

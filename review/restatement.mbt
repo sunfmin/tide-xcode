@@ -70,9 +70,9 @@ fn numbered(name : String, n : Int32, finding : Judged) -> Map[String, Json] {
 }
 
 ///|
-/// The question to ask of `verdict`, given on the `captures` and `inputs` of
-/// its request, when `last` is the record before it: each of its findings
-/// that may stand (`Record::stands`) and names no standing fault by its
+/// The question to ask of `verdict`, given on the `captures` and design `plan`
+/// of its request, when `last` is the record before it: each of its findings
+/// that may state a standing one (`Record::may_state`) and names no standing fault by its
 /// parts, with the standing ones of its screen, in any state; and each of
 /// its warnings, with the last record's warnings of the same screen, in any
 /// state or platform, that share a guidance id and are keyed otherwise: the
@@ -81,10 +81,10 @@ fn numbered(name : String, n : Int32, finding : Judged) -> Map[String, Json] {
 pub fn Restatement::new(
   verdict : Verdict,
   captures~ : Array[(String, String)],
-  inputs~ : Array[(String, String)],
+  plan~ : String?,
   last~ : Record,
 ) -> Restatement? {
-  let carried = Carried::new(verdict, captures, inputs, Some(last))
+  let carried = Carried::new(verdict, captures, plan, Some(last))
   let asked = []
   let s = carried.standing.length()
   for other in carried.others {
@@ -100,10 +100,12 @@ pub fn Restatement::new(
       p.key() != finding.key() &&
       p.guidance.iter().any(g => finding.guidance.contains(g))
     }
-    let stands = last.stands(finding, captures, inputs)
     for i, standing in carried.standing {
       if standing.screen() == finding.screen() &&
-        (stands || explained(standing)) {
+        (
+          last.may_state(finding, standing, captures, plan) ||
+          explained(standing)
+        ) {
         candidates.push(i)
       }
     }
@@ -165,12 +167,12 @@ fn asking(
 fn own_findings(
   verdict : Verdict,
   captures : Array[(String, String)],
-  inputs : Array[(String, String)],
+  plan : String?,
   last : Record?,
   restated~ : Array[Restated],
   refuted~ : Array[Refuted],
 ) -> Array[(Int32, Judged)] {
-  Carried::new(verdict, captures, inputs, last, refuted~).others.filter(o => {
+  Carried::new(verdict, captures, plan, last, refuted~).others.filter(o => {
     !restated.iter().any(r => r.finding == o.0)
   })
 }
@@ -187,12 +189,12 @@ fn own_findings(
 pub fn Restatement::between(
   verdict : Verdict,
   captures~ : Array[(String, String)],
-  inputs~ : Array[(String, String)],
+  plan~ : String?,
   last? : Record,
   restated~ : Array[Restated] = [],
   refuted~ : Array[Refuted] = [],
 ) -> Restatement? {
-  let own = own_findings(verdict, captures, inputs, last, restated~, refuted~)
+  let own = own_findings(verdict, captures, plan, last, restated~, refuted~)
   let asked = []
   let mut apart = false
   for k, o in own {

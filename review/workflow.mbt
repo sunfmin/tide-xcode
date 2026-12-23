@@ -1129,7 +1129,13 @@ pub fn inputs(request : Json) -> Array[(String, String)] {
   fields
   .to_array()
   .filter(f => !["revision", "digest", made_by_field].contains(f.0))
-  .map(f => (f.0, digest(f.1.stringify())))
+  .map(f => (f.0, input_digest(f.1)))
+}
+
+///|
+/// The digest `inputs` gives a field of a review request that holds `value`.
+fn input_digest(value : Json) -> String {
+  digest(value.stringify())
 }
 
 ///|
@@ -1272,8 +1278,7 @@ pub fn Record::completed(
     None => (self.verdict, self.findings)
     Some(v) => {
       let captures = Array::from_fixed_array(self.captures)
-      let inputs = Array::from_fixed_array(self.inputs)
-      let more = Carried::new(v, captures, inputs, Some(self), refuted~).others.map(o => {
+      let more = Carried::new(v, captures, plan, Some(self), refuted~).others.map(o => {
           o.1
         },
       )
@@ -1325,27 +1330,46 @@ fn Record::holds(
 
 ///|
 /// Whether `finding` stands from this record on a request of `captures` and
-/// `inputs`: its capture's picture and elements are unchanged, and so is the
-/// design plan when it rests on that.
+/// the design plan `plan`: its capture's picture and elements are unchanged,
+/// and so is what it rests on in the plan (`Record::plan_stands`).
 fn Record::stands(
   self : Record,
   finding : Judged,
   captures : Array[(String, String)],
-  inputs : Array[(String, String)],
+  plan : String?,
 ) -> Bool {
-  self.holds(finding, captures) && self.plan_stands(finding, inputs)
+  self.holds(finding, captures) && self.plan_stands(finding, plan)
 }
 
 ///|
-/// Whether `finding` rests on no design plan, or on the one `inputs` hold
-/// still.
-fn Record::plan_stands(
+/// Whether a verdict's `finding`, given on a request of `captures` and the
+/// design plan `plan`, may state the fault `standing`, which stands from this
+/// record: its capture is unchanged, and it was weighed on what the record's
+/// findings were, whatever words of the plan it quotes when `standing` rests
+/// on the plan too.
+fn Record::may_state(
   self : Record,
   finding : Judged,
-  inputs : Array[(String, String)],
+  standing : Judged,
+  captures : Array[(String, String)],
+  plan : String?,
 ) -> Bool {
+  self.holds(finding, captures) &&
+  (standing.on_plan || self.plan_stands(finding, plan))
+}
+
+///|
+/// Whether what `finding` rests on in the design plan is in `plan` as this
+/// record's plan had it, on a capture redrawn or not: nothing when it is not
+/// `on_plan`, the lines it quotes, or else the whole plan.
+fn Record::plan_stands(self : Record, finding : Judged, plan : String?) -> Bool {
+  let whole = match plan {
+    Some(plan) => Json::string(plan)
+    None => Json::null()
+  }
   !finding.on_plan ||
-  digest_of("plan", self.inputs.iter()) == digest_of("plan", inputs.iter())
+  digest_of("plan", self.inputs.iter()) == Some(input_digest(whole)) ||
+  self.lines_stand(finding, plan)
 }
 
 ///|
@@ -1411,12 +1435,10 @@ fn digest_of(id : String, digests : Iter[(String, String)]) -> String? {
 /// record holds as a review item there, on an element that is as it was by
 /// `elements`, the digests of those named now: what was drawn anew is the
 /// rest of the screen, which makes the fault no worse. One that rests on the
-/// design plan is let by while `plan` is as it was, or the lines of it the
-/// item quotes are.
+/// design plan is let by while that stands in `plan` (`Record::plan_stands`).
 fn Record::let_by(
   self : Record,
   finding : Judged,
-  inputs : Array[(String, String)],
   elements : Array[(String, String)],
   plan : String?,
 ) -> Bool {
@@ -1431,7 +1453,7 @@ fn Record::let_by(
     j.severity == Review &&
     j.capture == finding.capture &&
     j.same(finding) &&
-    (self.plan_stands(j, inputs) || self.lines_stand(j, plan))
+    self.plan_stands(j, plan)
   })
 }
 
@@ -1471,18 +1493,15 @@ priv struct Carried {
 fn Carried::new(
   verdict : Verdict,
   captures : Array[(String, String)],
-  inputs : Array[(String, String)],
+  plan : String?,
   last : Record?,
   refuted~ : Array[Refuted] = [],
 ) -> Carried {
-  let stands = (j : Judged) => {
-    last is Some(last) && last.stands(j, captures, inputs)
-  }
   let standing = []
   let past = []
   if last is Some(last) {
     for j in last.findings {
-      if stands(j) {
+      if last.stands(j, captures, plan) {
         standing.push(j)
       } else if j.severity == Warning && last.holds(j, captures, redrawn=true) {
         past.push(j)
@@ -1491,8 +1510,11 @@ fn Carried::new(
   }
   let others = []
   for n, j in verdict.findings {
-    if !(stands(j) && standing.iter().any(s => s.same(j))) &&
-      !refutes(refuted, n) {
+    let stated = last is Some(last) &&
+      standing
+      .iter()
+      .any(s => s.same(j) && last.may_state(j, s, captures, plan))
+    if !stated && !refutes(refuted, n) {
       others.push((n, j))
     }
   }
@@ -1506,8 +1528,8 @@ fn Carried::new(
 /// findings on captures this request holds with the same digest stand: a
 /// fault on a capture that did not change keeps the severity and the key it
 /// was first given, whatever this reviewer calls it, or leaves unsaid. One
-/// on the app's signature never stands, nor one that rests on the design
-/// plan once `inputs` hold another. A finding `restated` names, the
+/// on the app's signature never stands, nor one whose lines of the design
+/// plan changed in `plan` (`Record::plan_stands`). A finding `restated` names, the
 /// answer to the verdict's `Restatement`, is listed as the standing one
 /// alone; one that restates a warning of `last` on a picture drawn anew since
 /// is listed with that warning's key, so that its explanation still clears
@@ -1540,7 +1562,7 @@ pub fn Record::new(
   plan? : String,
   made_by? : String,
 ) -> Record {
-  let carried = Carried::new(verdict, captures, inputs, last, refuted~)
+  let carried = Carried::new(verdict, captures, plan, last, refuted~)
   let s = carried.standing.length()
   let findings = [
     ..carried.standing,
@@ -1548,7 +1570,7 @@ pub fn Record::new(
       match restated.iter().find_first(r => r.finding == o.0) {
         None => {
           let severity = if settled_as_review(settled, o.0) ||
-            (last is Some(last) && last.let_by(o.1, inputs, elements, plan)) {
+            (last is Some(last) && last.let_by(o.1, elements, plan)) {
             @design.Review
           } else {
             o.1.severity
