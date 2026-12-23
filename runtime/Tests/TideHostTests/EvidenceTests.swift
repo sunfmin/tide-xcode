@@ -1881,6 +1881,35 @@ final class MacCanvasInkTests: XCTestCase {
         }
     }
 
+    /// A bar's tinted glass fills only the shapes it shows: none hidden or
+    /// transparent, nor one in a layer that is.
+    func testTintedGlassFillsTheShapesItShows() throws {
+        func layer(_ name: String, _ frame: CGRect, _ sublayers: [CALayer] = []) throws -> CALayer {
+            let layer = try XCTUnwrap(NSClassFromString(name) as? CALayer.Type).init()
+            layer.frame = frame
+            layer.sublayers = sublayers
+            return layer
+        }
+        let bar = CGRect(x: 0, y: 0, width: 200, height: 40)
+        let shapes = try (0..<4).map { try layer("CASDFElementLayer", CGRect(x: 50 * $0, y: 0, width: 40, height: 40)) }
+        shapes[1].isHidden = true
+        shapes[2].opacity = 0
+        let group = try layer("CALayer", bar, [shapes[3]])
+        group.isHidden = true
+        let glass = try layer("CASDFLayer", bar, Array(shapes[..<3]) + [group])
+        glass.setValue(try XCTUnwrap(NSClassFromString("CASDFGradientEffect") as? NSObject.Type).init(), forKey: "effect")
+        XCTAssertEqual(Drawings(under: glass).fills.map(\.frame), [shapes[0].frame])
+    }
+
+    /// A fill drawn after another drawing's pictures is over them and its
+    /// own drawing's before it.
+    func testALaterDrawingsFillIsOverTheEarliersPictures() {
+        let box = CGRect(x: 0, y: 0, width: 10, height: 10)
+        let first = Drawings(pictures: [box, box], fills: [.init(frame: box, over: 1, opaque: true)])
+        let later = Drawings(pictures: [box], fills: [.init(frame: box, over: 1, opaque: true)])
+        XCTAssertEqual(first.then(later).fills.map(\.over), [1, 3])
+    }
+
     /// Words past the trailing edge of a `.clipped()` room, where no scroll
     /// brings them into view, are cut there; none whole inside it, nor a
     /// page or a row past a scroll view's edge, is.

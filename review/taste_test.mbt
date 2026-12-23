@@ -3058,6 +3058,15 @@ test "card: on the Mac a drawing whose marks carry their names is no card, one p
     ]),
     ["card:S/s#cloth"],
   )
+  // A CJK character is as wide as its points: these words take two lines.
+  let hanzi = "把祖母的花边留到明年春天再剪"
+  assert_eq(
+    cards([
+      button("a", hanzi, [186, 134, 100, 72], 13),
+      button("b", hanzi, [345, 134, 100, 72], 13),
+    ]),
+    ["card:S/s#cloth"],
+  )
   assert_eq(
     cards([
       button("a", "Add", [186, 134, 120, 64], 13),
