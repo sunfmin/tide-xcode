@@ -562,9 +562,13 @@ fn parent(among : Array[Element], e : Element, window~ : Box?) -> Element? {
 }
 
 ///|
-/// The ids of `elements`, quoted, the first three and a count of the rest.
-fn names(elements : Array[Element]) -> String {
-  let shown = elements.iter().take(3).map(e => "`\{e.id}`").collect()
+/// The names of `elements`, the first three and a count of the rest: each its
+/// id, quoted, or what `called` says of it.
+fn names(
+  elements : Array[Element],
+  called~ : (Element) -> String = e => "`\{e.id}`",
+) -> String {
+  let shown = elements.iter().take(3).map(called).collect()
   let more = elements.length() - shown.length()
   if more > 0 {
     "\{shown.join(", ")} and \{more} more"

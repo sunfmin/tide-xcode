@@ -1299,7 +1299,7 @@ pub fn run(
       gather.add(
         OpensScrolled.finding(
           "\{c.screen}/\{c.state}",
-          "the screen opens scrolled, \{beyond.above} pt of its content above its scroll view's top: \{names(off)} \{if off.length() == 1 { "is" } else { "are" }} out of sight there, in \{id}",
+          "the screen opens scrolled, \{beyond.above} pt of its content above its scroll view's top: \{names(off, called=Element::called)} \{if off.length() == 1 { "is" } else { "are" }} out of sight there, in \{id}",
           "start it at its top (no `.defaultScrollAnchor(.bottom)`, nor a scroll as it appears), or fit its content in the view at this size; or explain why it may stay",
         ),
         id,
@@ -1320,17 +1320,10 @@ pub fn run(
             names => "\{rgb.hex()} (\{names.map(n => "`\{n}`").join(", ")})"
           }
         }
-        // An element of no semantic id is told by its words: its id stands
-        // for other texts in other captures.
-        let quoted = match (e.text, e.label) {
-          (Some(t), _) | (None, Some(t)) if e.anonymous() && t.trim() != "" =>
-            " \"\{t.trim()}\""
-          _ => ""
-        }
         gather.add(
           Contrast.finding(
             at,
-            "`\{e.id}`\{quoted} is \{named(fg, Some(bg))} on \{named(bg, None)}, \{@tokens.ratio(have)}, below \{@tokens.ratio(need)}, in \{id}",
+            "\{e.called()} is \{named(fg, Some(bg))} on \{named(bg, None)}, \{@tokens.ratio(have)}, below \{@tokens.ratio(need)}, in \{id}",
             if c.headed_by(e) is Some(_) {
               "iOS draws a section's header in a grey of its own: give it a color token that reads on its background, as the starter's `text.secondary` does, `header: { Text(…).foregroundStyle(DesignTokens.Colors.textSecondary) }`"
             } else if e.shows_prompt() {

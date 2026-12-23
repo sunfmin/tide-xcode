@@ -2171,7 +2171,7 @@ check = ["test backgrounds: a fill that stands beside the rest at large is no se
 name = "a-screen-that-opens-scrolled-past-a-control-is-opens-scrolled"
 says = "A screen whose scroll view rests scrolled with a control more than half its height above the view's top is a warning, `opens_scrolled`, one for the state. Its message names the controls, how far the view is scrolled and the first such capture."
 source = "docs/adr/0143-a-screen-that-opens-scrolled-past-a-control-is-opens-scrolled.md:7"
-check = ["test opens_scrolled: a button out of sight above its scroll view's top is one warning on the state, naming it and how far it is scrolled", "test opens_scrolled: half above or less, a text, a bar's button, a sheet's grabber and a row that ends where the next box starts are not found"]
+check = ["test opens_scrolled: a button out of sight above its scroll view's top is one warning on the state, naming it and how far it is scrolled", "test opens_scrolled: a button with no semantic id is named with its label, one with neither by its role", "test opens_scrolled: half above or less, a text, a bar's button, a sheet's grabber and a row that ends where the next box starts are not found"]
 
 [[promise]]
 name = "what-rests-scrolled-on-purpose-is-left-alone"
