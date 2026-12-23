@@ -569,6 +569,7 @@ final class HostTests: XCTestCase {
             canvas.place(NSHostingView(rootView: NavigationStack {
                 clay.ignoresSafeArea()
                     .navigationTitle("November 29")
+                    .toolbar { ToolbarItem { Button("Add", systemImage: "plus") {} } }
                     .toolbarColorScheme(.dark, for: .windowToolbar)
                     .modifier(Bar(visibility: .hidden))
                     .background { if own { DarkTitlebar() } }
