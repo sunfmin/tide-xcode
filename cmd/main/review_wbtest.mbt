@@ -1372,7 +1372,10 @@ async test "help screens opens a drawing's part in the drawing, and keeps the pa
       // Every part is drawn close, not the one the capture shows (ADR 0136).
        "every part of the sample with its facts", "what a sketch's call is told of a `GeometryReader` and a `Canvas` (`tide-xcode help concepts`, Sketch them)",
       "a drawing each", "a call a part, at once", "Never split a note at its full stops",
-      "for every step of every part, or for none", "Look at every part opened, in one draft on one variant, before the evidence",
+      // A number points where its step is done, or at nothing (ADR 0142).
+       "where the step is done and nowhere else", "draw that place too", "in the words alone, never on another place",
+      "A part with one step has no number", "its 1 stays, with its line", "never a default",
+      "Look at every part opened, in one draft on one variant, before the evidence",
       "--scenario opened-<id>", "`detail-other`",
     ] {
     assert_true(said.contains(line), msg=line)
