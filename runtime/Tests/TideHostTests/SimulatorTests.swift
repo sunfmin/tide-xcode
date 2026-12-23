@@ -1049,6 +1049,13 @@ final class SimulatorTests: XCTestCase {
         try capture("TornNotes()", declared: TornNotes.source, whole: true, TornNotes.check)
     }
 
+    /// A line in the column a button's label is, drawn cut with an ellipsis
+    /// under its name, makes the button `truncated` on iPhone and iPad; the
+    /// same line wrapped whole does not. Opt in as the tests above.
+    func testALineCutUnderAButtonsNameSaysSoAndOneWrappedWholeDoesNot() throws {
+        try capture("KeyColumns()", declared: KeyColumns.source, whole: true, KeyColumns.check)
+    }
+
     /// Words an opaque drawing hides more than half of are `covered` on
     /// iPhone and iPad, as on the Mac. Opt in as the tests above.
     func testWordsAnOpaqueDrawingHidesAreCovered() throws {
