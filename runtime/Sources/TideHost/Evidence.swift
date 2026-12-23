@@ -99,6 +99,10 @@ public struct Element: Codable, Equatable {
     /// is more than its frame: the row of a Mac's List that a click selects,
     /// for the button alone in it, or what UIKit gives a bar's own button.
     public var hit: [Double]?
+    /// `[x, y, width, height]` where a Mac's button whose label is one symbol
+    /// draws it (`Drawings.symbol`): the rest of its height is its frame's.
+    /// No other platform's says so. Written only when so.
+    public var symbol: [Double]? = nil
     /// A container's or sidebar's color, `#RRGGBB`: the one most of the
     /// area it alone shows is drawn in; none where that is the Liquid Glass
     /// of a regular-width sidebar or inspector (an iPad's, iPhone Duo's
@@ -194,6 +198,8 @@ struct Found {
     var row = false
     /// Where a click acts on it, as `Element.hit`.
     var hit: CGRect?
+    /// Where it draws its one symbol, as `Element.symbol`.
+    var symbol: CGRect?
     /// A bar's button in its confirmation placement (`Evidence.confirms`).
     var confirmation = false
     /// Its text's font, as its view says, at the weight it is drawn in.
@@ -760,7 +766,7 @@ enum Evidence {
             return Element(
                 id: id, role: item.role, label: item.label, text: item.text, prompt: item.prompt, value: item.value,
                 frame: points(item.frame),
-                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, multiline: item.multiline, truncated: item.truncated || cut || edge != nil, cut: edge, broken: (item.broken && !unlettered && !oneLined && !renamed && !readWhole) || drawnBroken ? true : nil, covered: covered ? true : nil, overlaps: overlaps.texts[index], under: overlaps.under[index], hidden: item.hidden ? true : nil, hit: item.hit.map(points), background: background ?? ink?.on,
+                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, multiline: item.multiline, truncated: item.truncated || cut || edge != nil, cut: edge, broken: (item.broken && !unlettered && !oneLined && !renamed && !readWhole) || drawnBroken ? true : nil, covered: covered ? true : nil, overlaps: overlaps.texts[index], under: overlaps.under[index], hidden: item.hidden ? true : nil, hit: item.hit.map(points), symbol: item.symbol.map(points), background: background ?? ink?.on,
                 points: size, largest: size.flatMap { size in largest.flatMap { $0 > size ? $0 : nil } }, weight: item.font?.weight, foreground: ink?.text
             )
         }

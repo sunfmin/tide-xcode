@@ -138,6 +138,40 @@ struct Drawings {
     /// Whether `layer` is one SwiftUI draws words in.
     static func drawsWords(_ layer: CALayer) -> Bool { wordLayers.contains(String(describing: type(of: layer))) }
 
+    /// Where a button framed `frame` draws its label's one symbol, of the
+    /// layers `drawn`, each with its frame: the one in it that draws a
+    /// symbol (`drawsSymbol`), every other a ground it stands on or a ring
+    /// round it. Nil where it draws none, two, words, a picture or a shape
+    /// beside or under it.
+    @MainActor
+    static func symbol(in frame: CGRect, of drawn: [(frame: CGRect, layer: CALayer)]) -> CGRect? {
+        let own = drawn.filter { frame.insetBy(dx: -1, dy: -1).contains($0.frame) && !$0.frame.isEmpty }
+        let symbols = own.filter { drawsSymbol($0.layer) }
+        guard symbols.count == 1, let symbol = symbols.first?.frame else { return nil }
+        return own.allSatisfy { drawsSymbol($0.layer) || $0.frame.contains(symbol) && !pictureLayers.union(wordLayers).contains(String(describing: type(of: $0.layer))) } ? symbol : nil
+    }
+
+    /// Whether `layer` draws an SF Symbol, in one of three ways by its size,
+    /// weight and rendering (macOS 27.3): a mask it tints, where an image has its
+    /// own colors; a filled path that keeps clear of its layer's edges, where a
+    /// shape of the app's fills the frame it is given; or, in several colors,
+    /// a layer of the kind words are drawn in, setting no font.
+    @MainActor
+    private static func drawsSymbol(_ layer: CALayer) -> Bool {
+        switch String(describing: type(of: layer)) {
+        case "ImageLayer":
+            // Read by selector: QuartzCore does not declare it.
+            return layer.responds(to: NSSelectorFromString("contentsMultiplyColor")) && layer.value(forKey: "contentsMultiplyColor") != nil
+        case "ColorShapeLayer":
+            guard let shape = layer.sublayers?.first as? CAShapeLayer, shape.strokeColor == nil, let path = shape.path else { return false }
+            let ink = path.boundingBoxOfPath, box = shape.bounds
+            return box.insetBy(dx: -0.5, dy: -0.5).contains(ink) && [ink.minX - box.minX, box.maxX - ink.maxX].contains { $0 > 0.05 }
+        case "CGDrawingLayer":
+            return DrawnFonts.of(layer).isEmpty
+        default: return false
+        }
+    }
+
     /// Whether `layer` is a fill of SwiftUI's own: a plain `CALayer` it
     /// colors, none of AppKit's or UIKit's views.
     private static func isShape(_ layer: CALayer) -> Bool {

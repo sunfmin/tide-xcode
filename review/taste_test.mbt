@@ -2425,6 +2425,55 @@ test "mac_sizing: a List row stacking a one-line title over a drawing is as tall
 }
 
 ///|
+test "mac_sizing: a button of one symbol framed 44 pt or more is sized to a touch target, plain or bordered; a drawing as tall is not" {
+  // Acqua's minus, a title 3 symbol in a ring framed 48 pt beside its list
+  // and 44 beside its inspector, its name longer than it is wide.
+  let button = (side : Double, symbol : Json?) => {
+    let e = el("forecast.lower", "button", [67, 377, side, side], fields={
+      "label": "Lower the Forecast",
+      "points": 15.0,
+      "weight": "bold",
+    })
+    if symbol is Some(box) {
+      e["symbol"] = box
+    }
+    e
+  }
+  let found = e => finds("mac_sizing", [e], platform="macOS")
+  let judged = ["mac_sizing:S/s#forecast.lower"]
+  let minus : Json = [85, 400, 13, 3]
+  // Framed so, and with the bezel macOS draws round a label framed 44.
+  for side in [44.0, 48.0, 52.0, 65.5] {
+    assert_eq(found(button(side, Some(minus))), judged)
+  }
+  // At the Mac's own sizes, or as large as a tile.
+  assert_eq(found(button(28, Some(minus))), [])
+  assert_eq(found(button(66, Some(minus))), [])
+  // A symbol 44 pt tall itself is a picture, and a host that names no
+  // symbol read a drawing: each makes its button's height.
+  assert_eq(found(button(48, Some([69, 379, 44, 44]))), [])
+  assert_eq(found(button(48, None)), [])
+  // The marks of a plan stay its drawing's, a symbol in each.
+  let plan = plot_plan()
+  for bed in plan[1:] {
+    bed["symbol"] = [40, 121, 13, 13]
+  }
+  assert_eq(finds("mac_sizing", plan, platform="macOS"), [])
+  // The minus beside a plan, in its container, is none of its marks; a
+  // keypad's delete, a symbol in a key as large as the rest, is one of them.
+  let minus_at = [40.0, 400.0, 48.0, 48.0]
+  let beside = button(48, Some([58, 422, 13, 3]))
+  beside["frame"] = ToJson::to_json(minus_at)
+  assert_eq(
+    finds("mac_sizing", plot_plan() + [beside], platform="macOS"),
+    judged,
+  )
+  let keypad = plot_plan(wide=60, tall=48)
+  keypad[12]["symbol"] = [580, 210, 13, 13]
+  assert_eq(finds("mac_sizing", keypad, platform="macOS"), [])
+}
+
+///|
 test "mac_sizing: a plain button whose label is a drawing is as tall as it; one framed 44 pt is judged" {
   // A tray's cell, a 56 pt RoundedRectangle: no words to read off it.
   let cell = (side : Double) => {
@@ -3055,6 +3104,15 @@ test "card: on the Mac a drawing whose marks carry their names is no card, one p
     cards([
       button("a", prose, [186, 134, 100, 96], 13),
       button("b", prose, [345, 134, 100, 96], 13),
+    ]),
+    ["card:S/s#cloth"],
+  )
+  // A CJK character is as wide as its points: these words take two lines.
+  let hanzi = "把祖母的花边留到明年春天再剪"
+  assert_eq(
+    cards([
+      button("a", hanzi, [186, 134, 100, 72], 13),
+      button("b", hanzi, [345, 134, 100, 72], 13),
     ]),
     ["card:S/s#cloth"],
   )

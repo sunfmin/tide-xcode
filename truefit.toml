@@ -2275,3 +2275,9 @@ name = "only-the-winners-opened-item-is-drawn"
 says = "Only the winner's opened item is drawn, by a call, after the judges."
 source = "docs/adr/0135-a-drawings-part-opens-in-the-drawing.md:19"
 check = ["test help concepts takes the concepts before any is preferred, sketches them to one finish and judges the pairs by calls that wrote none"]
+
+[[promise]]
+name = "a-symbols-button-is-a-mark-only-among-its-like"
+says = "A symbol's button is one of those marks only among others of a symbol, or where a button of none in its container is as large: the minus and plus stood in the shop's own container, beside the things drawn in it, and had passed as marks."
+source = "docs/adr/0134-a-symbols-button-is-sized-by-its-frame.md:7"
+check = ["test mac_sizing: a button of one symbol framed 44 pt or more is sized to a touch target, plain or bordered; a drawing as tall is not"]

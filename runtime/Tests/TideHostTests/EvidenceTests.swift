@@ -1812,6 +1812,71 @@ final class MacCanvasInkTests: XCTestCase {
         try PictureButtons.check(elements(PictureButtons()), "Mac")
     }
 
+    /// A button whose label is one symbol says where the symbol is drawn, so
+    /// its height reads as its frame's: a round minus and plus framed 48 pt
+    /// (Acqua, a QA trial of 0.1.206), whatever style and rendering draws
+    /// it. A `Canvas`, an image, a shape of the app's, words, or a symbol
+    /// beside any of them is no one symbol.
+    func testAButtonOfOneSymbolSaysWhereItIsDrawn() throws {
+        let bitmap = NSImage(size: NSSize(width: 20, height: 20), flipped: false) { NSColor.red.setFill(); $0.fill(); return true }
+        let flag = Path { $0.addLines([CGPoint(x: 0, y: 14), CGPoint(x: 10, y: 0), CGPoint(x: 20, y: 14)]) }
+        func button(_ id: String, @ViewBuilder _ label: () -> some View) -> some View {
+            Button {} label: { label().frame(width: 48, height: 48).contentShape(Circle()) }
+                .accessibilityLabel(Text(verbatim: "Name")).accessibilityIdentifier(id)
+        }
+        let drawn = try elements(VStack {
+            HStack {
+                button("minus") { Image(systemName: "minus").font(.title3.weight(.bold)).frame(width: 48, height: 48).overlay { Circle().strokeBorder(.gray, lineWidth: 1.5) } }
+                button("plus") { Image(systemName: "plus") }
+                button("on-disc") { Image(systemName: "plus").foregroundStyle(.white).frame(width: 30, height: 30).background(Circle().fill(.blue)) }
+                button("multicolor") { Image(systemName: "cloud.sun.fill").symbolRenderingMode(.multicolor) }
+                button("template") { Image(nsImage: bitmap).renderingMode(.template) }
+                button("label") { Label("Trash", systemImage: "trash").labelStyle(.iconOnly) }
+            }
+            .buttonStyle(.plain)
+            HStack {
+                ForEach([Font.body, .title3, .title], id: \.self) { font in
+                    ForEach([Font.Weight.regular, .bold], id: \.self) { weight in
+                        button("minus-\(font)-\(weight)") { Image(systemName: "minus").font(font.weight(weight)).foregroundStyle(Color(.sRGB, red: 0.1, green: 0.3, blue: 0.3)) }
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            HStack {
+                button("bordered") { Image(systemName: "plus") }.buttonStyle(.bordered)
+                button("prominent") { Image(systemName: "plus") }.buttonStyle(.borderedProminent)
+                button("borderless") { Image(systemName: "plus") }.buttonStyle(.borderless)
+            }
+            HStack {
+                button("no-canvas") { SwiftUI.Canvas { context, size in context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.red)) }.frame(width: 20, height: 20) }
+                button("no-image") { Image(nsImage: bitmap) }
+                button("no-path") { flag.fill(.black).frame(width: 20, height: 14) }
+                button("no-stroke") { flag.stroke(.black, lineWidth: 2).frame(width: 20, height: 14) }
+                button("no-dot") { Circle().fill(.black).frame(width: 13, height: 13) }
+                button("no-gradient") { Capsule().fill(LinearGradient(colors: [.red, .blue], startPoint: .leading, endPoint: .trailing)).frame(width: 20, height: 14) }
+            }
+            .buttonStyle(.plain)
+            HStack {
+                button("no-words") { Text(verbatim: "x") }
+                button("no-words-beside") { HStack(spacing: 2) { Image(systemName: "plus"); Text(verbatim: "x") } }
+                button("no-pair") { HStack(spacing: 2) { Image(systemName: "plus"); Image(systemName: "minus") } }
+                button("no-symbol-on-canvas") { Image(systemName: "plus").background { SwiftUI.Canvas { context, size in context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.red)) }.frame(width: 30, height: 30) } }
+            }
+            .buttonStyle(.plain)
+        }, height: 400).filter { $0.role == "button" }
+        XCTAssertEqual(drawn.count, 25, "\(drawn)")
+        for button in drawn {
+            guard !button.id.hasPrefix("no-") else {
+                XCTAssertNil(button.symbol, "\(button)")
+                continue
+            }
+            let symbol = try XCTUnwrap(button.symbol, "\(button)")
+            XCTAssertGreaterThanOrEqual(button.frame[3], 48, "\(button)")
+            XCTAssertLessThan(symbol[3], 24, "\(button)")
+            XCTAssertEqual(symbol[0] + symbol[2] / 2, button.frame[0] + button.frame[2] / 2, accuracy: 2, "\(button)")
+        }
+    }
+
     /// A tray's cells, plain buttons each labelled by a filled drawing, are
     /// no prominent action; the `.borderedProminent` ones beside them, one
     /// tinted, are.
@@ -1927,6 +1992,35 @@ final class MacCanvasInkTests: XCTestCase {
             root.sublayers = [words, fill]
             XCTAssertEqual(Drawings(under: root).under.map(\.1), [fill.frame], "from \(bottom)")
         }
+    }
+
+    /// A bar's tinted glass fills only the shapes it shows: none hidden or
+    /// transparent, nor one in a layer that is.
+    func testTintedGlassFillsTheShapesItShows() throws {
+        func layer(_ name: String, _ frame: CGRect, _ sublayers: [CALayer] = []) throws -> CALayer {
+            let layer = try XCTUnwrap(NSClassFromString(name) as? CALayer.Type).init()
+            layer.frame = frame
+            layer.sublayers = sublayers
+            return layer
+        }
+        let bar = CGRect(x: 0, y: 0, width: 200, height: 40)
+        let shapes = try (0..<4).map { try layer("CASDFElementLayer", CGRect(x: 50 * $0, y: 0, width: 40, height: 40)) }
+        shapes[1].isHidden = true
+        shapes[2].opacity = 0
+        let group = try layer("CALayer", bar, [shapes[3]])
+        group.isHidden = true
+        let glass = try layer("CASDFLayer", bar, Array(shapes[..<3]) + [group])
+        glass.setValue(try XCTUnwrap(NSClassFromString("CASDFGradientEffect") as? NSObject.Type).init(), forKey: "effect")
+        XCTAssertEqual(Drawings(under: glass).fills.map(\.frame), [shapes[0].frame])
+    }
+
+    /// A fill drawn after another drawing's pictures is over them and its
+    /// own drawing's before it.
+    func testALaterDrawingsFillIsOverTheEarliersPictures() {
+        let box = CGRect(x: 0, y: 0, width: 10, height: 10)
+        let first = Drawings(pictures: [box, box], fills: [.init(frame: box, over: 1, opaque: true)])
+        let later = Drawings(pictures: [box], fills: [.init(frame: box, over: 1, opaque: true)])
+        XCTAssertEqual(first.then(later).fills.map(\.over), [1, 3])
     }
 
     /// Words past the trailing edge of a `.clipped()` room, where no scroll

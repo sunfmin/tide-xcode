@@ -123,9 +123,11 @@ fn set_width(text : StringView, points : Double) -> Double {
 ///|
 /// Whether `self` is a button outside a List at its own `points` whose label
 /// is too long for one line of its width: its words, wrapped, make its height.
+/// One that draws a symbol draws none of its label.
 fn Element::wrapped_row(self : Element) -> Bool {
   guard self.role == "button" &&
     self.hit is None &&
+    self.symbol is None &&
     self.label is Some(l) &&
     self.width is Some(w) &&
     self.points is Some(points) else {
@@ -169,15 +171,17 @@ fn Element::drawn_mark(self : Element) -> Bool {
 /// `ios_target`, the bezel macOS draws around a label framed to it included.
 /// A Mac List row's (`hit`) height is what its label stacks (lines of text,
 /// a picture), and a button's whose label the host reads no words off (not
-/// `measured`: a drawing, a symbol) is its drawing's, as is a button's whose
+/// `measured`: a drawing, an image) is its drawing's, as is a button's whose
 /// label combines several texts (SwiftUI joins them with ", "), which may
 /// stack them in lines: each is sized to the target only by a frame of it,
-/// as tall as it to half a point.
+/// as tall as it to half a point. One `symbol` shorter than the target makes
+/// no such height: its button's is its frame's.
 fn Element::framed_to_target(self : Element) -> Bool {
   let height = self.height.unwrap_or(0.0)
   let stacked = self.label is Some(l) && l.contains(", ")
+  let framed = self.symbol is Some(s) && s.h < ios_target
   if self.hit is Some(_) ||
-    (self.role == "button" && (!self.measured || stacked)) {
+    (self.role == "button" && !framed && (!self.measured || stacked)) {
     (height - ios_target).abs() <= 0.5
   } else {
     height >= ios_target
@@ -220,6 +224,9 @@ let drawing_least : Int32 = 4
 /// such buttons of one container are its marks too, wherever they lie, as
 /// `.position` sets each where its thing is (a trap down a river's bend),
 /// unless they share an edge or a centre, as a stack aligns what it holds.
+/// A button of one `symbol` is a mark only among others of one, or where a
+/// button of none is as large, as a keypad's keys are beside its delete: a
+/// minus and a plus beside a plan, in its container, are controls (`apart`).
 fn Capture::drawing(self : Capture, place~ : Bool = false) -> Array[String] {
   let boxes = self.elements
     .iter()
@@ -227,12 +234,22 @@ fn Capture::drawing(self : Capture, place~ : Bool = false) -> Array[String] {
     .collect()
   let buttons = boxes.filter(e => e.role == "button" && !e.part && e.hit is None)
   let within = buttons.map(e => parent(boxes, e, window=None).map(p => p.id))
+  let apart = buttons.mapi((i, e) => {
+    e.symbol is Some(_) &&
+    !buttons
+    .mapi((j, b) => {
+      within[j] == within[i] &&
+      b.symbol is None &&
+      (b.width, b.height) == (e.width, e.height)
+    })
+    .contains(true)
+  })
   let drawn : Array[String] = []
   for i, a in buttons {
     guard !drawn.contains(a.id) else { continue }
     let mates : Array[Element] = []
     for j, b in buttons {
-      if within[j] == within[i] {
+      if within[j] == within[i] && apart[j] == apart[i] {
         mates.push(b)
       }
     }

@@ -169,6 +169,7 @@ pub(all) struct Element {
   under : Array[Overlap]?
   hidden : Bool?
   hit : Array[Double]?
+  symbol : Array[Double]?
   background : String?
   points : Double?
   largest : Double?

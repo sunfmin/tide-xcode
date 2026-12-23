@@ -1278,6 +1278,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         under: None,
         hidden: None,
         hit: None,
+        symbol: None,
         background: None,
         points: None,
         largest: None,
@@ -1306,6 +1307,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         under: None,
         hidden: None,
         hit: None,
+        symbol: None,
         background: Some("#F2F2F7"),
         points: Some(34),
         largest: Some(96),
@@ -1334,6 +1336,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         under: Some([{ words: "Add", over: "Save", element: Some("button"), }]),
         hidden: Some(true),
         hit: Some([0, 100, 393, 44]),
+        symbol: Some([354, 115, 13, 14]),
         background: None,
         points: None,
         largest: None,
@@ -1362,6 +1365,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         under: None,
         hidden: None,
         hit: None,
+        symbol: None,
         background: Some("#F2F2F7"),
         points: None,
         largest: None,
@@ -1453,6 +1457,10 @@ test "evidence: the hosts' captures manifests read as the evidence `review reque
   assert_eq((read[2].prompt, read[0].prompt), (Some("Name"), None))
   guard ToJson::to_json(read[2]) is { "hit": hit, .. } else { fail("no hit") }
   assert_eq(hit, [0, 100, 393, 44])
+  guard ToJson::to_json(read[2]) is { "symbol": symbol, .. } else {
+    fail("no symbol")
+  }
+  assert_eq(symbol, [354, 115, 13, 14])
   assert_eq((read[2].multiline, read[0].multiline), (true, false))
   assert_eq((read[2].truncated, read[0].truncated), (true, false))
   // A word broken inside, apart from a cut.
