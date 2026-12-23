@@ -1055,7 +1055,7 @@ impl @help.Command for Command with fn help(self) {
           #|
           #|It answers `{"removed": [{"path": ".build/out", "bytes": 131072000}], "bytes": 131072000, "tracked": []}`: each directory it removed with the disk space it took (blocks shared with a copy elsewhere are counted too, so the disk may gain less), their sum, and in `tracked` each it left whole because git tracks a file in it. With nothing to remove, `removed` is empty.
           #|
-          #|It refuses with `busy`, removing nothing, while a process works in the project: one whose working directory is in it, or whose command line names it (a build, `webdriver --package <dir>`, a shell or an editor standing there), each named with its pid. The processes that started this command do not count. A project `live` keeps up is one: `tide-xcode live <dir> --off` first. It needs no queue: it builds nothing.
+          #|It refuses with `busy`, removing nothing, while a process works in the project: one whose working directory is in it, or whose command line names it (a build, `webdriver --package <dir>`, a shell or an editor standing there), each named with its pid. The processes that started this command do not count, nor does `simhangar reap`, the timer `evidence` leaves to shut down its simulator: leave it running. A project `live` keeps up is one: `tide-xcode live <dir> --off` first. It needs no queue: it builds nothing.
         ),
         args=[@help.Arg::positional("dir", help="The project's directory.")],
       )

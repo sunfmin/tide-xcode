@@ -21,7 +21,10 @@ pub let build_products : FixedArray[String] = [
 /// Neither the process `asker` nor any it descends from is one: the shell
 /// that runs `clean` may stand in the project. Nor is `ibtoold`, which
 /// Xcode leaves idle where a build ended; a build that runs has its
-/// `xcodebuild`, whose command line names the project.
+/// `xcodebuild`, whose command line names the project. Nor is simhangar's
+/// timer, `simhangar reap`, which each release of a simulator, `evidence`'s
+/// among them, leaves for minutes in the directory it ran in: it touches
+/// nothing there, and ending it would leave the simulator running.
 pub fn at_work(
   ps : String,
   cwds : String,
@@ -59,10 +62,21 @@ pub fn at_work(
   .iter()
   .filter(p => {
     !p.1.1.contains("/usr/bin/ibtoold ") &&
+    !is_simulator_timer(p.1.1) &&
     (inside.contains(p.0) || dirs.iter().any(d => names(p.1.1, d)))
   })
   .map(p => "\{p.0} `\{p.1.1.iter().take(160).collect() |> String::from_array}`")
   .collect()
+}
+
+///|
+/// Whether the command line `command` is `simhangar reap`, whatever
+/// directory simhangar is installed in.
+fn is_simulator_timer(command : String) -> Bool {
+  guard command.split(" ").take(2).collect() is [program, "reap"] else {
+    return false
+  }
+  program == "simhangar" || program.has_suffix("/simhangar")
 }
 
 ///|
