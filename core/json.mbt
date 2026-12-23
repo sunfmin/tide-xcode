@@ -311,6 +311,7 @@ pub impl @json.FromJson for Request with fn from_json(json, path) {
       )
     ("upgrade", "rollback") =>
       Upgrade(dir=field(object, "dir", path), verb=Rollback)
+    ("clean", _) => Clean(dir=field(object, "dir", path))
     ("check", _) =>
       Check(
         dir=field(object, "dir", path),
