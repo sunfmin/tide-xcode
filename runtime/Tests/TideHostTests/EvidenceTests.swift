@@ -2029,6 +2029,12 @@ final class MacCanvasInkTests: XCTestCase {
         try GradientButtons.check(elements(GradientButtons(), dark: true, height: 600), "Mac")
     }
 
+    /// A button's words are read as they are drawn wherever a light behind
+    /// them falls, never as the light.
+    func testWordsOverALightAreNeverReadAsTheLight() throws {
+        try LitButtons.check(elements(LitButtons(), height: 700), "Mac")
+    }
+
     /// A button's words are read for an ellipsis where their letters are
     /// drawn, never in what it draws under them, whole or scrolled under the
     /// head of its list; one a line limit cuts still is `truncated`.

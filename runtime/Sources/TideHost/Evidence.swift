@@ -1384,7 +1384,7 @@ struct Pixels {
             for y in ys {
                 for x in xs where inked(x, y) {
                     count += 1
-                    if contrast[y * columns + x] > best.contrast { best = (contrast[y * columns + x], color(x0 + x, y0 + y), grounds[y]) }
+                    if contrast[y * columns + x] > best.contrast { best = (contrast[y * columns + x], color(x0 + x, y0 + y), grounds[y * columns + x]) }
                 }
             }
             return count > 0 && Double(count) <= Pixels.inkedMost * Double(xs.count * ys.count) ? best : nil
@@ -1426,7 +1426,7 @@ struct Pixels {
               let most = drawn.contrast.indices.max(by: { drawn.contrast[$0] < drawn.contrast[$1] }),
               drawn.contrast[most] > 1, drawn.contrast[most] <= Pixels.inked else { return nil }
         let rgb = color(drawn.x + most % drawn.columns, drawn.y + most / drawn.columns)
-        return (String(format: "#%06X", rgb), String(format: "#%06X", drawn.grounds[most / drawn.columns]), drawn.contrast[most])
+        return (String(format: "#%06X", rgb), String(format: "#%06X", drawn.grounds[most]), drawn.contrast[most])
     }
 
     /// Whether the line drawn in `rect` holds an ellipsis: three dots alike,
@@ -1503,15 +1503,16 @@ struct Pixels {
         }
     }
 
-    /// Each pixel of a rect by its contrast with its row's of `grounds`, row
-    /// by row from the pixel `x`, `y`.
+    /// Each pixel of a rect by its contrast with its own of `grounds`, row by
+    /// row from the pixel `x`, `y`.
     private typealias Contrasts = (x: Int, y: Int, columns: Int, rows: Int, contrast: [Double], grounds: [UInt32])
 
     /// Each pixel of `rect` by its contrast with its ground, the color most
     /// of the rect shows, or, where it holds several of `lines`, most of the
     /// one it is on: over a sky that runs from color to color a band of it
     /// was read as the ink of three cream lines, 1.30:1 (Ibala, a QA trial of
-    /// 0.1.213, iPhone Duo unfolded). Row by row from the pixel `x`, `y`; 1 in
+    /// 0.1.213, iPhone Duo unfolded). A ground that runs on from there is
+    /// followed (`followed`). Row by row from the pixel `x`, `y`; 1 in
     /// `excluding`, and `outside` the `shape` it is drawn on.
     /// Nil when none of the rect is in the frame.
     private func contrasts(in rect: CGRect, lines: [CGRect] = [], excluding: [CGRect], on shape: CGRect? = nil) -> Contrasts? {
@@ -1523,24 +1524,86 @@ struct Pixels {
         }), let last = bands.last else { return nil }
         func ground(_ y: Int) -> UInt32 { (bands.first { Double(y) < $0.foot } ?? last).ground }
         let (columns, rows) = (x1 - x0, y1 - y0)
-        let grounds = (y0..<y1).map(ground)
+        var grounds = (y0..<y1).flatMap { [UInt32](repeating: ground($0), count: columns) }
         // Each color's contrast with a ground, worked out once.
         var known: [UInt64: Double] = [:]
-        var contrast = [Double](repeating: 1, count: columns * rows)
-        for y in 0..<rows {
-            for x in 0..<columns {
-                let at = CGPoint(x: (Double(x0 + x) + 0.5) / s, y: (Double(y0 + y) + 0.5) / s)
-                if excluding.contains(where: { $0.contains(at) }) { continue }
-                let rgb = color(x0 + x, y0 + y), pair = UInt64(grounds[y]) << 32 | UInt64(rgb)
-                let found = known[pair] ?? Pixels.contrast(rgb, grounds[y])
+        func contrasts() -> [Double] {
+            grounds.indices.map { i in
+                let (x, y) = (x0 + i % columns, y0 + i / columns)
+                let at = CGPoint(x: (Double(x) + 0.5) / s, y: (Double(y) + 0.5) / s)
+                if excluding.contains(where: { $0.contains(at) }) { return 1 }
+                let rgb = color(x, y), pair = UInt64(grounds[i]) << 32 | UInt64(rgb)
+                let found = known[pair] ?? Pixels.contrast(rgb, grounds[i])
                 known[pair] = found
-                contrast[y * columns + x] = found
+                return found
             }
         }
-        for at in shape.map({ outside($0, of: ground) }) ?? [] where xs.contains(at % width) && ys.contains(at / width) {
+        var contrast = contrasts()
+        if let run = followed(grounds, x: x0, y: y0, columns: columns, inked: contrast.indices.filter { contrast[$0] > Pixels.inked }) {
+            grounds = run
+            contrast = contrasts()
+        }
+        // Over a ground that runs, the words are ink and the ground between them and a corner is not.
+        func fill(_ x: Int, _ y: Int) -> UInt32 { xs.contains(x) && ys.contains(y) ? grounds[(y - y0) * columns + x - x0] : ground(y) }
+        for at in shape.map({ outside($0, of: fill) }) ?? [] where xs.contains(at % width) && ys.contains(at / width) {
             contrast[(at / width - y0) * columns + at % width - x0] = 1
         }
         return (x0, y0, columns, rows, contrast, grounds)
+    }
+
+    /// The most a channel of a ground that runs from color to color changes
+    /// over 5 pixels: an edge of the faintest ink changes one by 14 or more.
+    static let slope: Int32 = 6
+
+    /// The `grounds` of a rect `columns` wide from the pixel `x`, `y`, each
+    /// followed where it runs smoothly to other colors, as a gradient does:
+    /// from the pixels of a ground's own color over every one the color
+    /// changes at no faster than `slope`, and, past the words between, to the
+    /// next such one near the last's. The rest, the words, stand on the
+    /// nearest. Nil where none of the `inked` is so smooth: the ground does
+    /// not run. A row of cream words over a lamp's light, brown to a lighter
+    /// brown, was read as the light, 1.28:1 (Kelir, a QA trial of 0.1.219,
+    /// iPad, dark).
+    private func followed(_ grounds: [UInt32], x: Int, y: Int, columns: Int, inked: [Int]) -> [UInt32]? {
+        let rows = grounds.count / columns
+        func own(_ i: Int) -> UInt32 { color(x + i % columns, y + i / columns) }
+        func channels(_ rgb: UInt32) -> SIMD3<Int32> { SIMD3(Int32(rgb >> 16 & 0xFF), Int32(rgb >> 8 & 0xFF), Int32(rgb & 0xFF)) }
+        func near(_ a: UInt32, _ b: UInt32) -> Bool {
+            let apart = channels(a) &- channels(b)
+            return apart.max() <= Pixels.slope && apart.min() >= -Pixels.slope
+        }
+        func smooth(_ i: Int) -> Bool {
+            var (least, most) = (channels(own(i)), channels(own(i)))
+            for row in max(0, i / columns - 2)...min(rows - 1, i / columns + 2) {
+                for column in max(0, i % columns - 2)...min(columns - 1, i % columns + 2) {
+                    let level = channels(own(row * columns + column))
+                    least = pointwiseMin(least, level)
+                    most = pointwiseMax(most, level)
+                }
+                if (most &- least).max() > Pixels.slope { return false }
+            }
+            return true
+        }
+        guard inked.contains(where: smooth) else { return nil }
+        var found = grounds
+        // The smooth pixels to go on from, before those passed over.
+        var ground = grounds.indices.filter { near(own($0), grounds[$0]) && smooth($0) }, passed: [Int] = [], next = 0
+        var reached = [Bool](repeating: false, count: grounds.count), isGround = reached
+        for i in ground { (found[i], reached[i], isGround[i]) = (own(i), true, true) }
+        while true {
+            let i: Int
+            if let last = ground.popLast() { i = last } else if next < passed.count { (i, next) = (passed[next], next + 1) } else { return found }
+            for beside in [i % columns > 0 ? i - 1 : i, i % columns < columns - 1 ? i + 1 : i, i - columns, i + columns]
+                where found.indices.contains(beside) && !isGround[beside] {
+                if near(own(beside), found[i]) && smooth(beside) {
+                    (found[beside], reached[beside], isGround[beside]) = (own(beside), true, true)
+                    ground.append(beside)
+                } else if !reached[beside] {
+                    (found[beside], reached[beside]) = (found[i], true)
+                    passed.append(beside)
+                }
+            }
+        }
     }
 
     /// The columns and the rows of the pixels `rect` covers, any part of
@@ -1551,17 +1614,17 @@ struct Pixels {
         return (x0..<max(x0, min(width, Int((rect.maxX * s).rounded(.up)))), y0..<max(y0, min(height, Int((rect.maxY * s).rounded(.up)))))
     }
 
-    /// The pixels in the box of `shape`, filled with `fill` in each row, that
+    /// The pixels in the box of `shape`, filled with `fill` at each, that
     /// show what it stands on, each as its place in the frame: those that are ink on
     /// the fill and that ink joins to a corner of the box. Words inside the
     /// shape touch none, whatever their color.
-    private func outside(_ shape: CGRect, of fill: (Int) -> UInt32) -> Set<Int> {
+    private func outside(_ shape: CGRect, of fill: (Int, Int) -> UInt32) -> Set<Int> {
         let (xs, ys) = box(shape)
         guard let right = xs.last, let foot = ys.last else { return [] }
         var found: Set<Int> = []
         var next = [(xs.lowerBound, ys.lowerBound), (right, ys.lowerBound), (xs.lowerBound, foot), (right, foot)]
         while let (x, y) = next.popLast() {
-            guard xs.contains(x), ys.contains(y), !found.contains(y * width + x), Pixels.contrast(color(x, y), fill(y)) > Pixels.inked else { continue }
+            guard xs.contains(x), ys.contains(y), !found.contains(y * width + x), Pixels.contrast(color(x, y), fill(x, y)) > Pixels.inked else { continue }
             found.insert(y * width + x)
             next += [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)]
         }
