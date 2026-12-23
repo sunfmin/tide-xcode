@@ -113,7 +113,7 @@ struct Vibrancy {
     }
 
     /// Runs `body` with `layers` hidden, then shows again those it hid.
-    static func hiding(_ layers: [CALayer], _ body: () -> Void) {
+    static func hiding(_ layers: [CALayer], _ body: () throws -> Void) rethrows {
         let layers = layers.filter { !$0.isHidden }
         func hide(_ hidden: Bool) {
             CATransaction.begin()
@@ -122,8 +122,8 @@ struct Vibrancy {
             CATransaction.commit()
         }
         hide(true)
-        body()
-        hide(false)
+        defer { hide(false) }
+        try body()
     }
 
     /// Paints the layer into `bitmap`, which covers `bounds` of the frame:

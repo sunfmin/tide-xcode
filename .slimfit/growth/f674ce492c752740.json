@@ -1,0 +1,9 @@
+{
+  "tree": "81664dfb1571e86004802ced3f2c3858c7b1fc9e+d1fba762150c532c",
+  "lines": 145,
+  "serves": "tide-xcode#840",
+  "considered": "Vibrancy.paint's own matrix arithmetic, ScrollPocket's Core Image blur, and swapping in CIFilter blend modes: each would restate a filter's arithmetic, or is not drawn by cacheDisplay",
+  "reviewer": "grok:01a2a245-3804-7f51-a383-11b54d8ae377:grok-4.7-build",
+  "author": "claude-code:7c64ec02-c5aa-5884-a423-a6efb87e9ac3:opus",
+  "as_is": "Filters.swift is the smallest Mac path that draws SwiftUI layer filters through one CARenderer picture per layer, with blur and shadow extent, opacity and blend applied once, system layers and vibrant sidebar or inspector rows skipped, and those rows plus the four undrawn blend modes named; AppKitCanvas, Borders, and Vibrancy only grow so that pass can throw and so a pictured layer is not drawn again, and the captures sentence, ADR 0139, and two promises are the existing help, decision, and check seams for that behavior."
+}
