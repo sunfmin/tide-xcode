@@ -64,11 +64,9 @@ priv struct Seen {
 }
 
 ///|
-/// Reads the project at `dir`, refused when it is none, a newer build wrote
-/// it, or its manifest, design system or a module's document has a
-/// problem. `manifest`, when given, stands for the one on disk: the one
-/// `version` or `add` is about to write.
-async fn see(dir : String, manifest? : @project.Manifest) -> Seen {
+/// The manifest's path in the project at `dir`, refused when it holds no
+/// project `new` made.
+async fn manifest_of(dir : String) -> String {
   let path = at(dir, @project.manifest_path)
   if !@fs.exists(path) {
     raise Stop(
@@ -79,6 +77,16 @@ async fn see(dir : String, manifest? : @project.Manifest) -> Seen {
       ),
     )
   }
+  path
+}
+
+///|
+/// Reads the project at `dir`, refused when it is none, a newer build wrote
+/// it, or its manifest, design system or a module's document has a
+/// problem. `manifest`, when given, stands for the one on disk: the one
+/// `version` or `add` is about to write.
+async fn see(dir : String, manifest? : @project.Manifest) -> Seen {
+  let path = manifest_of(dir)
   let manifest = match manifest {
     Some(m) => m
     None => read(path, "the manifest", @project.Manifest::read)

@@ -172,7 +172,7 @@ async fn screenshots(dir : String, tool~ : String) -> @core.Answer {
         "--define",
         "EDITION_\{edition.to_upper()}",
         "--scratch-path",
-        "\{work}/scenes/\{edition}",
+        at(dir, "\{@project.scenes_dir}/\{edition}"),
         "--out",
         "\{staging}/\{drawn_by}.json",
       ])

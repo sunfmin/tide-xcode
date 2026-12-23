@@ -621,6 +621,15 @@ fn parsed(text : String) -> Json? {
 pub let check_dir : String = ".build/tide"
 
 ///|
+/// Where `xcodebuild` builds, in the project.
+let derived_data_dir : String = "\{check_dir}/DerivedData"
+
+///|
+/// Where the hosts build the scenes library, in the project, each build in
+/// a directory of its own.
+pub let scenes_dir : String = "\{check_dir}/scenes"
+
+///|
 /// The package's own workspace, the one Xcode writes when it opens
 /// `Package.swift`: the one place `xcodebuild` finds the package's scheme,
 /// `<Name>-Package`, beside the Xcode project. Kept in git, so a clone
@@ -674,7 +683,7 @@ fn package_test(dir : String, m : Manifest) -> Array[String] {
     "-destination",
     "platform=macOS,variant=Mac Catalyst",
     "-derivedDataPath",
-    "\{dir}/\{check_dir}/DerivedData",
+    "\{dir}/\{derived_data_dir}",
   ]
 }
 
@@ -692,7 +701,7 @@ fn storekit_test(dir : String, m : Manifest) -> Array[String] {
     "-destination",
     "platform=macOS",
     "-derivedDataPath",
-    "\{dir}/\{check_dir}/DerivedData",
+    "\{dir}/\{derived_data_dir}",
     "-test-timeouts-enabled",
     "YES",
     "-maximum-test-execution-time-allowance",
@@ -779,7 +788,7 @@ pub fn xcodebuild(
     "-destination",
     "generic/platform=\{t.platform}",
     "-derivedDataPath",
-    "\{dir}/\{check_dir}/DerivedData",
+    "\{dir}/\{derived_data_dir}",
   ] +
   extra +
   ["CODE_SIGNING_ALLOWED=NO"]

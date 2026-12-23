@@ -8,8 +8,8 @@ You work the issue "QA trial of v<X>", which `scripts/qa-trial-next.sh` files fo
 - Read `docs/qa/trials.jsonl` and the newest logs beside it (`docs/qa/v*.md`). Pick two platforms (of iPhone, iPad, Mac) and two locales no row holds yet, and a subject whose first screen follows another kind of `tide-xcode help screens` than the last three rows' `kind` (a row without one: its `shape`). One locale is non-Latin (ja, zh-Hans, ko, ar) or long (de, fr, es) every other trial.
 - iPhone brings iPhone Duo, at the cost ADR 0070 measures: judge both its displays.
 - The first screen is the one the subject asks for (`help design`, "The design plan"), its whole unlike the last three rows' `shape`s: another kind of chart over the same rows is the same shape.
-- Then find the last row of the same `kind`, however old: kinds rotate, so a repeat within one kind shows only every 6 to 7 trials and no three rows hold it. The new first screen is unlike that row's `shape` too, led by a picture only its subject has, never the kind's fallback layout in `help screens` filled with other words (a log's figure, bars, segmented range and rows: three log trials of four, 0.1.145, 0.1.153 and 0.1.169; a collection of words' "next" card over rows of glyph, name, state line and chevron: 0.1.156, 0.1.173 and 0.1.179 in a row).
-- Compare that row's skeleton, what is where and how much, not only what the drawing in it holds: those three each said they differed by the hero's content, the skeleton the same. In the log, name that row and say how the new first screen's skeleton differs from it.
+- Then find the last row of the same `kind`, however old: kinds rotate, so a repeat within one kind shows only every 6 to 7 trials and no three rows hold it. The new first screen is unlike that row's `shape` too, led by a picture only its subject has, never the kind's fallback layout in `help screens` filled with other words (a log's figure, bars, segmented range and rows).
+- Compare that row's skeleton, what is where and how much, not only what the drawing in it holds. In the log, name that row and say how the new first screen's skeleton differs from it.
 - Collect the issues closed since the last trial's version (`factorium issue list tide-xcode --closed`) whose fix the user can see, to verify each.
 - Start the clock: `date +%s` is the log's start epoch.
 
@@ -45,3 +45,7 @@ Add the final captures to Moonlight, one project per platform, named `QA-<versio
 Each problem of the tool's the trial shows, ranked by cost, is an issue of `tide-xcode`: `factorium worker file tide-xcode "<title>" --body-file <f> --independent`, after reading `factorium issue add --help`. Its body holds the evidence: paths, numbers, the capture, the command and its output, the version. A fix collected above that does not hold is filed as a new issue naming what still fails.
 
 Then comment on your issue (`factorium worker comment`): the issues filed or matched, each fix verified or not, the Moonlight projects, and the log's path.
+
+## Last, the build products
+
+`tide-xcode clean <app>` (its `--help`), its answer in that comment: a trial leaves app, evidence and logs. Any other issue does the same, before it is handed in, for each app or copy under `~/Developments/tide-trials` it built.

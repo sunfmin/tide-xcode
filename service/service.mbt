@@ -126,6 +126,7 @@ async fn answer(
       )
     Upgrade(dir~, verb=Rollback) => rollback(dir)
     Check(dir~, no_build~) => check(dir, no_build~)
+    Clean(dir~) => clean(dir)
     Evidence(dir~, platforms~) => evidence(dir, platforms, tool=provider)
     Draft(dir~, platforms~, scenarios~, variants~) =>
       draft(
@@ -293,6 +294,7 @@ fn absolute(request : @core.Request, here : String) -> @core.Request {
       Inspect(dir=resolve(dir), verdicts~, captures~, approved~)
     Upgrade(dir~, verb~) => Upgrade(dir=resolve(dir), verb~)
     Check(dir~, no_build~) => Check(dir=resolve(dir), no_build~)
+    Clean(dir~) => Clean(dir=resolve(dir))
     Evidence(dir~, platforms~) => Evidence(dir=resolve(dir), platforms~)
     Draft(dir~, platforms~, scenarios~, variants~) =>
       Draft(dir=resolve(dir), platforms~, scenarios~, variants~)

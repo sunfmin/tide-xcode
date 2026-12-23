@@ -338,7 +338,7 @@ async fn draw(
         "--out",
         "\{out}/\{host.name()}/\{display.id}",
         "--scratch-path",
-        "\{work}/scenes/evidence",
+        at(dir, "\{@project.scenes_dir}/evidence"),
         ..scenarios.iter().flat_map(s => ["--scenario", s].iter()).collect(),
       ],
     )

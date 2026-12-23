@@ -10,6 +10,8 @@ Run `tide-xcode doctor` on a new host, then `tide-xcode new` for a project. Read
 
 Run `./gate.sh` on macOS. See `tide-cli help all` for the toolchain.
 
+Work under `~/Developments/tide-trials` ends with `tide-xcode clean` ([rule](docs/qa/trial.md)).
+
 - [Vocabulary](GLOSSARY.md)
 - [Scenes, native rendering and performance](docs/adr/0002-scenes.md)
 - [Apple design guidance and review](docs/adr/0003-design.md)

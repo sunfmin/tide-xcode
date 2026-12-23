@@ -17,6 +17,7 @@ enum Command {
   Upgrade
   Version
   Check
+  Clean
   Measure
   Host
   Release
@@ -995,6 +996,21 @@ impl @help.Command for Command with fn help(self) {
           ),
         ],
       )
+    Clean =>
+      @help.CommandHelp::new(
+        "clean",
+        group=by_the_agent,
+        text=(
+          #|Removes the project's build products and keeps everything else: run it when work on an app ends, or its disk space is needed. One app's take from half a gigabyte to a few.
+          #|
+          #|It removes, whole, {const:build_products}: what `check`, `evidence` and the other builds write there, so the next one builds them again, which costs it time and nothing else. It keeps the rest of `.build/`: evidence of every name, logs, archives, and any file put there by hand; keep nothing of your own inside those directories.
+          #|
+          #|It answers `{"removed": [{"path": ".build/out", "bytes": 131072000}], "bytes": 131072000, "tracked": []}`: each directory it removed with the disk space it took (blocks shared with a copy elsewhere are counted too, so the disk may gain less), their sum, and in `tracked` each it left whole because git tracks a file in it. With nothing to remove, `removed` is empty.
+          #|
+          #|It refuses with `busy`, removing nothing, while a process works in the project: one whose working directory is in it, or whose command line names it (a build, `webdriver --package <dir>`, a shell or an editor standing there), each named with its pid. The processes that started this command do not count. A project `live` keeps up is one: `tide-xcode live <dir> --off` first. It needs no queue: it builds nothing.
+        ),
+        args=[@help.Arg::positional("dir", help="The project's directory.")],
+      )
     Doctor =>
       @help.CommandHelp::new(
         "doctor",
@@ -1365,6 +1381,7 @@ fn manual() -> @help.Help[Command] {
       Add,
       Version,
       Check,
+      Clean,
       Measure,
       Host,
       Release,
@@ -1417,6 +1434,10 @@ fn manual() -> @help.Help[Command] {
     @project.supported_locales().map(l => "`\{l}`").join(", "),
   )
   .constant("skeleton", @project.skeleton)
+  .constant(
+    "build_products",
+    @project.build_products.iter().map(p => "`\{p}/`").join(", "),
+  )
   .table("refusal", @core.Refusal::all())
   .table("kind", @design.Kind::all())
   .table("method", @design.Method::all())
@@ -1629,6 +1650,11 @@ fn request(
         Some(dir) =>
           Ok(Check(dir~, no_build=args.flags.get("no-build").unwrap_or(false)))
         None => Err("`check` takes the project's directory")
+      }
+    Clean =>
+      match some("dir") {
+        Some(dir) => Ok(Clean(dir~))
+        None => Err("`clean` takes the project's directory")
       }
     Evidence =>
       match some("dir") {
