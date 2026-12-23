@@ -1057,6 +1057,13 @@ final class SimulatorTests: XCTestCase {
         try capture("GradientButtons()", declared: GradientButtons.source, whole: true, GradientButtons.check)
     }
 
+    /// A button's words are read as they are drawn wherever a light behind
+    /// them falls on iPhone and iPad, never as the light. Opt in as the tests
+    /// above.
+    func testWordsOverALightAreNeverReadAsTheLight() throws {
+        try capture("LitButtons()", declared: LitButtons.source, whole: true, LitButtons.check)
+    }
+
     /// A button's words are read for an ellipsis where their letters are
     /// drawn on iPhone and iPad, never in the paper under them, whole or
     /// scrolled under the head of their list. Opt in as the tests above.
