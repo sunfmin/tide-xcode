@@ -51,6 +51,30 @@ test "reviewer_json refuses an object it does not close, or that lost its head, 
 }
 
 ///|
+test "reviewer_json reads a raw line break, tab and carriage return in a string as them, words around the object or none" {
+  let raw = "{\"said\":\"a \\\"b\\\"\r\n\tc\",\n\t\"n\":1}"
+  for out in [raw, "Mine:\n\{raw}", "\{raw}\nThat is all.", "\{raw}\n\{raw}"] {
+    assert_eq(
+      reviewer_json(out, "the verdict"),
+      { "said": "a \"b\"\r\n\tc", "n": 1 },
+      msg=out,
+    )
+  }
+}
+
+///|
+test "reviewer_json refuses a string never closed, a quote not escaped and an object cut short, a raw line break in them" {
+  for
+    out in [
+      "{\"a\":\"b\nc}", "{\"a\":\"b\nc,\"d\":\"e\"}", "{\"a\":\"b\n\"c\" d\"}", "{\"a\":\"b\nc\"",
+      "{\"a\":{\"b\":\"c\nd\"}\nThat is all.", "{\"a\":\"b\\\nc\"}",
+    ] {
+    let message = json_refusal(out)
+    assert_true(message.contains("is not JSON"), msg="\{out}: \{message}")
+  }
+}
+
+///|
 test "reviewer_json refuses two objects that differ, words between them" {
   let message = json_refusal("First:\n{\"a\":1}\nNo, rather:\n{\"a\":2}\n")
   assert_true(

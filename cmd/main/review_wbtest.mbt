@@ -1885,6 +1885,68 @@ async test "a verdict printed twice, or with a sentence before or after it, is t
 }
 
 ///|
+async test "a verdict and a comparison with a raw line break, tab and carriage return in a string are read as them, a sentence beside: recorded with no second ask" {
+  let exe = binary()
+  @scratch.with_dir("raw", async fn(dir) {
+    let (_, request) = tide(
+      exe,
+      ["review", "request", ..change("r2", "r2", base="r1")],
+    )
+    let ran = @process.run(
+      exe,
+      ["review", "run", "--request", save(dir, "request.json", request)],
+      extra_env=reviewer("raw"),
+      stdin=Empty,
+      stdout=Collect,
+      stderr=Collect,
+      accepted_exit_code=_ => true,
+    )
+    let err = ran.stderr_text()
+    assert_eq(ran.exit_code, 0, msg=err)
+    assert_true(
+      !err.contains("no verdict") && !err.contains("once more"),
+      msg=err,
+    )
+    let record = @json.parse(ran.stdout_text())
+    guard field(field(record, "verdict"), "findings") is Array([finding, ..]) else {
+      fail("no findings")
+    }
+    assert_eq(
+      field(finding, "finding"),
+      "Sign in and Forgot password? compete\nfor\tattention\rnow.",
+    )
+    guard field(record, "preferences") is Array(preferences) else {
+      fail("no preferences")
+    }
+    assert_eq(preferences.length(), 8)
+    for p in preferences {
+      assert_eq(field(p, "reason"), "The first\nreads\tmore\rcalmly.")
+    }
+  })
+}
+
+///|
+async test "evidence and a review request with a raw line break in a string are refused as no JSON" {
+  let exe = binary()
+  @scratch.with_dir("raw-files", async fn(dir) {
+    let broken = "\{dir}/broken.json"
+    let raw = "{\"kind\":\"a\nb\"}"
+    @fs.write_text(broken, raw, create_mode=CreateOrTruncate)
+    let args = change("r2", "r2")
+    args[1] = broken
+    for
+      command in [
+        ["review", "request", ..args],
+        ["review", "run", "--request", broken],
+      ] {
+      let (code, answer) = tide(exe, command, env=reviewer("review"))
+      let said = answer.stringify()
+      assert_true(code != 0 && said.contains("is not JSON"), msg=said)
+    }
+  })
+}
+
+///|
 async test "a verdict with a field of its own and captures left out makes an incomplete record, exit 20, and `--last` asks those captures alone" {
   let exe = binary()
   @scratch.with_dir("left-out", async fn(dir) {

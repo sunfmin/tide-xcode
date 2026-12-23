@@ -12,7 +12,10 @@
 # `other` answers another request; `garbage` answers no JSON; `fail` exits 3;
 # `twice` prints its verdict twice, an empty line between, as a reviewer once
 # did; `differ` prints it and then one whose finding differs; `before` and
-# `after` print a sentence on that side of it, an empty line between.
+# `after` print a sentence on that side of it, an empty line between; `raw`
+# puts a line break, a tab and a carriage return as they are in the finding's
+# text and in a comparison's reason, a sentence after the one and before the
+# other.
 # A verdict request whose capture's detail file is missing exits 4.
 # A comparison it answers with the capture shown first, whatever the order:
 # a tie, as a judge led by position makes, echoing REVIEWER_ECHO as its
@@ -77,7 +80,12 @@ case $request in
                 echo '{"kind":"tide-xcode.restated","version":1,"restated":[{"finding":'$again',"standing":0}]}'
                 exit 0 ;;
         esac
-        printf '{"kind":"tide-xcode.preference","version":2,"comparison":"%s","preferred":"first","margin":"clear","reason":"The first reads more calmly."}\n' "${REVIEWER_ECHO:-$digest}"
+        reason='The first reads more calmly.'
+        if [ "${REVIEWER_MODE:-}" = raw ]; then
+            reason=$(printf 'The first\nreads\tmore\rcalmly.')
+            printf 'I looked at both.\n\n'
+        fi
+        printf '{"kind":"tide-xcode.preference","version":2,"comparison":"%s","preferred":"first","margin":"clear","reason":"%s"}\n' "${REVIEWER_ECHO:-$digest}" "$reason"
         exit 0 ;;
 esac
 # Each capture's detail file is there to Read while the reviewer runs.
@@ -92,7 +100,9 @@ note=
 severity=review
 guidance=AD-006
 element='"submit"'
+rivals='compete for attention'
 case $mode in
+    raw) rivals=$(printf 'compete\nfor\tattention\rnow') ;;
     fail) echo "reviewer: no model available" >&2; exit 3 ;;
     garbage) echo "I looked at it and it is fine."; exit 0 ;;
     other) digest=fnv1a64:0000000000000000 ;;
@@ -105,12 +115,12 @@ case $mode in
     unlabelled) severity=warning guidance=AD-082 ;;
     undoes) severity=warning guidance=AD-173 ;;
 esac
-verdict=$(printf '{"kind":"tide-xcode.verdict","version":1,"request":"%s","examined":[%s],"findings":[{"severity":"%s","guidance":["%s"],"capture":%s,"element":%s,"finding":"Sign in and Forgot password? compete for attention.","fix":"Set Forgot password? in the secondary text style.","evidence":"Both are 17 pt or larger on the same background."}]%s}' \
-    "$digest" "$examined" "$severity" "$guidance" "$first" "$element" "$note")
+verdict=$(printf '{"kind":"tide-xcode.verdict","version":1,"request":"%s","examined":[%s],"findings":[{"severity":"%s","guidance":["%s"],"capture":%s,"element":%s,"finding":"Sign in and Forgot password? %s.","fix":"Set Forgot password? in the secondary text style.","evidence":"Both are 17 pt or larger on the same background."}]%s}' \
+    "$digest" "$examined" "$severity" "$guidance" "$first" "$element" "$rivals" "$note")
 case $mode in
     twice) printf '%s\n\n%s\n' "$verdict" "$verdict" ;;
     before) printf 'I opened every capture. My verdict:\n\n%s\n' "$verdict" ;;
-    after) printf '%s\n\nThe JSON verdict above is final.\n' "$verdict" ;;
+    after | raw) printf '%s\n\nThe JSON verdict above is final.\n' "$verdict" ;;
     differ) printf '%s\n%s\n' "$verdict" "$(printf '%s' "$verdict" | sed 's/compete for attention/differ/')" ;;
     *) printf '%s\n' "$verdict" ;;
 esac
