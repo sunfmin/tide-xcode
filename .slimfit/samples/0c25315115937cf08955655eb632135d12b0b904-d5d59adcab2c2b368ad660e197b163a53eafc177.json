@@ -1,0 +1,34 @@
+{
+  "tip": "0c25315115937cf08955655eb632135d12b0b904",
+  "from": "d5d59adcab2c2b368ad660e197b163a53eafc177",
+  "pool": 55,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "review/workflow.mbt:1517:8: replace !stated && !refutes(refuted, n) with true in Carried::new [m-071700684fb3d27e]",
+        "outcome": "killed",
+        "at": "1517:8"
+      },
+      {
+        "name": "review/rules.mbt:740:25: replace && with || in Capture::scrolled_off [m-3378b27e7c1dec70]",
+        "outcome": "killed",
+        "at": "740:25"
+      },
+      {
+        "name": "review/workflow.mbt:1517:8: replace !stated && !refutes(refuted, n) with false in Carried::new [m-4b84dc2977a84eeb]",
+        "outcome": "killed",
+        "at": "1517:8"
+      },
+      {
+        "name": "review/rules.mbt:765:17: replace > with < in Capture::scrolled_off [m-e98f3fa6eac0c574]",
+        "outcome": "killed",
+        "at": "765:17"
+      },
+      {
+        "name": "service/review.mbt:654:14: replace parts > 1 && @review.Restatement::between( answer, captures~, plan~, last?, restated~, refuted~, ) is Some(question) with false in run_reviewer [m-1ce2c94a20dbf9fa]",
+        "outcome": "unviable",
+        "at": "654:14"
+      }
+    ]
+  }
+}
