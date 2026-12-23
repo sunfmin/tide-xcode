@@ -1015,6 +1015,8 @@ async test "help concepts takes the concepts before any is preferred, sketches t
       "Each sketch is drawn by a call that has its concept and no other (ADR 0133)",
       "you write no screen of any concept, in the project or out of it, before the judges answer",
       "Meanwhile write what every concept needs: the model, the sample, the strings",
+      "the project's minimum system versions (`platforms:` in its `Package.swift`)",
+      "any API newer than those versions inside an `if #available` with a fallback",
       "its key object drawn from the concept's own viewpoint", "goes back to a call that has its concept alone",
       "`Picked:`, its line and the picking call's reason, as the calls gave them",
       "`Dropped:`, what of that line it leaves out and why", "`Opens:`, what opening a part is in this concept",
