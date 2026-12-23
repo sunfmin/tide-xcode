@@ -578,7 +578,7 @@ let concepts_topic : @help.Topic = @help.Topic::new(
     #|
     #|## Sketch them
     #|
-    #|Each sketch is drawn by a call that has its concept and no other (ADR 0133), and you write no screen of any concept, in the project or out of it, before the judges answer: the one you had written ahead won every time, and in two trials of three it no longer did once its rivals were each drawn alone. `evidence` refuses any other scenario while a `sketch-<letter>` one is declared (ADR 0129). Meanwhile write what every concept needs: the model, the sample, the strings.
+    #|Each sketch is drawn by a call that has its concept and no other (ADR 0133), and you write no screen of any concept, in the project or out of it, before the judges answer, as the fuller drawing takes a pair from the better idea. `evidence` refuses any other scenario while a `sketch-<letter>` one is declared (ADR 0129). Meanwhile write what every concept needs: the model, the sample, the strings.
     #|
     #|A concept reads better than it builds, so sketch each one's first screen before judging (ADR 0115): `list-loaded` on the sample, as throwaway SwiftUI in the project, a view per concept behind a switch of the app's state (`var sketch: String?`, the root showing that concept's view when set), each in a file of its own and shown by a scenario of its own, `sketch-a`, `sketch-b`, …, whose state is `list-loaded`'s with its letter. No tests, no other state.
     #|
