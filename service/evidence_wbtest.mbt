@@ -487,6 +487,86 @@ async test "a draft draws only the scenario and variant named, answers the rules
 }
 
 ///|
+async test "a whole run answers what the rules find on it, an error and a warning, and says so when they find none" {
+  @scratch.with_dir("evidence-findings", async fn(root) {
+    let (dir, phone, mac) = todo(root)
+    let system = design_system(at(dir, @project.design_system_path))
+    let variants = @project.evidence_variants(see(dir).manifest, system)
+    // What each host writes: its capture in every variant of its display, the
+    // iPhone's holding the button alone, labelled `label` and `truncated`.
+    let draw = async fn(label : String?, truncated : Bool) {
+      let element = {
+        ..mac.captures[0].elements.unwrap()[0],
+        frame: [10, 10, 80, 44],
+        label,
+        truncated,
+      }
+      for
+        on in [
+          ("macOS", "Mac", mac.captures[0].variant, []),
+          ("iOS", "iPhone", phone.id, [element]),
+        ] {
+        let (host, platform, id, elements) = on
+        guard variants.iter().find_first(v => v.1.id == id)
+          is Some((display, _)) else {
+          fail("no display draws \{id}")
+        }
+        let captures = variants
+          .filter(v => v.0.id == display.id)
+          .map(v => {
+            ..mac.captures[0],
+            host,
+            platform,
+            variant: v.1.id,
+            elements: Some(elements),
+          })
+        @fs.write_text(
+          "\{root}/\{host}.json",
+          ToJson::to_json({ ..mac, host, captures, }).stringify(),
+          create_mode=CreateOrTruncate,
+        )
+      }
+    }
+    let host = "\{root}/host"
+    @fs.write_text(
+      host,
+      "#!/bin/sh\nwhile [ $# -gt 0 ]; do case \"$1\" in --out) out=$2;; --platform) on=$2;; esac; shift; done\nmkdir -p \"$out\"\n\{drew(root)}",
+    )
+    @process.run("chmod", ["+x", host]) |> ignore
+    stand_in(host)
+    defer stand_down()
+    let found = async fn() {
+      let answer = ToJson::to_json(handle(Evidence(dir~, platforms=[])))
+      guard answer is Object(a) && a.get("findings") is Some(Array(found)) else {
+        fail("no findings answered: \{answer.stringify()}")
+      }
+      found.map(f => {
+        guard f
+          is {
+            "key": String(key),
+            "severity": String(severity),
+            "captures": [_, ..],
+            ..
+          } else {
+          "\{f.stringify()}"
+        }
+        "\{severity} \{key}"
+      })
+    }
+    draw(None, true)
+    let both = found()
+    assert_true(
+      both.contains("error label:list/list-loaded#add") &&
+      both.contains("warning truncated:list/list-loaded#add"),
+      msg=both.join(", "),
+    )
+    draw(Some("Add"), false)
+    assert_eq(found(), [])
+    @fs.remove(root, recursive=true)
+  })
+}
+
+///|
 /// Every file under `dir`, each with its bytes, in order.
 async fn snapshot(dir : String) -> Array[(String, Bytes)] {
   let files = []

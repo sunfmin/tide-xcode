@@ -768,8 +768,8 @@ pub(all) enum Answer {
   /// because git tracks a file in them.
   Cleaned(removed~ : FixedArray[Removed], tracked~ : FixedArray[String])
   /// `evidence`'s answer: where it wrote the evidence, the revision it is
-  /// of, how many captures it holds, the scenarios whose expectations did
-  /// not hold, those whose screen runs past their captures and where, those
+  /// of, how many captures it holds, what the rules find on them, the
+  /// scenarios whose expectations did not hold, those whose screen runs past their captures and where, those
   /// whose live map was drawn without its tiles and where, each ID several
   /// elements of one capture share and where, those
   /// a host did not draw with why, the platforms whose host
@@ -779,6 +779,7 @@ pub(all) enum Answer {
     evidence~ : String,
     revision~ : String,
     captures~ : Int32,
+    findings~ : FixedArray[@review.Found],
     failing~ : FixedArray[String],
     beyond~ : FixedArray[@review.StateVariants],
     mapless~ : FixedArray[@review.StateVariants],

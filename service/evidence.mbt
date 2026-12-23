@@ -85,6 +85,8 @@ async fn evidence(
     evidence=path,
     revision=evidence.revision(),
     captures=evidence.captures().length(),
+    // Every capture in scope, as on a first review.
+    findings=found(dir, evidence, evidence.captures().map(c => c.id())),
     failing~,
     beyond=FixedArray::from_array(evidence.beyond()),
     mapless=FixedArray::from_array(evidence.mapless()),
@@ -140,25 +142,38 @@ async fn draft(
     scenarios~,
     kind=@review.draft_kind,
   )
-  let system = at(dir, @project.design_system_path)
-  let reference = design_plan(system).bind(@review.Reference::read)
-  // None in scope: `coverage` judges the screens of those that are.
-  let findings = @review.run(
-    read_off(evidence).captures(),
-    [],
-    design_system(system),
-    starter=@project.starter_sentences(),
-    reference?,
-  )
   Drafted(
     evidence=path,
     revision=evidence.revision(),
     captures=evidence.captures().length(),
-    findings=FixedArray::from_array(findings),
+    // None in scope: `coverage` judges the screens of those that are.
+    findings=found(dir, evidence, []),
     failing~,
     uncovered=FixedArray::from_array(evidence.uncovered()),
     failed=evidence.failed,
     steps~,
+  )
+}
+
+///|
+/// What the rules find on `evidence`, just drawn of the project at `dir`,
+/// against its design system and plan; `coverage` judges the screens of the
+/// captures `scoped` names.
+async fn found(
+  dir : String,
+  evidence : @review.Evidence,
+  scoped : Array[String],
+) -> FixedArray[@review.Found] {
+  let system = at(dir, @project.design_system_path)
+  let reference = design_plan(system).bind(@review.Reference::read)
+  FixedArray::from_array(
+    @review.run(
+      read_off(evidence).captures(),
+      scoped,
+      design_system(system),
+      starter=@project.starter_sentences(),
+      reference?,
+    ),
   )
 }
 
