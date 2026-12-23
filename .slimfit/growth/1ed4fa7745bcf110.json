@@ -1,0 +1,9 @@
+{
+  "tree": "ccb92bae577e4343a75bd227d19a031e5112bef6+d1fba762150c532c",
+  "lines": 47,
+  "serves": "tide-xcode#872",
+  "considered": "The flood outside() makes round a shape's corners, which tells ink joined to a corner and follows no color; the bands each line of a text is read on, which hold one color a line; and widening GradientButtons, whose lights run straight down and are green without this change",
+  "reviewer": "agy:87ad6587-02a3-4e50-8001-32ea9f4d92c3:gemini-4-neon-high",
+  "author": "claude-code:47d99a6a-046a-5f38-baaa-ae8b8666d507:opus",
+  "as_is": "Evidence.swift already extracts contrasts() to avoid duplicating contrast computation before and after followed(), which is tightly written and needs its 5x5 smoothness check, channel-slope test, inked early-exit, and two-queue flood fill to follow gradients across words without swallowing faint text, while rules.mbt adds zero net lines and the rest is minimal test fixtures and metadata."
+}
