@@ -19,7 +19,9 @@ pub let build_products : FixedArray[String] = [
 /// whose working directory is in it, of `cwds` (`lsof -d cwd -Fpn`), and
 /// those whose command line names it, of `ps` (`ps -o pid=,ppid=,command=`).
 /// Neither the process `asker` nor any it descends from is one: the shell
-/// that runs `clean` may stand in the project.
+/// that runs `clean` may stand in the project. Nor is `ibtoold`, which
+/// Xcode leaves idle where a build ended; a build that runs has its
+/// `xcodebuild`, whose command line names the project.
 pub fn at_work(
   ps : String,
   cwds : String,
@@ -55,7 +57,10 @@ pub fn at_work(
   }
   running
   .iter()
-  .filter(p => inside.contains(p.0) || dirs.iter().any(d => names(p.1.1, d)))
+  .filter(p => {
+    !p.1.1.contains("/usr/bin/ibtoold ") &&
+    (inside.contains(p.0) || dirs.iter().any(d => names(p.1.1, d)))
+  })
   .map(p => "\{p.0} `\{p.1.1.iter().take(160).collect() |> String::from_array}`")
   .collect()
 }

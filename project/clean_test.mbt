@@ -10,6 +10,7 @@ test "the processes at work in a project are those started in it or naming it, n
     #|   22     1 swift-frontend -c Model.swift
     #|   23     1 swiftc /private/t/acqua/Sources/A.swift
     #|   24     1 less /t/acquarium/notes
+    #|   25     1 /Applications/Xcode.app/Contents/Developer/usr/bin/ibtoold --sending-client-environment
   let cwds =
     #|p10
     #|fcwd
@@ -20,6 +21,9 @@ test "the processes at work in a project are those started in it or naming it, n
     #|p22
     #|fcwd
     #|n/private/t/acqua/Sources
+    #|p25
+    #|fcwd
+    #|n/t/acqua
   assert_eq(
     @project.at_work(ps, cwds, dirs=["/t/acqua", "/private/t/acqua"], asker=12),
     [
