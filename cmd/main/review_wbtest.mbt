@@ -1358,6 +1358,29 @@ async test "help gives a quiet second button and a Mac's hard scroll edge, code 
 }
 
 ///|
+async test "help screens says how a drawing goes to dark, part by part, and the topics that lead to its colours name it" {
+  let (code, out, err) = run(["help", "screens"])
+  assert_eq((code, err), (0, ""))
+  let at = out.find("## The colours of a drawing in dark").unwrap()
+  let end = out.find("## The states of a drawing").unwrap()
+  let said = out[at:end]
+  for
+    line in [
+      "part by part, by what each part is for", "what the screen is about and what marks its state",
+      "it does not go down with it, 3:1 at least", "stays the dark one, its greys and its shine as they are in light",
+      "are opposite in dark too", "told anew by a lit edge", "Texture stays under all of these",
+      "It is still night", "split it in two of one light value", "the opened part too",
+    ] {
+    assert_true(said.contains(line), msg=line)
+  }
+  for topic in ["design", "concepts"] {
+    let (code, out, err) = run(["help", topic])
+    assert_eq((code, err), (0, ""))
+    assert_true(out.contains("The colours of a drawing in dark"), msg=topic)
+  }
+}
+
+///|
 async test "help screens opens a drawing's part in the drawing, and keeps the panel of rows for words" {
   let (code, out, err) = run(["help", "screens"])
   assert_eq((code, err), (0, ""))

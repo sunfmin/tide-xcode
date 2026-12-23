@@ -2379,6 +2379,24 @@ source = "docs/adr/0142-a-steps-number-stands-where-the-step-is-done.md:24"
 check = ["test help screens opens a drawing's part in the drawing, and keeps the panel of rows for words"]
 
 [[promise]]
+name = "a-drawings-dark-colours-are-chosen-by-what-each-part-is-for"
+says = "A drawing's dark colours are chosen by what each part is for."
+source = "docs/adr/0144-a-drawings-dark-colours-are-chosen-part-by-part.md:7"
+check = ["test help screens says how a drawing goes to dark, part by part, and the topics that lead to its colours name it"]
+
+[[promise]]
+name = "a-dark-thing-stays-dark-on-a-middle-ground"
+says = "A dark thing stays dark on a middle ground, with a lit edge."
+source = "docs/adr/0144-a-drawings-dark-colours-are-chosen-part-by-part.md:7"
+check = ["test help screens says how a drawing goes to dark, part by part, and the topics that lead to its colours name it"]
+
+[[promise]]
+name = "states-told-by-opposite-tones-are-opposite-in-dark"
+says = "Two states told by opposite tones in light are opposite in dark."
+source = "docs/adr/0144-a-drawings-dark-colours-are-chosen-part-by-part.md:7"
+check = ["test help screens says how a drawing goes to dark, part by part, and the topics that lead to its colours name it"]
+
+[[promise]]
 name = "a-symbols-button-is-a-mark-only-among-its-like"
 says = "A symbol's button is one of those marks only among others of a symbol, or where a button of none in its container is as large: the minus and plus stood in the shop's own container, beside the things drawn in it, and had passed as marks."
 source = "docs/adr/0134-a-symbols-button-is-sized-by-its-frame.md:7"
