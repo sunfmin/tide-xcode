@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "Steps are a list in the model, never cut from a note.",
+  "source": "docs/adr/0136-every-part-of-a-drawing-is-drawn-to-open.md:19"
+}

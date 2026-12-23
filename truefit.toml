@@ -2283,6 +2283,24 @@ source = "docs/adr/0135-a-drawings-part-opens-in-the-drawing.md:19"
 check = ["test help concepts takes the concepts before any is preferred, sketches them to one finish and judges the pairs by calls that wrote none"]
 
 [[promise]]
+name = "the-call-is-given-every-part"
+says = "The call is given every part of the sample."
+source = "docs/adr/0136-every-part-of-a-drawing-is-drawn-to-open.md:19"
+check = ["test help screens opens a drawing's part in the drawing, and keeps the panel of rows for words"]
+
+[[promise]]
+name = "steps-are-a-list-in-the-model"
+says = "Steps are a list in the model, never cut from a note."
+source = "docs/adr/0136-every-part-of-a-drawing-is-drawn-to-open.md:19"
+check = ["test help screens opens a drawing's part in the drawing, and keeps the panel of rows for words"]
+
+[[promise]]
+name = "every-part-is-looked-at-opened"
+says = "The author looks at every part in one draft, and the evidence keeps a second part, the least like the first."
+source = "docs/adr/0136-every-part-of-a-drawing-is-drawn-to-open.md:19"
+check = ["test help screens opens a drawing's part in the drawing, and keeps the panel of rows for words"]
+
+[[promise]]
 name = "a-symbols-button-is-a-mark-only-among-its-like"
 says = "A symbol's button is one of those marks only among others of a symbol, or where a button of none in its container is as large: the minus and plus stood in the shop's own container, beside the things drawn in it, and had passed as marks."
 source = "docs/adr/0134-a-symbols-button-is-sized-by-its-frame.md:7"
