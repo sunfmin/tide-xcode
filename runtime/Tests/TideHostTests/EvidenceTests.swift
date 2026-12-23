@@ -1114,9 +1114,11 @@ final class EvidenceTests: XCTestCase {
     /// A half-height sheet's bar, in the window's lower half, fades what
     /// scrolls up to the sheet's top and not down to the window's foot: the
     /// sheet has the color it shows below the bar, a token's or not, though
-    /// a picture scrolled under the bar leaves only its corners above it.
+    /// a picture scrolled under the bar leaves only its corners above it. It
+    /// is its bar's though it starts a rounding error inside it, as iOS lays
+    /// one out right to left.
     func testASheetsBarFadesToTheSheetsOwnTop() throws {
-        let sheet = CGRect(x: 100, y: 110, width: 300, height: 90)
+        let sheet = CGRect(x: CGFloat(100).nextUp, y: 110, width: 300, height: 90)
         let found = [
             Found(role: "container", frame: sheet), Found(role: "toolbar", frame: CGRect(x: 100, y: 120, width: 300, height: 20)),
             Found(role: "image", label: "Cones", frame: CGRect(x: 115, y: 60, width: 270, height: 70), port: sheet),
