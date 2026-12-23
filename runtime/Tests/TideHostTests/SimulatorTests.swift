@@ -1056,6 +1056,13 @@ final class SimulatorTests: XCTestCase {
         try capture("TornNotes()", declared: TornNotes.source, whole: true, TornNotes.check)
     }
 
+    /// A row a step turned from the newest turn, whole in two lines on a
+    /// ground that runs from color to color, is not `truncated` on iPhone
+    /// and iPad; one a line limit cuts is. Opt in as the tests above.
+    func testARowOfTwoLinesOnARunningGroundIsNoCutLine() throws {
+        try capture("TurnedRows(turned: item.done)", declared: TurnedRows.source, whole: true, toggled: true, TurnedRows.check)
+    }
+
     /// A line in the column a button's label is, drawn cut with an ellipsis
     /// under its name, makes the button `truncated` on iPhone and iPad; the
     /// same line wrapped whole does not. Opt in as the tests above.
@@ -1130,8 +1137,9 @@ final class SimulatorTests: XCTestCase {
     /// Has `check` judge a light iPhone's and iPad's capture of `view`,
     /// which the source `declared` declares, in an item's detail, or as the
     /// `whole` of it, in place of its form; and those in the variants
-    /// `besides`.
-    private func capture(_ view: String, declared: String, whole: Bool = false, besides: [Variant] = [], _ check: ([Element], String, StaticString, UInt) throws -> Void) throws {
+    /// `besides`. With `toggled`, a step marks the item done, or not, before
+    /// each of the first two.
+    private func capture(_ view: String, declared: String, whole: Bool = false, toggled: Bool = false, besides: [Variant] = [], _ check: ([Element], String, StaticString, UInt) throws -> Void) throws {
         try optIn()
         let copy = try IOSHostTests.copyOfTasks()
         defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
@@ -1152,6 +1160,9 @@ final class SimulatorTests: XCTestCase {
         for variant in ["iphone-light", "ipad-light"] {
             let path = scratch.appendingPathComponent("\(variant).png").path
             XCTAssertNil(hosts.handle(HostCommand(.open, session: "a", scenario: "detail", finished: true, variant: variant)).error)
+            if toggled {
+                XCTAssertNil(hosts.handle(HostCommand(.send, session: "a", action: .object(["toggle": .object(["id": .string("task-groceries")])]))).error)
+            }
             let elements = try XCTUnwrap(hosts.handle(HostCommand(.capture, session: "a", path: path)).capture).elements
             _ = hosts.handle(HostCommand(.close, session: "a"))
             try check(elements, variant, #filePath, #line)

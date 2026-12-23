@@ -1573,13 +1573,22 @@ final class MacCanvasSidebarTests: XCTestCase {
 final class MacCanvasInkTests: XCTestCase {
     /// The elements of a capture of `view`, its buttons' labels each needing
     /// `needs` on one line, as iOS alone reads them.
-    func elements(_ view: some View, dark: Bool = false, height: Double = 300, needs: CGFloat? = nil) throws -> [Element] {
+    /// Of `turned`, once a step has turned `view` into it, where one is given.
+    func elements<Drawn: View>(_ view: Drawn, turned: Drawn? = nil, dark: Bool = false, height: Double = 300, needs: CGFloat? = nil) throws -> [Element] {
         _ = NSApplication.shared
         Accessibility.enable()
         let variant = Variant("mac", platform: "Mac", width: 400, height: height, dark: dark)
         let canvas = Canvas(variant, whole: false)
         defer { canvas.close() }
-        canvas.place(NSHostingView(rootView: view.frame(maxWidth: .infinity, maxHeight: .infinity).background(dark ? Color.black : .white).variant(variant)))
+        func root(_ view: Drawn) -> some View {
+            view.frame(maxWidth: .infinity, maxHeight: .infinity).background(dark ? Color.black : .white).variant(variant)
+        }
+        let hosting = NSHostingView(rootView: root(view))
+        canvas.place(hosting)
+        if let turned {
+            hosting.rootView = root(turned)
+            canvas.turn()
+        }
         var found = canvas.found()
         for index in found.indices where found[index].role == "button" { found[index].needs = needs }
         return Evidence.elements(found, png: try canvas.png().png, scale: 2, window: canvas.size, drawings: canvas.drawings)
@@ -2034,6 +2043,13 @@ final class MacCanvasInkTests: XCTestCase {
     /// head of its list; one a line limit cuts still is `truncated`.
     func testANotesPaperUnderItsWordsIsNoEllipsisOfTheirs() throws {
         try TornNotes.check(elements(TornNotes(), height: 400, needs: 1000), "Mac")
+    }
+
+    /// A row a step turned from the newest turn, its words whole in two
+    /// lines on a ground that runs from color to color, is not `truncated`;
+    /// one a line limit cuts is.
+    func testARowOfTwoLinesOnARunningGroundIsNoCutLine() throws {
+        try TurnedRows.check(elements(TurnedRows(turned: false), turned: TurnedRows(turned: true), needs: 1000), "Mac")
     }
 
     /// Words an opaque drawing hides more than half of are `covered`; none
