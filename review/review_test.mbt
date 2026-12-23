@@ -3859,6 +3859,40 @@ test "a Mac conversation's review request tells the reviewer its reply docked at
 }
 
 ///|
+test "a Mac capture's review request tells the reviewer a ground of the app's own under a cleared title bar is no AD-171 finding, and leaves a bar of another colour to AD-171" {
+  let scene = [
+    capture(
+      "List",
+      "scene-start",
+      [text("toolbar")],
+      platform="macOS",
+      host="macOS",
+      size="1120x760",
+    ),
+  ]
+  let request = ToJson::to_json(
+    @review.request(evidence("r1", scene), None, system(), @design.catalog()),
+  )
+  guard request
+    is { "instructions": String(told), "guidance": Array(guidance), .. } else {
+    fail("no instructions")
+  }
+  // AD-171 is still the reviewer's to judge on the Mac.
+  assert_true(
+    guidance.iter().any(e => e is { "id": String("AD-171"), .. }),
+    msg="AD-171 not asked",
+  )
+  assert_true(told.contains(@review.title_bar_rule))
+  for
+    line in [
+      "ground runs under its cleared title bar", "the ground's own colour", "no custom background",
+      "Raise nothing about", "A bar of another colour than the ground beneath it still is a custom background",
+    ] {
+    assert_true(@review.title_bar_rule.contains(line), msg=line)
+  }
+}
+
+///|
 test "contrast: an element with no semantic id is named with its words, its first capture's" {
   let says = (id : String) => {
     let faint = (appearance : String, words : String) => {

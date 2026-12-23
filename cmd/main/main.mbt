@@ -348,7 +348,7 @@ let layout_topic : @help.Topic = @help.Topic::new(
     #|}
     #|```
     #|
-    #|On a ground of the app's own (a mud wall, `#F4E9D6`), not `HardTopEdge`: the band it draws there is a paler block over the scrolling column, and with the inspector open the bar draws near white (`#FFFDF9`) across the whole window, whatever `.scrollEdgeEffectStyle` or `.scrollEdgeEffectHidden` says. Take the bar's ground away, so the content's shows through it, and stop what scrolls at the bar's foot, as with no ground its words run sharp through the title: `.modifier(ClearTitlebar())` on the content that has the ground, inside the stack, and, on the Mac alone, `.clipped()` on each vertical `ScrollView` under the bar. The band is then the ground's own color, `#F4E9D6` in light and `#2B241C` in dark, inspector open or closed, scrolled or not (macOS 27.3, a live SwiftUI app's window), and its captures draw the same. The ground itself runs under the bar, `.background { Wall().ignoresSafeArea() }`, its top edge among them: one that stops at the bar leaves the band white, `.hidden` or not:
+    #|On a ground of the app's own (a mud wall, `#F4E9D6`), not `HardTopEdge`: the band it draws there is a paler block over the scrolling column, and with the inspector open the bar draws near white (`#FFFDF9`) across the whole window, whatever `.scrollEdgeEffectStyle` or `.scrollEdgeEffectHidden` says. Take the bar's ground away, so the content's shows through it, and stop what scrolls at the bar's foot, as with no ground its words run sharp through the title: `.modifier(ClearTitlebar())` on the content that has the ground, inside the stack, and, on the Mac alone, `.clipped()` on each vertical `ScrollView` under the bar. The band is then the ground's own color, `#F4E9D6` in light and `#2B241C` in dark, inspector open or closed, scrolled or not (macOS 27.3, a live SwiftUI app's window), and its captures draw the same. The ground itself runs under the bar, `.background { Wall().ignoresSafeArea() }`, its top edge among them: one that stops at the bar leaves the band white, `.hidden` or not. The reviewer is told: {const:title_bar_rule} The code:
     #|
     #|```swift
     #|struct ClearTitlebar: ViewModifier {
@@ -1561,6 +1561,7 @@ fn manual() -> @help.Help[Command] {
   .constant("inspector_rule", @review.inspector_rule)
   .constant("edit_tint_rule", @review.edit_tint_rule)
   .constant("mac_detail_rule", @review.mac_detail_rule)
+  .constant("title_bar_rule", @review.title_bar_rule)
   .constant("opening_name_sign", @review.opening_name_sign)
   .constant("script_scale", @review.script_scale)
   .constant("script_largest", @review.script_largest)

@@ -123,6 +123,8 @@ pub let severity_rule : String
 
 pub fn spots(@json.Json, Verdict) -> Array[Spot]
 
+pub let title_bar_rule : String
+
 pub fn unjudged(Array[Capture]) -> Array[Unjudged]
 
 pub let verdict_kind : String
