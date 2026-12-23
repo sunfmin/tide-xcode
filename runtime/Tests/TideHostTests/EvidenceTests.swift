@@ -1955,6 +1955,13 @@ final class MacCanvasInkTests: XCTestCase {
         }
     }
 
+    /// A button of words in several colors over an outlined, shadowed shape
+    /// is read by its words, never by the outline or a picture hung over
+    /// its top.
+    func testAPegOverANotesTopIsNoneOfItsWords() throws {
+        try NoteButtons.check(elements(NoteButtons(), dark: true, height: 600), "Mac")
+    }
+
     /// Words an opaque drawing hides more than half of are `covered`; none
     /// beside, on, over, or under a translucent or a smaller one is.
     func testWordsAnOpaqueDrawingHidesAreCovered() throws {

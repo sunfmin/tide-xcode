@@ -8,6 +8,8 @@ Neither a control's text color nor its prominence is read where it draws a pictu
 
 A control's text color, and what it is drawn on, are read inside the layers SwiftUI draws text in, a class no shape shares. Amended 2026-12-17, after a trial whose words at 6.6:1 over a grey bar of shapes were an error at the bar's 2.97:1.
 
+A picture that reaches into the box of a control's words, most of it outside the control, is none of them, unless a text stands on it. Amended 2026-12-23, after a trial whose clothes peg, a `Canvas` over a note's top, was an error at 1.41:1, its foot read as the title.
+
 A control that draws no words of its own there, an image or shapes alone, has no text color: it is unjudged. Amended 2026-12-19, after a trial whose marks of shapes on a plan were errors at 1.33:1, their path on white.
 
 A text that stands on a picture of its own and draws no words there, but another text's, is that picture: an `image`, with no text and no text color. A `Canvas` given an `.accessibilityLabel` and no trait reads as static text on iOS. Amended 2026-12-20, after a trial whose labelled `Canvas` of a boat was an error at 2.44:1, its drawing's black read as words.
@@ -19,5 +21,7 @@ A button is prominent by a fill of its own, never by the ground it stands on, a 
 The button's size, as `mac_sizing` tells a tile: a large `.borderedProminent` button is as large, and a quilt's small blocks are smaller. Accessibility: a label reads the same over a picture as over words.
 
 ## Limits
+
+Shapes hung over a control's edge, and a picture's shadow 4 points tall or more in a text's box, may still be read as words.
 
 A picture put together from shapes is still read as a fill: SwiftUI draws a button's own background in the same layers.

@@ -701,8 +701,16 @@ enum Evidence {
                 if let behind { return behind.shown }
                 return !item.scrolls.isEmpty && drawings.texts.first { $0.shown == words }?.scroll == nil ? nil : words
             }
+            // A picture hung over a control's edge, most of it outside, is
+            // no more its words than one inside: a clothes peg over a note's
+            // top, its foot in the title's box, was read as the title, a
+            // 2026-12-23 QA trial (iPad at accessibility3, ar). One any of
+            // its words stand on is their ground.
+            let hung = labelled.contains(item.role) ? drawings.pictures.filter { drawing in
+                clear.contains { $0.intersects(drawing) } && Evidence.own([drawing], in: drawn).isEmpty && Evidence.own(clear, in: drawing).isEmpty
+            } : []
             let ink = covered || unlettered && item.words == nil ? nil
-                : ink(item, among: shown, pixels: pixels, scene: scene, bars: bars, faded: faded, parts: parts + own + icons,
+                : ink(item, among: shown, pixels: pixels, scene: scene, bars: bars, faded: faded, parts: parts + own + icons + hung,
                       grounds: shapes + own + Evidence.own(drawings.bezels.map(\.frame), in: drawn),
                       lettering: clear, clip: clear == lettering ? nil : clear.reduce(CGRect.null) { $0.union($1) })
             // An ellipsis is read only in lines shown whole: past the edge of
