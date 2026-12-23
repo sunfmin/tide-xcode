@@ -1,0 +1,9 @@
+{
+  "tree": "35464236213821dda48a3d7d478d691bcb235442+d1fba762150c532c",
+  "lines": 93,
+  "serves": "tide-xcode#842",
+  "considered": "locale_warnings' language and nearest-locale lookups (reused), help scripts' oneWeight list (another set of scripts), and a list written in the help alone (the warning would then hold a second)",
+  "reviewer": "agy:aabd991c-027c-4f98-8a07-6f5094bd3611:gemini-4-neon-high",
+  "author": "claude-code:cdeac645-ff70-56f8-b022-96df25a7e7c5:opus",
+  "as_is": "The net growth is mostly the irreducible 41-script CoreText/Foundation table in project/serif.mbt whose four fields are all needed by serif_warning and help scripts, while the logic already reuses holds, language_of, and nearest from project/unserved.mbt and feeds cmd/main/main.mbt via scripts_without_serif without duplicating the script lists."
+}
