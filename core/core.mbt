@@ -703,6 +703,8 @@ pub(all) enum Answer {
     untranslated~ : FixedArray[@project.Untranslated],
     /// Each string with a plural form a locale never draws.
     undrawn~ : FixedArray[@project.Undrawn],
+    /// What falls back in each locale the platform has no data for.
+    warnings~ : FixedArray[String],
     /// `new`'s only: what it did with Git.
     git~ : Git?,
     blocked~ : Bool,
@@ -1124,6 +1126,7 @@ pub fn Answer::upgraded(
     replay~,
     untranslated=FixedArray::from_array(untranslated),
     undrawn=FixedArray::from_array(undrawn),
+    warnings=FixedArray::from_array(@project.locale_warnings(manifest.locales)),
     blocked=!conflicts(steps).is_empty() ||
       (replay is Some(r) && !r.changed.is_empty()),
   )

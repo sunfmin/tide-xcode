@@ -1,0 +1,10 @@
+{
+  "tree": "49bb568e155d58902ea86e410e6cc1da19afc9d8+2e13c80b408db79e",
+  "lines": 116,
+  "serves": "tide-xcode#824",
+  "considered": "plural_rules in project/plurals.mbt, whose languages are those with a plural rule, not those with data; asking Foundation as new runs, a Swift process each time; naming a nearest locale for Arabic's varieties alone",
+  "reviewer": "codex:01a2a172-01e1-7e02-b251-65205e8edcb4:default",
+  "author": "claude-code:6382ea8a-febd-5c23-82ae-d8c5b453f6f7:opus",
+  "cut": "project/unserved.mbt and core/core.mbt: return warning strings directly from a locale-warnings function taking the manifest’s FixedArray[String], folding Unserved::warning into the lookup and deleting the intermediate public Unserved type, array conversion and mapping. Adapt project/unserved_test.mbt and service/project_wbtest.mbt to exercise the lookup and warnings without exporting a test-only record.",
+  "answer": "Made: locale_warnings takes the manifest's locales and returns the sentences, Unserved is gone, and both tests read the warnings. 129 net lines became 116, most of them the two tables a test holds to Foundation."
+}

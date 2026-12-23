@@ -805,7 +805,7 @@ impl @help.Command for Command with fn help(self) {
           ),
           @help.Arg::option(
             "locales",
-            help="The locales, joined by `,`, `en` first.",
+            help="The locales, joined by `,`, `en` first. One the platform has no data for (`arz`) is taken, and `warnings` says what falls back in it, its dates, numbers and direction, and names the nearest the platform has, if any (`ar-EG`).",
             default="en",
           ),
           @help.Arg::option(
@@ -858,7 +858,7 @@ impl @help.Command for Command with fn help(self) {
         text=(
           #|Brings a project to this build's files, keeping every file edited since tide-xcode wrote it; or undoes the last upgrade. Run it whenever the manifest or the design system changes, and after updating tide-xcode. Read the topic [project](help:project) first.
           #|
-          #|It answers `{"status": "current" | "conflict", "dry_run", "skeleton", "files": [{"path", "action"}], "conflicts": ["<path>"], "no_longer_run": ["<path>"], "checks": ["<command>"]}` and exits {const:blocked} when a file is in conflict: the file is left as it is and this build's text written beside it, `<path>.tide-new`. Merge it, delete it, and run `upgrade --resolved <path>`. `no_longer_run` names each file of a host an older tide-xcode wrote into the project that was edited since, so kept and forgotten: tide-xcode's own host runs in its place (ADR 0019); the unedited ones are retired. A rerun with nothing to do writes nothing.
+          #|It answers `{"status": "current" | "conflict", "dry_run", "skeleton", "files": [{"path", "action"}], "conflicts": ["<path>"], "no_longer_run": ["<path>"], "checks": ["<command>"], "warnings": ["<sentence>"]}` and exits {const:blocked} when a file is in conflict: the file is left as it is and this build's text written beside it, `<path>.tide-new`. Merge it, delete it, and run `upgrade --resolved <path>`. `no_longer_run` names each file of a host an older tide-xcode wrote into the project that was edited since, so kept and forgotten: tide-xcode's own host runs in its place (ADR 0019); the unedited ones are retired. `warnings` names each of the manifest's locales the platform has no data for, and what falls back in it. A rerun with nothing to do writes nothing.
           #|
           #|`--replay` rehearses the upgrade against the scenarios: before it writes and after, each host the project's platforms need replays every scenario on its own platform's variants (`tide-xcode host <dir> replay --platform <host>`), and `replay` answers `{"scenarios", "changed": [{"scenario", "title", "what": ["<each difference>"]}], "seconds"}`; with several hosts, each difference starts with `on the <host> host: `. A replay record must name the host it was asked of: one of another host, or naming none, is `build_failed`. A scenario's semantics are its expectations and what they found, the screens it starts and ends on, the run it reaches and the elements shown; pixels and titles are not. Each changed scenario blocks, `"status": "changed"`, exit {const:blocked}, the upgrade written: `--rollback` undoes it. `replay` is `null` when nothing was written. A replay that fails is `build_failed`, before the upgrade (nothing written) or after it. It takes no `--dry-run`.
           #|

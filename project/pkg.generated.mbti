@@ -68,6 +68,8 @@ pub let listing_kind : String
 
 pub let listing_path : String
 
+pub fn locale_warnings(FixedArray[String]) -> Array[String]
+
 pub let manifest_kind : String
 
 pub let manifest_path : String
