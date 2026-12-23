@@ -1,0 +1,9 @@
+{
+  "tree": "e7ac5e4e4016a427660e2a3d017ff12d669ae2a3+d1fba762150c532c",
+  "lines": 53,
+  "serves": "tide-xcode#853",
+  "considered": "the whole-plan digest in inputs, which any edit changes; section() in project/tasks.mbt, as the toolbar's line and the empty state's share one section; named_elements, keyed by element, not by the plan's words",
+  "reviewer": "grok:01a2a32c-e0d6-7521-beb7-a3f3659c286c:grok-4.7-build",
+  "author": "claude-code:3e3e2494-0d10-5121-a5df-16f7bf90f596:opus",
+  "as_is": "Judged.plan_lines, the record's quote-to-line digests, plan_line and lines_stand, and the plan text on Record::new and completed are required so a later review can keep an on_plan item when an unquoted line changes: the whole-plan digest and named element digests do not identify a quoted line."
+}

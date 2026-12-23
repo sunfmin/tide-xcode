@@ -166,7 +166,7 @@ pub let instructions : String = {
   let before =
     $|You are an independent reviewer of a SwiftUI change, started fresh for this request alone: judge only what it holds. Examine every capture in `scope` (its `image`, when given, its `elements` and the findings the tool already made on it) against the `guidance` entries and the platform's conventions. A capture that names a `detail` file holds the rest of it there, its variant and `elements` among it, with the findings on it: Read it, and `findings` then counts them by rule; otherwise they are in the capture and in `findings`. A request with `part`, `{"number", "of"}`, is one of that many, each a reviewer's: its `scope` is its share of the change's captures and all else is whole, so examine and answer for its `scope` alone, and answer what the paragraphs on `plan` ask of the app only in part 1. A capture is one screen of its content: one with `beyond`, `{"above", "below"}` and, where a sideways scroll runs past the screen's edge, `"left"` and `"right"`, leaves out that many points of it, scrolled away, in no image and no element. Judge what it shows, never the rest as seen or as missing. That a screen goes on past its capture, or that you could not judge the rest, is no finding by itself, and neither is a wish for another capture: `evidence` already names each such screen to the author, so say nothing of it. What a capture does show is judged in full, and so is what its first view leaves a person to scroll for: a fact they came for, wholly below it with nothing to hint at it, is a fault of the screen. `states` names every screen and state the whole evidence holds: one no capture of `scope` is of is another reviewer's, or unchanged since the review before, and what a state shows on the displays, text sizes and languages `scope` lacks may be another reviewer's too. So never write that no capture shows a state, a platform or any other thing, nor that only the captures you see show it. One with `mapless` shows a blank or a bare grid where the app draws a live map, as the map's tiles did not reach the capture: the app has no fault there, so judge all but the map. `unjudged` counts what each rule could not judge: no finding there is no pass, so look at those in the image. The `elements` are what the host reads of the accessibility tree, not all that VoiceOver reads: \{elements_limits} So judge what VoiceOver reads from the `label` and `value` an element holds, never from an element's absence; a `progress` with a `value` and no `label` is an element the app gave a value, which VoiceOver reads as its words, not as a progress bar.
     $|
-    $|Answer one JSON object and nothing else: {"kind": "tide-xcode.verdict", "version": 1, "request": "<this request's digest>", "examined": ["<every capture id of scope>"], "findings": [{"severity": "warning" | "review", "guidance": ["AD-…"], "capture": "<a capture id of scope>", "element": "<element id>" | null, "finding": "<what is wrong>", "fix": "<what to change>", "evidence": "<what in the capture shows it>", "on_plan": true | false}]}. `on_plan` is true when the finding weighs the capture against `plan` (its signature, Layout, Concepts, core tasks or Reference) or is about what the plan says or lacks, so that correcting the plan could settle it with the picture as it is; it is false when the picture shows the fault whatever the plan says.
+    $|Answer one JSON object and nothing else: {"kind": "tide-xcode.verdict", "version": 1, "request": "<this request's digest>", "examined": ["<every capture id of scope>"], "findings": [{"severity": "warning" | "review", "guidance": ["AD-…"], "capture": "<a capture id of scope>", "element": "<element id>" | null, "finding": "<what is wrong>", "fix": "<what to change>", "evidence": "<what in the capture shows it>", "on_plan": true | false, "plan_lines": ["<words of a line of plan>"]}]}. `on_plan` is true when the finding weighs the capture against `plan` (its signature, Layout, Concepts, core tasks or Reference) or is about what the plan says or lacks, so that correcting the plan could settle it with the picture as it is; it is false when the picture shows the fault whatever the plan says. `plan_lines` quotes, for a finding `on_plan`, each line of `plan` it rests on: some words of that line alone, copied exactly as `plan` has them, enough to tell it from every other line. It is `[]` when the finding rests on what the plan lacks, or on the plan as a whole, and when `on_plan` is false.
     $|
     $|A `warning` is a departure the author must correct or explain; a `review` is a judgment for the owner to weigh. Which one a finding is follows from this test, never from how much the fault matters.
   let after =
@@ -491,6 +491,9 @@ pub struct Judged {
   /// Whether it rests on the design plan, as the reviewer says: correcting
   /// the plan could settle it on the same picture.
   on_plan : Bool
+  /// Words of each line of the plan it rests on, as the reviewer quotes
+  /// them: none when it names no line.
+  plan_lines : FixedArray[String]
   /// The key of the fault this one restates, when it is not its own: what
   /// the fault was called on an earlier picture of its capture, or by
   /// another finding of the same verdict.
@@ -585,6 +588,9 @@ pub impl ToJson for Judged with fn to_json(self) {
   if self.on_plan {
     json["on_plan"] = true
   }
+  if self.plan_lines.length() > 0 {
+    json["plan_lines"] = ToJson::to_json(self.plan_lines)
+  }
   Json::object(json)
 }
 
@@ -618,7 +624,7 @@ pub impl ToJson for Verdict with fn to_json(self) {
 /// The fields a finding holds.
 let judged_fields : Array[String] = [
   "severity", "guidance", "capture", "element", "finding", "fix", "evidence", "on_plan",
-  "key", "judged_by",
+  "plan_lines", "key", "judged_by",
 ]
 
 ///|
@@ -678,6 +684,7 @@ fn judged(
     fix: f.string("fix"),
     evidence: f.string("evidence"),
     on_plan: f.flag("on_plan", false),
+    plan_lines: FixedArray::from_array(f.strings("plan_lines")),
     named: None,
   }
   guard keyed && f.get("key") is Some(_) else { return j }
@@ -817,6 +824,10 @@ pub struct Record {
   /// none where its picture was not read, nor in a record from before it
   /// kept them.
   named_elements : FixedArray[(String, String)]
+  /// Each quote of the plan its findings rest on (`Judged::plan_lines`), to
+  /// the digest of the plan's lines that hold it (`plan_line`): none for one
+  /// no line held, nor in a record from before it kept them.
+  plan_lines : FixedArray[(String, String)]
   /// The tide-xcode that made the request it answers: none in a record from
   /// before requests named it.
   made_by : String?
@@ -842,6 +853,7 @@ fn Record::body(self : Record) -> Map[String, Json] {
       ("inputs", self.inputs),
       ("guidance", self.guidance),
       ("named_elements", self.named_elements),
+      ("plan_lines", self.plan_lines),
     ] {
     if kept.1.length() > 0 {
       body[kept.0] = Json::object(
@@ -1245,7 +1257,7 @@ fn Record::elements_with(
 /// sealed again: `verdict` on the captures left out, each finding of it
 /// that states none the record lists already and that `refuted`, by its
 /// place in `verdict`, does not name, and `preferences`; with `uncompared`
-/// those still unanswered.
+/// those still unanswered. `plan` is the request's design plan.
 pub fn Record::completed(
   self : Record,
   verdict : Verdict?,
@@ -1253,6 +1265,7 @@ pub fn Record::completed(
   uncompared : Array[Uncompared],
   refuted~ : Array[Refuted] = [],
   elements~ : Array[(String, String)] = [],
+  plan? : String,
 ) -> Record {
   let asked_before = self.verdict.findings.length()
   let (verdict, findings) = match verdict {
@@ -1285,6 +1298,7 @@ pub fn Record::completed(
     named_elements: FixedArray::from_array(
       self.elements_with(elements, _ => true),
     ),
+    plan_lines: plan_lines(Array::from_fixed_array(findings), plan),
     digest: "",
   }
   { ..r, digest: r.seal(), }
@@ -1335,6 +1349,58 @@ fn Record::plan_stands(
 }
 
 ///|
+/// Whether each line of the design plan `finding` quotes is in `plan` as
+/// this record's plan had it, whatever changed in the others: not when it
+/// quotes none, or words that plan did not hold.
+fn Record::lines_stand(self : Record, finding : Judged, plan : String?) -> Bool {
+  finding.plan_lines.length() > 0 &&
+  finding.plan_lines
+  .iter()
+  .all(quote => {
+    digest_of(quote, self.plan_lines.iter()) is Some(was) &&
+    plan_line(plan, quote) == Some(was)
+  })
+}
+
+///|
+/// The digest of the lines of `plan` that hold the words `quote`, each
+/// whole: none when no line does, or it quotes no words.
+fn plan_line(plan : String?, quote : String) -> String? {
+  let words = quote.trim(chars=" \n")
+  guard plan is Some(plan) && !words.is_empty() else { None }
+  let lines = plan.split("\n").filter(l => l.contains(words)).collect()
+  if lines.is_empty() {
+    None
+  } else {
+    Some(digest(lines.join("\n")))
+  }
+}
+
+///|
+/// Each quote of `plan` the `findings` rest on, once, to its `plan_line`.
+fn plan_lines(
+  findings : Array[Judged],
+  plan : String?,
+) -> FixedArray[(String, String)] {
+  let quotes = once(
+    findings.iter().flat_map(f => f.plan_lines.iter()).collect(),
+  )
+  FixedArray::from_array(
+    quotes.iter().filter_map(q => plan_line(plan, q).map(d => (q, d))).collect(),
+  )
+}
+
+///|
+/// The design plan a review request's JSON holds.
+pub fn plan_of(request : Json) -> String? {
+  if request is Object({ "plan": String(plan), .. }) {
+    Some(plan)
+  } else {
+    None
+  }
+}
+
+///|
 /// The digest `digests` give `id`: none when they hold none.
 fn digest_of(id : String, digests : Iter[(String, String)]) -> String? {
   digests.find_first(d => d.0 == id).map(d => d.1)
@@ -1344,12 +1410,15 @@ fn digest_of(id : String, digests : Iter[(String, String)]) -> String? {
 /// Whether `finding`, on a capture redrawn since this record, is a fault the
 /// record holds as a review item there, on an element that is as it was by
 /// `elements`, the digests of those named now: what was drawn anew is the
-/// rest of the screen, which makes the fault no worse.
+/// rest of the screen, which makes the fault no worse. One that rests on the
+/// design plan is let by while `plan` is as it was, or the lines of it the
+/// item quotes are.
 fn Record::let_by(
   self : Record,
   finding : Judged,
   inputs : Array[(String, String)],
   elements : Array[(String, String)],
+  plan : String?,
 ) -> Bool {
   guard finding.spot() is Some(spot) &&
     digest_of(spot, elements.iter()) is Some(now) else {
@@ -1362,7 +1431,7 @@ fn Record::let_by(
     j.severity == Review &&
     j.capture == finding.capture &&
     j.same(finding) &&
-    self.plan_stands(j, inputs)
+    (self.plan_stands(j, inputs) || self.lines_stand(j, plan))
   })
 }
 
@@ -1450,7 +1519,7 @@ fn Carried::new(
 /// One `last` let by as a review item on the same element of the same
 /// capture stays one where only the rest of the screen was drawn anew, by
 /// `elements`, the `Spot::digest` of each element the verdict names.
-/// `guidance` is the request's `entries`, `made_by` the tide-xcode that made
+/// `plan` is the request's design plan, `guidance` its `entries`, `made_by` the tide-xcode that made
 /// it.
 pub fn Record::new(
   request : String,
@@ -1468,6 +1537,7 @@ pub fn Record::new(
   inputs~ : Array[(String, String)] = [],
   guidance~ : Array[(String, String)] = [],
   elements~ : Array[(String, String)] = [],
+  plan? : String,
   made_by? : String,
 ) -> Record {
   let carried = Carried::new(verdict, captures, inputs, last, refuted~)
@@ -1478,7 +1548,7 @@ pub fn Record::new(
       match restated.iter().find_first(r => r.finding == o.0) {
         None => {
           let severity = if settled_as_review(settled, o.0) ||
-            (last is Some(last) && last.let_by(o.1, inputs, elements)) {
+            (last is Some(last) && last.let_by(o.1, inputs, elements, plan)) {
             @design.Review
           } else {
             o.1.severity
@@ -1525,6 +1595,7 @@ pub fn Record::new(
         None => elements
       },
     ),
+    plan_lines: plan_lines(findings, plan),
     made_by,
     digest: "",
   }
@@ -1556,7 +1627,7 @@ pub fn Record::read(json : Json) -> Record raise @input.InputError {
   let o = @input.Obj::stamped(json, "the review record", record_kind, 1, [
     "request", "revision", "reviewer", "captures", "verdict", "findings", "restated",
     "refuted", "settled", "preferences", "notes", "uncompared", "inputs", "guidance",
-    "named_elements", made_by_field, "digest",
+    "named_elements", "plan_lines", made_by_field, "digest",
   ])
   let claimed = o.string("digest")
   let written = json is Object(fields) &&
@@ -1615,6 +1686,7 @@ pub fn Record::read(json : Json) -> Record raise @input.InputError {
     inputs: digests(o, "inputs"),
     guidance: digests(o, "guidance"),
     named_elements: digests(o, "named_elements"),
+    plan_lines: digests(o, "plan_lines"),
     made_by: o.string_or_none(made_by_field),
     digest: claimed,
   }

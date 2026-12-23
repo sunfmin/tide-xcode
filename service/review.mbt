@@ -533,6 +533,7 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
     raise Stop(refused)
   }
   let inputs = @review.inputs(request)
+  let plan = @review.plan_of(request)
   let reviewer = reviewer_or_stop()
   let lacked = last.bind(last => last.lacks(request, digest))
   let last = match lacked {
@@ -714,6 +715,7 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
         uncompared,
         refuted~,
         elements~,
+        plan?,
       )
     }
     let orders = @review.agreement(answers)
@@ -736,6 +738,7 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
       inputs~,
       guidance=@review.entries(request),
       elements~,
+      plan?,
       made_by?=@review.made_by(request),
     )
   })
