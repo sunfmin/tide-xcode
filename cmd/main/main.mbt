@@ -580,7 +580,21 @@ let concepts_topic : @help.Topic = @help.Topic::new(
     #|
     #|Each sketch is drawn by a call that has its concept and no other (ADR 0133), and you write no screen of any concept, in the project or out of it, before the judges answer, as the fuller drawing takes a pair from the better idea. `evidence` refuses any other scenario while a `sketch-<letter>` one is declared (ADR 0129). Meanwhile write what every concept needs: the model, the sample, the strings.
     #|
-    #|A concept reads better than it builds, so sketch each one's first screen before judging (ADR 0115): `list-loaded` on the sample, as throwaway SwiftUI in the project, a view per concept behind a switch of the app's state (`var sketch: String?`, the root showing that concept's view when set), each in a file of its own and shown by a scenario of its own, `sketch-a`, `sketch-b`, …, whose state is `list-loaded`'s with its letter. No tests, no other state.
+    #|A concept reads better than it builds, so sketch each one's first screen before judging (ADR 0115): `list-loaded` on the sample, as throwaway SwiftUI in the project, a view per concept behind a switch of the app's state (`var sketch: String?`, the root showing that concept's view when set), each in a file of its own and shown by a scenario of its own, `sketch-a`, `sketch-b`, …, whose state is `list-loaded`'s with its letter. Give `AppState`'s `init` a last `sketch: String? = nil`, put this beside `scenarios` in Scenarios.swift, and end that list `] + sketches }`:
+    #|
+    #|```swift
+    #|static var sketches: [Scenario<Self>] {
+    #|    // `letter` is typed: `$0` would be a `String?`, its id `sketch-Optional("a")`.
+    #|    ["a", "b", "c"].map { (letter: String) in
+    #|        Scenario(
+    #|            "sketch-\(letter)", "Concept \(letter)", state: AppState(list: .loaded(sample), sketch: letter),
+    #|            fixtures: loadsSample
+    #|        )
+    #|    }
+    #|}
+    #|```
+    #|
+    #|No tests, no other state.
     #|
     #|Write the model, the sample, the tokens and the switch first, then start the calls at once, one a concept: each is given the Brief, its concept whole, its letter, the sizes it is drawn at and the text of those files, told nothing of the others or of which you prefer, and answers `{"swift": "<the file>"}`, one view, all else in it `private`. Ask each for the same: the whole sample in its real words, its key object drawn from the concept's own viewpoint as fully as the size holds, no drawing borrowed from another, no ellipsis, no placeholder, nothing cut off or colliding. A file that does not compile goes back to a call that has its concept alone, with the error.
     #|
