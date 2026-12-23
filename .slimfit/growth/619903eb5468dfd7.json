@@ -1,0 +1,10 @@
+{
+  "tree": "54548d2ae7148aa594b7f98619ed85358d70454f+28a1c4bbfc3af28b",
+  "lines": 24,
+  "serves": "tide-xcode#863",
+  "considered": "Reusing Evidence.overlaps' owner of a text (its holders are now shared by both), the progress filter that already drops other elements' words, and the sibling fixtures NoteButtons and PictureButtons, none of which lays another element's text over a drawing",
+  "reviewer": "grok:01a2a4b9-84c2-7bf0-8a69-eec74cd9be12:grok-4.7-build",
+  "author": "claude-code:ea47ff48-8c9c-51d4-92c7-c793bceffbcd:opus",
+  "cut": "StruckButtons.swift: simplify the pan to a Canvas filled with one brass ellipse, and delete the conic Gradient, the lip stroke, the inset ring stride and the sum's white shadow.",
+  "answer": "Deleted the ring stride and the shadow. Kept the gradient and the lip: on the unfixed host the fixture passed without either (24 variants of the pan run), so a flat ellipse would not show the bug; with both it is red there at 1.24:1"
+}

@@ -1035,6 +1035,13 @@ final class SimulatorTests: XCTestCase {
         try capture("NoteButtons()", declared: NoteButtons.source, NoteButtons.check)
     }
 
+    /// A button is read by the words its own label draws on iPhone and iPad,
+    /// never by another element's struck over its drawing. Opt in as the
+    /// tests above.
+    func testASumStruckOverAButtonsDrawingIsNoneOfItsWords() throws {
+        try capture("StruckButtons()", declared: StruckButtons.source, whole: true, StruckButtons.check)
+    }
+
     /// A button's words of several lines over a gradient are read each line
     /// on the ground beside it on iPhone and iPad, never as a band of the
     /// ground. Opt in as the tests above.

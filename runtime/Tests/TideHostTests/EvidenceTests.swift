@@ -2016,6 +2016,13 @@ final class MacCanvasInkTests: XCTestCase {
         try NoteButtons.check(elements(NoteButtons(), dark: true, height: 600), "Mac")
     }
 
+    /// A button is read by the words its own label draws, never by another
+    /// element's struck over its drawing, nor by that element's second copy,
+    /// upside down, which VoiceOver is not told of.
+    func testASumStruckOverAButtonsDrawingIsNoneOfItsWords() throws {
+        try StruckButtons.check(elements(StruckButtons(), height: 700), "Mac")
+    }
+
     /// A button's words of several lines over a gradient are read each line
     /// on the ground beside it, never as a band of the ground.
     func testWordsOverAGradientAreReadOnTheGroundBesideEachLine() throws {
