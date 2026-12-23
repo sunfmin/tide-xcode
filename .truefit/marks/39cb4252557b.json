@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "It amends [ADR 0049](0049-a-fault-stands-on-its-picture.md), by which a finding stands only on an unchanged capture.",
+  "source": "docs/adr/0137-a-review-item-stays-one-while-its-element-is-as-it-was.md:5",
+  "why": "it retells ADR 0049, or a rejected way"
+}

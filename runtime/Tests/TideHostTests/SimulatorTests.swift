@@ -996,6 +996,15 @@ final class SimulatorTests: XCTestCase {
         try capture("BasketButtons()", declared: BasketButtons.source, whole: true, besides: [large], BasketButtons.check)
     }
 
+    /// A scroll view the app fills with nothing over a hidden `Canvas` of
+    /// tiles larger than it has no background, and one it fills has its
+    /// fill, on iPhone, iPad and iPhone Duo unfolded at accessibility3. Opt
+    /// in as the tests above.
+    func testAScrollViewOverADrawingHasABackgroundOnlyWhereTheAppFillsIt() throws {
+        let inner = Variant("iphone-duo-inner-accessibility3", platform: "iPhone Duo", width: 951, height: 669, textSize: "accessibility3")
+        try capture("TiledScrolls()", declared: TiledScrolls.source, whole: true, besides: [inner], TiledScrolls.check)
+    }
+
     /// A button's words over a bar of shapes are as faint as they are drawn,
     /// whichever covers more, on iPhone and iPad, as words alone and words in
     /// a fill are. Opt in as the tests above.
@@ -1204,8 +1213,9 @@ final class SimulatorTests: XCTestCase {
     /// An empty field's prompt is read with its color on iPhone and iPad,
     /// light and dark, whether its field is of one line or grows: iOS's own
     /// is under 3:1, the starter's editor's title's 4.5:1 and more. A field
-    /// holding text has none; the starter's fields have their names. Opt in
-    /// as the tests above.
+    /// holding text has none; the starter's fields have their names, a
+    /// capability screen's too, as has a field whose name is hidden, by the
+    /// form `help screens` gives. Opt in as the tests above.
     func testAnEmptyFieldsPromptIsReadWithItsColorAndTheStartersReads() throws {
         try optIn()
         let starter = IOSHost.runtimePackage.deletingLastPathComponent().appendingPathComponent("templates/app")
@@ -1220,15 +1230,26 @@ final class SimulatorTests: XCTestCase {
                             TextField("Line", text: .constant(""), prompt: Text("Stock line")).accessibilityIdentifier("line")
                             TextField("Tall", text: .constant(""), prompt: Text("Stock tall"), axis: .vertical).accessibilityIdentifier("tall")
                             TextField("Full", text: .constant("Typed"), prompt: Text("Stock full")).accessibilityIdentifier("full")
+                            TextField(text: .constant(""), prompt: Text("Stock untitled"), axis: .vertical) { EmptyView() }
+                                .labelsHidden().accessibilityLabel(Text("Line")).accessibilityIdentifier("untitled")
                         }
 
         """).write(to: screens, atomically: true, encoding: .utf8)
         let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
-        let hosts = try SimulatorHosts { device in
-            try Simulator.leased(device) { simulator in
-                try IOSHost(package: copy, product: "TideStarterScenes", scratch: scratch.appendingPathComponent(device), simulator: simulator)
+        func hosts(_ product: String) throws -> SimulatorHosts {
+            try SimulatorHosts { device in
+                try Simulator.leased(device) { simulator in
+                    try IOSHost(package: copy, product: product, scratch: scratch.appendingPathComponent("\(product)-\(device)"), simulator: simulator)
+                }
             }
         }
+        let support = try hosts("TideStarterSupportScenes")
+        let iphone = Variant("support", platform: "iPhone", width: 402, height: 874)
+        let writing = try MacHostTests.start(support, "support-success", iphone, to: scratch.appendingPathComponent("support.png"))
+        support.close()
+        let message = writing.elements.filter { $0.role == "text_field" }
+        XCTAssertEqual(message.map(\.label), ["Your message"], "\(message)")
+        let hosts = try hosts("TideStarterScenes")
         defer { hosts.close() }
         for (platform, width, height) in [("iPhone", 402.0, 874.0), ("iPad", 1032, 1376)] {
             for dark in [false, true] {
@@ -1240,10 +1261,10 @@ final class SimulatorTests: XCTestCase {
                     func rgb(_ hex: String?) throws -> UInt32 { try XCTUnwrap(hex.flatMap { UInt32($0.dropFirst(), radix: 16) }, "\(said): \(element)") }
                     return try TideHost.Pixels.contrast(rgb(element.foreground), rgb(element.background))
                 }
-                XCTAssertEqual(try ["editor.title-field", "line", "tall", "full"].map { try field($0).prompt }, ["Title", "Stock line", "Stock tall", nil], said)
+                XCTAssertEqual(try ["editor.title-field", "line", "tall", "full", "untitled"].map { try field($0).prompt }, ["Title", "Stock line", "Stock tall", nil, "Stock untitled"], said)
                 // The starter's fields are named as VoiceOver reads them, as
                 // on the Mac: a vertical field's name is no label on iOS.
-                XCTAssertEqual(try ["editor.title-field", "editor.note-field"].map { try field($0).label }, ["Title", "Note"], said)
+                XCTAssertEqual(try ["editor.title-field", "editor.note-field", "untitled"].map { try field($0).label }, ["Title", "Note", "Line"], said)
                 for id in ["line", "tall"] { XCTAssertLessThan(try contrast(field(id)), 3, "\(said), \(id)") }
                 let title = try contrast(field("editor.title-field"))
                 XCTAssertGreaterThanOrEqual(title, 4.5, said)

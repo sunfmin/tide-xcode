@@ -1175,6 +1175,28 @@ final class EvidenceTests: XCTestCase {
         XCTAssertNil(fill(picture), "all picture")
     }
 
+    /// Nor of one behind it that runs past it: only what it shows beside
+    /// that is read, and the app's own fill, from side to side, drawn after
+    /// the picture over most of what is in it. A fill drawn before it, one
+    /// that lets it through, a strip and a card on it leave it a picture.
+    func testAContainersFillIsNoneOfAPictureBehindIt() throws {
+        // A picture's red over the left 6 of 10 points of a white pane.
+        let png = try EvidenceTests.png(width: 10, height: 20, red: CGRect(x: 0, y: 0, width: 6, height: 20))
+        let picture = CGRect(x: -4, y: -5, width: 10, height: 30), over = CGRect(x: 0, y: 5, width: 6, height: 10)
+        func read(_ frame: CGRect, _ fill: CGRect? = nil, over: Int = 1, opaque: Bool = true) -> String? {
+            Evidence.elements([Found(role: "container", frame: frame)], png: png, scale: 1, window: CGSize(width: 10, height: 20), drawings: Drawings(
+                pictures: [picture], fills: fill.map { [.init(frame: $0, over: over, opaque: opaque)] } ?? []))[0].background
+        }
+        XCTAssertNil(read(over), "all picture")
+        XCTAssertEqual(read(CGRect(x: 0, y: 5, width: 10, height: 10)), "#FFFFFF", "beside it")
+        XCTAssertEqual(read(over, over), "#FF0000", "the app's fill")
+        XCTAssertEqual(read(over, CGRect(x: -4, y: 5, width: 14, height: 6)), "#FF0000", "over most of it")
+        XCTAssertNil(read(over, over, over: 0), "a fill under the picture")
+        XCTAssertNil(read(over, over, opaque: false), "a fill it shows through")
+        XCTAssertNil(read(over, CGRect(x: 0, y: 5, width: 6, height: 4)), "a strip")
+        XCTAssertNil(read(over, CGRect(x: 1, y: 5, width: 4, height: 10)), "a card")
+    }
+
     /// A container with less than 3 points left in the open carries no fill:
     /// what is left may be all separator, drawn here in red, as under a row
     /// whose foot is 0.5 pt past the bar's at 2x. One with a row's height
@@ -1900,6 +1922,12 @@ final class MacCanvasInkTests: XCTestCase {
     /// scrolled column, is read by its own fill and words.
     func testAFilledButtonOverMostOfADrawingIsReadByItsFill() throws {
         try BasketButtons.check(elements(BasketButtons(), height: 400), "Mac")
+    }
+
+    /// A scroll view the app fills with nothing has no background over a
+    /// drawing larger than it; one it fills has its fill.
+    func testAScrollViewOverADrawingHasABackgroundOnlyWhereTheAppFillsIt() throws {
+        try TiledScrolls.check(elements(TiledScrolls(), height: 400), "Mac")
     }
 
     /// Nor is one whose drawing is composited, its fill the first of two shapes

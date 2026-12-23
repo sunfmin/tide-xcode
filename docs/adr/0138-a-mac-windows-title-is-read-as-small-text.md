@@ -1,4 +1,4 @@
-# 0137 · A Mac window's title is read as small text, and a dark bar is the app's own
+# 0138 · A Mac window's title is read as small text, and a dark bar is the app's own
 
 Accepted 2026-12-23. Claude, for Felix, from the trial of Ummira, whose window went back to the system's white bar over a terracotta floor. It adds to [ADR 0127](0127-a-mac-windows-title-bar-is-its-contents.md).
 

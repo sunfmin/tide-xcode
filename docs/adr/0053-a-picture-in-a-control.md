@@ -16,6 +16,8 @@ A text that stands on a picture of its own and draws no words there, but another
 
 A button is prominent by a fill of its own, never by the ground it stands on, a color as well as a picture: with no opaque color, tinted glass or contents over most of it, what it stands on is left out. Amended 2026-12-23, after a trial whose bar ran the app's wood under a `.borderless` +, read prominent through its clear glass.
 
+A container's fill is none of a picture's colors either, in it or behind it: what stands on a picture with no opaque color of the app's from side to side has no `background`. Amended 2026-12-23, after a trial whose `ScrollView` over a `Canvas` of tiles was warned of one tile's shade.
+
 ## Rejected
 
 The button's size, as `mac_sizing` tells a tile: a large `.borderedProminent` button is as large, and a quilt's small blocks are smaller. Accessibility: a label reads the same over a picture as over words.

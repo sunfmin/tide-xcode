@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Asking the reviewer whether the evidence makes the fault worse than when it was first called: another call in the review, for a rise that in the kept records never had such a cause.",
+  "source": "docs/adr/0137-a-review-item-stays-one-while-its-element-is-as-it-was.md:21",
+  "why": "it retells ADR 0049, or a rejected way"
+}

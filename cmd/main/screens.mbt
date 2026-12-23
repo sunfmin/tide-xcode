@@ -519,6 +519,16 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|
     #|Settings, a new entry, a choice of several. Grouped rows of 44 to 54 pt at body, a value or switch trailing, group labels in grey 8 pt over their rows, the destructive row last (Gmail's settings at 44.6, Substack's at 54). A composer shows one field at a time, its input large, Cancel leading and the one primary action trailing (X), here enabled at rest where the apps measured grey it until valid (AD-196). On the Mac labels beside their values in one column, 20 pt from the window's edge and 8 between related controls (AD-183).
     #|
+    #|A field whose name is not drawn, on every platform:
+    #|
+    #|```swift
+    #|TextField(text: $line, prompt: Text("How was it?", bundle: .module), axis: .vertical) { EmptyView() }
+    #|    .labelsHidden()
+    #|    .accessibilityLabel(Text("Your Line", bundle: .module))
+    #|```
+    #|
+    #|Its name is its `.accessibilityLabel` and nowhere else. Why: in a Mac's `Form` SwiftUI joins a title `.labelsHidden()` hides to the label, and VoiceOver reads "Your Line, Your Line" (macOS 27.3); with the title alone, iOS gives a vertical field no name, a `label` error. Keep `.labelsHidden()`: without it the Mac's form sets the words at the trailing edge.
+    #|
     #|Wide: a form keeps its width, at most 552 pt on the Mac (`ItemDetailScreen.readable`), and the window or the sheet holding it opens to it. Why: a form is filled one value at a time, so its rows are alike and the eye goes down one column.
   ),
 )

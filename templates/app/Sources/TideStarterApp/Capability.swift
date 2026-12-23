@@ -147,13 +147,13 @@ public struct CapabilityScreen: View {
     @ViewBuilder private func draft(_ item: SemanticItem) -> some View {
         if let field {
             #if os(macOS)
-            TextField(text: field.text, prompt: Text(field.prompt, bundle: .module), axis: .vertical) {
-                Text(field.prompt, bundle: .module)
-            }
-            .labelsHidden()
-            .accessibilityLabel(Text(field.prompt, bundle: .module))
-            .lineLimit(4...)
-            .semantic(item.id)
+            // No title: a form joins one it hides to the label, and
+            // VoiceOver would read the name twice.
+            TextField(text: field.text, prompt: Text(field.prompt, bundle: .module), axis: .vertical) { EmptyView() }
+                .labelsHidden()
+                .accessibilityLabel(Text(field.prompt, bundle: .module))
+                .lineLimit(4...)
+                .semantic(item.id)
             #else
             // Its name over it, which stays once it is written, where a
             // prompt goes; no prompt, which would say the name twice.

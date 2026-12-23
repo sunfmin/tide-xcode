@@ -7,6 +7,26 @@ priv struct Picture {
 }
 
 ///|
+/// The PNG at `path` that evidence gives the digest `digest`: none when that
+/// is no SHA-256.
+fn Picture::named(path : String, digest : String) -> Picture? {
+  digest
+  .strip_prefix("sha256:")
+  .map(sha256 => { sha256: sha256.to_owned(), path, })
+}
+
+///|
+/// The picture as a bitmap, by way of a file at `out`: none when its file is
+/// missing or no longer the one named, or `sips` does not read it.
+async fn Picture::bitmap(self : Picture, out : String) -> Bytes? {
+  let bytes = @fs.read_binary(self.path) catch { _ => return None }
+  guard @approval.sha256_hex(bytes) == self.sha256 else { None }
+  Some(bitmap_of(self.path, out)) catch {
+    _ => None
+  }
+}
+
+///|
 /// Whether the PNGs `a` and `b` are one version of a screen: the one place
 /// two drawn frames are compared (ADR 0037). A file that is missing or no
 /// longer the one its record names, or that `/usr/bin/sips` does not read,
@@ -15,17 +35,10 @@ async fn same_version(a : Picture, b : Picture) -> Bool {
   if a.sha256 == b.sha256 {
     return true
   }
-  for picture in [a, b] {
-    let bytes = @fs.read_binary(picture.path) catch { _ => return false }
-    if @approval.sha256_hex(bytes) != picture.sha256 {
-      return false
-    }
-  }
   @scratch.with_dir("frames-", async fn(dir) {
-    @review.one_version(
-      bitmap_of(a.path, "\{dir}/a.bmp"),
-      bitmap_of(b.path, "\{dir}/b.bmp"),
-    )
+    a.bitmap("\{dir}/a.bmp") is Some(a) &&
+    b.bitmap("\{dir}/b.bmp") is Some(b) &&
+    @review.one_version(a, b)
   }) catch {
     _ => false
   }
@@ -46,11 +59,7 @@ async fn unchanged(
     of.captures().iter().find_first(c => c.id() == id)
   }
   let picture = (c : @review.Capture) => {
-    guard c.image is Some(path) &&
-      c.digest.strip_prefix("sha256:") is Some(sha256) else {
-      None
-    }
-    Some(Picture::{ sha256: sha256.to_owned(), path, })
+    c.image.bind(path => Picture::named(path, c.digest))
   }
   let kept = @async.all(
     @review.scope(evidence, Some(base)).changed
@@ -88,6 +97,29 @@ async fn bitmap_of(png : String, out : String) -> Bytes {
   let bytes = @fs.read_binary(out)
   @fs.remove(out, allow_missing=true)
   bytes
+}
+
+///|
+/// The digest of each of `spots`, by its name, as its picture draws it now:
+/// one whose picture is no longer the one the request names, or that `sips`
+/// does not read, is left out.
+async fn spot_digests(spots : Array[@review.Spot]) -> Array[(String, String)] {
+  @scratch.with_dir("spots-", async fn(dir) {
+    @async.all(
+      spots.mapi((i, spot) => {
+        async fn() {
+          guard Picture::named(spot.image, spot.picture) is Some(picture) &&
+            picture.bitmap("\{dir}/\{i}.bmp") is Some(bitmap) else {
+            None
+          }
+          spot.digest(bitmap).map(d => (spot.name, d))
+        }
+      }),
+      max_concurrency=comparing,
+    ).filter_map(d => d)
+  }) catch {
+    _ => []
+  }
 }
 
 ///|
