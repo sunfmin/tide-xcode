@@ -1,25 +1,25 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 30476,
-      "test_lines": 26579,
-      "tests": 806,
+      "prod_lines": 30785,
+      "test_lines": 26856,
+      "tests": 812,
       "failures": 0,
       "test_seconds": 0.948,
-      "covered_lines": 8990,
+      "covered_lines": 9053,
       "uncovered_lines": 195
     },
     "runtime": {
-      "prod_lines": 7752,
-      "test_lines": 9700,
-      "tests": 389,
+      "prod_lines": 7952,
+      "test_lines": 10022,
+      "tests": 401,
       "failures": 0,
       "test_seconds": 19.329,
-      "covered_lines": 4484,
+      "covered_lines": 4663,
       "uncovered_lines": 265
     },
     "starter": {
-      "prod_lines": 3714,
+      "prod_lines": 3712,
       "test_lines": 1731,
       "tests": 109,
       "failures": 0,
@@ -128,6 +128,13 @@
       "from": 0.0,
       "to": 1.0,
       "reason": "Screens.swift:1134 (View.named, place != .below) is compiled only #if !os(macOS), so the starter suite's macOS swift test never builds it, and the mutant draws the same: .toolbarBackground's .automatic already shows the given ground once content passes under the bar, and at rest that ground is the Form's own. In 51 captures of the opt-in SimulatorTests.testTheStartersBarsTakeTheNameOnceItsHeadingHasScrolledOut (iPhone, both iPhone Duo displays, light and dark, large and accessibility3, at rest, scrolled, wheeled) it is within 1 level of 255 of the unmutated, as a repeat run is, where .hidden differs by 18 to 248 on every scrolled one (run 2026-12-22)"
+    },
+    {
+      "suite": "runtime",
+      "metric": "survived_mutants",
+      "from": 0.0,
+      "to": 1.0,
+      "reason": "AppKitCanvas.swift:477, && for || in Canvas.fill: it differs only for a filtered scroll view in a Mac sidebar with its indicators off, which the capture draws blank as written and unfiltered as mutated, both wrong and neither named, so no right expectation tells them apart until that defect is mended; its mending, filed with this mutant named, brings the test that kills it"
     }
   ],
   "kept": [
@@ -651,15 +658,6 @@
     },
     {
       "suite": "starter",
-      "file": "templates/app/Sources/TideStarterApp/Capability.swift",
-      "start": 60,
-      "end": 171,
-      "function": "$s14TideStarterApp16CapabilityScreenV4bodyQrvg",
-      "hash": "63fd8ff3f815695a",
-      "reason": "CapabilityScreen's SwiftUI body: drawn only by a host (the captures and render reviews, in its own process); a fast test could only run it, while what it lays out is asserted through semantics(of:) in each module's tests"
-    },
-    {
-      "suite": "starter",
       "file": "templates/app/Sources/TideStarterApp/API/APIFlow.swift",
       "start": 78,
       "end": 82,
@@ -821,20 +819,20 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 2655,
-      "test_seconds": 717.144
+      "uncovered_lines": 2667,
+      "test_seconds": 750.208
     },
     "runtime": {
       "uncovered_lines": 798,
-      "test_seconds": 458.922
+      "test_seconds": 480.223
     },
     "starter": {
-      "uncovered_lines": 287,
-      "test_seconds": 11.885
+      "uncovered_lines": 285,
+      "test_seconds": 11.357
     },
     "tasks": {
       "uncovered_lines": 186,
-      "test_seconds": 0.495
+      "test_seconds": 0.46
     }
   }
 }

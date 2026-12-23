@@ -104,6 +104,19 @@ final class FilterTests: XCTestCase {
         XCTAssertTrue(near(blended, [[27, 66, 38]]), "\(blended)")
     }
 
+    /// A shadow is filtered with the view that casts it, as far from it and
+    /// as soft as the same view's unfiltered.
+    func testAFilteredViewsShadowLiesWhereItsOwnDoes() throws {
+        let cast = Color.white.frame(width: 60, height: 40).shadow(color: .black, radius: 4, y: 40)
+        let (plain, filtered) = (canvas(cast), canvas(cast.colorMultiply(.white).saturation(0.5)))
+        defer { plain.close(); filtered.close() }
+        // The view, its shadow's middle, the shadow's soft foot, and clear of it.
+        let points = [(100, 70), (100, 110), (100, 130), (100, 139)]
+        let (own, drawn) = (try colors(plain, points), try colors(filtered, points))
+        XCTAssertTrue(near([own[0], own[1], own[3]], [[255, 255, 255], [0, 0, 0], [204, 217, 179]]), "\(own)")
+        XCTAssertTrue(near(drawn, own), "\(drawn), unfiltered \(own)")
+    }
+
     /// The colors a capture's evidence gives a text, which `contrast` reads,
     /// are the filtered ones.
     func testATextsColorsAreReadFiltered() throws {

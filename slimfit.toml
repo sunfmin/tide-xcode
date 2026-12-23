@@ -18,6 +18,9 @@ mutants_memory = 24576
 # anywhere else (by hand, a promotion's mutants), it builds on the toolchain
 # the gate names, not the first moon on PATH (`tide-cli help gate`).
 setup = ". scripts/moon-path"
+# The copy its mutants run in is a git checkout: tests there read the repo
+# through git (what a release ships, the origin a webdriver session names).
+mutants_copy_vcs = true
 
 [check]
 # The mutants of everything since the base run at promotion, picked by a

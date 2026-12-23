@@ -1,0 +1,36 @@
+{
+  "tree": "cbc61cd9ec22bacd0cdab493ffa3e4f9e16f7f9c+3129f4b12014443c",
+  "picker": "agy:d492448c-3c52-418a-b566-329cc96424e1:gemini-4-neon-high",
+  "author": "claude-code:042b822b-8626-54be-96cf-26f0700afe49:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "project/clean.mbt:79:11: replace == with != in is_simulator_timer [m-23b3728ca6680694]",
+        "why": "clean_test.mbt only passes a full-path simhangar reap command, never bare simhangar reap or another command with reap, so program != \"simhangar\" still classifies every test case the same.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "project/serif.mbt:35:28: replace false with true [m-357ad3d71b66286a]",
+        "why": "Mtei has no default languages so serif_warning tests never match it, and it sits after Korean so review_wbtest.mbt's prefix check on mac_serif misses it moving there.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ],
+    "runtime": [
+      {
+        "name": "Sources/TideHost/AppKitCanvas.swift:477:69: replace && with || in Canvas.fill",
+        "why": "No test captures a PNG of a filtered view holding an NSScrollView inside a glass column, and for ordinary hidden NSViews AppKit hides the backing layer so both sides of && agree.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/TideHost/Filters.swift:120:32: replace > with < in Filters.extent",
+        "why": "FilterTests never filters a view with a shadow (shadowOpacity > 0), so disabling the shadow-extent union goes untested.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 282
+}

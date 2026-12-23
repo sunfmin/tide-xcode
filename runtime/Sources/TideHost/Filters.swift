@@ -127,9 +127,12 @@ enum Filters {
     /// `area` of `layer`, unfiltered and opaque, as `cacheDisplay` draws it.
     private static func own(_ layer: CALayer, in area: CGRect, scale: Double) throws -> CGImage {
         let width = Int((area.width * scale).rounded()), height = Int((area.height * scale).rounded())
-        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
-                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { throw HostError.refused("no bitmap of a filtered layer's \(area.size) at \(scale)x") }
-        context.scaleBy(x: scale, y: scale)
+        // Of the area's size in points, so that a shadow, which no transform
+        // of a context scales, is offset and blurred at `scale`.
+        guard let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)?.retagging(with: .sRGB) else { throw HostError.refused("no bitmap of a filtered layer's \(area.size) at \(scale)x") }
+        bitmap.size = area.size
+        let context = NSGraphicsContext(bitmapImageRep: bitmap)!.cgContext
         context.translateBy(x: -area.minX, y: -area.minY)
         let opacity = layer.opacity
         still { layer.opacity = 1 }
