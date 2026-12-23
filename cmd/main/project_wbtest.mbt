@@ -419,10 +419,10 @@ async test "check refuses an app of its own Brief that keeps the starter's tasks
     assert_eq((code, code_of(out)), (11, "bad_project"), msg=out.stringify())
     guard field(out, "faults") is Array(faults) else { fail("no faults") }
     // Its five of tasks and scenarios, then each of the starter's three
-    // concepts with no picked line and nothing said of what it dropped, and
-    // no finish check (ADR 0129), and with no sketch of its first screen
-    // (ADR 0115).
-    assert_eq(faults.length(), 15, msg=out.stringify())
+    // concepts with no picked line, nothing said of what it dropped (ADR
+    // 0129) or of what opening a part is (ADR 0135), then each with no sketch
+    // of its first screen (ADR 0115), and no finish check (ADR 0129).
+    assert_eq(faults.length(), 18, msg=out.stringify())
     // Concept A sketched, its PNG under design/sketches: read from there,
     // it is no fault, the other two still are.
     @fs.write_text(
@@ -449,7 +449,12 @@ async test "check refuses an app of its own Brief that keeps the starter's tasks
     )
     for i, letter in ["A", "B", "C"] {
       assert_true(
-        field(faults[11 + i], "message") is String(m) &&
+        field(faults[7 + 3 * i], "message") is String(m) &&
+        m.contains("concept \{letter} names no `Opens:`"),
+        msg=out.stringify(),
+      )
+      assert_true(
+        field(faults[14 + i], "message") is String(m) &&
         m.contains("concept \{letter} names no `Sketch:`"),
         msg=out.stringify(),
       )
