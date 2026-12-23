@@ -14,6 +14,8 @@ An inspector's heading is compared with what the inspector holds, told by width,
 
 An element that joins several texts, as a readout and its words for VoiceOver (`.accessibilityElement(children: .combine)`), is told by its largest text's size: the host writes it as `largest` beside `points`, which stay the smallest's, as contrast asks ([ADR 0039](0039-text-as-drawn.md)). Read by `points`, a 96 pt readout so joined was 15 pt, no figure, and the section under it warned. (Amended 2026-12-22, Claude for Felix, from the QA trial of 0.1.197.)
 
+The count of a capture's text sizes takes both, `points` and `largest`: by `points` alone a page of six sizes read as four. (Amended 2026-12-24, Claude for Felix, from the QA trial of 0.1.218.)
+
 ## Rejected
 
 Leaving every figure out of the comparison: a screen's title smaller than a text under it would no longer warn.

@@ -1291,6 +1291,28 @@ test "type_scale: six text sizes, or a heading not the largest, trips it" {
 }
 
 ///|
+test "type_scale: an element that joins several texts counts its smallest size and its largest" {
+  let joined = (id : String, y : Double, points : Double, largest : Double) => {
+    let e = line(id, id, [16, y, 200, 40], points~)
+    e["largest"] = Json::number(largest)
+    e
+  }
+  // Two readouts over their captions: 28, 17, 13, 22 and 20 pt, a size of
+  // both an element's own and another's largest counted once.
+  let screen = [
+    line("name", "Aït Moussa", [16, 100, 200, 34], points=28.0),
+    line("place", "Sidi Hssain", [16, 140, 200, 20], points=17.0),
+    joined("harvest", 180, 13.0, 22.0),
+    line("price", "816 dirhams", [16, 240, 200, 24], points=20.0),
+    joined("first", 280, 13.0, 17.0),
+  ]
+  assert_eq(finds("type_scale", screen), [])
+  // The sixth is a largest alone.
+  screen.push(joined("last", 340, 13.0, 34.0))
+  assert_eq(finds("type_scale", screen), ["type_scale:S/s"])
+}
+
+///|
 test "type_scale: a bar's title and buttons, at the system's sizes, are not counted; content is, under a bar too" {
   let heading = (e : Map[String, Json]) => {
     e["heading"] = true

@@ -1177,14 +1177,16 @@ fn taste(
   }
   // The sizes the app sets: a bar's title is at the system's, and its buttons
   // are no text. Other text in a bar's frame may be content scrolled under it.
+  // An element that joins several texts sets its smallest and its largest.
   let sizes : Array[String] = []
   for e in shown {
     guard !titled(e) && e.text is Some(_) && e.points is Some(p) else {
       continue
     }
-    let size = pt(p)
-    if !sizes.contains(size) {
-      sizes.push(size)
+    for size in [pt(p), pt(e.largest_points().unwrap_or(p))] {
+      if !sizes.contains(size) {
+        sizes.push(size)
+      }
     }
   }
   if sizes.length() > sizes_most {
