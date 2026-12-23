@@ -240,8 +240,7 @@ fn Capture::drawing(self : Capture, place~ : Bool = false) -> Array[String] {
     .mapi((j, b) => {
       within[j] == within[i] &&
       b.symbol is None &&
-      (b.width.unwrap_or(0.0) - e.width.unwrap_or(0.0)).abs() <= 0.5 &&
-      (b.height.unwrap_or(0.0) - e.height.unwrap_or(0.0)).abs() <= 0.5
+      (b.width, b.height) == (e.width, e.height)
     })
     .contains(true)
   })

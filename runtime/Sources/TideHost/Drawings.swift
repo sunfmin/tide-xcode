@@ -148,11 +148,7 @@ struct Drawings {
         let own = drawn.filter { frame.insetBy(dx: -1, dy: -1).contains($0.frame) && !$0.frame.isEmpty }
         let symbols = own.filter { drawsSymbol($0.layer) }
         guard symbols.count == 1, let symbol = symbols.first?.frame else { return nil }
-        let others = own.filter { !drawsSymbol($0.layer) }
-        return others.allSatisfy { other in
-            let name = String(describing: type(of: other.layer))
-            return other.frame.contains(symbol) && !pictureLayers.contains(name) && !wordLayers.contains(name)
-        } ? symbol : nil
+        return own.allSatisfy { drawsSymbol($0.layer) || $0.frame.contains(symbol) && !pictureLayers.union(wordLayers).contains(String(describing: type(of: $0.layer))) } ? symbol : nil
     }
 
     /// Whether `layer` draws an SF Symbol, in one of three ways by its size,
