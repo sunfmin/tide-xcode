@@ -1437,7 +1437,7 @@ struct Pixels {
         return Pixels.ellipsis(drawn, rows: 0..<drawn.rows)
     }
 
-    /// Whether a line drawn in `rect`, each a run of rows that hold ink,
+    /// Whether a line drawn in `rect`, each a run of rows that hold a letter's ink,
     /// holds an ellipsis: the lines of several texts, or of a text and what
     /// is drawn beside it, one under another. Where `rect`'s top or bottom
     /// cuts the text (`cutAbove`, `cutBelow`), the line its edge runs
@@ -1447,11 +1447,41 @@ struct Pixels {
     /// as the tallest or less (the dot of an "İ" over its line) is no line.
     func ellipsisOnALine(in rect: CGRect, cutAbove: Bool = false, cutBelow: Bool = false, lastHeld: Bool = false) -> Bool {
         guard let drawn = contrasts(in: rect, excluding: []) else { return false }
-        var lines = Pixels.spans(0..<drawn.rows, gap: 0) { y in (0..<drawn.columns).contains { drawn.contrast[y * drawn.columns + $0] > Pixels.inked } }
+        var lines = Pixels.spans(0..<drawn.rows, gap: 0) { y in (0..<drawn.columns).contains { isLettered(drawn, $0, y) } }
         let tallest = lines.map(\.count).max() ?? 0
         if lastHeld, !cutBelow, lines.filter({ $0.count * 2 > tallest }).count > 1 { lines.removeLast() }
         return lines.filter { !(cutAbove && $0.lowerBound == 0) && !(cutBelow && $0.upperBound == drawn.rows) }
-            .contains { Pixels.ellipsis(drawn, rows: $0) }
+            .contains { line in stretched(drawn, rows: line).map { Pixels.ellipsis($0, rows: 0..<$0.rows) } ?? false }
+    }
+
+    /// The `rows` of `drawn`, a line of text, each stretch about twice as
+    /// wide as the line is tall by its contrast with its own ground: of a
+    /// whole line on a ground that runs from color to color, no color is as
+    /// common as the ink, which was read as the ground (`TurnedRows`' cut
+    /// line, on iPad). Its `grounds` are the first stretch's.
+    private func stretched(_ drawn: Contrasts, rows: Range<Int>) -> Contrasts? {
+        let count = max(1, drawn.columns / (2 * rows.count)), s = CGFloat(scale)
+        let parts = (0..<count).compactMap { part in
+            let (from, to) = (drawn.columns * part / count, drawn.columns * (part + 1) / count)
+            // Inside its outer pixels, so that no rounding takes in the next.
+            return contrasts(in: CGRect(x: (CGFloat(drawn.x + from) + 0.25) / s, y: (CGFloat(drawn.y + rows.lowerBound) + 0.25) / s,
+                                        width: (CGFloat(to - from) - 0.5) / s, height: (CGFloat(rows.count) - 0.5) / s), excluding: [])
+        }
+        guard parts.count == count, let first = parts.first else { return nil }
+        let contrast = (0..<first.rows).flatMap { y in parts.flatMap { $0.contrast[y * $0.columns..<(y + 1) * $0.columns] } }
+        return (first.x, first.y, drawn.columns, first.rows, contrast, first.grounds)
+    }
+
+    /// Whether the pixel `x`, `y` of `drawn` is ink of a letter's edge: its
+    /// color is `inked` against the pixel two before it too, as far as an
+    /// edge is smoothed. A ground that runs from color to color is ink at its
+    /// far end and joined two lines into one, in which letters are as small
+    /// as dots (Kelir's lamplight, a QA trial of 0.1.219, iPad and Mac); it
+    /// has no edge.
+    private func isLettered(_ drawn: Contrasts, _ x: Int, _ y: Int) -> Bool {
+        let at = y * drawn.columns + x
+        guard x >= 2, max(drawn.contrast[at], drawn.contrast[at - 2]) > Pixels.inked else { return false }
+        return Pixels.contrast(color(drawn.x + x, drawn.y + y), color(drawn.x + x - 2, drawn.y + y)) > Pixels.inked
     }
 
     /// Whether `rows` of `drawn` hold an ellipsis. The dots are read at
