@@ -810,7 +810,20 @@ final class HostTests: XCTestCase {
         let rows = found.filter { $0.role == "text" && $0.frame.maxX < 200 }
         XCTAssertEqual(rows.map(\.text), ["December 2026", "November 2026", "October 2026", "Archive"], "\(found)")
         XCTAssertEqual(rows.map(\.label), rows.map(\.text))
+        XCTAssertEqual(rows.map(\.value), ["3", "new", nil, "12"])
         XCTAssertEqual(rows.map { $0.font?.points }, [13, 13, 13, 13])
+    }
+
+    /// A figure the app makes one element of, a text by its trait, keeps the
+    /// value the app gives it, as it is read on iPhone and iPad
+    /// (`SimulatorTests`); a text given none has none.
+    func testAMacTextTheAppGivesAValueHasIt() throws {
+        Accessibility.enable()
+        let canvas = Canvas(Variant("mac", platform: "Mac", width: 600, height: 500), whole: false)
+        defer { canvas.close() }
+        canvas.place(NSHostingView(rootView: ValuedTexts().background(.white)))
+        for _ in 0..<5 { canvas.turn() }
+        try ValuedTexts.check(Evidence.elements(canvas.found(), png: try canvas.png(opaque: true).png, scale: 2, window: CGSize(width: 600, height: 500)), "macOS")
     }
 
     /// The sidebar sets each text of a row to one line: one whose words are

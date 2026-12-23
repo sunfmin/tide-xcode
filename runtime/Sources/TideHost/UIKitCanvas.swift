@@ -545,7 +545,7 @@ final class Canvas {
                         label: role == "progress" ? said.flatMap { $0.length > 0 ? $0.string : nil } : label
                     )
                     // A spinner's value, "1", says only that it turns.
-                    let unsaid = role == "text_field" || role == "text" || indicator?.view is UIActivityIndicatorView
+                    let unsaid = role == "text_field" || indicator?.view is UIActivityIndicatorView
                     let isStock = Canvas.stockControls.contains(where: { type(of: element).isSubclass(of: $0) })
                     if isStock { stock.append(found.count) }
                     // UIKit's own label, a bar's title or a prompt, holds what

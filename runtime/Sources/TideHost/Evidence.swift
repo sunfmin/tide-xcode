@@ -24,7 +24,8 @@ public struct Element: Codable, Equatable {
     /// What an empty field shows in its text's place. Read on iOS alone.
     public var prompt: String?
     /// Its accessibility value, as VoiceOver reads it after the label (a
-    /// row's "Done"); a field's is its `text`, a text's none.
+    /// row's "Done", the amount a figure's label names); a field's is its
+    /// `text`, and a text the app gives none has none.
     public var value: String?
     /// `[x, y, width, height]` in the window's points from its top left.
     public var frame: [Double]
@@ -569,6 +570,8 @@ enum Evidence {
             return n == 1 ? item.role : "\(item.role)-\(n)"
         }
         let overlaps = Evidence.overlaps(shown, ids: ids, in: drawings)
+        let controls = shown.filter { labelled.contains($0.role) }.map(seen)
+        let buttonBezels = drawings.bezels.map { $0.frame.intersection(scene) }.filter { bezel in controls.contains { !Evidence.own([bezel], in: $0).isEmpty } }
         return shown.enumerated().map { index, item in
             let id = ids[index]
             var background: String?
@@ -584,9 +587,12 @@ enum Evidence {
                 // from the box of the bar under a grey list. Nor a
                 // button's bezel, inset alike: a Form's section of one filled button
                 // is its own grey, or on an iPad inspector's glass has none,
-                // however little of it shows.
+                // however little of it shows. One that reaches the sides is
+                // left out too where a control draws it: a fill the app
+                // composites is drawn in the same layers (`isBezel`).
                 let own = seen(item)
                 let onIt = (drawings.shapes + drawings.bezels.map(\.frame)).map { $0.intersection(scene) }.filter { $0.minX > own.minX + 0.5 && $0.maxX < own.maxX - 0.5 }
+                    + buttonBezels
                 // A picture that fills it whole covers it too: a `Canvas` a
                 // row holds alone, labelled for VoiceOver, is the subject's
                 // drawing, no fill of the app's (a saree's dye, a 2026-12-19

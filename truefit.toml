@@ -109,7 +109,7 @@ check = ["test EvidenceTests/testARowHalfFilledOnASidebarsGlassHasItsFillsColor,
 
 [[promise]]
 name = "a-buttons-bezel-is-none-of-its-rows-background"
-says = "A stock button's bezel is none of its row's `background`, on iOS as on the Mac: a `.bordered` button alone in a row fills most of it with a grey no token can correct."
+says = "A stock button's bezel is none of its row's `background`, on iOS as on the Mac: a `.bordered` button alone in a row fills most of it with a grey no token can correct, and one that fills it to its edges leaves it none (2026-12-23)."
 source = "docs/adr/0057-an-ipads-inspector.md:13"
 check = ["test MacCanvasInkTests/testAFormsFilledButtonIsProminentAndNoneOfItsSectionsFill, SimulatorTests/testOnlyWhatTheAppFillsInAnIPadsInspectorHasABackground"]
 
