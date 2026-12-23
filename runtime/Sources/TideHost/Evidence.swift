@@ -324,8 +324,9 @@ enum Evidence {
     /// (a bubble, a fill or a `Canvas`, behind an answer) or its style's
     /// bezel, are read inside it, on it, what its round corners show left out: their layer runs past it, 2 points on a Mac, and the row
     /// it shows there was read as their ink, an iPhone row at 1.05:1 in a
-    /// 2026-12-18 QA trial.
-    private static func ink(_ item: Found, among shown: [Found], pixels: Pixels?, scene: CGRect, bars: [CGRect], faded: [CGRect], parts: [CGRect], grounds: [CGRect], lettering: [CGRect], clip: CGRect? = nil) -> (text: String, on: String)? {
+    /// 2026-12-18 QA trial. Each line of a text of `written` is read on
+    /// the ground beside it.
+    private static func ink(_ item: Found, among shown: [Found], pixels: Pixels?, scene: CGRect, bars: [CGRect], faded: [CGRect], parts: [CGRect], grounds: [CGRect], lettering: [CGRect], written: [Drawings.Words] = [], clip: CGRect? = nil) -> (text: String, on: String)? {
         let words = texts.contains(item.role) ? item.prompt ?? item.text : (labelled.contains(item.role) ? item.label : nil)
         // Not one partly under a bar, nor one that scrolls under a bar or its
         // fade, wholly or partly, which the bar blurs and veils (a bubble
@@ -349,7 +350,10 @@ enum Evidence {
                 // Cut at the ground's edge, the rect's top or foot is its
                 // outline, where the row shows.
                 let outlined = ground.map { !$0.contains(words) } ?? false
-                return pixels.ink(in: rect, excluding: beside, label: true, outlined: outlined, on: ground) ?? pixels.faint(in: rect, excluding: beside, on: ground)
+                // The text whose words these are: the least that holds them.
+                let lines = written.filter { $0.shown.contains(words) }.min { $0.shown.width * $0.shown.height < $1.shown.width * $1.shown.height }?.rows ?? []
+                return pixels.ink(in: rect, lines: lines, excluding: beside, label: true, outlined: outlined, on: ground)
+                    ?? pixels.faint(in: rect, lines: lines, excluding: beside, on: ground)
             }
             : (message ? lettering : [drawn]).compactMap { pixels.ink(in: $0, excluding: others, label: label) }
         return inks.min { $0.contrast < $1.contrast }.map { ($0.text, $0.on) }
@@ -740,7 +744,7 @@ enum Evidence {
             let ink = covered || unlettered && item.words == nil ? nil
                 : ink(item, among: shown, pixels: pixels, scene: scene, bars: bars, faded: faded, parts: parts + own + icons + hung,
                       grounds: shapes + own + Evidence.own(drawings.bezels.map(\.frame), in: drawn),
-                      lettering: clear, clip: clear == lettering ? nil : clear.reduce(CGRect.null) { $0.union($1) })
+                      lettering: clear, written: drawings.texts, clip: clear == lettering ? nil : clear.reduce(CGRect.null) { $0.union($1) })
             // An ellipsis is read only in lines shown whole: past the edge of
             // the window or of a scroll view, the dots over letters cut off
             // are three alike. So are those of what scrolls under a bar or
@@ -1333,21 +1337,21 @@ struct Pixels {
     /// the rect's top or bottom is the control's own outline, where the rect
     /// is `outlined`: a text's own is not, and a comma ends at its foot.
     /// What the corners of `shape`, the one it is drawn on, show is no ink.
-    func ink(in rect: CGRect, excluding: [CGRect], label: Bool, outlined: Bool = true, on shape: CGRect? = nil) -> (text: String, on: String, contrast: Double)? {
-        guard let drawn = contrasts(in: rect, excluding: excluding, on: shape) else { return nil }
+    /// `lines` are where its lines lie, each read on its own ground.
+    func ink(in rect: CGRect, lines: [CGRect] = [], excluding: [CGRect], label: Bool, outlined: Bool = true, on shape: CGRect? = nil) -> (text: String, on: String, contrast: Double)? {
+        guard let drawn = contrasts(in: rect, lines: lines, excluding: excluding, on: shape) else { return nil }
         let s = Double(scale)
-        let (x0, y0, columns, rows, contrast, ground) = (drawn.x, drawn.y, drawn.columns, drawn.rows, drawn.contrast, drawn.ground)
-        let on = String(format: "#%06X", ground)
+        let (x0, y0, columns, rows, contrast, grounds) = (drawn.x, drawn.y, drawn.columns, drawn.rows, drawn.contrast, drawn.grounds)
         func inked(_ x: Int, _ y: Int) -> Bool { contrast[y * columns + x] > Pixels.inked }
         /// The strongest pixel of a part of the rect, when ink covers no
         /// more of it than text does.
-        func strongest(_ xs: Range<Int>, _ ys: Range<Int>) -> (contrast: Double, color: UInt32)? {
-            var best = (contrast: 1.0, color: ground)
+        func strongest(_ xs: Range<Int>, _ ys: Range<Int>) -> (contrast: Double, color: UInt32, on: UInt32)? {
+            var best = (contrast: 1.0, color: grounds[0], on: grounds[0])
             var count = 0
             for y in ys {
                 for x in xs where inked(x, y) {
                     count += 1
-                    if contrast[y * columns + x] > best.contrast { best = (contrast[y * columns + x], color(x0 + x, y0 + y)) }
+                    if contrast[y * columns + x] > best.contrast { best = (contrast[y * columns + x], color(x0 + x, y0 + y), grounds[y]) }
                 }
             }
             return count > 0 && Double(count) <= Pixels.inkedMost * Double(xs.count * ys.count) ? best : nil
@@ -1364,7 +1368,7 @@ struct Pixels {
                 }
             }
         }
-        let found: (contrast: Double, color: UInt32)?
+        let found: (contrast: Double, color: UInt32, on: UInt32)?
         if label {
             // A run twice as wide as tall is words: an icon is not.
             found = runs(0..<columns, 0..<rows).filter {
@@ -1373,7 +1377,7 @@ struct Pixels {
         } else {
             found = strongest(0..<columns, 0..<rows)
         }
-        return found.map { (String(format: "#%06X", $0.color), on, $0.contrast) }
+        return found.map { (String(format: "#%06X", $0.color), String(format: "#%06X", $0.on), $0.contrast) }
     }
 
     /// Of `rect`, where a text is told drawn, outside `excluding`: when no
@@ -1382,13 +1386,14 @@ struct Pixels {
     /// of 1.02:1 on a selected row's fill) is read at what it shows and not
     /// as its ground, where the row was passed on its white words (a QA
     /// trial of 0.1.87, an iPad List). Nil where any pixel is ink, or none
-    /// differs from the ground: nothing of the text shows. `shape` as `ink`'s.
-    func faint(in rect: CGRect, excluding: [CGRect], on shape: CGRect?) -> (text: String, on: String, contrast: Double)? {
-        guard let drawn = contrasts(in: rect, excluding: excluding, on: shape),
+    /// differs from the ground: nothing of the text shows. `lines` and `shape`
+    /// as `ink`'s.
+    func faint(in rect: CGRect, lines: [CGRect] = [], excluding: [CGRect], on shape: CGRect?) -> (text: String, on: String, contrast: Double)? {
+        guard let drawn = contrasts(in: rect, lines: lines, excluding: excluding, on: shape),
               let most = drawn.contrast.indices.max(by: { drawn.contrast[$0] < drawn.contrast[$1] }),
               drawn.contrast[most] > 1, drawn.contrast[most] <= Pixels.inked else { return nil }
         let rgb = color(drawn.x + most % drawn.columns, drawn.y + most / drawn.columns)
-        return (String(format: "#%06X", rgb), String(format: "#%06X", drawn.ground), drawn.contrast[most])
+        return (String(format: "#%06X", rgb), String(format: "#%06X", drawn.grounds[most / drawn.columns]), drawn.contrast[most])
     }
 
     /// Whether the line drawn in `rect` holds an ellipsis: three dots alike,
@@ -1465,37 +1470,44 @@ struct Pixels {
         }
     }
 
-    /// Each pixel of a rect by its contrast with `ground`, row by row from
-    /// the pixel `x`, `y`.
-    private typealias Contrasts = (x: Int, y: Int, columns: Int, rows: Int, contrast: [Double], ground: UInt32)
+    /// Each pixel of a rect by its contrast with its row's of `grounds`, row
+    /// by row from the pixel `x`, `y`.
+    private typealias Contrasts = (x: Int, y: Int, columns: Int, rows: Int, contrast: [Double], grounds: [UInt32])
 
-    /// Each pixel of `rect` by its contrast with `ground`, the color most of
-    /// the rect shows, row by row from the pixel `x`, `y`; 1 in `excluding`,
-    /// and `outside` the `shape` it is drawn on.
+    /// Each pixel of `rect` by its contrast with its ground, the color most
+    /// of the rect shows, or, where it holds several of `lines`, most of the
+    /// one it is on: over a sky that runs from color to color a band of it
+    /// was read as the ink of three cream lines, 1.30:1 (Ibala, a QA trial of
+    /// 0.1.213, iPhone Duo unfolded). Row by row from the pixel `x`, `y`; 1 in
+    /// `excluding`, and `outside` the `shape` it is drawn on.
     /// Nil when none of the rect is in the frame.
-    private func contrasts(in rect: CGRect, excluding: [CGRect], on shape: CGRect? = nil) -> Contrasts? {
+    private func contrasts(in rect: CGRect, lines: [CGRect] = [], excluding: [CGRect], on shape: CGRect? = nil) -> Contrasts? {
         let s = Double(scale)
         let (xs, ys) = box(rect)
         let (x0, x1, y0, y1) = (xs.lowerBound, xs.upperBound, ys.lowerBound, ys.upperBound)
-        guard x1 > x0, y1 > y0, let on = dominant(in: rect, excluding: excluding), let ground = UInt32(on.dropFirst(), radix: 16) else { return nil }
+        guard x1 > x0, y1 > y0, case let bands = (lines.isEmpty ? [rect] : lines.map(rect.intersection)).compactMap({ band in
+            dominant(in: band, excluding: excluding).flatMap { UInt32($0.dropFirst(), radix: 16) }.map { (foot: band.maxY * s, ground: $0) }
+        }), let last = bands.last else { return nil }
+        func ground(_ y: Int) -> UInt32 { (bands.first { Double(y) < $0.foot } ?? last).ground }
         let (columns, rows) = (x1 - x0, y1 - y0)
-        // Each color's contrast with the ground, worked out once.
-        var known: [UInt32: Double] = [:]
+        let grounds = (y0..<y1).map(ground)
+        // Each color's contrast with a ground, worked out once.
+        var known: [UInt64: Double] = [:]
         var contrast = [Double](repeating: 1, count: columns * rows)
         for y in 0..<rows {
             for x in 0..<columns {
                 let at = CGPoint(x: (Double(x0 + x) + 0.5) / s, y: (Double(y0 + y) + 0.5) / s)
                 if excluding.contains(where: { $0.contains(at) }) { continue }
-                let rgb = color(x0 + x, y0 + y)
-                let found = known[rgb] ?? Pixels.contrast(rgb, ground)
-                known[rgb] = found
+                let rgb = color(x0 + x, y0 + y), pair = UInt64(grounds[y]) << 32 | UInt64(rgb)
+                let found = known[pair] ?? Pixels.contrast(rgb, grounds[y])
+                known[pair] = found
                 contrast[y * columns + x] = found
             }
         }
         for at in shape.map({ outside($0, of: ground) }) ?? [] where xs.contains(at % width) && ys.contains(at / width) {
             contrast[(at / width - y0) * columns + at % width - x0] = 1
         }
-        return (x0, y0, columns, rows, contrast, ground)
+        return (x0, y0, columns, rows, contrast, grounds)
     }
 
     /// The columns and the rows of the pixels `rect` covers, any part of
@@ -1506,17 +1518,17 @@ struct Pixels {
         return (x0..<max(x0, min(width, Int((rect.maxX * s).rounded(.up)))), y0..<max(y0, min(height, Int((rect.maxY * s).rounded(.up)))))
     }
 
-    /// The pixels in the box of `shape`, filled with `fill`, that show what
-    /// it stands on, each as its place in the frame: those that are ink on
+    /// The pixels in the box of `shape`, filled with `fill` in each row, that
+    /// show what it stands on, each as its place in the frame: those that are ink on
     /// the fill and that ink joins to a corner of the box. Words inside the
     /// shape touch none, whatever their color.
-    private func outside(_ shape: CGRect, of fill: UInt32) -> Set<Int> {
+    private func outside(_ shape: CGRect, of fill: (Int) -> UInt32) -> Set<Int> {
         let (xs, ys) = box(shape)
         guard let right = xs.last, let foot = ys.last else { return [] }
         var found: Set<Int> = []
         var next = [(xs.lowerBound, ys.lowerBound), (right, ys.lowerBound), (xs.lowerBound, foot), (right, foot)]
         while let (x, y) = next.popLast() {
-            guard xs.contains(x), ys.contains(y), !found.contains(y * width + x), Pixels.contrast(color(x, y), fill) > Pixels.inked else { continue }
+            guard xs.contains(x), ys.contains(y), !found.contains(y * width + x), Pixels.contrast(color(x, y), fill(y)) > Pixels.inked else { continue }
             found.insert(y * width + x)
             next += [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)]
         }

@@ -69,6 +69,12 @@ struct Drawings {
         /// Nil where none does: a row scrolled under a bar, a page of a
         /// sideways row past the window's edge, scroll into view.
         var cut: String? = nil
+        /// Where each of `lines` lies, `whole` shared evenly among them: none
+        /// where no line is told.
+        var rows: [CGRect] {
+            let height = whole.height / CGFloat(max(lines.count, 1))
+            return lines.indices.map { CGRect(x: whole.minX, y: whole.minY + CGFloat($0) * height, width: whole.width, height: height) }
+        }
     }
 
     /// `rect` with no bound along the axes `x` and `y` say.
