@@ -13,6 +13,8 @@ test "the processes at work in a project are those started in it or naming it, n
     #|   25     1 /Applications/Xcode.app/Contents/Developer/usr/bin/ibtoold --sending-client-environment
     #|   26     1 /Users/me/homebrew/bin/simhangar reap --after 601
     #|   27     1 /Users/me/homebrew/bin/simhangar lease --device iPad
+    #|   28     1 simhangar reap --after 601
+    #|   29     1 crop reap
   let cwds =
     #|p10
     #|fcwd
@@ -32,11 +34,18 @@ test "the processes at work in a project are those started in it or naming it, n
     #|p27
     #|fcwd
     #|n/t/acqua
+    #|p28
+    #|fcwd
+    #|n/t/acqua
+    #|p29
+    #|fcwd
+    #|n/t/acqua
   assert_eq(
     @project.at_work(ps, cwds, dirs=["/t/acqua", "/private/t/acqua"], asker=12),
     [
       "20 `tide-xcode webdriver --package /t/acqua --product AcquaScenes`", "22 `swift-frontend -c Model.swift`",
       "23 `swiftc /private/t/acqua/Sources/A.swift`", "27 `/Users/me/homebrew/bin/simhangar lease --device iPad`",
+      "29 `crop reap`",
     ],
   )
   assert_eq(@project.at_work(ps, cwds, dirs=["/t/krog"], asker=12), [])

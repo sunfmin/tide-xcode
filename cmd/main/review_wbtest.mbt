@@ -2771,7 +2771,7 @@ async test "help scripts names the scripts with no serif, those with one on the 
   let said = out[at:]
   for
     line in [
-      "Armenian", "Georgian", "Arabic", "Devanagari", "Thai", "A serif on the Mac alone: Simplified Chinese, Traditional Chinese, Khmer, Korean",
+      "Armenian", "Georgian", "Arabic", "Devanagari", "Thai", "A serif on the Mac alone: Simplified Chinese, Traditional Chinese, Khmer, Korean, Lao, Burmese, Sinhala, Yi. On iOS",
       "size, weight or place",
     ] {
     assert_true(said.contains(line), msg=line)
