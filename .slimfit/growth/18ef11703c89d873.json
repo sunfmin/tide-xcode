@@ -1,0 +1,9 @@
+{
+  "tree": "b1c62247dd06a16ef485102277ff77c1b17cce9e+d1fba762150c532c",
+  "lines": 71,
+  "serves": "tide-xcode#858",
+  "considered": "Capture::past_edge (judges the window's sides, not a scroll view's top) and truncated (reads words cut, not a control scrolled off); reused held, docked_reply, Box::shown, names, grabber, interactive_role and the plan's Reference kind instead of a new way to tell a conversation",
+  "reviewer": "grok:01a2a3d2-5e8f-77a3-b9b6-526840d077d2:grok-4.7-build",
+  "author": "claude-code:130a54c2-a1ae-5077-94f5-a9e97f866714:opus",
+  "as_is": "Threading `scroll` through evidence read/write, registering `OpensScrolled`, and `scrolled_off` are the minimum: exemptions reuse `scroll`, `selected`, conversation kind, docked `reply`, `held`, `grabber` and `interactive_role`, and one finding per state is the decision."
+}

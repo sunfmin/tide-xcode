@@ -253,6 +253,10 @@ pub struct Capture {
   /// None where no view does, and in evidence written before its host said
   /// where, whose `beyond` may still name the width one leaves out.
   sideways : Array[Box]
+  /// The item its scenario scrolls it to, by semantic ID: where it rests is
+  /// asked for. None where the scenario scrolls nothing, and in evidence
+  /// written before it said so.
+  scroll : String?
   /// The ground each line of its picture shows, read off it by `review`
   /// (`Evidence::read_off`) where the plan's Reference is measured on a wide
   /// window; none until read.
@@ -601,7 +605,7 @@ fn platform(
 fn capture(json : Json, path : String) -> Capture raise @input.InputError {
   let o = @input.Obj::new(json, path, [
     "screen", "state", "variant", "host", "digest", "image", "elements", "right_to_left",
-    "beyond", "mapless", "sideways",
+    "beyond", "mapless", "sideways", "scroll",
   ])
   let v = match o.get("variant") {
     Some(v) =>
@@ -643,6 +647,7 @@ fn capture(json : Json, path : String) -> Capture raise @input.InputError {
     sideways: o
     .items("sideways")
     .mapi((i, b) => box_of(b, "\{o.at("sideways")}[\{i}]")),
+    scroll: o.string_or_none("scroll"),
     grounds: None,
     elements: FixedArray::from_array(
       o
@@ -991,7 +996,8 @@ fn DrawnElement::to_json(self : DrawnElement) -> Json {
 /// variant, whether it is laid out right to left, the host that drew it, its
 /// image and that image's SHA-256, what its screen holds beyond it, whether a
 /// live map lacks its tiles, where its sideways scroll views stand, each
-/// framed as an element is, and each element the host read.
+/// framed as an element is, the item its scenario scrolls to, and each
+/// element the host read.
 #derive(Eq, Debug)
 pub(all) struct Drawn {
   screen : String
@@ -1004,6 +1010,7 @@ pub(all) struct Drawn {
   beyond : Beyond?
   mapless : Bool
   sideways : Array[Array[Double]]
+  scroll : String?
   elements : Array[DrawnElement]
 }
 
@@ -1034,6 +1041,9 @@ pub fn drawn(
     write_layout(capture, c.right_to_left, c.beyond, c.mapless)
     if !c.sideways.is_empty() {
       capture["sideways"] = ToJson::to_json(c.sideways)
+    }
+    if c.scroll is Some(item) {
+      capture["scroll"] = Json::string(item)
     }
     Json::object(capture)
   })
