@@ -83,6 +83,8 @@ pub fn orders_agree(Preference, Preference) -> Bool
 
 pub fn pictured(String, String) -> @json.Json
 
+pub fn plan_of(@json.Json) -> String?
+
 pub fn platform_names(FixedArray[@design.Platform]) -> @json.Json
 
 pub let preference_kind : String
@@ -384,6 +386,7 @@ pub struct Judged {
   fix : String
   evidence : String
   on_plan : Bool
+  plan_lines : FixedArray[String]
   named : String?
 }
 pub fn Judged::key(Self) -> String
@@ -505,13 +508,14 @@ pub struct Record {
   inputs : FixedArray[(String, String)]
   guidance : FixedArray[(String, String)]
   named_elements : FixedArray[(String, String)]
+  plan_lines : FixedArray[(String, String)]
   made_by : String?
   digest : String
 }
-pub fn Record::completed(Self, Verdict?, Array[Preference], Array[Uncompared], refuted? : Array[Refuted], elements? : Array[(String, String)]) -> Self
+pub fn Record::completed(Self, Verdict?, Array[Preference], Array[Uncompared], refuted? : Array[Refuted], elements? : Array[(String, String)], plan? : String) -> Self
 pub fn Record::intact(Self) -> Bool
 pub fn Record::lacks(Self, @json.Json, String) -> Lacked?
-pub fn Record::new(String, String, String, Verdict, preferences? : Array[Preference], captures? : Array[(String, String)], last? : Self, restated? : Array[Restated], joined? : Array[Restated], refuted? : Array[Refuted], settled? : Array[Settled], uncompared? : Array[Uncompared], inputs? : Array[(String, String)], guidance? : Array[(String, String)], elements? : Array[(String, String)], made_by? : String) -> Self
+pub fn Record::new(String, String, String, Verdict, preferences? : Array[Preference], captures? : Array[(String, String)], last? : Self, restated? : Array[Restated], joined? : Array[Restated], refuted? : Array[Refuted], settled? : Array[Settled], uncompared? : Array[Uncompared], inputs? : Array[(String, String)], guidance? : Array[(String, String)], elements? : Array[(String, String)], plan? : String, made_by? : String) -> Self
 pub fn Record::read(@json.Json) -> Self raise @input.InputError
 pub fn Record::unexamined(Self) -> Array[String]
 pub impl @json.ToJson for Record

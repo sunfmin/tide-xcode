@@ -1481,6 +1481,12 @@ source = "docs/adr/0049-a-fault-stands-on-its-picture.md:15"
 check = ["test a finding that rests on the plan is judged anew once the plan changed, and one on the picture alone stands"]
 
 [[promise]]
+name = "a-review-item-rests-on-the-plan-lines-it-quotes"
+says = "The part of the plan that counts is each line the finding quotes, in `plan_lines`: whole, wherever it now stands."
+source = "docs/adr/0137-a-review-item-stays-one-while-its-element-is-as-it-was.md:13"
+check = ["test a review item on the plan stays one while the lines it quotes are as they were, and is judged anew once one changed, a review item on lines of the plan that are as they were stays one where the parts' settlement answers a warning"]
+
+[[promise]]
 name = "mac-host-draws-in-the-projects-accent"
 says = "A project that holds none keeps the system's. A color the host does not read is named among the capture's approximations."
 source = "docs/adr/0050-a-macs-accent-is-its-projects.md:7"

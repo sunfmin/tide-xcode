@@ -980,6 +980,7 @@ fn reviewed(
   last? : @review.Record,
   restated~ : Array[@review.Restated] = [],
   picture? : Bytes,
+  settled~ : Array[@review.Settled] = [],
 ) -> @review.Record raise {
   let json = ToJson::to_json(request)
   let (digest, revision, captures) = @review.Request::read(json)
@@ -999,6 +1000,7 @@ fn reviewed(
     captures~,
     last?,
     restated~,
+    settled~,
     inputs=@review.inputs(json),
     elements~,
   )
@@ -1279,6 +1281,136 @@ test "a review item stays one on a capture redrawn elsewhere while its element i
     picture=drawn(90, 200),
   )
   assert_eq(listed(eased), [(key, Review)])
+}
+
+///|
+/// The plan `two_lined` requests are made with: its toolbar's line and its
+/// empty state's.
+let two_lines : (String, String) = (
+  "- The toolbar's All Keys is words alone.", "- States: an empty list says what will happen one day.",
+)
+
+///|
+/// A request whose capture, a button on it, has the digest `digest`, on a
+/// plan of `lines`.
+fn two_lined(
+  digest : String,
+  lines : (String, String),
+) -> @review.Request raise {
+  let submit = button("submit")
+  submit["frame"] = [10, 10, 50, 44]
+  guard capture("S", "s", [submit], digest~, size="100x80") is Object(o) else {
+    fail("no capture")
+  }
+  o["image"] = "s.png"
+  @review.request(
+    evidence(digest, [Json::object(o)]),
+    None,
+    system(),
+    @design.catalog(),
+    plan="## Layout\n\n\{lines.0}\n\{lines.1}\n",
+  )
+}
+
+///|
+/// A finding on the button that rests on the plan, by the lines it quotes.
+fn on_lines(
+  request : @review.Request,
+  severity : String,
+  quotes : Array[String],
+) -> Json {
+  guard judged(request, severity) is Object(f) else { Json::null() }
+  f["on_plan"] = true
+  f["plan_lines"] = ToJson::to_json(quotes)
+  Json::object(f)
+}
+
+///|
+/// The picture of `two_lined`'s capture: its button as it was, the title over
+/// it of the grey `title`.
+fn titled(title : Int32) -> Bytes {
+  picture((255, 255, 255), [
+    ((20, 0, 100, 10), (title, title, title)),
+    ((20, 20, 100, 88), (0, 0, 200)),
+  ])
+}
+
+///|
+test "a review item on the plan stays one while the lines it quotes are as they were, and is judged anew once one changed" {
+  let (toolbar, empty) = two_lines
+  let r1 = two_lined("d1", two_lines)
+  let key = "reviewer:AD-006:S/s#submit"
+  let quote = "States: an empty list says what will happen"
+  // The verdict's warning, on the plan of `lines`, after a review whose item
+  // quoted `quotes`: what the record lists it as.
+  let next = (quotes : Array[String], lines : (String, String)) => {
+    let last = reviewed(r1, [on_lines(r1, "review", quotes)], picture=titled(0))
+    let r2 = two_lined("d2", lines)
+    let record = reviewed(
+      r2,
+      [on_lines(r2, "warning", quotes)],
+      last~,
+      picture=titled(90),
+    )
+    assert_eq(record.verdict.findings[0].severity, Warning)
+    assert_eq(record.findings.map(f => f.key()), [key])
+    record.findings[0].severity
+  }
+  let followed = "- The iPad's All Keys carries the back chevron."
+  // Another line changed; the line quoted moved, as it was.
+  assert_eq(next([quote], (followed, empty)), Review)
+  assert_eq(next([quote], (empty, followed)), Review)
+  // The line quoted changed, also past the words quoted, or is gone.
+  assert_eq(next([quote], (toolbar, "\{empty} It offers Add Key.")), Warning)
+  assert_eq(next([quote], (toolbar, followed)), Warning)
+  assert_eq(
+    next([quote, "All Keys is words alone"], (followed, empty)),
+    Warning,
+  )
+  // It quotes nothing, or no words of the plan: the whole plan counts.
+  for quotes in [[], [" "], ["An empty list says nothing."]] {
+    assert_eq(next(quotes, (followed, empty)), Warning)
+    assert_eq(next(quotes, two_lines), Review)
+  }
+}
+
+///|
+test "a review item on lines of the plan that are as they were stays one where the parts' settlement answers a warning" {
+  let (_, empty) = two_lines
+  let r1 = two_lined("d1", two_lines)
+  let last = reviewed(r1, [on_lines(r1, "review", [empty])], picture=titled(0))
+  let settled = (lines : (String, String)) => {
+    let r2 = two_lined("d2", lines)
+    let said = verdict(r2, [
+      on_lines(r2, "review", [empty]),
+      on_lines(r2, "warning", [empty]),
+    ])
+    let request = ToJson::to_json(r2)
+    let (_, _, captures) = @review.Request::read(request)
+    guard @review.Settlement::new(
+        said,
+        request,
+        captures~,
+        inputs=@review.inputs(request),
+        last~,
+      )
+      is Some(question) else {
+      fail("no question")
+    }
+    let settled = question.read(settled_answer([(0.0, "warning")]))
+    let record = reviewed(
+      r2,
+      [on_lines(r2, "review", [empty]), on_lines(r2, "warning", [empty])],
+      last~,
+      picture=titled(90),
+      settled~,
+    )
+    assert_eq(record.settled[0].severity, Warning)
+    outcome(r2, Some(record)).get("status")
+  }
+  let followed = "- The iPad's All Keys carries the back chevron."
+  assert_eq(settled((followed, empty)), Some("pass"))
+  assert_eq(settled((followed, "\{empty} It offers Add Key.")), Some("blocked"))
 }
 
 ///|
