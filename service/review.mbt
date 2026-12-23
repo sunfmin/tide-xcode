@@ -150,42 +150,110 @@ async fn say(line : String) -> Unit {
 
 ///|
 /// Starts `reviewer`, fresh, with `text` alone on stdin, written first to
-/// `input`, and answers what it printed on stdout and on stderr: refused as
-/// unavailable when it fails, overruns or prints no UTF-8.
+/// `input`, and answers what it printed on stdout and on stderr: once it
+/// ends, or once it has printed a whole JSON object and nothing for
+/// `reviewer_quiet` s, as an engine may answer and never exit, or at `limit`
+/// ms when it holds one. Refused as unavailable when it fails, overruns or
+/// prints no UTF-8. However this ends, nothing the reviewer started is left
+/// running.
 async fn ask(
   reviewer : Reviewer,
   text : String,
   input~ : String,
+  limit~ : Int32 = @core.reviewer_limit * 1000,
 ) -> (String, String) {
   @fs.write_text(input, text)
-  let ran = @async.with_timeout_opt(@core.reviewer_limit * 1000, () => {
-    @process.run(
-      reviewer.program,
-      reviewer.args,
-      stdin=FromFile(input),
-      stdout=Collect,
-      stderr=Collect,
-      accepted_exit_code=_ => true,
-    )
-  }) catch {
+  // No task's, which would signal the reviewer alone as it is cancelled and
+  // hide what it started: `end_tree` ends it.
+  let child = @process.spawn_orphan(
+    reviewer.program,
+    reviewer.args,
+    stdin=FromFile(input),
+    stdout=Collect,
+    stderr=Collect,
+  ) catch {
     e =>
       raise unavailable("the reviewer `\{reviewer.name}` did not start: \{e}")
   }
-  guard ran is Some(ran) else {
+  let out = Buffer()
+  let err = Buffer()
+  let mut exited : Int32? = None
+  defer {
+    child.stdout.close()
+    child.stderr.close()
+    child.close()
+  }
+  defer @async.protect_from_cancel(() => {
+    if exited is None {
+      end_tree(child.pid)
+    }
+  })
+  @async.with_timeout_opt(limit, () => {
+    @async.any([
+      () => {
+        @async.all([
+          () => collect(child.stdout, out),
+          () => collect(child.stderr, err),
+          () => exited = Some(child.wait()),
+        ])
+        |> ignore
+      },
+      () => {
+        for seen = -1 {
+          let length = out.length()
+          if length == seen && holds_answer(out) {
+            break
+          }
+          @async.sleep(@core.reviewer_quiet * 1000)
+          continue length
+        }
+      },
+    ])
+  })
+  |> ignore
+  let said = @utf8.decode_lossy(err.contents())
+  if exited is Some(code) && code != 0 {
     raise unavailable(
-      "the reviewer `\{reviewer.name}` answered nothing within \{@core.reviewer_limit} s",
+      "the reviewer `\{reviewer.name}` exited \{code}: \{said.trim()}",
     )
   }
-  let err = ran.stderr_text() catch { _ => "" }
-  if ran.exit_code != 0 {
+  // One ended at the limit may have been cut inside a character.
+  let text = if exited is None {
+    @utf8.decode_lossy(out.contents())
+  } else {
+    @utf8.decode(out.contents()) catch {
+      _ =>
+        raise unavailable("the reviewer `\{reviewer.name}` answered no UTF-8")
+    }
+  }
+  if exited is None && whole_objects(text) is None {
+    let printed = if out.length() == 0 {
+      "nothing"
+    } else {
+      "\{out.length()} bytes, no whole JSON object,"
+    }
     raise unavailable(
-      "the reviewer `\{reviewer.name}` exited \{ran.exit_code}: \{err.trim()}",
+      "the reviewer `\{reviewer.name}` answered \{printed} within \{limit / 1000} s",
+      fix=answer_fix,
     )
   }
-  let out = ran.stdout_text() catch {
-    _ => raise unavailable("the reviewer `\{reviewer.name}` answered no UTF-8")
+  (text, said)
+}
+
+///|
+/// Adds to `into` what `from` gives, as it comes, until it ends.
+async fn collect(from : @process.ReadFromProcess, into : Buffer) -> Unit {
+  while from.read() is Some(bytes) {
+    into.write_bytesview(bytes)
   }
-  (out, err)
+}
+
+///|
+/// Whether what a reviewer printed so far reads as the JSON object it was
+/// asked for.
+fn holds_answer(out : Buffer) -> Bool {
+  let text = @utf8.decode(out.contents()) catch { _ => return false }
+  (reviewer_json(text, "the answer") catch { _ => return false }) is Object(_)
 }
 
 ///|
@@ -218,18 +286,35 @@ fn quoted(text : String) -> String {
 fn reviewer_json(out : String, what : String) -> Json raise @input.InputError {
   @input.parse(out, what) catch {
     e => {
-      guard objects(out) is Some(texts) && !texts.is_empty() else { raise e }
-      let values = texts.map(t => @json.parse(t) catch { _ => raise e })
-      for i, value in values {
-        if value != values[0] {
+      guard whole_objects(out) is Some(found) else { raise e }
+      for i, object in found {
+        if object.1 != found[0].1 {
           raise @input.BadInput(
-            "\{what} holds \{texts.length()} JSON objects, and they differ: object 1 is \{quoted(texts[0])}, object \{i + 1} \{quoted(texts[i])}",
+            "\{what} holds \{found.length()} JSON objects, and they differ: object 1 is \{quoted(found[0].0)}, object \{i + 1} \{quoted(object.0)}",
           )
         }
       }
-      values[0]
+      found[0].1
     }
   }
+}
+
+///|
+/// The JSON objects `out` holds, each as its text and its value: of all of
+/// it, or, where words before them hold braces of their own, from the first
+/// line that starts with one. None when neither holds only whole ones.
+fn whole_objects(out : String) -> Array[(String, Json)]? {
+  let lines = out.split("\n").to_array()
+  let mut first = 0
+  while first < lines.length() && !lines[first].trim().has_prefix("{") {
+    first += 1
+  }
+  for text in [out, lines[first:].join("\n")] {
+    if objects(text) is Some([_, ..] as texts) {
+      return Some(texts.map(t => (t, @json.parse(t)))) catch { _ => continue }
+    }
+  }
+  None
 }
 
 ///|

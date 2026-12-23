@@ -1,9 +1,10 @@
 #!/bin/sh
 # tide-xcode's own reviewer (docs/adr/0102-the-tool-ships-its-reviewer.md):
 # one fresh agent per request. It reads one request on stdin, a review's or
-# any JSON holding `instructions`, and prints on stdout only the JSON object
-# those ask for. The binary carries this file and starts it by `sh -c`
-# (service/reviewer.mbt), which picks the engine:
+# any JSON holding `instructions`, and prints on stdout what the engine
+# answers: the JSON object those ask for, and any words around it. The
+# binary carries this file and starts it by `sh -c` (service/reviewer.mbt),
+# which picks the engine:
 #
 #   reviewer.sh <claude | codex | agy> [<its name in stablehand>]
 #
@@ -21,7 +22,8 @@
 # adding the host's own flags, which may lift these.
 #
 # $TIDE_XCODE_REVIEWER_LOG, when set, is a directory that keeps each request
-# (`<stamp>.json`), answer (`.out`) and what the engine said (`.err`).
+# (`<stamp>.json`), all the engine printed (`.out`) and what it said on
+# stderr (`.err`).
 set -eu
 engine=$1
 run=${2:+stablehand run --bare --engine $2}
@@ -52,10 +54,9 @@ ask() {
         ;;
     esac
 }
-# What it prints that is no JSON (a usage limit, an auth error, prose before
-# the object) goes to stderr, where `review run` quotes it, never dropped.
-ask </dev/null 2>"$log/$stamp.err" |
-    awk '/^```/ { next } /^[[:space:]]*\{/ { p = 1 } p { print; next } NF { print > "/dev/stderr" }' > "$log/$stamp.out"
+# Each byte is passed on as it comes, unfiltered: the tool finds the object
+# in it, and ends an engine that printed one and does not exit
+# (service/review.mbt), which a filter holding the last line would hide.
+ask </dev/null 2>"$log/$stamp.err" | tee "$log/$stamp.out"
 # codex tells its whole session on stderr, its error last.
 tail -n 5 "$log/$stamp.err" >&2
-cat "$log/$stamp.out"

@@ -235,6 +235,24 @@ source = "docs/adr/0102-the-tool-ships-its-reviewer.md:9"
 check = ["test with no reviewer set, doctor names the built-in one's engine: stablehand's pick, else the first found, or the one asked for", "test review run with no reviewer set records the verdict of each engine alone on PATH"]
 
 [[promise]]
+name = "reviewer-answered-without-exiting"
+says = "A reviewer that has printed a whole JSON object and then nothing for 3 s has answered."
+source = "docs/adr/0102-the-tool-ships-its-reviewer.md:17"
+check = ["test a reviewer that answers whole and does not exit is answered within seconds, and nothing it started is left"]
+
+[[promise]]
+name = "reviewer-at-its-limit"
+says = "One at its limit is refused with the bytes it printed, unless they hold such an object."
+source = "docs/adr/0102-the-tool-ships-its-reviewer.md:17"
+check = ["test a reviewer ended at its limit is refused with the bytes it printed, and nothing it started is left, one that ignores TERM too"]
+
+[[promise]]
+name = "reviewer-leaves-no-process"
+says = "Either way every process it started is ended, by TERM, then KILL."
+source = "docs/adr/0102-the-tool-ships-its-reviewer.md:17"
+check = ["test a reviewer that answers whole and does not exit is answered within seconds, and nothing it started is left", "test a reviewer ended at its limit is refused with the bytes it printed, and nothing it started is left, one that ignores TERM too"]
+
+[[promise]]
 name = "reviewer-writes-in-scratch"
 says = "The agent may read, and write only in a scratch directory that is its working directory, so the project's own agent instructions do not reach it."
 source = "docs/adr/0102-the-tool-ships-its-reviewer.md:13"

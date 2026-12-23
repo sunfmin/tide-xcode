@@ -320,3 +320,31 @@ async test "reviewer asks the program TIDE_XCODE_REVIEWER names, and refuses a q
     assert_eq(code_of(out), "bad_input")
   })
 }
+
+///|
+async test "a reviewer that answers whole and does not exit is answered within seconds, and nothing it started is left" {
+  @scratch.with_dir("stall", async fn(dir) {
+    for
+      printed in [
+        "printf '{\"winner\": \"A\"}'", "echo 'My verdict:'; echo '{\"winner\": \"A\"}'; echo 'That is {final}.' >&2",
+        "echo '{\"winner\": \"A\"}'; sleep 1; echo; echo '{\"winner\": \"A\"}'",
+      ] {
+      stand_in(
+        dir,
+        "claude",
+        engine + "sleep 1000 &\necho $$ $! >\"$dir/pids\"\n\{printed}\nwait",
+      )
+      let answer = @async.with_timeout(60_000, () => put(unset(dir)))
+      assert_eq(answer, (0, { "winner": "A" }))
+      let pids = @fs.read_text("\{dir}/pids").trim().to_owned()
+      let left = @process.run(
+        "/bin/ps",
+        ["-o", "pid=,command=", "-p", pids.replace_all(old=" ", new=",")],
+        stdout=Collect,
+      )
+      assert_eq(left.stdout_text(), "")
+      let scratch = @fs.read_text("\{dir}/tmpdir")
+      assert_false(@fs.exists(scratch), msg=scratch)
+    }
+  })
+}

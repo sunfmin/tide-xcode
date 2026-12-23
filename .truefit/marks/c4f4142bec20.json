@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "Amended 2026-12-24, Claude for Felix, from the QA trial of 0.1.219: an engine printed its whole answer, 42,811 bytes, and never exited, so 356 s later the call was refused as unanswered and four processes stayed.",
+  "source": "docs/adr/0102-the-tool-ships-its-reviewer.md:17"
+}

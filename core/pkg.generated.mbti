@@ -32,6 +32,8 @@ pub let reviewer_log_variable : String
 
 pub let reviewer_pool : Int32
 
+pub let reviewer_quiet : Int32
+
 pub let reviewer_variable : String
 
 pub fn rfc3339(Int64) -> String
