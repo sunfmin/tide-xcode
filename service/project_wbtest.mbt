@@ -687,18 +687,25 @@ let served_codes : String =
   #|}
 
 ///|
-async test "locale_warnings names every language Foundation has no data for, and a nearest locale it has" {
-  @scratch.with_dir("served", async fn(root) {
-    let letters = "abcdefghijklmnopqrstuvwxyz".iter().map(c => "\{c}").collect()
-    let codes = []
-    for a in letters {
-      for b in letters {
-        codes.push(a + b)
-        for c in letters {
-          codes.push(a + b + c)
-        }
+/// Every two- and three-letter code.
+fn every_code() -> Array[String] {
+  let letters = "abcdefghijklmnopqrstuvwxyz".iter().map(c => "\{c}").collect()
+  let codes = []
+  for a in letters {
+    for b in letters {
+      codes.push(a + b)
+      for c in letters {
+        codes.push(a + b + c)
       }
     }
+  }
+  codes
+}
+
+///|
+async test "locale_warnings names every language Foundation has no data for, and a nearest locale it has" {
+  @scratch.with_dir("served", async fn(root) {
+    let codes = every_code()
     // The locale each warning names, then the nearest, where it names one.
     let warned = @project.locale_warnings(FixedArray::from_array(codes)).map(w => {
       w.split("`").map(p => p.to_owned()).to_array()
@@ -735,7 +742,61 @@ async test "locale_warnings names every language Foundation has no data for, and
 }
 
 ///|
-async test "new warns of a locale the platform has no data for, and of no other" {
+/// Prints each of the languages it is given whose script the Mac draws in
+/// one face, with the system's serif asked for and without. One Foundation
+/// names no script of (an old code, `per`) it prints as `unknown`.
+let sans_codes : String =
+  #|import AppKit
+  #|let sans = NSFont.systemFont(ofSize: 17)
+  #|let serif = NSFont(descriptor: sans.fontDescriptor.withDesign(.serif)!, size: 17)!
+  #|func face(_ s: String, _ font: NSFont) -> String {
+  #|    CTFontCopyPostScriptName(CTFontCreateForString(font, s as CFString, CFRange(location: 0, length: s.utf16.count))) as String
+  #|}
+  #|var one: [String: Bool] = [:]
+  #|for id in Locale.availableIdentifiers.sorted() {
+  #|    guard let script = Locale(identifier: id).language.script?.identifier, one[script] == nil,
+  #|          let used = NSLocale(localeIdentifier: id).object(forKey: .exemplarCharacterSet) as? CharacterSet,
+  #|          let letter = (0x61...0x1FFFF).lazy.compactMap(Unicode.Scalar.init).first(where: { used.contains($0) && $0.properties.isAlphabetic && $0.properties.generalCategory != .nonspacingMark })
+  #|    else { continue }
+  #|    one[script] = face(String(letter), sans) == face(String(letter), serif)
+  #|}
+  #|for code in CommandLine.arguments.dropFirst() {
+  #|    guard let script = Locale.Language(identifier: code).script?.identifier, let same = one[script] else { print("unknown \(code)"); continue }
+  #|    if same { print(code) }
+  #|}
+
+///|
+async test "serif_warning names every language whose script the Mac's serif draws in its sans" {
+  @scratch.with_dir("serif", async fn(root) {
+    // The languages the platform has data for, and Western Armenian.
+    let codes = every_code().filter(c => {
+      c == "hyw" || @project.locale_warnings([c]).is_empty()
+    })
+    put("\{root}/sans.swift", sans_codes)
+    let ran = @process.run(
+      "swift",
+      ["\{root}/sans.swift", ..codes],
+      stdout=Collect,
+    )
+    let lines = ran
+      .stdout_text()
+      .trim()
+      .split("\n")
+      .map(l => l.to_owned())
+      .to_array()
+    assert_true(lines.contains("hyw") && !lines.contains("el"))
+    assert_eq(
+      codes.filter(c => {
+        !lines.contains("unknown \{c}") &&
+        @project.serif_warning([c], [MacOS]) is Some(_)
+      }),
+      lines.filter(l => !l.has_prefix("unknown ")),
+    )
+  })
+}
+
+///|
+async test "new warns of a locale the platform has no data for, and of one its serif has no face for" {
   @scratch.with_dir("unserved", async fn(root) {
     let warned = async fn(name : String, locales : FixedArray[String]) {
       guard handle(
@@ -753,10 +814,15 @@ async test "new warns of a locale the platform has no data for, and of no other"
       }
       Array::from_fixed_array(warnings)
     }
-    guard warned("Masri", ["en", "arz"]) is [w] else {
-      fail("not one warning of `arz`")
+    guard warned("Masri", ["en", "arz"]) is [w, _] else {
+      fail("not one warning of `arz`'s data")
     }
     assert_true(w.contains("`arz`") && w.contains("`ar-EG`"), msg=w)
-    assert_eq(warned("Known", ["en", "ar-EG", "de"]), [])
+    assert_eq(warned("Known", ["en", "el", "de"]), [])
+    guard warned("Badvasd", ["en", "hyw"]).filter(w => w.contains("serif"))
+      is [w] else {
+      fail("not one warning of `hyw`'s serif")
+    }
+    assert_true(w.contains("`hyw`"), msg=w)
   })
 }

@@ -103,6 +103,19 @@ fn holds(words : String, word : String) -> Bool {
 }
 
 ///|
+/// The language `locale` starts with.
+fn language_of(locale : String) -> String {
+  locale.split("-").next().map(l => l.to_owned()).unwrap_or(locale)
+}
+
+///|
+/// The platform's nearest locale to a language it has no data for, when that
+/// is a variety of one it has.
+fn nearest(language : String) -> String? {
+  regional_forms.iter().find_first(f => holds(f.1, language)).map(f => f.0)
+}
+
+///|
 /// A warning for each of `locales` whose language the platform has no data
 /// for, whatever the script and region it names: what falls back in it, and
 /// the platform's nearest locale, when its language is a variety of one the
@@ -110,15 +123,10 @@ fn holds(words : String, word : String) -> Bool {
 pub fn locale_warnings(locales : FixedArray[String]) -> Array[String] {
   let found = []
   for locale in locales {
-    let language = locale
-      .split("-")
-      .next()
-      .map(l => l.to_owned())
-      .unwrap_or(locale)
+    let language = language_of(locale)
     if !holds(served_languages, language) {
-      let instead = match
-        regional_forms.iter().find_first(f => holds(f.1, language)) {
-        Some((nearest, _)) =>
+      let instead = match nearest(language) {
+        Some(nearest) =>
           "`\{nearest}` is the nearest the platform has data for: name it in place of `\{locale}` for its dates, numbers and direction"
         None =>
           "keep it if that suits the language, or name a locale the platform has data for"

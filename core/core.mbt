@@ -1148,7 +1148,12 @@ pub fn Answer::upgraded(
     replay~,
     untranslated=FixedArray::from_array(untranslated),
     undrawn=FixedArray::from_array(undrawn),
-    warnings=FixedArray::from_array(@project.locale_warnings(manifest.locales)),
+    warnings=FixedArray::from_array(
+      [
+        ..@project.locale_warnings(manifest.locales),
+        ..@project.serif_warning(manifest.locales, manifest.platforms).iter(),
+      ],
+    ),
     blocked=!conflicts(steps).is_empty() ||
       (replay is Some(r) && !r.changed.is_empty()),
   )
