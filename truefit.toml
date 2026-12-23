@@ -1349,6 +1349,12 @@ source = "docs/adr/0053-a-picture-in-a-control.md:11"
 check = ["test MacCanvasInkTests/testAPegOverANotesTopIsNoneOfItsWords, SimulatorTests/testAPegOverANotesTopIsNoneOfItsWords"]
 
 [[promise]]
+name = "an-ellipsis-is-read-where-the-letters-are"
+says = "Of a text, only the part its letters are drawn in is read, not the box of its layer"
+source = "docs/adr/0077-an-ellipsis-is-read-in-whole-lines.md:11"
+check = ["test MacCanvasInkTests/testANotesPaperUnderItsWordsIsNoEllipsisOfTheirs, SimulatorTests/testANotesPaperUnderItsWordsIsNoEllipsisOfTheirs"]
+
+[[promise]]
 name = "a-control-that-draws-no-words-has-no-text-color"
 says = "A control that draws no words of its own there, an image or shapes alone, has no text color: it is unjudged."
 source = "docs/adr/0053-a-picture-in-a-control.md:13"

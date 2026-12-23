@@ -1026,6 +1026,13 @@ final class SimulatorTests: XCTestCase {
         try capture("NoteButtons()", declared: NoteButtons.source, NoteButtons.check)
     }
 
+    /// A button's words are read for an ellipsis where their letters are
+    /// drawn on iPhone and iPad, never in the paper under them, whole or
+    /// scrolled under the head of their list. Opt in as the tests above.
+    func testANotesPaperUnderItsWordsIsNoEllipsisOfTheirs() throws {
+        try capture("TornNotes()", declared: TornNotes.source, whole: true, TornNotes.check)
+    }
+
     /// Words an opaque drawing hides more than half of are `covered` on
     /// iPhone and iPad, as on the Mac. Opt in as the tests above.
     func testWordsAnOpaqueDrawingHidesAreCovered() throws {

@@ -8,6 +8,8 @@ A Mac List row's one element is read for an ellipsis in each text the canvas tel
 
 No ellipsis is read in a text, or a row, that the edge of the window or of a scroll view cuts. What shows of it is not all of its lines: at the sidebar's foot, the dots over an Arabic name's letters showed above the edge, three alike.
 
+Of a text, only the part its letters are drawn in is read, not the box of its layer: in Arabic at 29 pt that box ends 6 pt under them. On an iPhone at accessibility3 it took in the foot of the torn paper a note stands on, whose ragged hairline read as three dots, on a note whole in view and on one scrolled under the head of its list (Sabat, a 2026-12-23 QA trial of 0.1.208).
+
 ## Rejected
 
 Pictures and shapes left out of the row's pixels: the canvas told neither of the ring, drawn with the row's words. A taller least for a dot: a row's lines are of any size, so one joined line's height says nothing of its text's.

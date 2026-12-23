@@ -56,9 +56,10 @@ struct Drawings {
         var scroll: CGRect?
         /// Its words, read only where it is one of `overlaps` or `under`.
         var said: String? = nil
-        /// The part of `shown` its glyphs are drawn in, read only where its
-        /// box meets another's (`overlap`); null, which meets nothing, where it
-        /// draws none, as a blank text does.
+        /// The part of `shown` its glyphs are drawn in: its box reaches past
+        /// them, over what is drawn beside them, 6 pt under 29 pt Arabic's.
+        /// Null, which meets nothing, where it draws none, as a blank text
+        /// does; nil where it is not told.
         var ink: CGRect? = nil
         /// The edge of the window, `left`, `right`, `top` or `bottom`, past
         /// which a view that clips it (`.clipped()`, a scroll view) cuts its
@@ -296,11 +297,10 @@ extension Drawings {
             }
             if Drawings.drawsWords(layer) {
                 if !shown.isEmpty {
-                    // Its glyphs, not its box, which reaches past them.
-                    let cut = edge.contains(rect) ? nil
-                        : Drawings.ink(of: layer).flatMap { Drawings.cut(layer.convert($0, to: root), by: edge, inScene: inScene) }
+                    let ink = Drawings.ink(of: layer).map { layer.convert($0, to: root) }
+                    let cut = edge.contains(rect) ? nil : ink.flatMap { Drawings.cut($0, by: edge, inScene: inScene) }
                     texts.append(Words(shown: inScene(shown), whole: inScene(rect), lines: rect.height < Drawings.twoLines ? [] : DrawnFonts.lines(of: layer),
-                                       scroll: place.scroll.map(inScene), cut: cut))
+                                       scroll: place.scroll.map(inScene), ink: ink.map { inScene($0).intersection(inScene(shown)) } ?? .null, cut: cut))
                     drawn.append(layer)
                 }
             } else if Drawings.isPath(layer) {
@@ -333,12 +333,8 @@ extension Drawings {
             return texts[index]
         }
         func inked(_ index: Int) -> Words {
-            if texts[index].ink == nil {
-                let layer = drawn[index]
-                texts[index].ink = Drawings.ink(of: layer).map { inScene(layer.convert($0, to: root)).intersection(texts[index].shown) } ?? .null
-            }
             var words = texts[index]
-            words.shown = words.ink!
+            words.shown = words.ink ?? words.shown
             return words
         }
         under = covering.under.map { (said($0.words), inScene($0.cover)) }
