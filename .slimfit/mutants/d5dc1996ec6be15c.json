@@ -1,0 +1,42 @@
+{
+  "tree": "33babf4d50bf1b2f4c97aa21a91dc63a5ec0f39b+a7ad8722c9914e06",
+  "picker": "codex:01a29ffc-6c68-7103-82d6-e31a12819120:default",
+  "author": "claude-code:13808def-771c-5150-9d1f-94b295162424:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "review/taste.mbt:119:15: replace c.to_int() >= 0x2E80 with false in set_width [m-d17adfd8f2d89628]",
+        "why": "The named-picture examples use Latin labels, leaving CJK wrapping that changes a mark into a plain button untested.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "review/taste.mbt:164:40: replace * with / in Element::drawn_mark [m-dd4b43c8d5d52885]",
+        "why": "The examples sit far from the three-line-height threshold and may still pass when the 1.3 line-height factor is inverted.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "service/check.mbt:315:6: replace k.1 is [] with true in with_uses [m-3b95a861b9ed54a9]",
+        "why": "The new service test uses unreferenced keys, so silently dropping source locations from refusal messages may escape it.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ],
+    "runtime": [
+      {
+        "name": "Sources/TideHost/Drawings.swift:166:59: replace && with || in Drawings.shapes",
+        "why": "Visible toolbar buttons may leave hidden or zero-opacity glass shapes incorrectly counted as tinted fills.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/TideHost/Drawings.swift:133:87: replace + with - in Drawings.then",
+        "why": "The colored-ground fixtures may miss incorrect fill ordering when a later drawing overlays pictures from an earlier drawing.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 200
+}
