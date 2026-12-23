@@ -594,6 +594,113 @@ test "past_edge: what runs under a column's glass, a hidden picture, what the sy
 }
 
 ///|
+/// The `opens_scrolled` findings of `elements` captured as a screen that
+/// rests 49 pt down its scroll view, `fields` said of the capture too: each
+/// key and message.
+fn opens_scrolled(
+  elements : Array[Map[String, Json]],
+  fields~ : Map[String, Json] = {},
+  reference? : @review.Reference,
+) -> Array[(String, String)] raise {
+  let screen = capture("list", "list-loaded", elements, size="951x669")
+  let c = laid_out(
+    laid_out(screen, { "beyond": { "above": 49, "below": 0 } }),
+    fields,
+  )
+  @review.run(evidence("r1", [c]).captures(), [], system(), reference?)
+  .map(f => f.finding())
+  .filter(f => f.key().has_prefix("opens_scrolled"))
+  .map(f => (f.key(), f.message()))
+}
+
+///|
+/// A screen whose scroll view rests 49 pt down: its first button 48.5 of its
+/// 50 pt above the view's top, the next in it, as the iOS host read a line
+/// of shafts under two lines of text on an unfolded iPhone Duo.
+fn shafts() -> Array[Map[String, Json]] {
+  [
+    framed("container", [0, 0, 951, 669], role="container"),
+    framed("line.first", [32, 127.5, 312.5, 20.5], role="text"),
+    framed("container-2", [0, 152, 951, 517], role="container"),
+    framed("shaft-mother", [89.5, 103.5, 201.5, 50]),
+    framed("shaft-hoja", [140.5, 153.5, 201.5, 50]),
+    framed("navigation-bar", [0, 24, 951, 58], role="toolbar"),
+  ]
+}
+
+///|
+test "opens_scrolled: a button out of sight above its scroll view's top is one warning on the state, naming it and how far it is scrolled" {
+  let found = opens_scrolled(shafts())
+  assert_eq(found, [
+    (
+      "opens_scrolled:list/list-loaded", "the screen opens scrolled, 49 pt of its content above its scroll view's top: `shaft-mother` is out of sight there, in list/list-loaded@iOS,951x669,light,en,large",
+    ),
+  ])
+  // Two of a row are one finding still.
+  let row = shafts()
+  row.push(framed("shaft-twin", [300, 103.5, 201.5, 50]))
+  assert_eq(opens_scrolled(row).map(f => f.0), [
+    "opens_scrolled:list/list-loaded",
+  ])
+  assert_true(opens_scrolled(row)[0].1.contains("`shaft-mother`, `shaft-twin`"))
+}
+
+///|
+test "opens_scrolled: at its top, scrolled by its scenario, to its selected row or to a conversation's latest turn, a screen is not found" {
+  let top : Map[String, Json] = { "beyond": { "above": 0, "below": 49 } }
+  assert_eq(opens_scrolled(shafts(), fields=top), [])
+  assert_eq(opens_scrolled(shafts(), fields={ "scroll": "shaft-hoja" }), [])
+  let chosen = shafts()
+  chosen[4]["selected"] = true
+  assert_eq(opens_scrolled(chosen), [])
+  // Nor does it rest at a selected row that is itself out of sight.
+  let lost = shafts()
+  lost[3]["selected"] = true
+  assert_eq(opens_scrolled(lost).length(), 1)
+  // A row selected in the list beside it moves no other view.
+  let beside = shafts()
+  let row = framed("row", [10, 90, 60, 44])
+  row["selected"] = true
+  beside.push(row)
+  assert_eq(opens_scrolled(beside).length(), 1)
+  // A conversation, by the plan's Reference; and, with no plan, by its reply.
+  let kind = plan => {
+    @review.Reference::read("## Reference\n\nFollows: \{plan}.")
+  }
+  assert_eq(opens_scrolled(shafts(), reference?=kind("a conversation")), [])
+  assert_eq(
+    opens_scrolled(shafts(), reference?=kind("a plan of a place")).length(),
+    1,
+  )
+  let thread = shafts()
+  thread.push(framed("reply", [16, 609, 860, 44], role="text_field"))
+  thread.push(framed("send", [884, 609, 44, 44]))
+  assert_eq(opens_scrolled(thread), [])
+}
+
+///|
+test "opens_scrolled: half above or less, a text, a bar's button, a sheet's grabber and a row that ends where the next box starts are not found" {
+  let at = (e : Map[String, Json]) => {
+    let screen = shafts()
+    screen[3] = e
+    opens_scrolled(screen).length()
+  }
+  assert_eq(at(framed("half", [89.5, 127, 201.5, 50])), 0)
+  assert_eq(at(framed("over-half", [89.5, 126.5, 201.5, 50])), 1)
+  assert_eq(at(framed("words", [89.5, 103.5, 201.5, 50], role="text")), 0)
+  assert_eq(at(framed("above", [89.5, 102.5, 201.5, 50])), 0)
+  assert_eq(at(framed("SheetGrabber", [446, 149.5, 57.5, 4])), 0)
+  // Beside the view, not in it.
+  let screen = shafts()
+  screen[2]["frame"] = [300, 152, 651, 517]
+  assert_eq(opens_scrolled(screen), [])
+  // A bar's own button, over the view's top.
+  let bar = shafts()
+  bar[5]["frame"] = [0, 24, 951, 140]
+  assert_eq(opens_scrolled(bar), [])
+}
+
+///|
 test "target size: 30 pt is a warning on iOS, 24 pt passes on macOS" {
   let small = button("close")
   small["frame"] = [0, 0, 30, 30]

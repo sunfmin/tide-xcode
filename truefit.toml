@@ -2162,6 +2162,18 @@ source = "docs/adr/0125-what-a-layout-moves-is-no-new-card-or-ground.md:8"
 check = ["test backgrounds: a fill that stands beside the rest at large is no second ground stacked at an accessibility size; a band as wide at both is"]
 
 [[promise]]
+name = "a-screen-that-opens-scrolled-past-a-control-is-opens-scrolled"
+says = "A screen whose scroll view rests scrolled with a control more than half its height above the view's top is a warning, `opens_scrolled`, one for the state. Its message names the controls, how far the view is scrolled and the first such capture."
+source = "docs/adr/0143-a-screen-that-opens-scrolled-past-a-control-is-opens-scrolled.md:7"
+check = ["test opens_scrolled: a button out of sight above its scroll view's top is one warning on the state, naming it and how far it is scrolled", "test opens_scrolled: half above or less, a text, a bar's button, a sheet's grabber and a row that ends where the next box starts are not found"]
+
+[[promise]]
+name = "what-rests-scrolled-on-purpose-is-left-alone"
+says = "Left alone is what rests scrolled on purpose. A capture whose scenario scrolls to an item says so, `scroll`, as the host's manifest does. A view showing its `selected` row is at its selection. A conversation opens at its latest turn: the plan's `## Reference` names it, or a thread's docked reply tells it."
+source = "docs/adr/0143-a-screen-that-opens-scrolled-past-a-control-is-opens-scrolled.md:9"
+check = ["test opens_scrolled: at its top, scrolled by its scenario, to its selected row or to a conversation's latest turn, a screen is not found", "test evidence: the hosts' captures manifests read as the evidence `review request` reads"]
+
+[[promise]]
 name = "a-line-short-by-any-width-is-cut"
 says = "A line too narrow for its words by any width, whose pixels show an ellipsis, is cut"
 source = "docs/adr/0119-only-the-words-a-text-draws-cut-or-break-it.md:7"

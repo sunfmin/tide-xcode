@@ -170,6 +170,7 @@ pub struct Capture {
   beyond : Beyond?
   mapless : Bool
   sideways : Array[Box]
+  scroll : String?
   grounds : Grounds?
   elements : FixedArray[Element]
 }
@@ -220,6 +221,7 @@ pub(all) struct Drawn {
   beyond : Beyond?
   mapless : Bool
   sideways : Array[Array[Double]]
+  scroll : String?
   elements : Array[DrawnElement]
 }
 
@@ -609,6 +611,7 @@ pub(all) enum Rule {
   Coverage
   Truncated
   PastEdge
+  OpensScrolled
   Covered
   Overlapping
   Scaling

@@ -14,6 +14,8 @@ pub(all) enum Rule {
   Truncated
   /// An element wider than its window, past a side edge nothing scrolls to.
   PastEdge
+  /// A screen that opens scrolled, a control out of sight above its view.
+  OpensScrolled
   /// Words an opaque drawing of the app's covers.
   Covered
   /// Texts drawn over each other.
@@ -79,6 +81,7 @@ pub fn Rule::all() -> Array[Rule] {
     Coverage,
     Truncated,
     PastEdge,
+    OpensScrolled,
     Covered,
     Overlapping,
     Scaling,
@@ -127,6 +130,7 @@ fn Rule::guidance(self : Rule) -> FixedArray[String] {
     Localized => ["AD-097", "AD-122"]
     Coverage => ["AD-024", "AD-074", "AD-122"]
     Truncated | PastEdge => ["AD-074", "AD-124"]
+    OpensScrolled => ["AD-009"]
     Covered => ["AD-013", "AD-187"]
     Overlapping => ["AD-013", "AD-074"]
     Scaling => ["AD-074", "AD-121"]
@@ -165,6 +169,7 @@ pub impl @help.Table for Rule with fn code(self) {
     Coverage => "coverage"
     Truncated => "truncated"
     PastEdge => "past_edge"
+    OpensScrolled => "opens_scrolled"
     Covered => "covered"
     Overlapping => "overlap"
     Scaling => "text_scaling"
@@ -209,6 +214,8 @@ pub impl @help.Table for Rule with fn help(self) {
       "Warning. An element the host marks `truncated` (cut) or `broken` (a word broken inside): its words do not fit the width it is drawn in. On iOS and iPadOS eight things are looked at: the value a menu `Picker` draws, cut with an ellipsis (`Ev…hs`); a `text` of one line whose words are wider than its frame and which draws an ellipsis (`Κατασκευασ…`, a `LabeledContent`'s label beside its value); a line a `button`'s, a `link`'s or a `toggle`'s label draws, ending in an ellipsis its `label` does not hold (`Take Off the S…`); a `text`, or any of the texts a `button`'s, a `link`'s or a `toggle`'s label joins (a grid cell's name and its cadence, each in the cell's width), broken inside a word (`La/st/do/ne`, `ಮೆಣಸಿನಕಾ/ಯಿ`), in the font it draws where `.accessibilityLabel` names the control, in its frame's width or in the narrower one it is drawn in on several lines (a bar's `Editar`, its 44 pt frame wide enough, drawn `Edita/r` in its capsule), hyphenated by the system or not (`Us-/tad`), and where the edge of the window or of a scroll view cuts a control, in the lines in view, as one wrapped between its words is not (a `Label`'s title iOS wraps back under its icon, left of its frame, among them), nor a stock control's or a symbol's, nor a label a control says and does not draw (an icon-only button's); a `text_field` of a vertical axis held to one line its value is wider than, which draws no mark; and a thread's docked reply (`primary_action`'s: the capture's one field, at the window's foot, its send level with it) of one line, a `UITextField`, whose draft is wider than it, as a reply is read back before it is sent (`Queen to h5. M…`); a bar's title at rest, large or inline, drawn with an ellipsis (`December 20…`); and an empty field's one-line `prompt` drawn with one, whichever its axis. A title or a prompt iOS tightens or shrinks until it is whole is not marked. No other cut is marked (the last of several lines, a text alone in its Form row, a typed value in any other field of one line, which scrolls), nor one in a `Stepper`'s label, whose texts iOS gives no element: they are only in its halves' `label`, so a word broken there is in no evidence. On macOS, where a `List` row sets each of its texts to one line but one given `.lineLimit(nil)`, two are: a `text` of one line whose words are wider than its frame and which draws an ellipsis; and the one element a row is, a `button` whose label combines its texts (`.accessibilityElement(children: .combine)`), where a line it draws ends in an ellipsis its `label` does not hold, read in each text it draws. No ellipsis is read in a text or a row the edge of the window or of a scroll view cuts. On either platform words a view that clips them cuts where no scroll shows the rest are cut, and the host names the edge (`cut`, the message's leading or trailing edge): a `text`, or a control's label text, whose glyphs run past a `.clipped()` room's edge (words placed beside a mark on a plan beside an inspector), or past a scroll view's side it does not scroll along. A row scrolled under a bar is not cut, nor a page of a sideways row past the window's edge, which scrolls on. On either platform a text a row draws on several lines under another of its texts (a thread's last turn in two grey lines under its name, `.lineLimit(2)`) is held there by its line limit, as `help screens` draws it: the ellipsis on its last line is not marked; one on its one line, or on a line above its last, is, and so is one in a text alone in its element (a bubble's turn). A word broken inside is a finding apart from a cut, keyed by the element and `:broken` (`truncated:list/list-loaded#item-6:broken`): an explanation of a row's cut never clears its name broken, nor one of its broken name a cut. Look at the image for the rest (AD-074, AD-124)."
     PastEdge =>
       "Warning. A shown element whose frame runs more than a point past the window's leading or trailing edge at rest, where no sideways scroll view holds it: a screen laid out wider than its window, as a button whose words may not wrap (`.fixedSize()`) widens the stack of a vertical `ScrollView`, and the picture and the buttons beside it with it. The message names the element, how far its edge is from the window's leading one, and the window's width. One wide element widens its whole stack, so several are found together: look for the one that cannot narrow, which may stand below the frame. Left out: what a sideways scroll view holds (the evidence's `sideways`, each `[x, y, width, height]`; in evidence whose `beyond` names a width and that does not say where, the whole capture), what runs on under an inspector's or a sidebar's column at that edge, a hidden element (a decorative picture bleeding off the edge), a stock control's `part`, a `container`, `toolbar` or `sidebar`, whose own content is judged, and an element whose words the host already names cut at a side edge (`truncated`'s `cut`). A described picture that fills the window past its edges by design is found, and explained. Words cut inside the window are `truncated`'s (AD-074, AD-124)."
+    OpensScrolled =>
+      "Warning. A screen whose scroll view rests scrolled (`beyond.above` over 0) with a control a person acts on out of sight above it: more than half its height above the view's top. One finding for the state, naming those controls, how far the view is scrolled and the first such capture. A `.defaultScrollAnchor(.bottom)` on content a little taller than its view opens so in the sizes it does not fit. Left alone, as it rests there on purpose: a scenario that scrolls to an item (its `scroll:`, the capture's `scroll`), a view showing its `selected` row, and a conversation opened at its latest turn, told by the plan's `## Reference` following a conversation (`tide-xcode help screens`) or by a thread's docked reply (`primary_action`'s). Not seen: a control wholly above the view, which is in no evidence, one under a bar the view runs on behind, and text alone (AD-009)."
     Covered =>
       "Warning. An element the host marks `covered`: more than half of its words, or of one of the texts its label joins, lies under what SwiftUI draws opaque after them (a filled shape, a color, a gradient, an image, the part of a `Canvas` it fills), as a loading message under a picture in an `.overlay`. A text that runs out of its own tile and under the next is marked on the one it lies under. Or one it marks `under`: half of a text or less is hidden, but a twentieth or more of the ink of one of its lines lies under what another control draws opaque after it, as a squeezed name's last line runs past its frame and under the filled button below; the finding, keyed `:under`, names the words, their element and the control. The host reads each drawing's own opacity, so words beside or on a picture, under a translucent one, that only touch a control's edge, or half covered or less by what is no control's are not marked, nor are those of a row scrolled under a bar that stays, or of a screen under a sheet. A covered element's color is not read, so `contrast` counts it under `unjudged`. Not seen, and left to the image: words under glass, a material, or a drawing that is faded, masked, blended or filtered, words under a view of AppKit's or UIKit's, and words those draw themselves (a bar's title, a field's) (AD-013, AD-187)."
     Overlapping =>
@@ -719,6 +726,57 @@ fn Capture::past_edge(self : Capture, e : Element) -> String? {
 }
 
 ///|
+/// The controls out of sight above the scroll view that holds them, by more
+/// than half their height, on a screen that opens scrolled; none where it
+/// rests so on purpose: scrolled by its scenario, a `conversation` or a
+/// thread with its `reply` docked, or its selected row in that view.
+fn Capture::scrolled_off(
+  self : Capture,
+  conversation~ : Bool,
+  reply~ : String?,
+) -> Array[Element] {
+  guard self.beyond is Some(beyond) &&
+    beyond.above > 0.0 &&
+    self.scroll is None &&
+    !conversation &&
+    reply is None else {
+    return []
+  }
+  let shown = Array::from_fixed_array(self.elements).filter(e => !e.hidden)
+  let bars = shown.filter(e => e.role == "toolbar")
+  let views = shown
+    .iter()
+    .filter(e => e.role == "container" && !e.heading && !e.part)
+    .filter_map(Element::box)
+    .collect()
+  let chosen = shown.iter().filter(e => e.selected).filter_map(Element::box)
+  let chosen = chosen.collect()
+  shown.filter(e => {
+    guard interactive_role(e.role) &&
+      !e.part &&
+      !e.grabber() &&
+      !held(e, bars) &&
+      e.box() is Some(b) else {
+      return false
+    }
+    // A foot within a point of the view's top is a row's over the next box.
+    let over = views.filter(v => {
+      v.y - b.y > b.h / 2.0 &&
+      b.y + b.h > v.y + 1.0 &&
+      { ..b, y: v.y, h: b.y + b.h - v.y, }.within(v)
+    })
+    !over.is_empty() &&
+    !over
+    .iter()
+    .any(v => {
+      chosen
+      .iter()
+      .any(c => c.shown(Some(v)).within(v) && v.y - c.y <= c.h / 2.0)
+    })
+  })
+}
+
+///|
 /// Whether `label`, a text, is drawn before `value` on its line, in the same
 /// innermost container, as `LabeledContent` lays out a row; or over it, the
 /// value's top at or just under the label's foot, their leading edges
@@ -1166,6 +1224,20 @@ pub fn run(
     let sheet = c.sheet()
     let fields = c.fields()
     let reply = if c.docked_reply(fields) { Some(fields[0].id) } else { None }
+    let off = c.scrolled_off(
+      conversation=reference is Some(r) && r.kind is Conversation,
+      reply~,
+    )
+    if !off.is_empty() && c.beyond is Some(beyond) {
+      gather.add(
+        OpensScrolled.finding(
+          "\{c.screen}/\{c.state}",
+          "the screen opens scrolled, \{beyond.above} pt of its content above its scroll view's top: \{names(off)} \{if off.length() == 1 { "is" } else { "are" }} out of sight there, in \{id}",
+          "start it at its top (no `.defaultScrollAnchor(.bottom)`, nor a scroll as it appears), or fit its content in the view at this size; or explain why it may stay",
+        ),
+        id,
+      )
+    }
     for e in c.elements {
       if e.hidden {
         continue

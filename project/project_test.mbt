@@ -1496,6 +1496,7 @@ test "evidence: the hosts' captures manifests read as the evidence `review reque
           }),
           mapless: Some(true),
           sideways: Some([[0, 600, 880, 152]]),
+          presentation: { focus: None, scroll: Some("add"), },
         },
       ]),
       ios,
@@ -1506,10 +1507,18 @@ test "evidence: the hosts' captures manifests read as the evidence `review reque
   assert_eq(
     @review.Evidence::read(mirrored, "the evidence")
     .captures()
-    .map(c => (c.right_to_left, c.beyond, c.mapless, c.sideways.length())),
+    .map(c => {
+      (c.right_to_left, c.beyond, c.mapless, c.sideways.length(), c.scroll)
+    }),
     [
-      (true, Some({ above: 0, below: 640, left: 0, right: 2400, }), true, 1),
-      (false, None, false, 0),
+      (
+        true,
+        Some({ above: 0, below: 640, left: 0, right: 2400, }),
+        true,
+        1,
+        Some("add"),
+      ),
+      (false, None, false, 0, None),
     ],
   )
   let bare = @hostwire.Capture::{

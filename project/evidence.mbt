@@ -157,6 +157,7 @@ pub fn evidence(
         }),
         mapless: c.mapless.unwrap_or(false),
         sideways: c.sideways.unwrap_or([]),
+        scroll: c.presentation.scroll,
         elements: elements.map(e => {
           let passed_over = match
             e.text.bind(t => strings.passed_over_within(v.locale, t)) {
