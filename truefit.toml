@@ -1361,6 +1361,12 @@ source = "docs/adr/0053-a-picture-in-a-control.md:9"
 check = ["test MacCanvasInkTests/testWordsOverABarOfShapesAreReadAsTheyAreDrawn, SimulatorTests/testWordsOverABarOfShapesAreReadAsTheyAreDrawn"]
 
 [[promise]]
+name = "each-line-is-read-on-the-ground-beside-it"
+says = "Each line of its words is read on the ground beside it."
+source = "docs/adr/0053-a-picture-in-a-control.md:9"
+check = ["test EvidenceTests/testWordsOnASkyAreReadOnTheGroundBesideEachLine, MacCanvasInkTests/testWordsOverAGradientAreReadOnTheGroundBesideEachLine, SimulatorTests/testWordsOverAGradientAreReadOnTheGroundBesideEachLine"]
+
+[[promise]]
 name = "what-hangs-over-a-control-is-none-of-its-words"
 says = "A picture that reaches into the box of a control's words, most of it outside the control, is none of them, unless a text stands on it."
 source = "docs/adr/0053-a-picture-in-a-control.md:11"
@@ -1888,7 +1894,7 @@ check = ["test two parts of one verdict citing one key on two platforms are one 
 name = "a-fault-several-parts-name-is-one-entry"
 says = "One that does takes that one's key in the record's `findings`, so both are one entry."
 source = "docs/adr/0106-a-fault-several-parts-name-is-listed-once.md:11"
-check = ["test one fault two reviewers side by side name on other states and elements is one entry once the reviewer says so", "test review run: a review asked in parts asks which of their findings are one fault, and lists it once, every capture named; unanswered, apart"]
+check = ["test one fault two reviewers side by side name on other states and elements is one entry once the reviewer says so", "test review run: a review asked in parts asks which of their findings are one fault, and lists it once, every capture named; unanswered, apart; one they weigh differently is as the reviewer settles it"]
 
 [[promise]]
 name = "a-part-knows-every-state-of-the-evidence"
@@ -1901,6 +1907,24 @@ name = "a-joined-fault-is-the-highest-its-parts-gave"
 says = "The entry is a warning when any part gave it as one, and each finding keeps the severity its part gave it."
 source = "docs/adr/0107-a-fault-is-joined-whatever-its-parts-weighed-it.md:9"
 check = ["test one fault two parts weigh differently is one warning, every capture named, each finding as its part weighed it"]
+
+[[promise]]
+name = "a-fault-weighed-differently-is-settled"
+says = "An entry found a Review item is listed as one."
+source = "docs/adr/0140-a-faults-severity-is-settled-by-its-test.md:11"
+check = ["test one fault two parts weigh differently has the severity the reviewer settles on, the record naming what each gave", "test review run: a review asked in parts asks which of their findings are one fault, and lists it once, every capture named; unanswered, apart; one they weigh differently is as the reviewer settles it"]
+
+[[promise]]
+name = "a-settled-fault-is-kept-with-what-each-part-gave"
+says = "The record's `settled` names each such fault: what each finding was given, copied by the tool, the severity it has and why."
+source = "docs/adr/0140-a-faults-severity-is-settled-by-its-test.md:13"
+check = ["test one fault two parts weigh differently has the severity the reviewer settles on, the record naming what each gave"]
+
+[[promise]]
+name = "a-settled-fault-leaves-the-verdict-whole"
+says = "`verdict` keeps every finding as its part weighed it."
+source = "docs/adr/0140-a-faults-severity-is-settled-by-its-test.md:13"
+check = ["test one fault two parts weigh differently has the severity the reviewer settles on, the record naming what each gave"]
 
 [[promise]]
 name = "what-no-capture-shows-is-no-finding"

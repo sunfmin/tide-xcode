@@ -6,7 +6,7 @@ It amends [ADR 0106](0106-a-fault-several-parts-name-is-listed-once.md), which l
 
 ## Decision
 
-The question which findings of a verdict in parts are one fault is asked of all of them, whatever severity each was given. The entry is a warning when any part gave it as one, and each finding keeps the severity its part gave it.
+The question which findings of a verdict in parts are one fault is asked of all of them, whatever severity each was given. The entry is a warning when any part gave it as one, and each finding keeps the severity its part gave it. (Amended 2026-12-23 by [ADR 0140](0140-a-faults-severity-is-settled-by-its-test.md): unless the reviewer, asked, finds it a Review item.)
 
 The reviewer is told that what no capture of its scope shows is no finding by itself, and to say nothing of it. `states` tells a part which states exist, not what their other displays and text sizes show, and one had said that the only captures showing a row were those it saw. (Amended 2026-12-22, Claude for Felix: it was offered the words "not in this share", and asked for one Review item for each screen whose rest no capture of its scope shows. In the trial of 0.1.191, 5 of 27 Review items said that alone. `evidence` already names each such screen in `beyond`, ADR 0040.)
 

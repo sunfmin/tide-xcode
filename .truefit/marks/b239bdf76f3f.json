@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "A ground that changes by over 1.25:1 within one line may be read as words.",
+  "source": "docs/adr/0053-a-picture-in-a-control.md:27",
+  "why": "a limit of the reader, said under Limits: what it may misread, not what it holds"
+}

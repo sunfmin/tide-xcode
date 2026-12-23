@@ -3741,6 +3741,124 @@ test "one fault two parts weigh differently is one warning, every capture named,
 }
 
 ///|
+/// The answer to a settlement: each fault, its severity and why.
+fn settled_answer(settled : Array[(Double, String)]) -> Json {
+  {
+    "kind": "tide-xcode.settled",
+    "version": 1,
+    "settled": Json::array(
+      settled.map(s => {
+        "fault": Json::number(s.0),
+        "severity": Json::string(s.1),
+        "why": "AD-074 names it.",
+      }),
+    ),
+  }
+}
+
+///|
+test "one fault two parts weigh differently has the severity the reviewer settles on, the record naming what each gave" {
+  let r = shared()
+  let request = ToJson::to_json(r)
+  let (_, _, captures) = @review.Request::read(request)
+  let inputs = @review.inputs(request)
+  let pole = (capture : String, severity : String) => {
+    on(r, capture, None, "AD-074", severity~)
+  }
+  let said = @review.Verdict::joined([
+    verdict(
+      r,
+      [
+        pole(phone_loaded, "review"),
+        // A fault all name alike is not asked of.
+        on(r, phone_loaded, Some("add"), "AD-194", severity="warning"),
+      ],
+      examined=[phone_loaded],
+    ),
+    verdict(r, [pole(phone_empty, "warning"), pole(mac_empty, "warning")], examined=[
+      phone_empty, mac_empty,
+    ]),
+  ])
+  let joined = [(2, 0), (3, 2)]
+  guard @review.Restatement::between(said, captures~, inputs~) is Some(joining) else {
+    fail("no joining question")
+  }
+  let joined = joining.read(restated_answer(joined))
+  guard @review.Settlement::new(said, request, captures~, inputs~, joined~)
+    is Some(question) else {
+    fail("no question")
+  }
+  let text = @input.parse(question.text, "the question")
+  assert_eq(get(text, "told"), get(request, "instructions"))
+  guard get(text, "guidance") is Array(cited) else { fail("no guidance") }
+  assert_eq(cited.map(g => get(g, "id")), ["AD-074"])
+  guard get(text, "faults") is Array([fault]) &&
+    get(fault, "findings") is Array(asked) else {
+    fail("not one fault")
+  }
+  // What each gave is not told.
+  assert_eq(asked.map(f => (get(f, "finding"), get(f, "severity"))), [
+    (0, Json::null()),
+    (2, Json::null()),
+    (3, Json::null()),
+  ])
+  for
+    c in [
+      ([(1.0, "review")], "fault 1, none asked of"),
+      ([(0.0, "review"), (0.0, "warning")], "names fault 0 again"),
+      ([(0.0, "error")], "never an error"),
+      ([], "0 of the 1 faults"),
+    ] {
+    let refused = try {
+      question.read(settled_answer(c.0)) |> ignore
+      ""
+    } catch {
+      e => e.message()
+    }
+    assert_true(refused.contains(c.1), msg="\{c.1}: \{refused}")
+  }
+  let pole_key = "reviewer:AD-074:list/loaded#"
+  let other = "reviewer:AD-194:list/loaded#add"
+  for c in [("review", [other], [pole_key]), ("warning", [pole_key, other], [])] {
+    let (severity, warnings, review) = c
+    let record = @review.Record::new(
+      r.digest(),
+      r.revision(),
+      "reviewer",
+      said,
+      captures~,
+      inputs~,
+      joined~,
+      settled=question.read(settled_answer([(0.0, severity)])),
+    )
+    let read = @review.Record::read(ToJson::to_json(record))
+    assert_eq(read, record)
+    assert_true(read.intact())
+    // The verdict stays as answered.
+    assert_eq(read.verdict, said)
+    assert_eq(ToJson::to_json(read.settled), [
+      {
+        "gave": [
+          { "finding": 0, "severity": "review" },
+          { "finding": 2, "severity": "warning" },
+          { "finding": 3, "severity": "warning" },
+        ],
+        "severity": Json::string(severity),
+        "why": "AD-074 names it.",
+      },
+    ])
+    let o = outcome(r, Some(read))
+    let keys = (field : String) => entries(o.get(field)).map(e => e.0)
+    assert_eq(keys("warnings"), warnings.map(k => Json::string(k)))
+    assert_eq(keys("review"), review.map(k => Json::string(k)))
+  }
+  // Parts that agree are asked of nothing.
+  assert_true(
+    @review.Settlement::new(said, request, captures~, inputs~) is None,
+  )
+}
+
+///|
 test "one fault two reviewers side by side name on other states and elements is one entry once the reviewer says so" {
   let r = shared()
   let (_, _, captures) = @review.Request::read(ToJson::to_json(r))
