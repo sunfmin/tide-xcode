@@ -100,7 +100,7 @@ let design_topic : @help.Topic = @help.Topic::new(
     #|
     #|{table:token_rule}
     #|
-    #|A locale whose script reads small (Tibetan) or has no bold (Khmer, Thaana, Tifinagh …) takes larger sizes: `tide-xcode help scripts`.
+    #|A locale whose script reads small (Tibetan) or has no bold (Khmer, Thaana, Tifinagh …) takes larger sizes, and one whose script has no serif (Armenian, Arabic, Thai …, and Chinese and Korean on iOS and iPadOS) loses a voice told apart by the serif alone: `tide-xcode help scripts`.
     #|
     #|## Evidence
     #|
@@ -476,7 +476,8 @@ let rules_topic : @help.Topic = @help.Topic::new(
 
 ///|
 /// The help's topic on the locales whose script the system's text styles
-/// do not suit: one they draw too small, and one they draw in one weight.
+/// do not suit: one they draw too small, one they draw in one weight, and
+/// one they have no serif for.
 let scripts_topic : @help.Topic = @help.Topic::new(
   "scripts",
   (
@@ -594,6 +595,16 @@ let scripts_topic : @help.Topic = @help.Topic::new(
     #|```
     #|
     #|On the Mac: `swift weights.swift | sort`. On iOS and iPadOS, in a booted simulator (`simhangar lease --device iPhone` or `iPad` answers its `udid`): `xcrun --sdk iphonesimulator swiftc -target arm64-apple-ios26.0-simulator weights.swift -o weights && xcrun simctl spawn <udid> "$PWD/weights" | sort`.
+    #|
+    #|## Scripts without a serif
+    #|
+    #|The system's serif, `.system(…, design: .serif)` or `.fontDesign(.serif)`, is New York, which has Latin, Greek and Cyrillic. Text in another script is drawn in that script's own serif where the system has one, and in the same sans as the rest of the app where it has none, with nothing said. Read on macOS and in the iOS and iPadOS 27.3 simulators:
+    #|
+    #|- A serif on every platform: Latin, Greek, Cyrillic, Hebrew (Times New Roman), Japanese (Hiragino Mincho).
+    #|- A serif on the Mac alone: {const:mac_serif}. On iOS and iPadOS they are drawn in the sans.
+    #|- No serif on any platform: {const:no_serif}.
+    #|
+    #|So a second voice set in the serif, a person's words among the app's facts, is lost in such a locale, and a concept or a capture in English does not show it. Where the manifest names one, tell the voice apart by size, weight or place as well, in every locale: a text style larger, a lighter or heavier weight where the script has it (above), an indent, or a line of its own under the speaker's name. Then look at that locale's capture. A bundled font that has the script's serif, a `typography` token's `family`, keeps the voice by its face. `new` and `upgrade` name such locales in `warnings`.
   ),
 )
 
@@ -854,7 +865,7 @@ impl @help.Command for Command with fn help(self) {
           ),
           @help.Arg::option(
             "locales",
-            help="The locales, joined by `,`, `en` first. One the platform has no data for (`arz`) is taken, and `warnings` says what falls back in it, its dates, numbers and direction, and names the nearest the platform has, if any (`ar-EG`).",
+            help="The locales, joined by `,`, `en` first. One the platform has no data for (`arz`) is taken, and `warnings` says what falls back in it, its dates, numbers and direction, and names the nearest the platform has, if any (`ar-EG`). It names the locales whose script the system's serif has no face for (`hyw`) too ([scripts](help:scripts)).",
             default="en",
           ),
           @help.Arg::option(
@@ -1473,6 +1484,8 @@ fn manual() -> @help.Help[Command] {
   .topic(captures_topic)
   .topic(rules_topic)
   .topic(scripts_topic)
+  .constant("no_serif", @project.scripts_without_serif(on_mac=false))
+  .constant("mac_serif", @project.scripts_without_serif(on_mac=true))
   .topic(concepts_topic)
   .topic(verdicts_topic)
   .table("action", @project.Action::all())

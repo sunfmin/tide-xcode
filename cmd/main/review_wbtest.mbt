@@ -2725,6 +2725,21 @@ async test "help scripts names the scripts the system draws in one weight, the c
 }
 
 ///|
+async test "help scripts names the scripts with no serif, those with one on the Mac alone, and what to tell a voice apart by" {
+  let (code, out, err) = run(["help", "scripts"])
+  assert_eq((code, err), (0, ""))
+  let at = out.find("## Scripts without a serif").unwrap()
+  let said = out[at:]
+  for
+    line in [
+      "Armenian", "Georgian", "Arabic", "Devanagari", "Thai", "A serif on the Mac alone: Simplified Chinese, Traditional Chinese, Khmer, Korean",
+      "size, weight or place",
+    ] {
+    assert_true(said.contains(line), msg=line)
+  }
+}
+
+///|
 async test "help screens says the starter's EditorTests find an added item wherever the app puts it, so a log's newest first passes unedited" {
   let (code, out, err) = run(["help", "screens"])
   assert_eq((code, err), (0, ""))

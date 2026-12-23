@@ -130,7 +130,11 @@ pub let screenshots_path : String
 
 pub fn screenshots_record(String, Array[Screenshot]) -> String
 
+pub fn scripts_without_serif(on_mac~ : Bool) -> String
+
 pub fn seed_design_system(Manifest) -> String
+
+pub fn serif_warning(FixedArray[String], FixedArray[@design.Platform]) -> String?
 
 pub let signature_task : String
 
