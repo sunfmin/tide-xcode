@@ -767,6 +767,7 @@ final class Canvas {
                 // where it has a value of its own, a `.badge`'s number
                 // (macOS 27.2).
                 let text = Evidence.text(role: mapped, input: value, label: mapped == "text" ? label ?? value : label)
+                let unsaid = mapped == "text_field" || mapped == "text" && value == text
                 let acted = !["text", "image", "container", "toolbar", "progress"].contains(mapped)
                 // A control's drawn texts, not a container's, which may hold
                 // every one of the window.
@@ -778,7 +779,7 @@ final class Canvas {
                 found.append(Found(
                     id: mapped == "back" ? nil : Accessibility.string(element, "Identifier"), role: mapped,
                     label: label ?? (mapped == "text" ? text : nil), text: text,
-                    value: mapped == "text" || mapped == "text_field" ? nil : value.flatMap { $0.isEmpty ? nil : $0 }, frame: frame,
+                    value: unsaid ? nil : value.flatMap { $0.isEmpty ? nil : $0 }, frame: frame,
                     enabled: !acted || Canvas.enabled(element, of: control), heading: role == "AXHeading",
                     selected: acted && Accessibility.selected(element), part: control != nil || Canvas.ofTable(element),
                     multiline: mapped == "text_field" && Canvas.multiline(element),
