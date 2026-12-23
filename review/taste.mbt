@@ -1261,7 +1261,7 @@ fn taste(
     let rows = match section {
       Some(within) =>
         Some(shown.filter(r => r.box() is Some(b) && b.within(within)))
-      None => c.figure_headed(e, content)
+      None => c.section_headed(e, content)
     }
     let surface = shown.filter(o => {
       held(o, sheets) == held(e, sheets) && (!inspected(e) || inspected(o))

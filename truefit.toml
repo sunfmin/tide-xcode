@@ -2066,6 +2066,12 @@ source = "docs/adr/0101-a-heading-under-the-screens-figure-is-its-sections.md:9"
 check = ["test type_scale: a heading under a screen's figure is its section's, judged against what is under it", "test type_scale: a Mac's heading under the screen's figure may be drawn as a section's header is, and a sheet's text is not under it"]
 
 [[promise]]
+name = "a-side-columns-heading-is-its-sections"
+says = "A heading in a side column, with content under it there, heads a section too, compared with what is under it in that column alone."
+source = "docs/adr/0101-a-heading-under-the-screens-figure-is-its-sections.md:17"
+check = ["test type_scale: a heading in a side column is its section's, judged against its own rows, not a figure in the column before it"]
+
+[[promise]]
 name = "a-joined-readout-is-told-by-its-largest-text"
 says = "An element that joins several texts, as a readout and its words for VoiceOver (`.accessibilityElement(children: .combine)`), is told by its largest text's size: the host writes it as `largest` beside `points`"
 source = "docs/adr/0101-a-heading-under-the-screens-figure-is-its-sections.md:15"

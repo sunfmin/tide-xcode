@@ -1,0 +1,9 @@
+{
+  "tree": "016fb7d8a569773246dbbe0841bede8f353dd68a+d1fba762150c532c",
+  "lines": 57,
+  "serves": "tide-xcode#865",
+  "considered": "Capture::columns and Box::beneath (they need a full-height container, which a plain stack does not report); widening figure_headed's test for a figure (it would still compare the heading with rows of other columns)",
+  "reviewer": "grok:01a2a4a4-e844-78f1-a6ce-03b6b5da507f:grok-4.7-build",
+  "author": "claude-code:6018ce47-2e94-5f14-8712-517b9150ccc9:opus",
+  "as_is": "A side column is a plain stack, so Box::stacked has to grow its width by transitive overlap and Capture::side_column has to test for text wholly on the leading side and for none of that column's text above its first heading; section_headed keeps the figure path and the under-heading cut and only ors the side column in."
+}
