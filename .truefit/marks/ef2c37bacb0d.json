@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "A segment is a `tab` on iOS and iPadOS too, though UIKit gives it a button's trait: a choice, never an action, whatever its clear track shows.",
+  "source": "docs/adr/0105-a-macs-radio-button-is-no-tab.md:9"
+}

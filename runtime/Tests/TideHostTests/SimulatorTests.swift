@@ -987,6 +987,14 @@ final class SimulatorTests: XCTestCase {
         }
     }
 
+    /// A segmented `Picker`'s segments over a gradient are tabs, none
+    /// prominent, whichever is chosen, on iPhone and iPad, light and dark; a
+    /// `.borderedProminent` button beside them is. Opt in as the tests above.
+    func testASegmentOverAGradientIsATabAndNotProminent() throws {
+        let dark = Variant("ipad-dark", platform: "iPad", width: 820, height: 1180, dark: true)
+        try capture("SegmentButtons()", declared: SegmentButtons.source, whole: true, besides: [dark], SegmentButtons.check)
+    }
+
     /// A `.borderedProminent` button over most of a `Canvas`, near the foot
     /// of a scrolled column, is prominent, its background its tint, on
     /// iPhone and iPad, and on an iPhone at accessibility3. Opt in as the

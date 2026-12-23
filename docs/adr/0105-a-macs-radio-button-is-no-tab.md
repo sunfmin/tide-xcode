@@ -6,6 +6,8 @@ Accepted 2026-12-21, Claude for Felix, from the QA trial of 0.1.164, whose stock
 
 A `Picker`'s radio button has a role of its own, `radio`. AppKit gives a `TabView`'s tab and a segmented control's segment the radio button's role too, and tells them by a subrole: those two stay `tab`.
 
+A segment is a `tab` on iOS and iPadOS too, though UIKit gives it a button's trait: a choice, never an action, whatever its clear track shows. Amended 2026-12-24, after a trial whose picker over a gradient had its unchosen segments read as prominent buttons.
+
 On macOS a `radio` no shorter than the control size `.regular` draws it has its height not judged, as a slider's. A shorter one warns, and its correction names the control size. Its width is judged as any control's.
 
 The gap macOS sets between a `Picker`'s radio buttons is not the app's: `spacing` leaves it unjudged, and counts it for no other gap's constant ([ADR 0063](0063-spacing-judges-what-it-can-know.md)). Any other gap between two radio buttons, as between two groups, is judged.
