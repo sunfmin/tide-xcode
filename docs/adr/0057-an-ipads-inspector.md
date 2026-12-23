@@ -10,7 +10,7 @@ UIKit draws the inspector as a split view's column, over glass. The column and a
 
 A row or a column the app fills over most of itself keeps the color most of what it draws shows, the glass around it left out, and is judged: the glass is never the app's, though a bubble narrower than its row leaves more glass than fill (2026-12-18).
 
-A stock button's bezel is none of its row's `background`, on iOS as on the Mac: a `.bordered` button alone in a row fills most of it with a grey no token can correct. What the app fills behind the button, out to the row's sides, is the row's (2026-12-22).
+A stock button's bezel is none of its row's `background`, on iOS as on the Mac: a `.bordered` button alone in a row fills most of it with a grey no token can correct, and one that fills it to its edges leaves it none (2026-12-23). What the app fills behind the button, out to the row's sides, is the row's (2026-12-22).
 
 Rejected: naming the fills by value in the rules. A dark section is drawn one level apart at two widths, and an app's own fill of that value would pass.
 

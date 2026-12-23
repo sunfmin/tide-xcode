@@ -2210,7 +2210,9 @@ final class SimulatorTests: XCTestCase {
     /// An iPad's inspector is glass the system draws, and so are the
     /// sections of a stock grouped Form on it: neither has a `background`.
     /// What the app fills there, a row or the whole column, has the color it
-    /// fills it with. Opt in as the tests above.
+    /// fills it with. A `.bordered` button that fills its row to the edges
+    /// leaves it none, there and on the screen beside it. Opt in as the
+    /// tests above.
     func testOnlyWhatTheAppFillsInAnIPadsInspectorHasABackground() throws {
         try optIn()
         let starter = IOSHost.runtimePackage.deletingLastPathComponent().appendingPathComponent("templates/app")
@@ -2223,8 +2225,21 @@ final class SimulatorTests: XCTestCase {
         // A row filled, one filled translucent, and the column itself once
         // no item is in it.
         let filled = "Color(red: 0.8, green: 0.2, blue: 0.4)"
+        func whole(_ id: String) -> String {
+            "Section { Button {} label: { Text(verbatim: \"Take Down\").frame(maxWidth: .infinity) }.buttonStyle(.bordered).controlSize(.large).tint(.primary).frame(maxWidth: .infinity).accessibilityIdentifier(\"\(id)\").listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }"
+        }
+        func behind(_ id: String) -> String {
+            "Section { Button {} label: { Text(verbatim: \"Stir\").frame(maxWidth: .infinity) }.buttonStyle(.bordered).controlSize(.large).tint(.primary).accessibilityIdentifier(\"\(id)\").listRowBackground(Rectangle().fill(\(filled))) }"
+        }
         try text.replacingOccurrences(of: split, with: """
-        NavigationStack { Color.white.navigationTitle(Text(verbatim: "Tasks")) }
+        NavigationStack {
+                        Form {
+                            \(whole("pane-whole"))
+                            \(behind("pane-behind"))
+                        }
+                        .formStyle(.grouped)
+                        .navigationTitle(Text(verbatim: "Tasks"))
+                    }
                     .inspector(isPresented: .constant(true)) {
                         NavigationStack {
                             Form {
@@ -2232,7 +2247,9 @@ final class SimulatorTests: XCTestCase {
                                 Section { Text(verbatim: "Bread").accessibilityIdentifier("filled").listRowBackground(\(filled)) }
                                 Section { Text(verbatim: "Salt").accessibilityIdentifier("tinted").listRowBackground(\(filled).opacity(0.2)) }
                                 Section { Button {} label: { Text(verbatim: "Skim").frame(maxWidth: .infinity) }.buttonStyle(.bordered).controlSize(.large).tint(.primary).accessibilityIdentifier("bordered").listRowBackground(Color.clear) }
-                                Section { Button {} label: { Text(verbatim: "Stir").frame(maxWidth: .infinity) }.buttonStyle(.bordered).controlSize(.large).tint(.primary).accessibilityIdentifier("behind").listRowBackground(Rectangle().fill(\(filled))) }
+                                \(behind("behind"))
+                                \(whole("whole"))
+                                Section { Text(verbatim: "Rye").frame(maxWidth: .infinity, minHeight: 52).accessibilityIdentifier("composited").background(Rectangle().fill(\(filled)).compositingGroup()).listRowInsets(EdgeInsets()) }
                             }
                             .formStyle(.grouped)
                             .scrollContentBackground(state.items.isEmpty ? .hidden : .automatic)
@@ -2266,6 +2283,10 @@ final class SimulatorTests: XCTestCase {
             XCTAssertNotNil(try Self.rowFill("tinted", in: loaded), "translucent, \(said)")
             XCTAssertNil(try Self.rowFill("bordered", in: loaded), "a stock button's own fill, \(said)")
             XCTAssertEqual(try Self.rowFill("behind", in: loaded), "#CC3366", "a fill behind a stock button, \(said)")
+            XCTAssertNil(try Self.rowFill("whole", in: loaded), "a stock button filling its row, \(said)")
+            XCTAssertEqual(try Self.rowFill("composited", in: loaded), "#CC3366", "a composited fill of the app's, \(said)")
+            XCTAssertNil(try Self.rowFill("pane-whole", in: loaded), "a stock button filling its row on a screen, \(said)")
+            XCTAssertEqual(try Self.rowFill("pane-behind", in: loaded), "#CC3366", "a fill behind a stock button on a screen, \(said)")
             XCTAssertEqual(try column(elements("list-empty")).background, "#CC3366", "the column, \(said)")
         }
     }
