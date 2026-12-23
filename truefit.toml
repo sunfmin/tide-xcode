@@ -2349,6 +2349,24 @@ source = "docs/adr/0136-every-part-of-a-drawing-is-drawn-to-open.md:19"
 check = ["test help screens opens a drawing's part in the drawing, and keeps the panel of rows for words"]
 
 [[promise]]
+name = "a-steps-number-stands-where-it-is-done"
+says = "A step's number stands on the picture where the step is done and nowhere else."
+source = "docs/adr/0142-a-steps-number-stands-where-the-step-is-done.md:24"
+check = ["test help screens opens a drawing's part in the drawing, and keeps the panel of rows for words"]
+
+[[promise]]
+name = "where-a-step-is-done-is-a-fact-of-the-sample"
+says = "Where a step is done is a fact of the sample, never a default."
+source = "docs/adr/0142-a-steps-number-stands-where-the-step-is-done.md:24"
+check = ["test help screens opens a drawing's part in the drawing, and keeps the panel of rows for words"]
+
+[[promise]]
+name = "a-lone-step-has-no-number-where-the-part-says-its-place"
+says = "A part with one step has no number where the part itself says the place, and keeps its 1 where the place could be one of several."
+source = "docs/adr/0142-a-steps-number-stands-where-the-step-is-done.md:24"
+check = ["test help screens opens a drawing's part in the drawing, and keeps the panel of rows for words"]
+
+[[promise]]
 name = "a-symbols-button-is-a-mark-only-among-its-like"
 says = "A symbol's button is one of those marks only among others of a symbol, or where a button of none in its container is as large: the minus and plus stood in the shop's own container, beside the things drawn in it, and had passed as marks."
 source = "docs/adr/0134-a-symbols-button-is-sized-by-its-frame.md:7"
