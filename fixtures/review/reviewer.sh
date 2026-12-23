@@ -4,7 +4,8 @@
 # request's instructions ask. REVIEWER_MODE picks the answer: `review` (the
 # default) examines every capture and raises one review item; `warning`
 # raises a warning instead; `elsewhere` raises that warning on no element;
-# `misread` one on `help`'s label, `unlabelled` one on `submit`'s;
+# `misread` one on `help`'s label, `unlabelled` one on `submit`'s; `undoes`
+# one by AD-173 on `submit`;
 # `partial` examines the first capture alone, and `noted` says so in a
 # field of its own, `note`;
 # `other` answers another request; `garbage` answers no JSON; `fail` exits 3;
@@ -22,7 +23,8 @@
 # one, or, with none standing, its second the first; REVIEWER_BAD holds for it
 # as for a comparison.
 # A recheck it answers that the label of its first finding refutes it when that
-# is `Help`, and that none is refuted otherwise; REVIEWER_BAD holds for it too.
+# is `Help`, that an earlier fix does when it cites AD-173, and that none is
+# refuted otherwise; REVIEWER_BAD holds for it too.
 # REVIEWER_DELAY, when set, is the seconds it takes over each answer, as a
 # model would. REVIEWER_RUNNING, when set, is a directory where it appends to
 # `seen` how many of it run as it starts, itself among them.
@@ -59,6 +61,7 @@ case $request in
                 refuted=
                 case $request in
                     *'"label":"Help"'*) refuted='{"finding":0,"by":"label","why":"The label names the button."}' ;;
+                    *'"AD-173"'*'"asked":['*) refuted='{"finding":0,"by":"asked","why":"The fix asked for it."}' ;;
                 esac
                 echo '{"kind":"tide-xcode.rechecked","version":1,"refuted":['"$refuted"']}'
                 exit 0 ;;
@@ -93,6 +96,7 @@ case $mode in
     elsewhere) severity=warning element=null ;;
     misread) severity=warning guidance=AD-082 element='"help"' ;;
     unlabelled) severity=warning guidance=AD-082 ;;
+    undoes) severity=warning guidance=AD-173 ;;
 esac
 verdict=$(printf '{"kind":"tide-xcode.verdict","version":1,"request":"%s","examined":[%s],"findings":[{"severity":"%s","guidance":["%s"],"capture":%s,"element":%s,"finding":"Sign in and Forgot password? compete for attention.","fix":"Set Forgot password? in the secondary text style.","evidence":"Both are 17 pt or larger on the same background."}]%s}' \
     "$digest" "$examined" "$severity" "$guidance" "$first" "$element" "$note")

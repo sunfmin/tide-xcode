@@ -505,7 +505,7 @@ async test "review run --last: a review item stands when the next reviewer calls
 }
 
 ///|
-async test "review run --last: a review item called a warning on a capture redrawn elsewhere stays one, and blocks where its element was redrawn" {
+async test "review run --last: a review item called a warning on a capture redrawn elsewhere stays one, and blocks where its element was redrawn, unless it is what that item asked for" {
   let exe = binary()
   @scratch.with_dir("redrawn", async fn(dir) {
     // `one-drawn` and `one-settled` read as bitmaps, differ in no column before the fifth.
@@ -580,6 +580,14 @@ async test "review run --last: a review item called a warning on a capture redra
       }
       assert_eq(field(finding, "severity"), Json::string(severity))
     }
+    let first = reviewed("one-drawn", 100, "review", [])
+    let last = ["--last", save(dir, "first.json", first)]
+    let second = reviewed("one-settled", 100, "undoes", last)
+    assert_eq(field(second, "findings"), Json::null())
+    guard field(second, "refuted") is Array([refuted]) else {
+      fail("not let go: \{second.stringify()}")
+    }
+    assert_eq(field(refuted, "by"), "asked")
   })
 }
 

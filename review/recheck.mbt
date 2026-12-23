@@ -2,7 +2,9 @@
 // value is null where the request gave it one. The tool holds the element, so
 // before a warning on a label or a value blocks, a reviewer is given that
 // element's own words and asked whether they contradict the warning
-// (ADR 0108).
+// (ADR 0108). Nor does a fresh reviewer know what an earlier one asked: a
+// warning on an element is put beside the fixes asked of it, as doing one is
+// no fault (ADR 0141).
 
 ///|
 /// The kind of the question which warnings an element's own words contradict.
@@ -23,14 +25,26 @@ let spoken_entries : Array[String] = ["AD-082", "AD-083"]
 let spoken_fields : Array[String] = ["label", "value", "text"]
 
 ///|
-/// What the reviewer is told of a recheck, before its data.
-let recheck_instructions : String =
-  #|A reviewer judged the captures of an app and raised the warnings in `findings`, each on one element, about what an assistive technology reads of it. Each holds `is`, that element's `role`, `label`, `value` and `text` as the capture holds them, null where it has none: these are facts, and the reviewer may have misread them. For each finding, say whether `is` contradicts it. It does when the finding rests on a field lacking or holding something, and the field does not lack it or hold it: the finding says no field tells a state, and `value` tells it; or it quotes a `label` the element does not have. What is contradicted must be what the finding is about: one that still names a fault with `is` as it stands, or is wrong in a detail alone, is not contradicted. Nor is one for being small or arguable, nor for what `is` cannot show, such as the picture, another element, or another language. In doubt, leave it out. Judge by the words given here; no image is needed. Answer one JSON object and nothing else: {"kind": "tide-xcode.rechecked", "version": 1, "refuted": [{"finding": <its number>, "by": "label" | "value" | "text", "why": "<one line: what that field holds, and what the finding says of it>"}]}, `by` the field that contradicts it, `refuted` empty when none is.
+/// What refutes a warning that calls a fault what an earlier review asked
+/// for: `Refuted.by`, and the question's field of those fixes.
+let by_asked : String = "asked"
 
 ///|
-/// A warning of the verdict that its element's own words contradict: its
-/// place in the verdict's findings, from 0, the field that does, what the
-/// evidence holds there, and why, in the reviewer's words.
+/// What the reviewer is told of a recheck, before its data.
+let recheck_instructions : String =
+  #|A reviewer judged the captures of an app and raised the warnings in `findings`, each on one element. Each holds `is`, `asked` or both, and is contradicted by either.
+  #|
+  #|`is`, on a warning about what an assistive technology reads of the element, is that element's `role`, `label`, `value` and `text` as the capture holds them, null where it has none: these are facts, and the reviewer may have misread them. `is` contradicts the finding when the finding rests on a field lacking or holding something, and the field does not lack it or hold it: the finding says no field tells a state, and `value` tells it; or it quotes a `label` the element does not have. What is contradicted must be what the finding is about: one that still names a fault with `is` as it stands, or is wrong in a detail alone, is not contradicted. Nor is one for being small or arguable, nor for what `is` cannot show, such as the picture, another element, or another language.
+  #|
+  #|`asked` holds what earlier reviews found on the same element of the same screen, `says`, and the `fix` each asked for; the author may have done it since, and this reviewer knew nothing of it. It contradicts the finding when what the finding calls a fault is what one of these fixes asked for, or one of the ways it offered, so that correcting the finding would take that fix back: a fix asked for a control in the label's color, and the finding says the control lacks the app's tint. It does not when the finding asks for the same as the fix, still not done, nor when it names another fault, one in how the fix was done among them (the words are cut, or too faint).
+  #|
+  #|In doubt, leave a finding out. Judge by the words given here; no image is needed. Answer one JSON object and nothing else: {"kind": "tide-xcode.rechecked", "version": 1, "refuted": [{"finding": <its number>, "by": "label" | "value" | "text" | "asked", "why": "<one line: what that field holds or that fix asked for, and what the finding says of it>"}]}, `by` the field of `is` that contradicts it, or `asked`, `refuted` empty when none is.
+
+///|
+/// A warning of the verdict that its element's own words contradict, or a fix
+/// an earlier review asked for: its place in the verdict's findings, from 0,
+/// the field that does or `asked`, what the evidence holds there or the
+/// fixes, and why, in the reviewer's words.
 #derive(Eq, Debug, ToJson)
 pub struct Refuted {
   finding : Int32
@@ -46,21 +60,33 @@ fn refutes(refuted : Array[Refuted], n : Int32) -> Bool {
 }
 
 ///|
-/// The question which warnings of a verdict their elements' words
-/// contradict: `text` is its JSON as the reviewer reads it.
+/// The question which warnings of a verdict their elements' words or earlier
+/// fixes contradict: `text` is its JSON as the reviewer reads it.
 pub struct Recheck {
   text : String
-  /// The words that may refute each warning asked of: its place in the
-  /// verdict, the field of its element, what that holds.
+  /// What may refute each warning asked of: its place in the verdict, the
+  /// field of its element or `asked`, what that holds.
   held : Array[(Int32, String, String)]
+}
+
+///|
+/// What `last` and the review before it (`notes`) found on the element
+/// `finding` names, on the same screen and platform, in any state.
+fn Record::asked_of(self : Record, finding : Judged) -> Array[Judged] {
+  [..self.findings, ..self.notes].filter(j => {
+    j.element == finding.element &&
+    j.screen() == finding.screen() &&
+    j.platform() == finding.platform()
+  })
 }
 
 ///|
 /// The question to ask of `verdict`, given on `request`, the review request's
 /// JSON, of `captures` and `inputs`, when `last` is the record before it: each
-/// of its warnings that the record will list as its own and that cites an
-/// entry of `spoken_entries` on an element with words, beside what the
-/// request holds of that element. None when there is no such warning.
+/// of its warnings on an element that the record will list as its own and
+/// that cites an entry of `spoken_entries` on one with words, beside what the
+/// request holds of that element, or that `last` holds findings on
+/// (`asked_of`), beside their fixes. None when there is no such warning.
 pub fn Recheck::new(
   verdict : Verdict,
   request : Json,
@@ -72,28 +98,47 @@ pub fn Recheck::new(
   let held = []
   for other in Carried::new(verdict, captures, inputs, last).others {
     let (n, finding) = other
-    guard finding.severity == Warning &&
-      finding.guidance.iter().any(g => spoken_entries.contains(g)) &&
-      named_element(request, finding) is Some((_, element)) else {
+    guard finding.severity == Warning && finding.element is Some(_) else {
       continue
-    }
-    let spoken = spoken_fields.filter_map(f => {
-      match element.get(f) {
-        Some(String(s)) if s != "" => Some((n, f, s))
-        _ => None
-      }
-    })
-    if spoken.is_empty() {
-      continue
-    }
-    held.append(spoken)
-    let is_ : Map[String, Json] = Map([])
-    for field in ["role", ..spoken_fields] {
-      is_[field] = element.get(field).unwrap_or(Json::null())
     }
     let json = numbered("finding", n, finding)
-    json["is"] = Json::object(is_)
-    asked.push(Json::object(json))
+    let before = held.length()
+    if finding.guidance.iter().any(g => spoken_entries.contains(g)) &&
+      named_element(request, finding) is Some((_, element)) {
+      held.append(
+        spoken_fields.filter_map(f => {
+          match element.get(f) {
+            Some(String(s)) if s != "" => Some((n, f, s))
+            _ => None
+          }
+        }),
+      )
+      if held.length() > before {
+        json["is"] = Json::object(
+          Map::from_iter(
+            ["role", ..spoken_fields]
+            .iter()
+            .map(f => (f, element.get(f).unwrap_or(Json::null()))),
+          ),
+        )
+      }
+    }
+    let earlier = match last {
+      Some(last) => last.asked_of(finding)
+      None => []
+    }
+    if !earlier.is_empty() {
+      held.push((n, by_asked, once(earlier.map(j => j.fix)).iter().join(" / ")))
+      json[by_asked] = Json::array(
+        earlier.map(j => {
+          "says": Json::string(j.finding),
+          "fix": Json::string(j.fix),
+        }),
+      )
+    }
+    if held.length() > before {
+      asked.push(Json::object(json))
+    }
   }
   guard !asked.is_empty() else { return None }
   let question : Json = {
@@ -155,7 +200,7 @@ pub fn Recheck::read(
     guard self.held.iter().find_first(h => h.0 == finding && h.1 == by)
       is Some((_, _, holds)) else {
       raise @input.BadInput(
-        "\{path} refutes finding \{finding} by `\{by}`, where no element asked of has words",
+        "\{path} refutes finding \{finding} by `\{by}`, where it was asked of beside none",
       )
     }
     guard !refutes(answered, finding) else {

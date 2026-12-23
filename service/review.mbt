@@ -504,7 +504,7 @@ async fn examine(
 /// of them; once it has answered, one more is asked which of its findings
 /// restate them, and of a verdict in parts, another which of the rest
 /// restate each other; before both, which of its warnings their elements'
-/// own words contradict, of a completed record's new ones too.
+/// own words or an earlier fix contradict, of a completed record's new ones too.
 async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
   let last = match last {
     Some(path) =>
@@ -608,7 +608,9 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
           verdict.val = Some(answer)
           if @review.Recheck::new(answer, request, captures~, inputs~, last?)
             is Some(question) {
-            say("review run: asking whether the evidence contradicts a warning")
+            say(
+              "review run: asking whether the evidence or an earlier fix contradicts a warning",
+            )
             refuted = ask_twice(
               reviewer,
               question.text,
@@ -618,8 +620,13 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
               json => question.read(json),
             ).unwrap_or([])
             for r in refuted {
+              let why = if r.by == "asked" {
+                "an earlier review asked"
+              } else {
+                "its element's \{r.by} is"
+              }
               say(
-                "review run: let go the warning \{answer.findings[r.finding].key()}, as its element's \{r.by} is «\{r.holds}»: \{r.why}",
+                "review run: let go the warning \{answer.findings[r.finding].key()}, as \{why} «\{r.holds}»: \{r.why}",
               )
             }
           }

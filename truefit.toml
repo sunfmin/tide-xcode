@@ -2358,10 +2358,22 @@ check = ["test script_size: Tibetan drawn 1.3 times larger on the Mac, as help s
 name = "a-review-item-stays-one-while-its-element-is-as-it-was"
 says = "When the next verdict names a Review item of the last record again as a warning, on the same capture and element with a shared guidance id, and that digest is the same, the record lists it as a Review item, in the new verdict's words."
 source = "docs/adr/0137-a-review-item-stays-one-while-its-element-is-as-it-was.md:9"
-check = ["test a review item stays one on a capture redrawn elsewhere while its element is as it was, and is judged anew once that is redrawn", "test review run --last: a review item called a warning on a capture redrawn elsewhere stays one, and blocks where its element was redrawn"]
+check = ["test a review item stays one on a capture redrawn elsewhere while its element is as it was, and is judged anew once that is redrawn", "test review run --last: a review item called a warning on a capture redrawn elsewhere stays one, and blocks where its element was redrawn, unless it is what that item asked for"]
 
 [[promise]]
 name = "only-a-rise-is-held-back-on-a-redrawn-capture"
 says = "Only a rise is held back."
 source = "docs/adr/0137-a-review-item-stays-one-while-its-element-is-as-it-was.md:13"
 check = ["test a review item stays one on a capture redrawn elsewhere while its element is as it was, and is judged anew once that is redrawn"]
+
+[[promise]]
+name = "ad-173-is-met-by-words-no-symbol-says"
+says = "a Mac toolbar's command that no SF Symbol says at a glance shows its words, with a symbol or without, and a button of words alone is no departure from AD-173."
+source = "docs/adr/0141-a-fix-an-earlier-review-asked-for-is-no-fault.md:9"
+check = ["test AD-173 has a Mac toolbar's command that no symbol says show its words, and calls that met"]
+
+[[promise]]
+name = "a-fix-an-earlier-review-asked-for-is-no-fault"
+says = "A warning that calls a fault what one of these fixes asked for is let go: the record's `refuted` names it, `by` `asked`, with the fixes."
+source = "docs/adr/0141-a-fix-an-earlier-review-asked-for-is-no-fault.md:11"
+check = ["test a warning on an element an earlier review asked to change is asked of beside that fix, two reviews back too, and one the fix asked for is let go", "test review run --last: a review item called a warning on a capture redrawn elsewhere stays one, and blocks where its element was redrawn, unless it is what that item asked for"]

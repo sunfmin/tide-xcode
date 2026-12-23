@@ -309,6 +309,20 @@ test "the catalog names each defect TodoTide's captures showed, on the platforms
 }
 
 ///|
+test "AD-173 has a Mac toolbar's command that no symbol says show its words, and calls that met" {
+  guard @design.find(@design.catalog(), "AD-173") is Some(entry) else {
+    fail("no AD-173")
+  }
+  let said = ToJson::to_json(entry).stringify()
+  for
+    words in [
+      "没有符号能一眼说清的命令", "直接显示文字标题", "只显示文字的按钮不算违反本条",
+    ] {
+    assert_true(said.contains(words), msg="\{words}: \{said}")
+  }
+}
+
+///|
 test "the manual lists taste entries by platform, in catalog order" {
   let (entries, _) = @design.read(
     [
