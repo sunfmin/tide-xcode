@@ -1796,6 +1796,62 @@ final class MacCanvasInkTests: XCTestCase {
         try PictureButtons.check(elements(PictureButtons()), "Mac")
     }
 
+    /// A button whose label is one symbol says where the symbol is drawn, so
+    /// its height reads as its frame's: a round minus and plus framed 48 pt
+    /// (Acqua, a QA trial of 0.1.206), whatever style and rendering draws
+    /// it. A `Canvas`, an image, a shape of the app's, words, or a symbol
+    /// beside any of them is no one symbol.
+    func testAButtonOfOneSymbolSaysWhereItIsDrawn() throws {
+        let bitmap = NSImage(size: NSSize(width: 20, height: 20), flipped: false) { NSColor.red.setFill(); $0.fill(); return true }
+        let flag = Path { $0.addLines([CGPoint(x: 0, y: 14), CGPoint(x: 10, y: 0), CGPoint(x: 20, y: 14)]) }
+        func button(_ id: String, @ViewBuilder _ label: () -> some View) -> some View {
+            Button {} label: { label().frame(width: 48, height: 48).contentShape(Circle()) }
+                .accessibilityLabel(Text(verbatim: "Name")).accessibilityIdentifier(id)
+        }
+        let drawn = try elements(VStack {
+            HStack {
+                button("minus") { Image(systemName: "minus").font(.title3.weight(.bold)).frame(width: 48, height: 48).overlay { Circle().strokeBorder(.gray, lineWidth: 1.5) } }
+                button("plus") { Image(systemName: "plus") }
+                button("on-disc") { Image(systemName: "plus").foregroundStyle(.white).frame(width: 30, height: 30).background(Circle().fill(.blue)) }
+                button("multicolor") { Image(systemName: "cloud.sun.fill").symbolRenderingMode(.multicolor) }
+                button("label") { Label("Trash", systemImage: "trash").labelStyle(.iconOnly) }
+            }
+            .buttonStyle(.plain)
+            HStack {
+                button("bordered") { Image(systemName: "plus") }.buttonStyle(.bordered)
+                button("prominent") { Image(systemName: "plus") }.buttonStyle(.borderedProminent)
+                button("borderless") { Image(systemName: "plus") }.buttonStyle(.borderless)
+            }
+            HStack {
+                button("no-canvas") { SwiftUI.Canvas { context, size in context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.red)) }.frame(width: 20, height: 20) }
+                button("no-image") { Image(nsImage: bitmap) }
+                button("no-path") { flag.fill(.black).frame(width: 20, height: 14) }
+                button("no-stroke") { flag.stroke(.black, lineWidth: 2).frame(width: 20, height: 14) }
+                button("no-dot") { Circle().fill(.black).frame(width: 13, height: 13) }
+                button("no-gradient") { Capsule().fill(LinearGradient(colors: [.red, .blue], startPoint: .leading, endPoint: .trailing)).frame(width: 20, height: 14) }
+            }
+            .buttonStyle(.plain)
+            HStack {
+                button("no-words") { Text(verbatim: "x") }
+                button("no-words-beside") { HStack(spacing: 2) { Image(systemName: "plus"); Text(verbatim: "x") } }
+                button("no-pair") { HStack(spacing: 2) { Image(systemName: "plus"); Image(systemName: "minus") } }
+                button("no-symbol-on-canvas") { Image(systemName: "plus").background { SwiftUI.Canvas { context, size in context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.red)) }.frame(width: 30, height: 30) } }
+            }
+            .buttonStyle(.plain)
+        }, height: 400).filter { $0.role == "button" }
+        XCTAssertEqual(drawn.count, 18, "\(drawn)")
+        for button in drawn {
+            guard !button.id.hasPrefix("no-") else {
+                XCTAssertNil(button.symbol, "\(button)")
+                continue
+            }
+            let symbol = try XCTUnwrap(button.symbol, "\(button)")
+            XCTAssertGreaterThanOrEqual(button.frame[3], 48, "\(button)")
+            XCTAssertLessThan(symbol[3], 24, "\(button)")
+            XCTAssertEqual(symbol[0] + symbol[2] / 2, button.frame[0] + button.frame[2] / 2, accuracy: 2, "\(button)")
+        }
+    }
+
     /// A tray's cells, plain buttons each labelled by a filled drawing, are
     /// no prominent action; the `.borderedProminent` ones beside them, one
     /// tinted, are.

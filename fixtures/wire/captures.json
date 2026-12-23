@@ -54,6 +54,12 @@
           "prominent" : true,
           "role" : "button",
           "selected" : false,
+          "symbol" : [
+            54,
+            55,
+            13,
+            14
+          ],
           "truncated" : false,
           "weight" : "semibold"
         },

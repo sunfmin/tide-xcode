@@ -69,6 +69,7 @@ async fn todo(
         under: None,
         hidden: None,
         hit: None,
+        symbol: None,
         background: None,
         points: None,
         largest: None,

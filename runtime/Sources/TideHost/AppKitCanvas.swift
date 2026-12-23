@@ -725,8 +725,9 @@ final class Canvas {
         beApp()
         let scene = window.frame
         var found: [Found] = []
-        // The texts the window being walked draws, in screen points.
-        var texts: [(frame: NSRect, layer: CALayer)] = []
+        // What SwiftUI draws in the window being walked, in screen points,
+        // and its texts.
+        var drawn: [(frame: NSRect, layer: CALayer)] = [], texts = drawn
         // `control`: the stock control `element` is a part of, if any;
         // `rows`: the rows its window's Forms draw.
         // `indicators`: the spinners and bars AppKit draws in it.
@@ -771,8 +772,8 @@ final class Canvas {
                 // A control's drawn texts, not a container's, which may hold
                 // every one of the window.
                 let typeset = Accessibility.typeset(element, text: text) {
-                    guard acted, let drawn = Accessibility.frame(element)?.insetBy(dx: -1, dy: -1) else { return [] }
-                    return texts.filter { drawn.contains($0.frame) }.flatMap { DrawnFonts.of($0.layer) }
+                    guard acted, let frame = Accessibility.frame(element)?.insetBy(dx: -1, dy: -1) else { return [] }
+                    return texts.filter { frame.contains($0.frame) }.flatMap { DrawnFonts.of($0.layer) }
                 }
                 let misfit = Evidence.misfit(role: mapped, typeset.words, prompt: false, in: frame.size)
                 found.append(Found(
@@ -791,6 +792,7 @@ final class Canvas {
                     overflows: misfit.overflows, needs: Canvas.oneFont(typeset.words) ? misfit.needs : nil, wraps: misfit.wraps, drawnTexts: misfit.drawnTexts,
                     rowOfLines: mapped != "text" && Accessibility.fillsARow(element),
                     hit: acted ? Accessibility.selectingRow(element).map(inScene) : nil,
+                    symbol: mapped == "button" && control == nil ? Accessibility.frame(element).flatMap { Drawings.symbol(in: $0, of: drawn) }.map(inScene) : nil,
                     font: typeset.font?.drawing(typeset.words), largest: typeset.largest,
                     indicator: mapped == "progress" ? indicators.map(inScene).first { Evidence.holds(frame, $0) } : nil,
                     words: Canvas.words(of: element, in: frame), scrolls: scrolls, port: port
@@ -813,7 +815,8 @@ final class Canvas {
             // accessibility elements (macOS 27.2).
             let rows = Canvas.shown(in: window) { String(describing: type(of: $0)) == "_FocusRingView" }
             let indicators = Canvas.shown(in: window) { $0 is NSProgressIndicator }
-            texts = Canvas.texts(in: window)
+            drawn = Canvas.drawn(in: window)
+            texts = drawn.filter { Drawings.drawsWords($0.layer) }
             for element in elements { walk(element, inScene, rows: rows, indicators: indicators) }
             // What a sheet is drawn over is none of what the capture shows,
             // as its words are none of `drawings`.
@@ -890,13 +893,13 @@ final class Canvas {
         return !fonts.contains { $0 != fonts.first }
     }
 
-    /// Each layer that draws words in `window`, with its screen frame.
-    private static func texts(in window: NSWindow) -> [(frame: NSRect, layer: CALayer)] {
+    /// Each layer SwiftUI draws in `window`, with its screen frame.
+    private static func drawn(in window: NSWindow) -> [(frame: NSRect, layer: CALayer)] {
         guard let content = window.contentView else { return [] }
         let frame = content.superview ?? content
         guard let root = frame.layer else { return [] }
         func walk(_ layer: CALayer) -> [(NSRect, CALayer)] {
-            let here = Drawings.drawsWords(layer)
+            let here = Drawings.drawsWords(layer) || Drawings.isSwiftUIs(layer)
                 ? [(window.convertToScreen(frame.convert(frame.convertFromLayer(layer.convert(layer.bounds, to: root)), to: nil)), layer)] : []
             return here + (layer.sublayers ?? []).flatMap(walk)
         }

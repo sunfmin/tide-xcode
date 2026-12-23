@@ -65,6 +65,9 @@ pub(all) struct Element {
   /// Drawn over by a Mac sheet, half of it or more; written only when so.
   hidden : Bool?
   hit : Array[Double]?
+  /// Where a Mac's button that draws one symbol and nothing else but its
+  /// ground draws it; written only when so.
+  symbol : Array[Double]?
   background : String?
   points : Double?
   /// The size of its largest text, where that is more than `points`;

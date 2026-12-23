@@ -209,6 +209,7 @@ pub fn evidence(
             under: overlaps(e.under),
             hidden: e.hidden.unwrap_or(false),
             hit: e.hit,
+            symbol: e.symbol,
             background: e.background,
             points: e.points,
             largest: e.largest,

@@ -1,0 +1,17 @@
+# 0134 · A symbol's button is sized by its frame
+
+Accepted 2026-12-23, Claude for Felix, from the QA trial of 0.1.206 (Acqua, on the Mac). Two round buttons, a minus and a plus of 13 pt framed 48 pt and 44, passed `mac_sizing`: the rule took a button that draws no words to be as tall as its drawing. The reviewer named them in its third review only, and blocked.
+
+## Decision
+
+The Mac host says where a button whose label is one SF Symbol draws it, the element's `symbol`. `mac_sizing` judges such a button by its height, 44 pt or more, when the symbol is shorter than that: the height is the frame's. A tile, 66 pt both ways, a drawing's marks and a keypad's keys stay as they were.
+
+Accessibility says nothing of a symbol, so it is told by the layer SwiftUI draws it in: a grey mask, a filled path that keeps clear of its layer's edges, or, in several colors, a layer of the kind words are drawn in that sets no font. A `Canvas` and an image have layers of their own, and a shape fills the frame it is given. A ground under the symbol and a ring round it are part of its button; words, a picture or a second symbol beside it make a label that is no one symbol.
+
+## Rejected
+
+Judging every wordless button by its height: a tray's cell and a day's picture are as tall as what they draw.
+
+## Limits
+
+A path of the app's own that stops short of its frame reads as a symbol, and a symbol made an `NSImage` reads as an image. On iOS and iPadOS, where 44 pt is the target, `symbol` is not read.

@@ -152,7 +152,7 @@ enum Samples {
             Element(id: "navigation-bar", role: "toolbar", label: nil, text: nil, prompt: nil, value: nil, frame: [0, 0, 393, 96], enabled: true,
                     prominent: false, heading: false, selected: false, part: false, multiline: false, truncated: false, hit: nil, background: nil),
             Element(id: "add", role: "button", label: "Add", text: nil, prompt: nil, value: nil, frame: [16, 40, 88, 44], enabled: true,
-                    prominent: true, heading: false, selected: false, part: false, multiline: false, truncated: false, hit: [0, 40, 393, 44], background: "#0A5FCC",
+                    prominent: true, heading: false, selected: false, part: false, multiline: false, truncated: false, hit: [0, 40, 393, 44], symbol: [54, 55, 13, 14], background: "#0A5FCC",
                     points: 17, largest: 28, weight: "semibold", foreground: "#FFFFFF"),
             Element(id: "container", role: "container", label: nil, text: nil, prompt: nil, value: nil, frame: [0, 0, 393, 852], enabled: true,
                     prominent: false, heading: false, selected: false, part: false, multiline: false, truncated: false, hit: nil, background: "#F2F2F7"),

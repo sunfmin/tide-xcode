@@ -64,6 +64,10 @@ pub struct Element {
   /// the row of a Mac's List that a click selects, for the button alone in
   /// it, or what UIKit gives a bar's own button (a plain `+`).
   hit : Box?
+  /// Where a Mac's button whose label is one symbol draws it: a height far
+  /// past it is its frame's. None for a drawing, an image or words, and in
+  /// evidence written before its host said so.
+  symbol : Box?
   /// Its words are cut short of the width it is drawn in: with an ellipsis
   /// (a menu `Picker`'s value, a one-line text, a bar's title, an empty
   /// field's prompt), or held to one line (a field of a vertical axis);
@@ -527,7 +531,7 @@ fn element(json : Json, path : String) -> Element raise @input.InputError {
     "id", "role", "text", "label", "prompt", "value", "localized", "passed_over",
     "verbatim", "points", "largest", "weight", "foreground", "background", "frame",
     "truncated", "cut", "broken", "covered", "overlaps", "under", "hidden", "enabled",
-    "prominent", "heading", "selected", "part", "multiline", "hit", "measured",
+    "prominent", "heading", "selected", "part", "multiline", "hit", "symbol", "measured",
   ])
   let role = o.string("role")
   guard roles.iter().any(r => r == role) else {
@@ -561,6 +565,7 @@ fn element(json : Json, path : String) -> Element raise @input.InputError {
     width: frame.map(b => b.w),
     height: frame.map(b => b.h),
     hit: box_or_none(o, "hit"),
+    symbol: box_or_none(o, "symbol"),
     truncated: o.flag("truncated", false),
     cut: o.string_or_none("cut"),
     broken: o.flag("broken", false),
@@ -791,6 +796,9 @@ pub impl ToJson for Element with fn to_json(self) {
   if !self.under.is_empty() {
     o["under"] = ToJson::to_json(self.under)
   }
+  if self.symbol is Some(b) {
+    o["symbol"] = Json::array([b.x, b.y, b.w, b.h].map(n => Json::number(n)))
+  }
   Json::object(o)
 }
 
@@ -887,6 +895,8 @@ pub(all) struct DrawnElement {
   hidden : Bool
   /// Where a click acts on it, as `Element.hit`, framed as `frame` is.
   hit : Array[Double]?
+  /// Where it draws its one symbol, as `Element.symbol`.
+  symbol : Array[Double]?
   background : String?
   /// The size of its text, in points, and its weight, as its view says.
   points : Double?
@@ -969,6 +979,9 @@ fn DrawnElement::to_json(self : DrawnElement) -> Json {
   }
   if self.hit is Some(hit) {
     o["hit"] = Json::array(hit.map(n => Json::number(n)))
+  }
+  if self.symbol is Some(symbol) {
+    o["symbol"] = Json::array(symbol.map(n => Json::number(n)))
   }
   Json::object(o)
 }
