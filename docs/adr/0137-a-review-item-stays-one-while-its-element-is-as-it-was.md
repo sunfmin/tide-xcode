@@ -6,7 +6,7 @@ It amends [ADR 0049](0049-a-fault-stands-on-its-picture.md), by which a finding 
 
 ## Decision
 
-A record keeps, in `elements`, a digest of each element its findings name: all the request says of it, and the pixels in its frame. When the next verdict names a Review item of the last record again as a warning, on the same capture and element with a shared guidance id, and that digest is the same, the record lists it as a Review item, in the new verdict's words. `verdict` keeps the warning.
+A record keeps, in `named_elements`, a digest of each element its findings name: all the request says of it, and the pixels in its frame. When the next verdict names a Review item of the last record again as a warning, on the same capture and element with a shared guidance id, and that digest is the same, the record lists it as a Review item, in the new verdict's words. `verdict` keeps the warning.
 
 It is judged anew when the element changed, when it names no element, on another variant, and when it rests on a plan that changed. So it is when a picture was not read, or is no longer the one the request names.
 

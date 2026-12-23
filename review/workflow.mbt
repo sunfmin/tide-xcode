@@ -799,7 +799,7 @@ pub struct Record {
   /// `Judged::spot`, by which the next review tells whether it is as it was:
   /// none where its picture was not read, nor in a record from before it
   /// kept them.
-  elements : FixedArray[(String, String)]
+  named_elements : FixedArray[(String, String)]
   /// The tide-xcode that made the request it answers: none in a record from
   /// before requests named it.
   made_by : String?
@@ -824,7 +824,7 @@ fn Record::body(self : Record) -> Map[String, Json] {
       ("captures", self.captures),
       ("inputs", self.inputs),
       ("guidance", self.guidance),
-      ("elements", self.elements),
+      ("named_elements", self.named_elements),
     ] {
     if kept.1.length() > 0 {
       body[kept.0] = Json::object(
@@ -1214,7 +1214,7 @@ fn Record::elements_with(
 ) -> Array[(String, String)] {
   [
     ..now,
-    ..self.elements
+    ..self.named_elements
     .iter()
     .filter(e => digest_of(e.0, now.iter()) is None && keep(e.0)),
   ]
@@ -1262,7 +1262,9 @@ pub fn Record::completed(
     ),
     preferences: FixedArray::from_array([..self.preferences, ..preferences]),
     uncompared: FixedArray::from_array(uncompared),
-    elements: FixedArray::from_array(self.elements_with(elements, _ => true)),
+    named_elements: FixedArray::from_array(
+      self.elements_with(elements, _ => true),
+    ),
     digest: "",
   }
   { ..r, digest: r.seal(), }
@@ -1333,7 +1335,7 @@ fn Record::let_by(
     digest_of(spot, elements.iter()) is Some(now) else {
     return false
   }
-  digest_of(spot, self.elements.iter()) == Some(now) &&
+  digest_of(spot, self.named_elements.iter()) == Some(now) &&
   self.findings
   .iter()
   .any(j => {
@@ -1490,7 +1492,7 @@ pub fn Record::new(
     guidance: FixedArray::from_array(guidance),
     // The last record's of the findings that stand: their captures are as
     // they were.
-    elements: FixedArray::from_array(
+    named_elements: FixedArray::from_array(
       match last {
         Some(last) =>
           last.elements_with(elements, e => {
@@ -1529,7 +1531,7 @@ pub(all) enum Given {
 pub fn Record::read(json : Json) -> Record raise @input.InputError {
   let o = @input.Obj::stamped(json, "the review record", record_kind, 1, [
     "request", "revision", "reviewer", "captures", "verdict", "findings", "restated",
-    "refuted", "preferences", "notes", "uncompared", "inputs", "guidance", "elements",
+    "refuted", "preferences", "notes", "uncompared", "inputs", "guidance", "named_elements",
     made_by_field, "digest",
   ])
   let claimed = o.string("digest")
@@ -1583,7 +1585,7 @@ pub fn Record::read(json : Json) -> Record raise @input.InputError {
     ),
     inputs: digests(o, "inputs"),
     guidance: digests(o, "guidance"),
-    elements: digests(o, "elements"),
+    named_elements: digests(o, "named_elements"),
     made_by: o.string_or_none(made_by_field),
     digest: claimed,
   }

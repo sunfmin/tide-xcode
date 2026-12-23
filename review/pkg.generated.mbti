@@ -497,7 +497,7 @@ pub struct Record {
   uncompared : FixedArray[Uncompared]
   inputs : FixedArray[(String, String)]
   guidance : FixedArray[(String, String)]
-  elements : FixedArray[(String, String)]
+  named_elements : FixedArray[(String, String)]
   made_by : String?
   digest : String
 }
