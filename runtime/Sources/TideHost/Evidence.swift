@@ -496,14 +496,27 @@ enum Evidence {
     /// or a bar's clear glass over the wood an app runs up under it (a
     /// 2026-12-23 one).
     static func bare(_ drawings: Drawings, in frame: CGRect) -> [CGRect] {
-        func isOwn(_ drawing: CGRect) -> Bool { !own([drawing], in: frame).isEmpty }
-        let filled = drawings.fills.filter { fill in
+        let colors = filling(drawings, in: frame).isEmpty ? drawings.fills.map(\.frame) : []
+        return (unfilled(drawings, in: frame) + colors).filter { $0.intersects(frame) && own([$0], in: frame).isEmpty }
+    }
+
+    /// The pictures of `drawings` a control drawn in `frame` draws no fill
+    /// of its own over: one under its fill is what it stands on, however
+    /// much of it the control covers, and none of the control's own (a
+    /// basket most of which its button covers, a 2026-12-23 QA trial, iPhone
+    /// at accessibility3).
+    private static func unfilled(_ drawings: Drawings, in frame: CGRect) -> [CGRect] {
+        let filled = filling(drawings, in: frame)
+        return drawings.pictures.enumerated().filter { index, _ in !filled.contains { $0.over > index } }.map(\.element)
+    }
+
+    /// The fills of `drawings` a control drawn in `frame` draws as its own:
+    /// each hides what is under it and covers most of the control.
+    private static func filling(_ drawings: Drawings, in frame: CGRect) -> [Drawings.Fill] {
+        drawings.fills.filter { fill in
             let shown = fill.frame.intersection(frame)
-            return fill.opaque && isOwn(fill.frame) && shown.width * shown.height * 2 >= frame.width * frame.height
+            return fill.opaque && !own([fill.frame], in: frame).isEmpty && shown.width * shown.height * 2 >= frame.width * frame.height
         }
-        let pictures = drawings.pictures.enumerated().filter { index, _ in !filled.contains { $0.over > index } }.map(\.element)
-        let colors = filled.isEmpty ? drawings.fills.map(\.frame) : []
-        return (pictures + colors).filter { $0.intersects(frame) && !isOwn($0) }
     }
 
     /// `found` as each draws: a text that stands on a picture of its own and
@@ -612,7 +625,7 @@ enum Evidence {
                 }
             }
             let drawn = item.shown(item.frame), line = item.words ?? item.frame
-            let own = labelled.contains(item.role) ? own(drawings.pictures, in: drawn) : []
+            let own = labelled.contains(item.role) ? own(unfilled(drawings, in: drawn), in: drawn) : []
             var prominent = item.confirmation && !item.selected
             // A shape its label draws is no style's fill, whatever its color.
             // One larger than the opaque bezel the button draws is what it

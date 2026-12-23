@@ -987,6 +987,15 @@ final class SimulatorTests: XCTestCase {
         }
     }
 
+    /// A `.borderedProminent` button over most of a `Canvas`, near the foot
+    /// of a scrolled column, is prominent, its background its tint, on
+    /// iPhone and iPad, and on an iPhone at accessibility3. Opt in as the
+    /// tests above.
+    func testAFilledButtonOverMostOfADrawingIsReadByItsFill() throws {
+        let large = Variant("iphone-accessibility3", platform: "iPhone", width: 393, height: 852, textSize: "accessibility3")
+        try capture("BasketButtons()", declared: BasketButtons.source, whole: true, besides: [large], BasketButtons.check)
+    }
+
     /// A button's words over a bar of shapes are as faint as they are drawn,
     /// whichever covers more, on iPhone and iPad, as words alone and words in
     /// a fill are. Opt in as the tests above.
@@ -1083,8 +1092,9 @@ final class SimulatorTests: XCTestCase {
 
     /// Has `check` judge a light iPhone's and iPad's capture of `view`,
     /// which the source `declared` declares, in an item's detail, or as the
-    /// `whole` of it, in place of its form.
-    private func capture(_ view: String, declared: String, whole: Bool = false, _ check: ([Element], String, StaticString, UInt) throws -> Void) throws {
+    /// `whole` of it, in place of its form; and those in the variants
+    /// `besides`.
+    private func capture(_ view: String, declared: String, whole: Bool = false, besides: [Variant] = [], _ check: ([Element], String, StaticString, UInt) throws -> Void) throws {
         try optIn()
         let copy = try IOSHostTests.copyOfTasks()
         defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
@@ -1108,6 +1118,10 @@ final class SimulatorTests: XCTestCase {
             let elements = try XCTUnwrap(hosts.handle(HostCommand(.capture, session: "a", path: path)).capture).elements
             _ = hosts.handle(HostCommand(.close, session: "a"))
             try check(elements, variant, #filePath, #line)
+        }
+        for variant in besides {
+            let path = scratch.appendingPathComponent("\(variant.id).png").path
+            try check(Captures.capture(hosts, "detail", store: variant, to: path).elements, variant.id, #filePath, #line)
         }
     }
 
