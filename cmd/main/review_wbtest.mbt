@@ -1236,6 +1236,11 @@ async test "help screens opens a drawing's part in the drawing, and keeps the pa
       "each fact written where it is true", "The panel of rows stays for collections of words, references and logs",
       "one scrolling column", "none of its words", "hidden from VoiceOver", "`.keyboardShortcut(.cancelAction)`",
       "disabled with none open", "the way back to the whole drawing",
+      // Every part is drawn close, not the one the capture shows (ADR 0136).
+       "every part of the sample with its facts", "a drawing each", "a call a part, at once",
+      "Never split a note at its full stops", "for every step of every part, or for none",
+      "Look at every part opened, in one draft on one variant, before the evidence",
+      "--scenario opened-<id>", "`detail-other`",
     ] {
     assert_true(said.contains(line), msg=line)
   }
