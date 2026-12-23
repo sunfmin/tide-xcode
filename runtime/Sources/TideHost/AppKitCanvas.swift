@@ -134,6 +134,7 @@ enum Accessibility {
     /// frame is not the label's, each run is set in the one
     /// `DrawnFonts.drawing` gives it.
     static func typeset(_ element: NSObject, text: String?, drawn: () -> [(name: String, points: Double)] = { [] }) -> (font: TextFont?, largest: Double?, words: NSAttributedString?) {
+        let element = real(element)
         if let own = (element as? NSCell)?.font ?? (element as? NSTextView)?.font ?? (element as? NSControl)?.font {
             return (TextFont(name: own.fontName, points: own.pointSize), own.pointSize, text.flatMap { $0.isEmpty ? nil : NSAttributedString(string: $0, attributes: [.font: own]) })
         }
@@ -156,6 +157,14 @@ enum Accessibility {
         }
         let set = runs.compactMap { run in run.font.map { (font: TextFont(name: $0.name, points: $0.points), length: run.range.length) } }
         return (TextFont.most(set), set.map(\.font.points).max(), known ? words : nil)
+    }
+
+    /// The element `element` stands for: a window with a toolbar gives its
+    /// title's field cell by a proxy of another parent, which has neither its
+    /// font nor its attributed text (macOS 27.3).
+    private static func real(_ element: NSObject) -> NSObject {
+        let real = NSSelectorFromString("realElement")
+        return element.responds(to: real) ? element.perform(real)?.takeUnretainedValue() as? NSObject ?? element : element
     }
 
     /// `element`'s `text` as accessibility gives it attributed: the value's
