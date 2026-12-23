@@ -643,6 +643,10 @@ test "opens_scrolled: a button out of sight above its scroll view's top is one w
     "opens_scrolled:list/list-loaded",
   ])
   assert_true(opens_scrolled(row)[0].1.contains("`shaft-mother`, `shaft-twin`"))
+  // Nor need the view be tall: what is left of the button fits a short one.
+  let short = shafts()
+  short[2]["frame"] = [0, 152, 951, 60]
+  assert_eq(opens_scrolled(short).length(), 1)
 }
 
 ///|
@@ -690,6 +694,11 @@ test "opens_scrolled: half above or less, a text, a bar's button, a sheet's grab
   assert_eq(at(framed("words", [89.5, 103.5, 201.5, 50], role="text")), 0)
   assert_eq(at(framed("above", [89.5, 102.5, 201.5, 50])), 0)
   assert_eq(at(framed("SheetGrabber", [446, 149.5, 57.5, 4])), 0)
+  // Astride the top of a picture, which is no scroll view, in the view whole.
+  let astride = shafts()
+  astride[3] = framed("picture", [0, 300, 951, 200], role="image")
+  astride[4] = framed("caption", [89.5, 260, 201.5, 50])
+  assert_eq(opens_scrolled(astride), [])
   // Beside the view, not in it.
   let screen = shafts()
   screen[2]["frame"] = [300, 152, 651, 517]

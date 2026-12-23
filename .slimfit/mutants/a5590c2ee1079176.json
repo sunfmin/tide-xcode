@@ -1,0 +1,34 @@
+{
+  "tree": "0c25315115937cf08955655eb632135d12b0b904+6d767ffaf83faf4e",
+  "picker": "grok:01a2a40d-b183-7793-aaa0-bb14fabe1eac:grok-4.7-build",
+  "author": "claude-code:892f3c58-2083-54db-b5be-e7f0ea508110:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "review/evidence.mbt:1045:8: replace c.scroll is Some(item) with false in drawn [m-635efb23cc1e1868]",
+        "why": "The new test reads scroll off the host manifest, and every drawn() capture in the suite leaves scroll empty, so never writing the key still matches the JSON.",
+        "outcome": "unviable",
+        "first_outcome": "unviable"
+      },
+      {
+        "name": "review/rules.mbt:766:35: replace - with + in Capture::scrolled_off [m-fd4fe53c733bad7b]",
+        "why": "The overlap height becomes b.y + b.h + v.y, and container-2 still runs from y 152 for 517 pt, so within() keeps the same controls.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "review/rules.mbt:749:40: replace && with || in Capture::scrolled_off [m-f7f8cc651aaddb73]",
+        "why": "Non-containers become scroll views, and the only view a placed control clears on half-height, the one-point gap, and within() is still container-2.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "review/workflow.mbt:1357:33: replace && with || in Record::may_state [m-ec7dbc6a485f5b92]",
+        "why": "The new plan tests keep digest d1, and Carried calls may_state for a same() standing on a capture that already holds, so the outer || stays true on every asserted call.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 148
+}
