@@ -1758,6 +1758,35 @@ final class HostTests: XCTestCase {
         XCTAssertTrue(bar.frame.contains(add.frame), "\(add.frame) in \(bar.frame)")
     }
 
+    /// A field whose name is hidden is named once, as VoiceOver reads it, by
+    /// the form `help screens` gives: no title, its name its
+    /// `.accessibilityLabel`. The host reads the accessibility tree and joins
+    /// nothing: in a `Form` SwiftUI itself joins a title `.labelsHidden()`
+    /// hides to the label, though not outside one (macOS 27.3).
+    func testAMacFieldWhoseNameIsHiddenIsReadAsVoiceOverReadsIt() throws {
+        Accessibility.enable()
+        let canvas = Canvas(Variant("mac", platform: "Mac", width: 600, height: 900), whole: false)
+        defer { canvas.close() }
+        func field(_ id: String, titled title: String?) -> some View {
+            TextField(text: .constant("Rain"), prompt: Text("How was it?"), axis: .vertical) { if let title { Text(title) } }
+                .labelsHidden().accessibilityLabel(Text("Line")).lineLimit(2...).accessibilityIdentifier(id)
+        }
+        canvas.place(NSHostingView(rootView: VStack {
+            Form { field("form-untitled", titled: nil); field("form-titled", titled: "Title") }.formStyle(.grouped)
+            field("untitled", titled: nil)
+            field("titled", titled: "Title")
+        }))
+        for _ in 0..<5 { canvas.turn() }
+        let named = Dictionary(canvas.found().compactMap { found in found.id.map { ($0, found.label) } }, uniquingKeysWith: { first, _ in first })
+        let tree = Accessibility.identified(under: canvas.window).filter { named.keys.contains($0.id) }
+        XCTAssertEqual(tree.count, 4, "\(named)")
+        for (id, element) in tree {
+            let read = (element as AnyObject as? NSAccessibilityProtocol)?.accessibilityLabel()
+            XCTAssertEqual(named[id], read, id)
+        }
+        XCTAssertEqual(named, ["form-untitled": "Line", "form-titled": "Title, Line", "untitled": "Line", "titled": "Line"])
+    }
+
     /// A Mac toolbar's `Menu` is read with the words of its label, or those
     /// `.accessibilityLabel` gives it: AppKit says them as an attributed
     /// title (macOS 27.3). One of a symbol alone has the symbol's name; one

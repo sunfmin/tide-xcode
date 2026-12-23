@@ -1285,6 +1285,20 @@ async test "help screens gives an opened item's property row as the starter's Pr
 }
 
 ///|
+async test "help screens names a field whose name is hidden by its accessibilityLabel alone, as the starter's capability field on the Mac" {
+  let (code, out, err) = run(["help", "screens"])
+  assert_eq((code, err), (0, ""))
+  let said = out[out.find("## A form").unwrap():]
+  let starter = @project.template_text(
+    "Sources/TideStarterApp/Capability.swift",
+  )
+  let help = "axis: .vertical) { EmptyView() }\n    .labelsHidden()\n    .accessibilityLabel(Text(\"Your Line\", bundle: .module))"
+  let own = "axis: .vertical) { EmptyView() }\n                .labelsHidden()\n                .accessibilityLabel(Text(field.prompt, bundle: .module))"
+  assert_true(said.contains(help), msg=help)
+  assert_true(starter.contains(own), msg=own)
+}
+
+///|
 async test "help screens gives a log's range a segmented picker at extraLarge, a menu at the accessibility sizes, tinted accent, the Mac's segments a neutral tint" {
   let (code, out, err) = run(["help", "screens"])
   assert_eq((code, err), (0, ""))

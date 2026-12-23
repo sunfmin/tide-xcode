@@ -39,9 +39,20 @@ final class MacHostTests: XCTestCase {
         return copy
     }
 
+    /// `scenario`'s start, no step taken, drawn by `host` as `store`.
+    static func start(_ host: any Hosting, _ scenario: String, _ store: Variant, to path: URL) throws -> Capture {
+        var open = HostCommand(.open, session: "start", scenario: scenario)
+        open.store = store
+        let opened = host.handle(open)
+        XCTAssertNil(opened.error)
+        defer { _ = host.handle(HostCommand(.close, session: "start")) }
+        return try XCTUnwrap(host.handle(HostCommand(.capture, session: "start", path: path.path)).capture)
+    }
+
     /// Every scenario of the starter, unedited, passes on the Mac: its
     /// capture shows all it expects, and a new project owes no correction
-    /// before its first review.
+    /// before its first review. Each of its fields has its name once, a
+    /// capability screen's too.
     func testEveryScenarioOfTheStarterPassesOnTheMac() throws {
         let out = IOSHostTests.scratch
         defer { try? FileManager.default.removeItem(at: out) }
@@ -56,6 +67,12 @@ final class MacHostTests: XCTestCase {
         }
         XCTAssertTrue(captures.contains { $0.scenario == "detail" })
         XCTAssertEqual(Captures.failing(host.catalog, captures), [:])
+        let support = try MacHost(Builder(package: copy, product: "TideStarterSupportScenes"), executable: executable,
+                                  scratch: out.appendingPathComponent("support"))
+        defer { support.close() }
+        let writing = try Self.start(support, "support-success", mac, to: out.appendingPathComponent("support.png"))
+        let fields = (captures + [writing]).flatMap(\.elements).filter { $0.role == "text_field" }
+        XCTAssertEqual(Set(fields.map(\.label)), ["Title", "Note", "Your message"])
     }
 
     /// In an inspector the system draws a grouped Form's Status header
