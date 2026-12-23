@@ -16,6 +16,8 @@ An element that joins several texts, as a readout and its words for VoiceOver (`
 
 A heading in a side column, with content under it there, heads a section too, compared with what is under it in that column alone. A column is what shares its width; it is a side one where text stands wholly before it, on the leading side, and none of its own above its first heading. No container tells it: the host reports none for a plain stack. The leading column's heading may be the screen's, so it stays compared with all text. (Amended 2026-12-24, Claude for Felix, from the QA trial of 0.1.218: the review asked for the header trait on two such headings, and the rule then warned of them.)
 
+The count of a capture's text sizes takes both, `points` and `largest`: by `points` alone a page of six sizes read as four. (Amended 2026-12-24, Claude for Felix, from the QA trial of 0.1.218.)
+
 ## Rejected
 
 Leaving every figure out of the comparison: a screen's title smaller than a text under it would no longer warn.
