@@ -2459,6 +2459,18 @@ test "mac_sizing: a button of one symbol framed 44 pt or more is sized to a touc
     bed["symbol"] = [40, 121, 13, 13]
   }
   assert_eq(finds("mac_sizing", plan, platform="macOS"), [])
+  // The minus beside a plan, in its container, is none of its marks; a
+  // keypad's delete, a symbol in a key as large as the rest, is one of them.
+  let minus_at = [40.0, 400.0, 48.0, 48.0]
+  let beside = button(48, Some([58, 422, 13, 3]))
+  beside["frame"] = ToJson::to_json(minus_at)
+  assert_eq(
+    finds("mac_sizing", plot_plan() + [beside], platform="macOS"),
+    judged,
+  )
+  let keypad = plot_plan(wide=60, tall=48)
+  keypad[12]["symbol"] = [580, 210, 13, 13]
+  assert_eq(finds("mac_sizing", keypad, platform="macOS"), [])
 }
 
 ///|

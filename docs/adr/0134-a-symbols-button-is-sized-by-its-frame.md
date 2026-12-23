@@ -4,9 +4,9 @@ Accepted 2026-12-23, Claude for Felix, from the QA trial of 0.1.206 (Acqua, on t
 
 ## Decision
 
-The Mac host says where a button whose label is one SF Symbol draws it, the element's `symbol`. `mac_sizing` judges such a button by its height, 44 pt or more, when the symbol is shorter than that: the height is the frame's. A tile, 66 pt both ways, a drawing's marks and a keypad's keys stay as they were.
+The Mac host says where a button whose label is one SF Symbol draws it, the element's `symbol`. `mac_sizing` judges such a button by its height, 44 pt or more, when the symbol is shorter than that: the height is the frame's. A tile, 66 pt both ways, a drawing's marks and a keypad's keys stay as they were. A symbol's button is one of those marks only among others of a symbol, or where a button of none in its container is as large: the minus and plus stood in the shop's own container, beside the things drawn in it, and had passed as marks.
 
-Accessibility says nothing of a symbol, so it is told by the layer SwiftUI draws it in: a grey mask, a filled path that keeps clear of its layer's edges, or, in several colors, a layer of the kind words are drawn in that sets no font. A `Canvas` and an image have layers of their own, and a shape fills the frame it is given. A ground under the symbol and a ring round it are part of its button; words, a picture or a second symbol beside it make a label that is no one symbol.
+Accessibility says nothing of a symbol, so it is told by the layer SwiftUI draws it in: a mask it tints, a filled path that keeps clear of its layer's edges, or, in several colors, a layer of the kind words are drawn in that sets no font. A `Canvas` has a layer of its own, an image's is not tinted, and a shape fills the frame it is given. A ground under the symbol and a ring round it are part of its button; words, a picture or a second symbol beside it make a label that is no one symbol.
 
 ## Rejected
 
@@ -14,4 +14,4 @@ Judging every wordless button by its height: a tray's cell and a day's picture a
 
 ## Limits
 
-A path of the app's own that stops short of its frame reads as a symbol, and a symbol made an `NSImage` reads as an image. On iOS and iPadOS, where 44 pt is the target, `symbol` is not read.
+A path of the app's own that stops short of its frame reads as a symbol, as does an image rendered as a template. On iOS and iPadOS, where 44 pt is the target, `symbol` is not read.

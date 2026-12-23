@@ -1814,7 +1814,16 @@ final class MacCanvasInkTests: XCTestCase {
                 button("plus") { Image(systemName: "plus") }
                 button("on-disc") { Image(systemName: "plus").foregroundStyle(.white).frame(width: 30, height: 30).background(Circle().fill(.blue)) }
                 button("multicolor") { Image(systemName: "cloud.sun.fill").symbolRenderingMode(.multicolor) }
+                button("template") { Image(nsImage: bitmap).renderingMode(.template) }
                 button("label") { Label("Trash", systemImage: "trash").labelStyle(.iconOnly) }
+            }
+            .buttonStyle(.plain)
+            HStack {
+                ForEach([Font.body, .title3, .title], id: \.self) { font in
+                    ForEach([Font.Weight.regular, .bold], id: \.self) { weight in
+                        button("minus-\(font)-\(weight)") { Image(systemName: "minus").font(font.weight(weight)).foregroundStyle(Color(.sRGB, red: 0.1, green: 0.3, blue: 0.3)) }
+                    }
+                }
             }
             .buttonStyle(.plain)
             HStack {
@@ -1839,7 +1848,7 @@ final class MacCanvasInkTests: XCTestCase {
             }
             .buttonStyle(.plain)
         }, height: 400).filter { $0.role == "button" }
-        XCTAssertEqual(drawn.count, 18, "\(drawn)")
+        XCTAssertEqual(drawn.count, 25, "\(drawn)")
         for button in drawn {
             guard !button.id.hasPrefix("no-") else {
                 XCTAssertNil(button.symbol, "\(button)")

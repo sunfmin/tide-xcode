@@ -224,6 +224,9 @@ let drawing_least : Int32 = 4
 /// such buttons of one container are its marks too, wherever they lie, as
 /// `.position` sets each where its thing is (a trap down a river's bend),
 /// unless they share an edge or a centre, as a stack aligns what it holds.
+/// A button of one `symbol` is a mark only among others of one, or where a
+/// button of none is as large, as a keypad's keys are beside its delete: a
+/// minus and a plus beside a plan, in its container, are controls (`apart`).
 fn Capture::drawing(self : Capture, place~ : Bool = false) -> Array[String] {
   let boxes = self.elements
     .iter()
@@ -231,12 +234,23 @@ fn Capture::drawing(self : Capture, place~ : Bool = false) -> Array[String] {
     .collect()
   let buttons = boxes.filter(e => e.role == "button" && !e.part && e.hit is None)
   let within = buttons.map(e => parent(boxes, e, window=None).map(p => p.id))
+  let apart = buttons.mapi((i, e) => {
+    e.symbol is Some(_) &&
+    !buttons
+    .mapi((j, b) => {
+      within[j] == within[i] &&
+      b.symbol is None &&
+      (b.width.unwrap_or(0.0) - e.width.unwrap_or(0.0)).abs() <= 0.5 &&
+      (b.height.unwrap_or(0.0) - e.height.unwrap_or(0.0)).abs() <= 0.5
+    })
+    .contains(true)
+  })
   let drawn : Array[String] = []
   for i, a in buttons {
     guard !drawn.contains(a.id) else { continue }
     let mates : Array[Element] = []
     for j, b in buttons {
-      if within[j] == within[i] {
+      if within[j] == within[i] && apart[j] == apart[i] {
         mates.push(b)
       }
     }

@@ -156,16 +156,16 @@ struct Drawings {
     }
 
     /// Whether `layer` draws an SF Symbol, in one of three ways by its size,
-    /// weight and rendering (macOS 27.3): a grey mask, where an image has its
-    /// colors; a filled path that keeps clear of its layer's edges, where a
+    /// weight and rendering (macOS 27.3): a mask it tints, where an image has its
+    /// own colors; a filled path that keeps clear of its layer's edges, where a
     /// shape of the app's fills the frame it is given; or, in several colors,
     /// a layer of the kind words are drawn in, setting no font.
     @MainActor
     private static func drawsSymbol(_ layer: CALayer) -> Bool {
         switch String(describing: type(of: layer)) {
         case "ImageLayer":
-            guard let contents = layer.contents, CFGetTypeID(contents as CFTypeRef) == CGImage.typeID else { return false }
-            return (contents as! CGImage).colorSpace?.model == .monochrome
+            // Read by selector: QuartzCore does not declare it.
+            return layer.responds(to: NSSelectorFromString("contentsMultiplyColor")) && layer.value(forKey: "contentsMultiplyColor") != nil
         case "ColorShapeLayer":
             guard let shape = layer.sublayers?.first as? CAShapeLayer, shape.strokeColor == nil, let path = shape.path else { return false }
             let ink = path.boundingBoxOfPath, box = shape.bounds
