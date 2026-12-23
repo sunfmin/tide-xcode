@@ -554,9 +554,11 @@ enum Evidence {
         let bars = shown.filter { $0.role == "toolbar" }.map(\.frame)
         // What a bar covers or fades of what scrolls by it: the scroll edge
         // effect runs from the bar to the nearer edge of the window (ADR
-        // 0039), or of the sheet it is in: the smallest container around it.
+        // 0039), or of the sheet it is in: the smallest container around it,
+        // half a point aside, as a half-height sheet, drawn scaled, starts
+        // 1e-14 inside its bar right to left (iOS 27.2).
         let fades = bars.map { bar in
-            let plane = shown.filter { $0.role == "container" }.map(seen).filter { $0.contains(bar) }.min { $0.width * $0.height < $1.width * $1.height } ?? scene
+            let plane = shown.filter { $0.role == "container" }.map(seen).filter { $0.insetBy(dx: -0.5, dy: -0.5).contains(bar) }.min { $0.width * $0.height < $1.width * $1.height } ?? scene
             let up = bar.midY < plane.midY
             return (rect: bar.union(CGRect(x: bar.minX, y: up ? plane.minY : plane.maxY, width: bar.width, height: 0)), up: up)
         }

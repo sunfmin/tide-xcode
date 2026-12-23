@@ -1806,7 +1806,9 @@ final class SimulatorTests: XCTestCase {
     /// end, has the color of its own ground, a token's in light and the
     /// app's own in dark, never that of the dimmed screen its round corners
     /// show: a picture scrolled under its bar left those alone to read (a QA
-    /// trial of 0.1.205). Opt in as the tests above.
+    /// trial of 0.1.205). Every text wholly below its bar has its colors,
+    /// right to left too, where its bar lies a rounding error outside it (a
+    /// QA trial of 0.1.208). Opt in as the tests above.
     func testAHalfHeightSheetScrolledToItsEndHasItsOwnGroundsColor() throws {
         try optIn()
         let copy = try IOSHostTests.copyOfTasks()
@@ -1857,12 +1859,17 @@ final class SimulatorTests: XCTestCase {
         let hosts = try leased(copy, scratch)
         defer { hosts.close() }
         for (scheme, ground) in [("light", "#F2F2F7"), ("dark", "#663399")] {
-            for scenario in ["detail", "detail-end"] {
-                let variant = Variant("iphone-\(scheme)", platform: "iPhone", width: 393, height: 852, dark: scheme == "dark")
-                let drawn = try Captures.capture(hosts, scenario, store: variant, to: scratch.appendingPathComponent("\(scenario)-\(scheme).png").path)
+            for (scenario, locale) in [("detail", "en"), ("detail-end", "en"), ("detail", "ar-EG"), ("detail-end", "ar-EG")] {
+                let said = "\(scenario), \(locale), \(scheme)"
+                let variant = Variant("iphone-\(scheme)-\(locale)", platform: "iPhone", width: 393, height: 852, dark: scheme == "dark", locale: locale)
+                let drawn = try Captures.capture(hosts, scenario, store: variant, to: scratch.appendingPathComponent("\(scenario)-\(scheme)-\(locale).png").path)
                 let sheet = try XCTUnwrap(drawn.elements.first { $0.role == "container" }, "\(drawn.elements)")
                 XCTAssertGreaterThan(sheet.frame[1], 300, "half the screen's height: \(sheet)")
-                XCTAssertEqual(sheet.background, ground, "\(scenario), \(scheme): \(drawn.elements)")
+                XCTAssertEqual(sheet.background, ground, "\(said): \(drawn.elements)")
+                let bar = try XCTUnwrap(drawn.elements.first { $0.role == "toolbar" }, said).frame
+                let texts = drawn.elements.filter { $0.role == "text" && $0.frame[1] >= bar[1] + bar[3] && $0.frame[1] + $0.frame[3] <= sheet.frame[1] + sheet.frame[3] }
+                XCTAssertGreaterThan(texts.count, 1, said)
+                for text in texts { XCTAssertTrue(text.foreground != nil && text.background != nil, "\(said): \(text)") }
             }
         }
     }
