@@ -148,6 +148,22 @@ final class EvidenceTests: XCTestCase {
         XCTAssertEqual(background([CGRect(x: 3, y: 0, width: 27, height: 3)]), "#FFFFFF", "it reaches the trailing side")
     }
 
+    /// A button style's bezel is none of its row's ground, though it reaches
+    /// the row's sides: one that fills the row whole leaves it none, and
+    /// what the row shows beside a narrower one is the row's. One no button
+    /// draws, a fill the app composites, is the row's.
+    func testABezelIsNoneOfItsRowsGroundThoughItReachesItsSides() throws {
+        let png = try EvidenceTests.png(Array(repeating: 0xBDC0C3, count: 7) + Array(repeating: 0xCC3366, count: 3), side: 3)
+        let row = Found(id: "row", role: "container", frame: CGRect(x: 0, y: 0, width: 30, height: 3))
+        func background(_ bezel: CGRect, button: Bool = true) -> String? {
+            Evidence.elements([row] + (button ? [Found(id: "lift", role: "button", frame: bezel)] : []), png: png, scale: 1, window: row.frame.size,
+                              drawings: Drawings(bezels: [.init(frame: bezel, opaque: false)]))[0].background
+        }
+        XCTAssertNil(background(row.frame), "it fills the row")
+        XCTAssertEqual(background(CGRect(x: 0, y: 0, width: 21, height: 3)), "#CC3366", "the row shows beside it")
+        XCTAssertEqual(background(row.frame, button: false), "#BDC0C3", "the app's own fill")
+    }
+
     /// A shape in the label of a button whose style draws an opaque bezel is
     /// no style's fill, whatever its color; the one the button stands on,
     /// larger than the bezel, is none of its label's.
