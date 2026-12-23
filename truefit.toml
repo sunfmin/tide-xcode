@@ -1361,6 +1361,12 @@ source = "docs/adr/0053-a-picture-in-a-control.md:9"
 check = ["test MacCanvasInkTests/testWordsOverABarOfShapesAreReadAsTheyAreDrawn, SimulatorTests/testWordsOverABarOfShapesAreReadAsTheyAreDrawn"]
 
 [[promise]]
+name = "each-line-is-read-on-the-ground-beside-it"
+says = "Each line of its words is read on the ground beside it."
+source = "docs/adr/0053-a-picture-in-a-control.md:9"
+check = ["test EvidenceTests/testWordsOnASkyAreReadOnTheGroundBesideEachLine, MacCanvasInkTests/testWordsOverAGradientAreReadOnTheGroundBesideEachLine, SimulatorTests/testWordsOverAGradientAreReadOnTheGroundBesideEachLine"]
+
+[[promise]]
 name = "what-hangs-over-a-control-is-none-of-its-words"
 says = "A picture that reaches into the box of a control's words, most of it outside the control, is none of them, unless a text stands on it."
 source = "docs/adr/0053-a-picture-in-a-control.md:11"

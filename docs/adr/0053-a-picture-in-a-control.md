@@ -6,7 +6,7 @@ Accepted 2026-12-16, Claude for Felix, after a trial whose quilt of `Canvas` but
 
 Neither a control's text color nor its prominence is read where it draws a picture: a `Canvas` or an image, each of which SwiftUI draws in a layer of its own class. A caption beside the picture and a fill around a symbol are read as before. Text over a picture is unjudged.
 
-A control's text color, and what it is drawn on, are read inside the layers SwiftUI draws text in, a class no shape shares. Amended 2026-12-17, after a trial whose words at 6.6:1 over a grey bar of shapes were an error at the bar's 2.97:1.
+A control's text color, and what it is drawn on, are read inside the layers SwiftUI draws text in, a class no shape shares. Amended 2026-12-17, after a trial whose words at 6.6:1 over a grey bar of shapes were an error at the bar's 2.97:1. Each line of its words is read on the ground beside it. Amended 2026-12-23, after a trial whose three cream lines over a sky were an error at 1.30:1, a band of the sky read as words.
 
 A picture that reaches into the box of a control's words, most of it outside the control, is none of them, unless a text stands on it. Amended 2026-12-23, after a trial whose clothes peg, a `Canvas` over a note's top, was an error at 1.41:1, its foot read as the title.
 
@@ -23,6 +23,8 @@ A container's fill is none of a picture's colors either, in it or behind it: wha
 The button's size, as `mac_sizing` tells a tile: a large `.borderedProminent` button is as large, and a quilt's small blocks are smaller. Accessibility: a label reads the same over a picture as over words.
 
 ## Limits
+
+A ground that changes by over 1.25:1 within one line may be read as words.
 
 Shapes hung over a control's edge, and a picture's shadow 4 points tall or more in a text's box, may still be read as words.
 

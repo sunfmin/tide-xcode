@@ -117,6 +117,24 @@ final class FilterTests: XCTestCase {
         XCTAssertTrue(near(drawn, own), "\(drawn), unfiltered \(own)")
     }
 
+    /// A filtered scroll view in a sidebar is drawn filtered, its content
+    /// neither left out nor drawn over by itself, unfiltered.
+    func testAMacCaptureDrawsASidebarsFilteredScrollView() throws {
+        let tall = SwiftUI.Canvas { context, size in
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(red: 0.9, green: 0.6, blue: 0.3)))
+        }.frame(height: 900)
+        // Without its indicators, vibrant layers no filter is drawn over.
+        for (name, sidebar) in [("a scroll view", AnyView(ScrollView(showsIndicators: false) { tall }.colorMultiply(tint))),
+                                ("a list", AnyView(List { tall }.scrollIndicators(.never).colorMultiply(tint)))] {
+            let canvas = TideHost.Canvas(Variant("mac", platform: "Mac", width: 800, height: 600, dark: false), whole: false)
+            defer { canvas.close() }
+            canvas.place(NSHostingView(rootView: NavigationSplitView { sidebar } detail: { Color.white }))
+            let drawn = try colors(canvas, [(100, 300)])
+            XCTAssertTrue(near(drawn, [[34, 77, 54]]), "\(name): \(drawn)")
+            XCTAssertEqual(canvas.undrawn, [], name)
+        }
+    }
+
     /// The colors a capture's evidence gives a text, which `contrast` reads,
     /// are the filtered ones.
     func testATextsColorsAreReadFiltered() throws {

@@ -62,8 +62,13 @@ enum Filters {
     /// Whether `layer` is glass's or a scroll pocket's, with effects of the
     /// system's own: `Vibrancy` and `ScrollPocket` draw those.
     private static func isSystems(_ layer: CALayer) -> Bool {
-        ["CABackdropLayer", "CAChameleonLayer"].contains(String(describing: type(of: layer))) || layer.delegate.map { String(describing: type(of: $0)) } == "NSScrollPocket"
+        ["CABackdropLayer", "CAChameleonLayer"].contains(String(describing: type(of: layer))) || isPocket(layer)
     }
+
+    private static func isPocket(_ layer: CALayer) -> Bool { layer.delegate.map { String(describing: type(of: $0)) } == "NSScrollPocket" }
+
+    /// The scroll pockets `layer` holds.
+    private static func pockets(in layer: CALayer) -> [CALayer] { isPocket(layer) ? [layer] : (layer.sublayers ?? []).flatMap(pockets) }
 
     private static func isFiltered(_ layer: CALayer) -> Bool {
         guard let filters = layer.filters, !filters.isEmpty else { return false }
@@ -124,7 +129,10 @@ enum Filters {
         return extent
     }
 
-    /// `area` of `layer`, unfiltered and opaque, as `cacheDisplay` draws it.
+    /// `area` of `layer`, unfiltered and opaque, as `cacheDisplay` draws it,
+    /// but for its scroll pockets, which `ScrollPocket` draws over the
+    /// capture: a column's holds a gradient that blends with its backdrop
+    /// alone, and `render` lays it over all drawn so far, erasing it (macOS 27.3).
     private static func own(_ layer: CALayer, in area: CGRect, scale: Double) throws -> CGImage {
         let width = Int((area.width * scale).rounded()), height = Int((area.height * scale).rounded())
         // Of the area's size in points, so that a shadow, which no transform
@@ -136,7 +144,7 @@ enum Filters {
         context.translateBy(x: -area.minX, y: -area.minY)
         let opacity = layer.opacity
         still { layer.opacity = 1 }
-        layer.render(in: context)
+        Vibrancy.hiding(pockets(in: layer)) { layer.render(in: context) }
         still { layer.opacity = opacity }
         return context.makeImage()!
     }
