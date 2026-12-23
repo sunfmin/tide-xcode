@@ -1,0 +1,10 @@
+{
+  "tree": "a94e534fc6b2fbde7583a66a5d7729d684199b23+616104e7f7d48403",
+  "lines": 192,
+  "serves": "tide-xcode#829",
+  "considered": "a script of this repo (the directories are the tool's own facts, and an app's author needs it too), git clean -X (would take evidence and hand-written files under .build), see() for the project check (refuses old trials its newer rules no longer accept)",
+  "reviewer": "codex:01a2a17b-e588-7b01-a514-4573edc70577:default",
+  "author": "claude-code:59b7195e-ceab-57ad-8639-77a33b26b2bd:opus",
+  "cut": "In project/clean.mbt, inline the single-use swiftpm_dir in build_products and replace parents plus running with one insertion-ordered map from pid to (parent, command), reusing it for ancestry and reporting. In service/project.mbt, have is_project return the validated manifest path so see need not construct it again.",
+  "answer": "made all three cuts"
+}

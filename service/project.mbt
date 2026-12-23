@@ -63,9 +63,11 @@ priv struct Seen {
 }
 
 ///|
-/// Refuses a directory that holds no project `new` made.
-async fn is_project(dir : String) -> Unit {
-  if !@fs.exists(at(dir, @project.manifest_path)) {
+/// The manifest's path in the project at `dir`, refused when it holds no
+/// project `new` made.
+async fn manifest_of(dir : String) -> String {
+  let path = at(dir, @project.manifest_path)
+  if !@fs.exists(path) {
     raise Stop(
       @core.Answer::refuse(
         NotAProject,
@@ -74,6 +76,7 @@ async fn is_project(dir : String) -> Unit {
       ),
     )
   }
+  path
 }
 
 ///|
@@ -82,8 +85,7 @@ async fn is_project(dir : String) -> Unit {
 /// problem. `manifest`, when given, stands for the one on disk: the one
 /// `version` or `add` is about to write.
 async fn see(dir : String, manifest? : @project.Manifest) -> Seen {
-  let path = at(dir, @project.manifest_path)
-  is_project(dir)
+  let path = manifest_of(dir)
   let manifest = match manifest {
     Some(m) => m
     None => read(path, "the manifest", @project.Manifest::read)

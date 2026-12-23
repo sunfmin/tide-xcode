@@ -1,16 +1,13 @@
 // What `clean` removes of a project, and who keeps it from it.
 
 ///|
-/// SwiftPM's own build directory in the project, `swift test`'s of `check`.
-let swiftpm_dir : String = ".build/out"
-
-///|
 /// What the project's directory holds of a build and nothing else: each is
 /// made again by the next command that needs it. The rest of `.build/` is
-/// evidence, logs and what a person or an agent put there. `preflight` is
+/// evidence, logs and what a person or an agent put there. `out` is SwiftPM's
+/// own, `check`'s `swift test` among its writers; `preflight` is
 /// written by scripts/qa-preflight.sh.
 pub let build_products : FixedArray[String] = [
-  swiftpm_dir,
+  ".build/out",
   derived_data_dir,
   scenes_dir,
   "\{check_dir}/preflight",
@@ -39,29 +36,28 @@ pub fn at_work(
       inside.push(pid)
     }
   }
-  let parents : Map[String, String] = Map([])
-  let running : Array[(String, String)] = []
+  // Each process's parent and command, by its id.
+  let running : Map[String, (String, String)] = Map([])
   for line in ps.split("\n") {
     let line = line.trim()
     guard line.find(" ") is Some(i) else { continue }
     let rest = line[i:].trim()
     guard rest.find(" ") is Some(j) else { continue }
-    let pid = line[:i].to_owned()
-    parents[pid] = rest[:j].to_owned()
-    running.push((pid, rest[j:].trim().to_owned()))
+    running[line[:i].to_owned()] = (
+      rest[:j].to_owned(),
+      rest[j:].trim().to_owned(),
+    )
   }
-  let askers : Array[String] = []
-  let mut up = Some(asker.to_string())
-  while up is Some(pid) && !askers.contains(pid) {
-    askers.push(pid)
-    up = parents.get(pid)
+  let mut up = asker.to_string()
+  while running.get(up) is Some((parent, _)) {
+    running.remove(up)
+    up = parent
   }
   running
-  .filter(p => {
-    !askers.contains(p.0) &&
-    (inside.contains(p.0) || dirs.iter().any(d => names(p.1, d)))
-  })
-  .map(p => "\{p.0} `\{p.1.iter().take(160).collect() |> String::from_array}`")
+  .iter()
+  .filter(p => inside.contains(p.0) || dirs.iter().any(d => names(p.1.1, d)))
+  .map(p => "\{p.0} `\{p.1.1.iter().take(160).collect() |> String::from_array}`")
+  .collect()
 }
 
 ///|

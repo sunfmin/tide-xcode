@@ -3,7 +3,7 @@
 /// with the bytes it took. Refused while a process works in the project;
 /// one that holds a file git tracks is left whole.
 async fn clean(dir : String) -> @core.Answer {
-  is_project(dir)
+  manifest_of(dir) |> ignore
   let real = @fs.realpath(dir)
   let ps = asked("/bin/ps", ["-axww", "-o", "pid=,ppid=,command="])
   let cwds = asked("/usr/sbin/lsof", ["-n", "-P", "-w", "-d", "cwd", "-Fpn"])
