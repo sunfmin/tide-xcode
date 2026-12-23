@@ -687,7 +687,7 @@ let served_codes : String =
   #|}
 
 ///|
-async test "unserved names every language Foundation has no data for, and a nearest locale it has" {
+async test "locale_warnings names every language Foundation has no data for, and a nearest locale it has" {
   @scratch.with_dir("served", async fn(root) {
     let letters = "abcdefghijklmnopqrstuvwxyz".iter().map(c => "\{c}").collect()
     let codes = []
@@ -699,15 +699,15 @@ async test "unserved names every language Foundation has no data for, and a near
         }
       }
     }
-    let unserved = @project.unserved(codes)
-    let near = unserved.filter(u => u.nearest is Some(_))
+    // The locale each warning names, then the nearest, where it names one.
+    let warned = @project.locale_warnings(FixedArray::from_array(codes)).map(w => {
+      w.split("`").map(p => p.to_owned()).to_array()
+    })
+    let near = warned.filter(w => w.length() > 3)
     put("\{root}/served.swift", served_codes)
     let ran = @process.run(
       "swift",
-      [
-        "\{root}/served.swift",
-        ..near.map(u => "\{u.locale}=\{u.nearest.unwrap_or("")}"),
-      ],
+      ["\{root}/served.swift", ..near.map(w => "\{w[1]}=\{w[3]}")],
       stdout=Collect,
     )
     let lines = ran
@@ -720,7 +720,7 @@ async test "unserved names every language Foundation has no data for, and a near
     // The cause: Egyptian Arabic, whose nearest is Arabic's.
     assert_true(served.contains("ar") && !served.contains("arz"))
     // Each code that differs, not two lists of hundreds.
-    let without = Map::from_array(unserved.map(u => (u.locale, true)))
+    let without = Map::from_array(warned.map(w => (w[1], true)))
     assert_eq(served.filter(c => without.contains(c)), [])
     let with_data = Map::from_array(served.map(c => (c, true)))
     assert_eq(
@@ -728,7 +728,7 @@ async test "unserved names every language Foundation has no data for, and a near
       [],
     )
     assert_eq(
-      near.map(u => u.locale).filter(c => !lines.contains("nearest \{c}")),
+      near.map(w => w[1]).filter(c => !lines.contains("nearest \{c}")),
       [],
     )
   })

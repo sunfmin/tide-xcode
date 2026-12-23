@@ -103,19 +103,11 @@ fn holds(words : String, word : String) -> Bool {
 }
 
 ///|
-/// A locale whose language the platform has no data for.
-#derive(Eq, Debug)
-pub(all) struct Unserved {
-  locale : String
-  /// The platform's own locale nearest it, when its language is a variety of
-  /// one the platform has.
-  nearest : String?
-}
-
-///|
-/// Each of `locales` whose language the platform has no data for, whatever
-/// the script and region it names.
-pub fn unserved(locales : Array[String]) -> Array[Unserved] {
+/// A warning for each of `locales` whose language the platform has no data
+/// for, whatever the script and region it names: what falls back in it, and
+/// the platform's nearest locale, when its language is a variety of one the
+/// platform has.
+pub fn locale_warnings(locales : FixedArray[String]) -> Array[String] {
   let found = []
   for locale in locales {
     let language = locale
@@ -124,24 +116,17 @@ pub fn unserved(locales : Array[String]) -> Array[Unserved] {
       .map(l => l.to_owned())
       .unwrap_or(locale)
     if !holds(served_languages, language) {
-      let nearest = regional_forms
-        .iter()
-        .find_first(f => holds(f.1, language))
-        .map(f => f.0)
-      found.push({ locale, nearest, })
+      let instead = match
+        regional_forms.iter().find_first(f => holds(f.1, language)) {
+        Some((nearest, _)) =>
+          "`\{nearest}` is the nearest the platform has data for: name it in place of `\{locale}` for its dates, numbers and direction"
+        None =>
+          "keep it if that suits the language, or name a locale the platform has data for"
+      }
+      found.push(
+        "the platform has no data for the locale `\{locale}`: its dates and numbers are written as English and its screens laid out left to right, whatever its script; \{instead}",
+      )
     }
   }
   found
-}
-
-///|
-/// What falls back in the locale, and what to name in its place.
-pub fn Unserved::warning(self : Unserved) -> String {
-  let instead = match self.nearest {
-    Some(l) =>
-      "`\{l}` is the nearest the platform has data for: name it in place of `\{self.locale}` for its dates, numbers and direction"
-    None =>
-      "keep it if that suits the language, or name a locale the platform has data for"
-  }
-  "the platform has no data for the locale `\{self.locale}`: its dates and numbers are written as English and its screens laid out left to right, whatever its script; \{instead}"
 }

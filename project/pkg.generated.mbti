@@ -68,6 +68,8 @@ pub let listing_kind : String
 
 pub let listing_path : String
 
+pub fn locale_warnings(FixedArray[String]) -> Array[String]
+
 pub let manifest_kind : String
 
 pub let manifest_path : String
@@ -169,8 +171,6 @@ pub fn undrawn(String?, Array[String]) -> Array[Undrawn]
 pub fn unjudged_screens(Array[(String, String)], Array[String]) -> String?
 
 pub fn unnamed_screenshots(Manifest, Array[Shot], Array[(String, String)]) -> Array[Gap]
-
-pub fn unserved(Array[String]) -> Array[Unserved]
 
 pub fn untranslated(Manifest, Array[File], Array[Step], Array[(String, String)]) -> Array[Untranslated]
 
@@ -438,13 +438,6 @@ pub(all) struct Undrawn {
   key : String
   forms : Array[String]
 }
-
-#derive(Eq, @debug.Debug)
-pub(all) struct Unserved {
-  locale : String
-  nearest : String?
-}
-pub fn Unserved::warning(Self) -> String
 
 #derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct Untranslated {
