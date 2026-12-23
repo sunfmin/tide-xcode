@@ -244,6 +244,7 @@ pub(all) struct DrawnElement {
   under : Array[Overlap]
   hidden : Bool
   hit : Array[Double]?
+  symbol : Array[Double]?
   background : String?
   points : Double?
   largest : Double?
@@ -273,6 +274,7 @@ pub struct Element {
   width : Double?
   height : Double?
   hit : Box?
+  symbol : Box?
   truncated : Bool
   cut : String?
   broken : Bool
