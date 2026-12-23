@@ -184,6 +184,17 @@ fn Element::anonymous(self : Element) -> Bool {
 }
 
 ///|
+/// How a finding names `self`: its id, quoted, and with no semantic one its
+/// words too, as that id stands for other elements in other captures.
+fn Element::called(self : Element) -> String {
+  match (self.text, self.label) {
+    (Some(t), _) | (None, Some(t)) if self.anonymous() && t.trim() != "" =>
+      "`\{self.id}` \"\{t.trim()}\""
+    _ => "`\{self.id}`"
+  }
+}
+
+///|
 /// Whether `self` is a cell or the header of a Mac's `Table`: the system
 /// places and fills it, and what it holds is the app's.
 fn Element::table_part(self : Element) -> Bool {
