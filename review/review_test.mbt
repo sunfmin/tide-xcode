@@ -4589,8 +4589,17 @@ test "every rule's finding names in its fix the topic that holds the rule's fine
   assert_true(found.length() >= 3)
   for f in found {
     let f = f.finding()
+    guard @review.Rule::all()
+      .iter()
+      .find_first(r => @help.Table::code(r) == f.rule())
+      is Some(rule) else {
+      fail("no rule \{f.rule()}")
+    }
+    let topic = @help.Table::code(rule.topic())
     assert_true(
-      f.fix().contains("`tide-xcode help rules`, `\{f.rule()}`"),
+      f
+      .fix()
+      .has_suffix("(the rule: `tide-xcode help \{topic}`, `\{f.rule()}`)"),
       msg=f.fix(),
     )
   }

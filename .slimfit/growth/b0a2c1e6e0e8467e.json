@@ -1,0 +1,9 @@
+{
+  "tree": "fbb8728303402f4e9aa730798b5b5f21ad3e6e84+432565dd7f835aad",
+  "lines": 86,
+  "serves": "tide-xcode#871",
+  "considered": "@help.table_markdown, Rule::all and Help::topic (all reused); a hand-written list of rules per page (a second home of the fact); the review_rule table (deleted)",
+  "reviewer": "grok:01a2a515-c8de-7810-aa86-b1496a079a70:grok-4.7-build",
+  "author": "claude-code:99d2a10d-1bcd-5db8-853c-9209d4143fdb:opus",
+  "as_is": "The new lines are RuleTopic, its Table code and help, and Rule::topic's total match, which the index, the four pages, and the finding suffix all derive from; rules() reuses Rule::all, the pages reuse table_markdown, and the four .topic calls are the one-topic builder."
+}
