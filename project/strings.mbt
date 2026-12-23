@@ -153,15 +153,15 @@ priv struct Use {
 ///|
 /// The app's localizable strings: its string catalog's entries, and each
 /// key its sources use.
-pub struct Strings {
-  priv source : String
-  priv entries : Array[Entry]
-  priv uses : Array[Use]
+struct Strings {
+  source : String
+  entries : Array[Entry]
+  uses : Array[Use]
   /// The sample catalog's entries.
-  priv samples : Array[Entry]
+  samples : Array[Entry]
   /// Whether a source looks its sample's words up in the locale its
   /// scenarios are built in (`SampleLocale.words`).
-  priv looked_up : Bool
+  looked_up : Bool
 }
 
 ///|
