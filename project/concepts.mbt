@@ -13,7 +13,7 @@ let dropped_field : String = "Dropped"
 
 ///|
 /// The field of an app's own concept saying what opening a part of its first
-/// screen is (ADR 0134).
+/// screen is (ADR 0135).
 let opens_field : String = "Opens"
 
 ///|

@@ -1,4 +1,4 @@
-# 0134 · A drawing's part opens in the drawing
+# 0135 · A drawing's part opens in the drawing
 
 Accepted 2026-12-23, Claude for Felix, from the finding that the opened item was one panel in eight iPad apps of eight, whatever the subject: name, picture in a card, button, fact rows, note, on the system's grey. It amends [ADR 0126](0126-concepts-are-taken-before-any-is-preferred.md) and, for a drawing, [ADR 0062](0062-the-content-takes-the-wide-place.md).
 
