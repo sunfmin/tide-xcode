@@ -7,6 +7,22 @@ priv struct Picture {
 }
 
 ///|
+/// The PNG at `path` that evidence gives the digest `digest`: none when that
+/// is no SHA-256.
+fn Picture::named(path : String, digest : String) -> Picture? {
+  digest
+  .strip_prefix("sha256:")
+  .map(sha256 => { sha256: sha256.to_owned(), path, })
+}
+
+///|
+/// Whether the file is there and still the one named.
+async fn Picture::held(self : Picture) -> Bool {
+  let bytes = @fs.read_binary(self.path) catch { _ => return false }
+  @approval.sha256_hex(bytes) == self.sha256
+}
+
+///|
 /// Whether the PNGs `a` and `b` are one version of a screen: the one place
 /// two drawn frames are compared (ADR 0037). A file that is missing or no
 /// longer the one its record names, or that `/usr/bin/sips` does not read,
@@ -16,8 +32,7 @@ async fn same_version(a : Picture, b : Picture) -> Bool {
     return true
   }
   for picture in [a, b] {
-    let bytes = @fs.read_binary(picture.path) catch { _ => return false }
-    if @approval.sha256_hex(bytes) != picture.sha256 {
+    if !picture.held() {
       return false
     }
   }
@@ -46,11 +61,7 @@ async fn unchanged(
     of.captures().iter().find_first(c => c.id() == id)
   }
   let picture = (c : @review.Capture) => {
-    guard c.image is Some(path) &&
-      c.digest.strip_prefix("sha256:") is Some(sha256) else {
-      None
-    }
-    Some(Picture::{ sha256: sha256.to_owned(), path, })
+    c.image.bind(path => Picture::named(path, c.digest))
   }
   let kept = @async.all(
     @review.scope(evidence, Some(base)).changed
@@ -88,6 +99,32 @@ async fn bitmap_of(png : String, out : String) -> Bytes {
   let bytes = @fs.read_binary(out)
   @fs.remove(out, allow_missing=true)
   bytes
+}
+
+///|
+/// The digest of each of `spots`, by its name, as its picture draws it now:
+/// one whose picture is no longer the one the request names, or that `sips`
+/// does not read, is left out.
+async fn spot_digests(spots : Array[@review.Spot]) -> Array[(String, String)] {
+  @scratch.with_dir("spots-", async fn(dir) {
+    @async.all(
+      spots.mapi((i, spot) => {
+        async fn() {
+          guard Picture::named(spot.image, spot.picture) is Some(picture) &&
+            picture.held() else {
+            None
+          }
+          let bitmap = bitmap_of(spot.image, "\{dir}/\{i}.bmp") catch {
+            _ => return None
+          }
+          spot.digest(bitmap).map(d => (spot.name, d))
+        }
+      }),
+      max_concurrency=comparing,
+    ).filter_map(d => d)
+  }) catch {
+    _ => []
+  }
 }
 
 ///|

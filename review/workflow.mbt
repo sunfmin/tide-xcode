@@ -74,13 +74,22 @@ pub let record_kind : String = "tide-xcode.review"
 pub let explanations_kind : String = "tide-xcode.explanations"
 
 ///|
+/// The FNV-1a hash of nothing, 64 bits.
+let fnv_start : UInt64 = 0xcbf29ce484222325UL
+
+///|
+/// The FNV-1a hash `h` with `value` hashed after what it holds.
+fn fnv(h : UInt64, value : Int32) -> UInt64 {
+  (h ^ value.to_uint64()) * 0x100000001b3UL
+}
+
+///|
 /// A digest of `text`: FNV-1a over its code points, 64 bits, in hex. It
 /// tells content that changed, not who changed it: it is no signature.
 pub fn digest(text : String) -> String {
-  let mut h : UInt64 = 0xcbf29ce484222325UL
+  let mut h = fnv_start
   for c in text {
-    h = h ^ c.to_int().to_uint64()
-    h = h * 0x100000001b3UL
+    h = fnv(h, c.to_int())
   }
   let digits = "0123456789abcdef"
   let buf = StringBuilder()
@@ -786,6 +795,11 @@ pub struct Record {
   /// by which `--last` asks again only of those an upgrade changed: none in
   /// a record from before it kept them.
   guidance : FixedArray[(String, String)]
+  /// The digest of each element its findings name (`Spot::digest`), by its
+  /// `Judged::spot`, by which the next review tells whether it is as it was:
+  /// none where its picture was not read, nor in a record from before it
+  /// kept them.
+  elements : FixedArray[(String, String)]
   /// The tide-xcode that made the request it answers: none in a record from
   /// before requests named it.
   made_by : String?
@@ -810,6 +824,7 @@ fn Record::body(self : Record) -> Map[String, Json] {
       ("captures", self.captures),
       ("inputs", self.inputs),
       ("guidance", self.guidance),
+      ("elements", self.elements),
     ] {
     if kept.1.length() > 0 {
       body[kept.0] = Json::object(
@@ -1190,6 +1205,15 @@ pub fn Record::lacks(self : Record, request : Json, digest : String) -> Lacked? 
 }
 
 ///|
+/// The digests `now` of the elements named, and those of `kept` of others.
+fn with_kept(
+  now : Array[(String, String)],
+  kept : Array[(String, String)],
+) -> Array[(String, String)] {
+  [..now, ..kept.filter(k => !now.iter().any(n => n.0 == k.0))]
+}
+
+///|
 /// The record with a rerun's answers to what it lacked added to its own,
 /// sealed again: `verdict` on the captures left out, each finding of it
 /// that states none the record lists already and that `refuted`, by its
@@ -1201,6 +1225,7 @@ pub fn Record::completed(
   preferences : Array[Preference],
   uncompared : Array[Uncompared],
   refuted~ : Array[Refuted] = [],
+  elements~ : Array[(String, String)] = [],
 ) -> Record {
   let asked_before = self.verdict.findings.length()
   let (verdict, findings) = match verdict {
@@ -1230,6 +1255,9 @@ pub fn Record::completed(
     ),
     preferences: FixedArray::from_array([..self.preferences, ..preferences]),
     uncompared: FixedArray::from_array(uncompared),
+    elements: FixedArray::from_array(
+      with_kept(elements, Array::from_fixed_array(self.elements)),
+    ),
     digest: "",
   }
   { ..r, digest: r.seal(), }
@@ -1264,12 +1292,45 @@ fn Record::stands(
   captures : Array[(String, String)],
   inputs : Array[(String, String)],
 ) -> Bool {
+  self.holds(finding, captures) && self.plan_stands(finding, inputs)
+}
+
+///|
+/// Whether `finding` rests on no design plan, or on the one `inputs` hold
+/// still.
+fn Record::plan_stands(
+  self : Record,
+  finding : Judged,
+  inputs : Array[(String, String)],
+) -> Bool {
   let plan = (i : (String, String)) => i.0 == "plan"
-  self.holds(finding, captures) &&
-  (
-    !finding.on_plan ||
-    self.inputs.iter().find_first(plan) == inputs.iter().find_first(plan)
-  )
+  !finding.on_plan ||
+  self.inputs.iter().find_first(plan) == inputs.iter().find_first(plan)
+}
+
+///|
+/// Whether `finding`, on a capture redrawn since this record, is a fault the
+/// record holds as a review item there, on an element that is as it was by
+/// `elements`, the digests of those named now: what was drawn anew is the
+/// rest of the screen, which makes the fault no worse.
+fn Record::let_by(
+  self : Record,
+  finding : Judged,
+  inputs : Array[(String, String)],
+  elements : Array[(String, String)],
+) -> Bool {
+  guard finding.spot() is Some(spot) else { return false }
+  let now = elements.iter().find_first(e => e.0 == spot)
+  now is Some(_) &&
+  now == self.elements.iter().find_first(e => e.0 == spot) &&
+  self.findings
+  .iter()
+  .any(j => {
+    j.severity == Review &&
+    j.capture == finding.capture &&
+    j.same(finding) &&
+    self.plan_stands(j, inputs)
+  })
 }
 
 ///|
@@ -1351,6 +1412,9 @@ fn Carried::new(
 /// it. One that `joined` names, the answer to `Restatement::between`, is
 /// listed with the key of the verdict's finding it states again. One that
 /// `refuted` names, the answer to the verdict's `Recheck`, is not listed.
+/// One `last` let by as a review item on the same element of the same
+/// capture stays one where only the rest of the screen was drawn anew, by
+/// `elements`, the `Spot::digest` of each element the verdict names.
 /// `guidance` is the request's `entries`, `made_by` the tide-xcode that made
 /// it.
 pub fn Record::new(
@@ -1367,21 +1431,38 @@ pub fn Record::new(
   uncompared~ : Array[Uncompared] = [],
   inputs~ : Array[(String, String)] = [],
   guidance~ : Array[(String, String)] = [],
+  elements~ : Array[(String, String)] = [],
   made_by? : String,
 ) -> Record {
   let carried = Carried::new(verdict, captures, inputs, last, refuted~)
   let s = carried.standing.length()
+  // Those of the standing findings, whose captures are as they were.
+  let kept = match last {
+    Some(last) =>
+      last.elements
+      .iter()
+      .filter(e => carried.standing.iter().any(j => j.spot() == Some(e.0)))
+      .collect()
+    None => []
+  }
   let findings = [
     ..carried.standing,
     ..carried.others.filter_map(o => {
       match restated.iter().find_first(r => r.finding == o.0) {
-        None =>
+        None => {
+          let severity = if last is Some(last) &&
+            last.let_by(o.1, inputs, elements) {
+            @design.Review
+          } else {
+            o.1.severity
+          }
           Some(
             match verdict.findings[first_said(o.0, joined)].key() {
-              key if key == o.1.key() => o.1
-              key => { ..o.1, named: Some(key), }
+              key if key == o.1.key() => { ..o.1, severity, }
+              key => { ..o.1, severity, named: Some(key), }
             },
           )
+        }
         Some(r) =>
           if r.standing < s {
             None
@@ -1405,6 +1486,7 @@ pub fn Record::new(
     uncompared: FixedArray::from_array(uncompared),
     inputs: FixedArray::from_array(inputs),
     guidance: FixedArray::from_array(guidance),
+    elements: FixedArray::from_array(with_kept(elements, kept)),
     made_by,
     digest: "",
   }
@@ -1435,8 +1517,8 @@ pub(all) enum Given {
 pub fn Record::read(json : Json) -> Record raise @input.InputError {
   let o = @input.Obj::stamped(json, "the review record", record_kind, 1, [
     "request", "revision", "reviewer", "captures", "verdict", "findings", "restated",
-    "refuted", "preferences", "notes", "uncompared", "inputs", "guidance", made_by_field,
-    "digest",
+    "refuted", "preferences", "notes", "uncompared", "inputs", "guidance", "elements",
+    made_by_field, "digest",
   ])
   let claimed = o.string("digest")
   let written = json is Object(fields) &&
@@ -1489,6 +1571,7 @@ pub fn Record::read(json : Json) -> Record raise @input.InputError {
     ),
     inputs: digests(o, "inputs"),
     guidance: digests(o, "guidance"),
+    elements: digests(o, "elements"),
     made_by: o.string_or_none(made_by_field),
     digest: claimed,
   }

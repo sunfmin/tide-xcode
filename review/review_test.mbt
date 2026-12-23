@@ -972,25 +972,35 @@ test "a reviewer's review item is carried with its evidence, judged by the revie
 
 ///|
 /// The record a reviewer's `findings` on `request` make, `last` the record
-/// of the review before it, `restated` what the next reviewer said restates it.
+/// of the review before it, `restated` what the next reviewer said restates
+/// it, `picture` what every capture draws, a bitmap.
 fn reviewed(
   request : @review.Request,
   findings : Array[Json],
   last? : @review.Record,
   restated~ : Array[@review.Restated] = [],
+  picture? : Bytes,
 ) -> @review.Record raise {
-  let (digest, revision, captures) = @review.Request::read(
-    ToJson::to_json(request),
-  )
+  let json = ToJson::to_json(request)
+  let (digest, revision, captures) = @review.Request::read(json)
+  let verdict = verdict(request, findings)
+  let elements = match picture {
+    Some(picture) =>
+      @review.spots(json, verdict).filter_map(s => {
+        s.digest(picture).map(d => (s.name, d))
+      })
+    None => []
+  }
   let record = @review.Record::new(
     digest,
     revision,
     "reviewer",
-    verdict(request, findings),
+    verdict,
     captures~,
     last?,
     restated~,
-    inputs=@review.inputs(ToJson::to_json(request)),
+    inputs=@review.inputs(json),
+    elements~,
   )
   // As `review run` saves it and the next command reads it.
   let read = @review.Record::read(ToJson::to_json(record))
@@ -1192,6 +1202,83 @@ test "nothing stands on a changed capture, and another fault is judged anew" {
     let o = outcome(r, Some(reviewed(r, [other], last=let_by)))
     assert_eq(o.get("status"), Some("blocked"))
   }
+}
+
+///|
+test "a review item stays one on a capture redrawn elsewhere while its element is as it was, and is judged anew once that is redrawn" {
+  let submit = button("submit")
+  submit["frame"] = [10, 10, 50, 44]
+  // The title over the button, then the button itself, drawn anew: a window
+  // 100 points wide at 2 pixels a point.
+  let drawn = (title : Int32, fill : Int32) => {
+    picture((255, 255, 255), [
+      ((20, 0, 100, 10), (title, title, title)),
+      ((20, 20, 100, 88), (0, 0, fill)),
+    ])
+  }
+  let request = (digest : String, submit : Map[String, Json], plan : String) => {
+    let shown = capture("S", "s", [submit], digest~, size="100x80")
+    guard shown is Object(o) else { fail("no capture") }
+    o["image"] = "s.png"
+    @review.request(
+      evidence(digest, [shown]),
+      None,
+      system(),
+      @design.catalog(),
+      plan~,
+    )
+  }
+  let r1 = request("d1", submit, "Rows of 64 pt.")
+  let r2 = request("d2", submit, "Rows of 64 pt.")
+  let key = "reviewer:AD-006:S/s#submit"
+  let listed = (record : @review.Record) => {
+    record.findings.map(f => (f.key(), f.severity))
+  }
+  let let_by = reviewed(r1, [judged(r1, "review")], picture=drawn(0, 200))
+  let again = (r : @review.Request, last : @review.Record, now : Bytes) => {
+    reviewed(r, [judged(r, "warning")], last~, picture=now)
+  }
+  let elsewhere = again(r2, let_by, drawn(90, 200))
+  assert_eq(listed(elsewhere), [(key, Review)])
+  // What the reviewer answered stays whole.
+  assert_eq(elsewhere.verdict.findings[0].severity, Warning)
+  // So on, through a review of the same capture that says nothing of it.
+  let silent = reviewed(r2, [], last=elsewhere)
+  let r3 = request("d3", submit, "Rows of 64 pt.")
+  assert_eq(listed(again(r3, silent, drawn(180, 200))), [(key, Review)])
+  // The button drawn in another color, or saying something else.
+  assert_eq(listed(again(r2, let_by, drawn(0, 90))), [(key, Warning)])
+  let renamed = submit.copy()
+  renamed["label"] = "Join"
+  let r = request("d2", renamed, "Rows of 64 pt.")
+  assert_eq(listed(again(r, let_by, drawn(90, 200))), [(key, Warning)])
+  // A picture that was not read, in either review, tells nothing.
+  let unread = reviewed(r1, [judged(r1, "review")])
+  assert_eq(listed(again(r2, unread, drawn(90, 200))), [(key, Warning)])
+  let blind = reviewed(r2, [judged(r2, "warning")], last=let_by)
+  assert_eq(listed(blind), [(key, Warning)])
+  // Another fault of the element, by another entry.
+  let other = judged(r2, "warning", guidance="AD-075")
+  assert_eq(
+    listed(reviewed(r2, [other], last=let_by, picture=drawn(90, 200))),
+    [("reviewer:AD-075:S/s#submit", Warning)],
+  )
+  // One that rests on the plan is judged anew once that changed.
+  guard judged(r1, "review") is Object(planned) else { fail("no finding") }
+  planned["on_plan"] = true
+  let planned = reviewed(r1, [Json::object(planned)], picture=drawn(0, 200))
+  assert_eq(listed(again(r2, planned, drawn(90, 200))), [(key, Review)])
+  let r = request("d2", submit, "Rows of 70 pt.")
+  assert_eq(listed(again(r, planned, drawn(90, 200))), [(key, Warning)])
+  // A warning called a review item on the new picture is one from then.
+  let warned = reviewed(r1, [judged(r1, "warning")], picture=drawn(0, 200))
+  let eased = reviewed(
+    r2,
+    [judged(r2, "review")],
+    last=warned,
+    picture=drawn(90, 200),
+  )
+  assert_eq(listed(eased), [(key, Review)])
 }
 
 ///|
