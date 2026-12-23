@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "tide-xcode/hostwire"
 
 import {
@@ -403,9 +403,7 @@ pub(all) struct Stats {
   samples : Array[Double]
 }
 
-pub struct Telling {
-  // private fields
-}
+type Telling
 pub fn Telling::end(Self, Double, failed~ : Bool) -> Array[String]
 pub fn Telling::hear(Self, Mark) -> Array[String]
 pub fn Telling::new(String) -> Self
