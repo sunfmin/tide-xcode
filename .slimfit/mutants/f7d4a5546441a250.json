@@ -1,0 +1,16 @@
+{
+  "tree": "0cc439fff77dfd8ddca2519a6198a701af8f6552+d1fba762150c532c",
+  "picker": "codex:01a2a1f6-7a06-7382-9fda-d0793d7e5a0a:default",
+  "author": "claude-code:9d9dcbb2-bc79-5b74-b120-c8cb74d7c56e:opus",
+  "picks": {
+    "runtime": [
+      {
+        "name": "Sources/TideHost/Evidence.swift:756:60: replace == with != in Evidence.inView",
+        "why": "Repeated note text may mask an ink lookup that selects another label’s glyph bounds, leaving truncation results unchanged despite matching the wrong box.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 35
+}
