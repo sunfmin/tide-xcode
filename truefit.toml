@@ -1331,6 +1331,12 @@ source = "docs/adr/0053-a-picture-in-a-control.md:7"
 check = ["test MacCanvasInkTests/testAPictureButtonHasNoTextColorAndIsNotProminent, SimulatorTests/testAPictureButtonHasNoTextColorAndIsNotProminent"]
 
 [[promise]]
+name = "a-containers-fill-is-no-pictures"
+says = "A container's fill is none of a picture's colors either, in it or behind it"
+source = "docs/adr/0053-a-picture-in-a-control.md:19"
+check = ["test EvidenceTests/testAContainersFillIsNoneOfThePicturesInIt, EvidenceTests/testAContainersFillIsNoneOfAPictureBehindIt, MacCanvasInkTests/testAScrollViewOverADrawingHasABackgroundOnlyWhereTheAppFillsIt, SimulatorTests/testAScrollViewOverADrawingHasABackgroundOnlyWhereTheAppFillsIt"]
+
+[[promise]]
 name = "a-button-is-prominent-by-its-own-fill"
 says = "A button is prominent by a fill of its own, never by the ground it stands on, a color as well as a picture"
 source = "docs/adr/0053-a-picture-in-a-control.md:17"
