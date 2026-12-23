@@ -1009,6 +1009,14 @@ final class SimulatorTests: XCTestCase {
         try capture("PillButtons()", declared: PillButtons.source, PillButtons.check)
     }
 
+    /// A button of words in several colors over an outlined, shadowed shape
+    /// is read by its words on iPhone and iPad, dark and right to left, never
+    /// by the outline or a picture hung over its top. Opt in as the tests
+    /// above.
+    func testAPegOverANotesTopIsNoneOfItsWords() throws {
+        try capture("NoteButtons()", declared: NoteButtons.source, NoteButtons.check)
+    }
+
     /// Words an opaque drawing hides more than half of are `covered` on
     /// iPhone and iPad, as on the Mac. Opt in as the tests above.
     func testWordsAnOpaqueDrawingHidesAreCovered() throws {
