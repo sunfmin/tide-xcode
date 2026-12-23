@@ -1892,6 +1892,12 @@ final class MacCanvasInkTests: XCTestCase {
         }
     }
 
+    /// A filled button that covers most of a drawing it stands on, in a
+    /// scrolled column, is read by its own fill and words.
+    func testAFilledButtonOverMostOfADrawingIsReadByItsFill() throws {
+        try BasketButtons.check(elements(BasketButtons(), height: 400), "Mac")
+    }
+
     /// Nor is one whose drawing is composited, its fill the first of two shapes
     /// in a layer of their own: a bezel is alone in its.
     func testAPlainButtonLabelledByACompositedDrawingIsNotProminent() throws {
