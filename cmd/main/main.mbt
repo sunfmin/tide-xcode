@@ -580,7 +580,21 @@ let concepts_topic : @help.Topic = @help.Topic::new(
     #|
     #|Draw no screen but the sketches until the judges have answered (ADR 0129): `evidence` refuses any other while a `sketch-<letter>` scenario is declared. Meanwhile write what every concept needs: the model, the sample, the strings.
     #|
-    #|A concept reads better than it builds, so sketch each one's first screen before judging (ADR 0115): `list-loaded` on the sample, as throwaway SwiftUI in the project, a view per concept behind a switch of the app's state (`var sketch: String?`, the root showing that concept's view when set), each shown by a scenario of its own, `sketch-a`, `sketch-b`, …, whose state is `list-loaded`'s with its letter. No tests, no other state. Sketch them to one finish: the same sample, the same real words, each one's key object drawn as fully as the others', no ellipsis, no placeholder. Draw them in one draft on the first display of each platform the project targets, light, the first locale, large, a `--variant` apiece (`iOS,393x852,…`, `iPadOS,1032x1376,…`, `macOS,<window>,…`, else 1440x900): `tide-xcode evidence . --scenario sketch-a --scenario sketch-b --variant iPadOS,1032x1376,light,en,large --variant macOS,1440x900,light,en,large`, and time it (ADR 0117). Copy each capture, `.build/tide/evidence.draft/<host>/<display>/sketch-<letter>/<display>-light-<locale>-large.png` (`<host>/<display>` `iOS/iphone-6.3`, `iOS/ipad-13` or `macOS/mac`), to `design/sketches/<letter>-<display>.png`, and name them in its concept, `- Sketch: `design/sketches/a-ipad-13.png`, `design/sketches/a-mac.png``. `check` refuses a concept with no `Sketch:`, one naming no PNG there, or fewer sketches than the project has platforms.
+    #|A concept reads better than it builds, so sketch each one's first screen before judging (ADR 0115): `list-loaded` on the sample, as throwaway SwiftUI in the project, a view per concept behind a switch of the app's state (`var sketch: String?`, the root showing that concept's view when set), each shown by a scenario of its own, `sketch-a`, `sketch-b`, …, whose state is `list-loaded`'s with its letter. Give `AppState`'s `init` a last `sketch: String? = nil`, put this beside `scenarios` in Scenarios.swift, and end that list `] + sketches }`:
+    #|
+    #|```swift
+    #|static var sketches: [Scenario<Self>] {
+    #|    // `letter` is typed: `$0` would be a `String?`, its id `sketch-Optional("a")`.
+    #|    ["a", "b", "c"].map { (letter: String) in
+    #|        Scenario(
+    #|            "sketch-\(letter)", "Concept \(letter)", state: AppState(list: .loaded(sample), sketch: letter),
+    #|            fixtures: loadsSample
+    #|        )
+    #|    }
+    #|}
+    #|```
+    #|
+    #|No tests, no other state. Sketch them to one finish: the same sample, the same real words, each one's key object drawn as fully as the others', no ellipsis, no placeholder. Draw them in one draft on the first display of each platform the project targets, light, the first locale, large, a `--variant` apiece (`iOS,393x852,…`, `iPadOS,1032x1376,…`, `macOS,<window>,…`, else 1440x900): `tide-xcode evidence . --scenario sketch-a --scenario sketch-b --variant iPadOS,1032x1376,light,en,large --variant macOS,1440x900,light,en,large`, and time it (ADR 0117). Copy each capture, `.build/tide/evidence.draft/<host>/<display>/sketch-<letter>/<display>-light-<locale>-large.png` (`<host>/<display>` `iOS/iphone-6.3`, `iOS/ipad-13` or `macOS/mac`), to `design/sketches/<letter>-<display>.png`, and name them in its concept, `- Sketch: `design/sketches/a-ipad-13.png`, `design/sketches/a-mac.png``. `check` refuses a concept with no `Sketch:`, one naming no PNG there, or fewer sketches than the project has platforms.
     #|
     #|Then a fresh call that sees every sketch says which are visibly less finished, and no judge starts before it answers. Draw on each it names and ask once more; what it still names after that second draft stays on the plan's `Finish:` line, and the judges are told to leave the finish out.
     #|

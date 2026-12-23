@@ -1028,6 +1028,41 @@ async test "help concepts takes the concepts before any is preferred, sketches t
 }
 
 ///|
+async test "the Swift help concepts gives for the sketches' scenarios declares sketch-a, sketch-b and sketch-c" {
+  let (code, out, err) = run(["help", "concepts"])
+  assert_eq((code, err), (0, ""))
+  guard out.find("static var sketches") is Some(at) else {
+    fail("help concepts declares no sketches' scenarios")
+  }
+  let rest = out[at:].to_owned()
+  let sketches = rest[:rest.find("\n```").unwrap()]
+  // The names it uses, as a new project's Model.swift and Scenarios.swift
+  // declare them, `sketch` added as the help asks.
+  let source =
+    #|enum ListPhase { case loaded([String]) }
+    #|struct AppState { var list: ListPhase; var sketch: String? }
+    #|struct Scenario<App> {
+    #|    let id: String
+    #|    init(_ id: String, _ title: String, state: AppState, fixtures: Int) { self.id = id }
+    #|}
+    #|enum App { static let sample = ["one"], loadsSample = 0 }
+    #|extension App {
+    $|\{sketches}
+    #|}
+    #|print(App.sketches.map(\.id).joined(separator: " "))
+  let ran = @process.run(
+    "sh",
+    ["-c", "printf '%s' \"$1\" | xcrun swift -", "sh", source],
+    stdout=Collect,
+    stderr=Collect,
+  )
+  assert_eq(
+    (ran.stdout_text(), ran.stderr_text()),
+    ("sketch-a sketch-b sketch-c\n", ""),
+  )
+}
+
+///|
 async test "help screens gives each kind of screen its measured numbers" {
   let (code, out, err) = run(["help", "screens"])
   assert_eq((code, err), (0, ""))
