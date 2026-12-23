@@ -18,7 +18,7 @@ No other pair moved, nor any of Tisreo's. In the middle column the finish check 
 
 ## Decision
 
-Each sketch is drawn by a call that has one concept and no other. A sketch the finish check names goes back to such a call. The author writes no screen of any concept, in the project or out of it, before the judges answer, and meanwhile writes what they all need: the model, the sample, the strings. `tide-xcode help concepts` says both.
+Each sketch is drawn by a call that has one concept and no other. A sketch the finish check names goes back to such a call. The author writes no screen of any concept, in the project or out of it, before the judges answer, and meanwhile does what needs no sketch: the first build, the model's tests, the strings. `tide-xcode help concepts` says both.
 
 ## Cost
 
