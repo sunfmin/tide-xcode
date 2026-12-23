@@ -1,0 +1,7 @@
+{
+  "tree": "0ac6bf1903fff3ca912283dd7d32758c796ee14c+d1fba762150c532c",
+  "picker": "grok:01a2a4cd-dc39-77b0-873e-023ea14a0cf7:grok-4.7-build",
+  "author": "claude-code:0d58559b-c05e-5c44-859b-d2e2161e2b37:opus",
+  "none": "The new opens_scrolled test locks the whole guard: an anonymous id with a label is quoted, a semantic id with a label is not, and an empty label is not, so both &&→|| and !=→== change a name the test asserts.",
+  "added_lines": 14
+}

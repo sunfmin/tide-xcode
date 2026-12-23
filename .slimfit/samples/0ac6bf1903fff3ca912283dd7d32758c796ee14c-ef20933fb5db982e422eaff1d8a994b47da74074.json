@@ -1,0 +1,19 @@
+{
+  "tip": "0ac6bf1903fff3ca912283dd7d32758c796ee14c",
+  "from": "ef20933fb5db982e422eaff1d8a994b47da74074",
+  "pool": 2,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "review/evidence.mbt:191:56: replace && with || in Element::called [m-db75ebdc11f07fe8]",
+        "outcome": "killed",
+        "at": "191:56"
+      },
+      {
+        "name": "review/evidence.mbt:191:68: replace != with == in Element::called [m-92301a6c6a7f438f]",
+        "outcome": "killed",
+        "at": "191:68"
+      }
+    ]
+  }
+}
