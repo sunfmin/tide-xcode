@@ -1008,10 +1008,14 @@ async test "help concepts takes the concepts before any is preferred, sketches t
   for
     line in [
       "names 8 to 10 first screens in a line each, differing in kind", "add your own as lines alike, shuffled among them",
-      "picks the three most worth drawing, told nothing of who wrote which", "Sketch them to one finish: the same sample, the same real words",
+      "picks the three most worth drawing, told nothing of who wrote which", "the whole sample in its real words",
       "says which are visibly less finished, and no judge starts before it answers",
-      "what it still names after that second draft", "the judges are told to leave the finish out",
-      "Draw no screen but the sketches until the judges have answered (ADR 0129)",
+      "What it still names after that second draft", "the judges are told to leave the finish out",
+      "`evidence` refuses any other scenario while a `sketch-<letter>` one is declared (ADR 0129)",
+      "Each sketch is drawn by a call that has its concept and no other (ADR 0133)",
+      "you write no screen of any concept, in the project or out of it, before the judges answer",
+      "Meanwhile write what every concept needs: the model, the sample, the strings",
+      "its key object drawn from the concept's own viewpoint", "goes back to a call that has its concept alone",
       "`Picked:`, its line and the picking call's reason, as the calls gave them",
       "`Dropped:`, what of that line it leaves out and why", "a line `Finish: <none, or the letters still less finished",
       "a line `Drawn from: ", "each pair judged twice, in both orders", "a pair whose two orders disagree is a tie",
