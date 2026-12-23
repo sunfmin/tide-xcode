@@ -1035,6 +1035,13 @@ final class SimulatorTests: XCTestCase {
         try capture("NoteButtons()", declared: NoteButtons.source, NoteButtons.check)
     }
 
+    /// A button's words of several lines over a gradient are read each line
+    /// on the ground beside it on iPhone and iPad, never as a band of the
+    /// ground. Opt in as the tests above.
+    func testWordsOverAGradientAreReadOnTheGroundBesideEachLine() throws {
+        try capture("GradientButtons()", declared: GradientButtons.source, whole: true, GradientButtons.check)
+    }
+
     /// A button's words are read for an ellipsis where their letters are
     /// drawn on iPhone and iPad, never in the paper under them, whole or
     /// scrolled under the head of their list. Opt in as the tests above.

@@ -757,6 +757,24 @@ final class EvidenceTests: XCTestCase {
         XCTAssertTrue(pixels.ellipsisOnALine(in: cut), "read whole")
     }
 
+    /// A button's words over a sky that runs from color to color are read
+    /// each line on the ground beside it, wherever their box ends: Ibala's
+    /// cream name, `#F7EFE1` in three lines (`Fixtures/ibala-ios-name.png`,
+    /// a QA trial of 0.1.213, iPhone Duo unfolded, dark, at scale 2), read
+    /// `#483A43` on `#30293A`, a band of the sky beside its short last line.
+    func testWordsOnASkyAreReadOnTheGroundBesideEachLine() throws {
+        let png = try Data(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/ibala-ios-name.png"))
+        for height in [81, 82.5, 83.5, 85] {
+            let box = CGRect(x: 4, y: 3, width: 290, height: height)
+            let words = Drawings.Words(shown: box, whole: box, lines: ["Inkomo Enamabala", "Njengezintaba ZaseNgome", "Ekuseni"])
+            let read = Evidence.elements([Found(role: "button", label: words.lines.joined(separator: " "), frame: box)], png: png, scale: 2,
+                                         window: CGSize(width: 300, height: 90), drawings: Drawings(texts: [words]))[0]
+            let text = try XCTUnwrap(read.foreground.flatMap { UInt32($0.dropFirst(), radix: 16) }, "\(height): \(read)")
+            XCTAssertLessThan(TideHost.Pixels.contrast(text, 0xF7EFE1), 1.2, "\(height): \(read)")
+        }
+    }
+
     /// A part of a capture of the trial Kistu (tide-xcode 0.1.96, macOS
     /// 27.2, at scale 2), kept under `Tests/Fixtures`.
     static func kistu(_ name: String) throws -> Data {
@@ -1996,6 +2014,12 @@ final class MacCanvasInkTests: XCTestCase {
     /// its top.
     func testAPegOverANotesTopIsNoneOfItsWords() throws {
         try NoteButtons.check(elements(NoteButtons(), dark: true, height: 600), "Mac")
+    }
+
+    /// A button's words of several lines over a gradient are read each line
+    /// on the ground beside it, never as a band of the ground.
+    func testWordsOverAGradientAreReadOnTheGroundBesideEachLine() throws {
+        try GradientButtons.check(elements(GradientButtons(), dark: true, height: 600), "Mac")
     }
 
     /// A button's words are read for an ellipsis where their letters are
