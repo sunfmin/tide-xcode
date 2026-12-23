@@ -48,12 +48,12 @@ fn writes(words : String, first : Int32, last : Int32) -> Bool {
 /// it at one size, whatever its script, and no app draws it larger.
 fn Capture::text_size_of(self : Capture, keep : (String) -> Bool) -> Double? {
   let mut least = None
-  let mac = self.variant.platform is MacOS
   for e in self.elements {
-    if mac && e.id == "navigation-title" {
-      continue
-    }
-    if e.text is Some(t) && !e.hidden && e.points is Some(p) && keep(t) {
+    if e.text is Some(t) &&
+      !e.hidden &&
+      e.points is Some(p) &&
+      !(self.variant.platform is MacOS && e.id == "navigation-title") &&
+      keep(t) {
       least = Some(if least is Some(l) && l < p { l } else { p })
     }
   }
