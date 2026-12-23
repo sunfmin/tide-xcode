@@ -4010,8 +4010,8 @@ test "a warning on an element's label or value is asked of beside what the evide
     c in [
       (([by(0, "value")] : Json), "finding 0 by `value`"),
       // A field with no words there refutes nothing.
-      ([by(5, "value")], "no element asked of has words"),
-      ([by(4, "role")], "no element asked of has words"),
+      ([by(5, "value")], "asked of beside none"),
+      ([by(4, "role")], "asked of beside none"),
       ([by(4, "value"), by(4, "label")], "again"),
       ([by(4.5, "value")], "no whole number"),
       (Json::null(), "lacks `refuted`"),
@@ -4090,6 +4090,93 @@ test "a warning on an element's label or value is asked of beside what the evide
     )
     is None,
   )
+}
+
+///|
+test "a warning on an element an earlier review asked to change is asked of beside that fix, two reviews back too, and one the fix asked for is let go" {
+  let drawn = (label : String, picture : String) => {
+    let call = button("call")
+    call["label"] = Json::string(label)
+    @review.request(
+      evidence("r1", covered("S", "s", [call], digest=picture)),
+      None,
+      system(),
+      @design.catalog(),
+    )
+  }
+  let reviewed = (
+    r : @review.Request,
+    findings : Array[Json],
+    last : @review.Record?,
+    refuted : Array[@review.Refuted],
+  ) => {
+    let request = ToJson::to_json(r)
+    let (_, _, captures) = @review.Request::read(request)
+    @review.Record::new(
+      r.digest(),
+      r.revision(),
+      "reviewer",
+      verdict(r, findings),
+      captures~,
+      last?,
+      refuted~,
+      inputs=@review.inputs(request),
+    )
+  }
+  let r = drawn("Glass", "d1")
+  let phone = r.scope().ids()[0]
+  // The review that asks, one that says nothing of what was done, and the
+  // one that calls it a fault.
+  let first = reviewed(r, [on(r, phone, Some("call"), "AD-096")], None, [])
+  let second = reviewed(drawn("Words", "d2"), [], Some(first), [])
+  let r = drawn("Words", "d3")
+  let request = ToJson::to_json(r)
+  let (_, _, captures) = @review.Request::read(request)
+  let question = (findings, last) => {
+    @review.Recheck::new(
+      verdict(r, findings),
+      request,
+      captures~,
+      inputs=@review.inputs(request),
+      last~,
+    )
+  }
+  let warned = (element, capture) => {
+    on(r, capture, element, "AD-173", severity="warning")
+  }
+  let said = [warned(Some("call"), phone)]
+  let fix = "Use the prominent button style for Sign in."
+  for last in [first, second] {
+    guard question(said, last) is Some(asking) &&
+      get(@input.parse(asking.text, "the question"), "findings")
+      is Array([asked]) else {
+      fail("no question")
+    }
+    assert_eq(get(asked, "is"), Json::null())
+    guard get(asked, "asked") is Array([earlier]) else { fail("none asked") }
+    assert_eq(get(earlier, "fix"), Json::string(fix))
+    let refuted = asking.read({
+      "kind": "tide-xcode.rechecked",
+      "version": 1,
+      "refuted": [{ "finding": 0, "by": "asked", "why": "It asked for words." }],
+    })
+    assert_eq(refuted.map(f => (f.by, f.holds)), [("asked", fix)])
+    let record = reviewed(r, said, Some(last), refuted)
+    assert_eq(record.findings.length(), 0)
+    assert_eq(@review.Record::read(ToJson::to_json(record)), record)
+  }
+  // No fix was asked of another element, of none, nor on another platform;
+  // a review item blocks nothing.
+  let elsewhere = phone.replace(old="@iOS", new="@macOS")
+  for
+    f in [
+      warned(Some("other"), phone),
+      warned(None, phone),
+      warned(Some("call"), elsewhere),
+      on(r, phone, Some("call"), "AD-173"),
+    ] {
+    assert_true(question([f], second) is None, msg=f.stringify())
+  }
 }
 
 ///|

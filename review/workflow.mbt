@@ -529,6 +529,12 @@ fn Judged::place(self : Judged) -> String {
 }
 
 ///|
+/// The finding's platform.
+fn Judged::platform(self : Judged) -> String {
+  self.place()[self.state().length():].to_owned()
+}
+
+///|
 /// The finding's screen, in whichever state.
 fn Judged::screen(self : Judged) -> String {
   let state = self.state()
