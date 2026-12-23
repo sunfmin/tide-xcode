@@ -3274,3 +3274,71 @@ test "type_scale: an inspector's heading is compared with what the inspector hol
   wall["heading"] = true
   assert_eq(scale([..front, wall]), ["type_scale:S/s#wall"])
 }
+
+///|
+test "type_scale: a heading in a side column is its section's, judged against its own rows, not a figure in the column before it" {
+  // Mizan's balance on the unfolded iPhone Duo (iOS 27.2, 951x669): what the
+  // family is paid, the pan, and the other families in two groups.
+  let heading = (id : String, said : String, y : Double) => {
+    let e = line(id, said, [663, y, 104, 15.5], points=13.0)
+    e["heading"] = true
+    e
+  }
+  let row = (id : String, y : Double) => {
+    el(id, "button", [663, y, 188, 44], fields={ "label": id, "points": 17 })
+  }
+  let weighed = heading("weighed", "Weighed tonight", 98)
+  let still = heading("still", "Still to weigh", 265.5)
+  let pays = line("pays", "296 dirhams", [24, 160, 128, 46], points=22.0)
+  let sum = line("sum", "8.7 g", [379.5, 331.5, 107.5, 76.5])
+  let balance = [
+    pays,
+    weighed,
+    row("idder", 117.5),
+    still,
+    row("baha", 285.5),
+    sum,
+  ]
+  let scale = (elements : Array[Map[String, Json]]) => {
+    finds("type_scale", elements, size="951x669")
+  }
+  assert_eq(scale(balance), [])
+  // Right to left the side column is on the left.
+  let mirrored = balance.map(e => {
+    let e = e.copy()
+    guard e["frame"] is [Number(x, ..), y, Number(w, ..), h] else {
+      fail("no frame")
+    }
+    e["frame"] = [Json::number(951.0 - x - w), y, Json::number(w), h]
+    e
+  })
+  assert_eq(finds("type_scale", mirrored, size="951x669", right_to_left=true), [])
+  // Read left to right, that column leads: its headings are the screen's.
+  assert_eq(scale(mirrored), ["type_scale:S/s#weighed", "type_scale:S/s#still"])
+  // A row's text larger than its heading is judged, under that heading alone.
+  let note = line("note", "Owed since Friday", [663, 340, 180, 20.5])
+  assert_eq(scale([..balance, note]), ["type_scale:S/s#still"])
+  // Text of its column over the first heading, and the heading is no
+  // section's; nor is one over nothing, unless its rows are scrolled below.
+  let over = line("over", "Families", [663, 70, 80, 18], points=13.0)
+  assert_eq(scale([..balance, over]), [
+    "type_scale:S/s#weighed", "type_scale:S/s#still",
+  ])
+  let bare = [pays, weighed, sum]
+  assert_eq(scale(bare), ["type_scale:S/s#weighed"])
+  assert_eq(finds("type_scale", bare, size="951x669", below=818.0), [])
+  // What runs across both leaves no column of its own.
+  let across = line(
+    "across",
+    "Souk of Tafraout",
+    [24, 620, 800, 18],
+    points=13.0,
+  )
+  assert_eq(scale([..balance, across]), [
+    "type_scale:S/s#weighed", "type_scale:S/s#still",
+  ])
+  // The screen's only heading, smaller than its text.
+  let title = line("title", "Tonight", [24, 98, 60, 18], points=15.0)
+  title["heading"] = true
+  assert_eq(scale([title, pays, sum]), ["type_scale:S/s#title"])
+}
