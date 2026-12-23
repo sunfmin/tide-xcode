@@ -80,6 +80,32 @@ async fn Served::open(self : Served) -> String {
 }
 
 ///|
+/// Tends the endpoint for many looks and holds that its host still runs. The
+/// first look is due long before the time is up, so it comes first however
+/// late both are; a host it began to end takes no command.
+async fn Served::stays(self : Served, grace~ : Int64) -> Unit {
+  @async.with_timeout_opt(100, () => self.provider.tend(grace~, every=1))
+  |> ignore
+  self.provider.host().ask(Controls) |> ignore
+}
+
+///|
+/// Tends the endpoint until its host has ended, however long that takes on a
+/// busy machine; fails when it has not in a minute.
+async fn Served::ends(self : Served, grace~ : Int64) -> Unit {
+  @async.with_timeout_opt(60_000, () => {
+    @async.with_task_group(group => {
+      group.spawn_bg(no_wait=true, () => self.provider.tend(grace~, every=1))
+      while self.provider.host is Some(_) {
+        @async.sleep(5)
+      }
+    })
+  })
+  |> ignore
+  assert_true(self.provider.host is None, msg="the host never ended")
+}
+
+///|
 async test "a client the endpoint could never serve is refused before a host starts" {
   with_endpoint(served => {
     for
@@ -117,16 +143,13 @@ async test "a host starts with the first session, whoever asks meanwhile waiting
 
     // One of the two sessions is left: the host stays, whatever the grace.
     provider.end(ids[0])
-    @async.with_timeout_opt(1500, () => provider.tend(grace=0L)) |> ignore
-    assert_eq(served.log(), ["start"])
+    served.stays(grace=0L)
 
     // None is left: it stays for the grace, then ends.
     provider.end(ids[1])
-    @async.with_timeout_opt(1500, () => provider.tend(grace=60_000L)) |> ignore
-    assert_eq(served.log(), ["start"])
-    @async.with_timeout_opt(1500, () => provider.tend(grace=0L)) |> ignore
+    served.stays(grace=60_000L)
+    served.ends(grace=0L)
     assert_eq(served.log(), ["start", "end"])
-    assert_true(provider.host is None)
 
     // The next session starts it again, on the same build.
     served.open() |> ignore

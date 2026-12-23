@@ -532,14 +532,18 @@ async fn Provider::end(self : Provider, id : String) -> Unit {
 }
 
 ///|
-/// Every second, ends each session unused for longer than its lifetime (0:
+/// Every `every` ms, ends each session unused for longer than its lifetime (0:
 /// none), then the host once no session has needed it for `grace` ms, so a
 /// client that ends one and opens the next, as a page loaded again does,
 /// finds it running.
-async fn Provider::tend(self : Provider, grace~ : Int64 = 10_000L) -> Unit {
+async fn Provider::tend(
+  self : Provider,
+  grace~ : Int64 = 10_000L,
+  every~ : Int32 = 1000,
+) -> Unit {
   let limit = self.options.idle.to_int64() * 1000L
   for ;; {
-    @async.sleep(1000)
+    @async.sleep(every)
     for id, scene in self.scenes {
       if limit > 0L && @async.now() - scene.used > limit {
         self.end(id)
