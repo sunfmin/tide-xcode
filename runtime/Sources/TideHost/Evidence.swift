@@ -510,6 +510,21 @@ enum Evidence {
         return drawings.pictures.enumerated().filter { index, _ in !filled.contains { $0.over > index } }.map(\.element)
     }
 
+    /// The pictures of `drawings` a container shown in `frame` stands on,
+    /// each running past it, whose colors are none of its fill: but one most
+    /// of which, there, an opaque fill drawn after it hides from side to
+    /// side of the container. A narrower fill is a card on it.
+    private static func grounds(_ drawings: Drawings, of frame: CGRect) -> [CGRect] {
+        drawings.pictures.enumerated().filter { index, picture in
+            let seen = picture.intersection(frame)
+            return !seen.isEmpty && !frame.contains(picture) && !drawings.fills.contains { fill in
+                let hidden = fill.frame.intersection(seen)
+                return fill.opaque && fill.over > index && fill.frame.minX <= frame.minX + 0.5 && fill.frame.maxX >= frame.maxX - 0.5
+                    && hidden.width * hidden.height * 2 >= seen.width * seen.height
+            }
+        }.map(\.element)
+    }
+
     /// The fills of `drawings` a control drawn in `frame` draws as its own:
     /// each hides what is under it and covers most of the control.
     private static func filling(_ drawings: Drawings, in frame: CGRect) -> [Drawings.Fill] {
@@ -614,7 +629,7 @@ enum Evidence {
                 // QA trial); a container of its frame is its twin.
                 let planesIn = shown.filter { !$0.row && planes.contains($0.role) }.map(seen).filter { $0 != own }
                 let picturesIn = shown.filter { !$0.row && $0.role == "image" }.map(seen) + drawings.pictures.map { $0.intersection(scene) }
-                let inside = item.role == "sidebar" ? [] : (planesIn + picturesIn + onIt).filter { !$0.isEmpty && own.contains($0) }
+                let inside = item.role == "sidebar" ? [] : (planesIn + picturesIn + onIt).filter { !$0.isEmpty && own.contains($0) } + grounds(drawings, of: own)
                 let covered = inside + faded + columns.filter { !$0.contains(own) }
                 // On a column's glass only what the app draws is read: the
                 // glass around it is the system's, however little is left.

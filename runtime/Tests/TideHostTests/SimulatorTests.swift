@@ -996,6 +996,15 @@ final class SimulatorTests: XCTestCase {
         try capture("BasketButtons()", declared: BasketButtons.source, whole: true, besides: [large], BasketButtons.check)
     }
 
+    /// A scroll view the app fills with nothing over a hidden `Canvas` of
+    /// tiles larger than it has no background, and one it fills has its
+    /// fill, on iPhone, iPad and iPhone Duo unfolded at accessibility3. Opt
+    /// in as the tests above.
+    func testAScrollViewOverADrawingHasABackgroundOnlyWhereTheAppFillsIt() throws {
+        let inner = Variant("iphone-duo-inner-accessibility3", platform: "iPhone Duo", width: 951, height: 669, textSize: "accessibility3")
+        try capture("TiledScrolls()", declared: TiledScrolls.source, whole: true, besides: [inner], TiledScrolls.check)
+    }
+
     /// A button's words over a bar of shapes are as faint as they are drawn,
     /// whichever covers more, on iPhone and iPad, as words alone and words in
     /// a fill are. Opt in as the tests above.
