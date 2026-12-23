@@ -8,11 +8,13 @@ Neither a control's text color nor its prominence is read where it draws a pictu
 
 A control's text color, and what it is drawn on, are read inside the layers SwiftUI draws text in, a class no shape shares. Amended 2026-12-17, after a trial whose words at 6.6:1 over a grey bar of shapes were an error at the bar's 2.97:1. Each line of its words is read on the ground beside it. Amended 2026-12-23, after a trial whose three cream lines over a sky were an error at 1.30:1, a band of the sky read as words.
 
-A picture that reaches into the box of a control's words, most of it outside the control, is none of them, unless a text stands on it. Amended 2026-12-23, after a trial whose clothes peg, a `Canvas` over a note's top, was an error at 1.41:1, its foot read as the title.
+A picture that reaches into the box of a control's words, most of it outside the control, is none of them, unless a text stands on it. Amended 2026-12-23, after a clothes peg over a note's top was read as its title, 1.41:1.
 
-A control that draws no words of its own there, an image or shapes alone, has no text color: it is unjudged. Amended 2026-12-19, after a trial whose marks of shapes on a plan were errors at 1.33:1, their path on white.
+Words another element draws over a control are none of its own, nor is their copy there that VoiceOver is not told of. Amended 2026-12-24, after the brass under a sum struck over a button was read, 1.24:1.
 
-A text that stands on a picture of its own and draws no words there, but another text's, is that picture: an `image`, with no text and no text color. A `Canvas` given an `.accessibilityLabel` and no trait reads as static text on iOS. Amended 2026-12-20, after a trial whose labelled `Canvas` of a boat was an error at 2.44:1, its drawing's black read as words.
+A control that draws no words of its own there, an image or shapes alone, has no text color: it is unjudged. Amended 2026-12-19, after marks of shapes on a plan were errors at 1.33:1.
+
+A text that stands on a picture of its own and draws no words there, but another text's, is that picture: an `image`, with no text and no text color. A `Canvas` given an `.accessibilityLabel` and no trait reads as static text on iOS. Amended 2026-12-20, after a boat's black was read as words, 2.44:1.
 
 A button is prominent by a fill of its own, never by the ground it stands on, a color as well as a picture: with no opaque color, tinted glass or contents over most of it, what it stands on is left out. Amended 2026-12-23, after a trial whose bar ran the app's wood under a `.borderless` +, read prominent through its clear glass.
 

@@ -1345,13 +1345,13 @@ check = ["test MacCanvasInkTests/testAPictureButtonHasNoTextColorAndIsNotPromine
 [[promise]]
 name = "a-containers-fill-is-no-pictures"
 says = "A container's fill is none of a picture's colors either, in it or behind it"
-source = "docs/adr/0053-a-picture-in-a-control.md:19"
+source = "docs/adr/0053-a-picture-in-a-control.md:21"
 check = ["test EvidenceTests/testAContainersFillIsNoneOfThePicturesInIt, EvidenceTests/testAContainersFillIsNoneOfAPictureBehindIt, MacCanvasInkTests/testAScrollViewOverADrawingHasABackgroundOnlyWhereTheAppFillsIt, SimulatorTests/testAScrollViewOverADrawingHasABackgroundOnlyWhereTheAppFillsIt"]
 
 [[promise]]
 name = "a-button-is-prominent-by-its-own-fill"
 says = "A button is prominent by a fill of its own, never by the ground it stands on, a color as well as a picture"
-source = "docs/adr/0053-a-picture-in-a-control.md:17"
+source = "docs/adr/0053-a-picture-in-a-control.md:19"
 check = ["test MacCanvasInkTests/testAButtonOnAColoredGroundIsNotProminentByIt, HostTests/testAToolbarButtonOnAColoredGroundIsNotProminentByIt, SimulatorTests/testAButtonOnAColoredGroundIsNotProminentByIt"]
 
 [[promise]]
@@ -1373,6 +1373,12 @@ source = "docs/adr/0053-a-picture-in-a-control.md:11"
 check = ["test MacCanvasInkTests/testAPegOverANotesTopIsNoneOfItsWords, SimulatorTests/testAPegOverANotesTopIsNoneOfItsWords"]
 
 [[promise]]
+name = "what-another-element-draws-over-a-control-is-none-of-its-words"
+says = "Words another element draws over a control are none of its own, nor is their copy there that VoiceOver is not told of"
+source = "docs/adr/0053-a-picture-in-a-control.md:13"
+check = ["test MacCanvasInkTests/testASumStruckOverAButtonsDrawingIsNoneOfItsWords, SimulatorTests/testASumStruckOverAButtonsDrawingIsNoneOfItsWords"]
+
+[[promise]]
 name = "an-ellipsis-is-read-where-the-letters-are"
 says = "Of a text, only the part its letters are drawn in is read, not the box of its layer"
 source = "docs/adr/0077-an-ellipsis-is-read-in-whole-lines.md:11"
@@ -1381,13 +1387,13 @@ check = ["test MacCanvasInkTests/testANotesPaperUnderItsWordsIsNoEllipsisOfTheir
 [[promise]]
 name = "a-control-that-draws-no-words-has-no-text-color"
 says = "A control that draws no words of its own there, an image or shapes alone, has no text color: it is unjudged."
-source = "docs/adr/0053-a-picture-in-a-control.md:13"
+source = "docs/adr/0053-a-picture-in-a-control.md:15"
 check = ["test EvidenceTests/testAMarkOfShapesOnAPathHasNoTextColor"]
 
 [[promise]]
 name = "a-text-that-draws-a-picture-is-an-image"
 says = "A text that stands on a picture of its own and draws no words there, but another text's, is that picture: an `image`, with no text and no text color."
-source = "docs/adr/0053-a-picture-in-a-control.md:15"
+source = "docs/adr/0053-a-picture-in-a-control.md:17"
 check = ["test EvidenceTests/testALabelledCanvasIsAnImageNotText, SimulatorTests/testALabelledCanvasIsCapturedAsAnImage"]
 
 [[promise]]

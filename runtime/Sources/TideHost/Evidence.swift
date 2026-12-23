@@ -604,6 +604,7 @@ enum Evidence {
             return n == 1 ? item.role : "\(item.role)-\(n)"
         }
         let overlaps = Evidence.overlaps(shown, ids: ids, in: drawings)
+        let strangers = Evidence.strangers(shown, in: drawings)
         let controls = shown.filter { labelled.contains($0.role) }.map(seen)
         let buttonBezels = drawings.bezels.map { $0.frame.intersection(scene) }.filter { bezel in controls.contains { !Evidence.own([bezel], in: $0).isEmpty } }
         return shown.enumerated().map { index, item in
@@ -658,9 +659,9 @@ enum Evidence {
             // A progress may have the window's frame, round other elements'
             // words: theirs are none of its.
             let lettering = Evidence.words(of: item, in: drawings).filter { words in
-                item.role != "progress" || !shown.contains { other in
+                strangers[index]?.contains(words) != true && (item.role != "progress" || !shown.contains { other in
                     texts.union(labelled).contains(other.role) && other.frame != item.frame && item.frame.contains(other.frame) && !Evidence.own([words], in: other.shown(other.frame)).isEmpty
-                }
+                })
             }
             let covered = !item.hidden && !item.part && texts.union(labelled).contains(item.role) && lettering.contains(where: drawings.covered.contains)
             // Its words are judged broken or cut only where nothing that
@@ -819,6 +820,39 @@ enum Evidence {
         }
     }
 
+    /// Each text and control of `shown` no Mac sheet hides, by its index,
+    /// and the words drawn in it (`words(of:)`), its own or another's.
+    private static func holders(_ shown: [Found], in drawings: Drawings) -> [(index: Int, lettering: [CGRect])] {
+        shown.indices.filter { !shown[$0].hidden && !shown[$0].part && texts.union(labelled).contains(shown[$0].role) }
+            .map { (index: $0, lettering: words(of: shown[$0], in: drawings)) }
+    }
+
+    /// The words of `drawings` drawn in each control of `shown` that are
+    /// another element's, by the control's index: those of a text element
+    /// smaller than it, and their copy the app hides from VoiceOver, the same
+    /// words, which the control's label does not say: a sum struck on a pan
+    /// for both sides of a table, one upside down, had the pan's brass read
+    /// as its button's words, 1.24:1, a 2026-12-24 QA trial.
+    private static func strangers(_ shown: [Found], in drawings: Drawings) -> [Int: [CGRect]] {
+        func area(_ index: Int) -> CGFloat { shown[index].frame.width * shown[index].frame.height }
+        // Whole words: a "g" is none of "Hangs".
+        func spoken(_ text: String) -> Set<Substring> { Set(text.split { $0.isWhitespace || $0 == "," }) }
+        let holders = holders(shown, in: drawings)
+        let written = holders.filter { shown[$0.index].role == "text" }
+        var found: [Int: [CGRect]] = [:]
+        for control in holders where labelled.contains(shown[control.index].role) {
+            let over = control.lettering.filter { words in written.contains { area($0.index) < area(control.index) && $0.lettering.contains(words) } }
+            guard !over.isEmpty else { continue }
+            let said = drawings.texts.filter { over.contains($0.shown) }.compactMap(\.said)
+            let label = spoken(shown[control.index].label ?? "")
+            let copies = drawings.texts.filter { text in
+                control.lettering.contains(text.shown) && text.said.map { said.contains($0) && !spoken($0).isSubset(of: label) } == true
+            }
+            found[control.index] = over + copies.map(\.shown)
+        }
+        return found
+    }
+
     /// The texts of `drawings` drawn over each other (`Drawings.overlaps`),
     /// and those a control hides part of (`Drawings.under`), for each of
     /// `shown`, whose ids are `ids`: a text is of the smallest text or
@@ -830,8 +864,7 @@ enum Evidence {
     static func overlaps(_ shown: [Found], ids: [String], in drawings: Drawings) -> (texts: [Int: [Overlap]], under: [Int: [Overlap]]) {
         var (found, under) = ([Int: [Overlap]](), [Int: [Overlap]]())
         guard !drawings.overlaps.isEmpty || !drawings.under.isEmpty else { return (found, under) }
-        let holders = shown.indices.filter { !shown[$0].hidden && !shown[$0].part && texts.union(labelled).contains(shown[$0].role) }
-            .map { (index: $0, lettering: words(of: shown[$0], in: drawings)) }
+        let holders = holders(shown, in: drawings)
         func smallest(_ indices: [Int]) -> Int? {
             indices.min { shown[$0].frame.width * shown[$0].frame.height < shown[$1].frame.width * shown[$1].frame.height }
         }

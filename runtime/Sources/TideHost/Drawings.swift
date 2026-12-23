@@ -54,7 +54,8 @@ struct Drawings {
         var whole: CGRect
         var lines: [String] = []
         var scroll: CGRect?
-        /// Its words, read only where it is one of `overlaps` or `under`.
+        /// Its words, read only where it is one of `overlaps` or `under`, or
+        /// its box is of another's size, as a text drawn twice is.
         var said: String? = nil
         /// The part of `shown` its glyphs are drawn in: its box reaches past
         /// them, over what is drawn beside them, 6 pt under 29 pt Arabic's.
@@ -343,6 +344,8 @@ extension Drawings {
             words.shown = words.ink ?? words.shown
             return words
         }
+        let sizes = Dictionary(grouping: texts.indices) { [texts[$0].whole.width, texts[$0].whole.height].map { ($0 * 2).rounded() } }
+        for twins in sizes.values where twins.count > 1 { twins.forEach { _ = said($0) } }
         under = covering.under.map { (said($0.words), inScene($0.cover)) }
         for (n, first) in uncovered.enumerated() {
             for second in uncovered[(n + 1)...] where Drawings.overlap(texts[first], texts[second]) && Drawings.overlap(inked(first), inked(second)) {
