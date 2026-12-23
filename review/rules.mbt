@@ -203,7 +203,7 @@ pub impl @help.Table for Rule with fn code(self) {
 pub impl @help.Table for Rule with fn help(self) {
   match self {
     Contrast =>
-      "Error. Visible, enabled text, a control's label and an empty field's `prompt` among it, whose `foreground` on `background` is below 4.5:1, or 3:1 at 18 pt and above or bold (AD-075). A Mac window's title, semibold 15 pt, needs 4.5:1 (`help layout`, a dark ground). Hidden and disabled elements are not judged. Not judged either, and counted under `unjudged`: text whose color its host could not tell from the pixels (a control that is an icon or a picture, a `Canvas` or an image whatever its label says, where a caption beside the picture is judged; a Mac's switch or graphical `DatePicker`, text over a picture, text partly under a bar, text that scrolls under a bar or its scroll edge to the window's edge, wholly or partly (a conversation's turn under an iPhone's status bar), a row scrolled under words that do not scroll with it, as those of a bar the app insets, words over half cut by a clipping view (`.clipped()`), or scrolled under a sidebar's or inspector's glass on iOS), and no text more than half behind what does not scroll with it, as a section header under the ground of a bar the app insets at a list's foot (the starter's undo bar): the host leaves it out, as one scrolled off; one less hidden is judged on its part shown, text of no known size between 3:1 and 4.5:1, small text `measured` up to \{smoothed * 100.0}% under what it needs, as smoothed edges measure fainter, a Mac sidebar's section headers, which macOS draws at about 2.1:1, and the text a Swift Charts `Chart` draws, its axis labels and annotations, which no host reads as an element: each `chart` is counted, and its text judged only in the image (Swift Charts' own axis grey is under 4.5:1 in light; draw it in a color token). A control's words are judged by their own color, on the fill or `Canvas` they are drawn on (an answer's bubble), whatever shapes it draws beside them, or picture (a `Canvas`, an image) hangs over its edge; where one draws no text of SwiftUI's, as a wrapped AppKit or UIKit view, shapes may be read as words, and go in a `Canvas`. A stock section header or footer of a List or Form on iOS and iPadOS is judged, and in light fails: iOS's own grey is under 4.5:1 on the grouped background (a header's 3.6 to 3.9:1), and the app sets another. Draw each in a color token that reads there, as the starter's `text.secondary` does: `Section { … } header: { Text(…).foregroundStyle(DesignTokens.Colors.textSecondary) }`. So is an empty field's prompt there, and fails: iOS's own is about 1.7:1 in light and 2.5:1 in dark. Draw it in a token too, on iOS and iPadOS alone, `prompt: Text(…).foregroundStyle(DesignTokens.Colors.textSecondary)`: on macOS a prompt given a color leaves the caret's side of the field, and its host reads no prompt, so none is judged or counted there. A `contrast` message names the element, and one of no semantic id, its host's (its role numbered, `text-5`, which stands for other texts in other captures), by its words too, its first capture's (`text-5` \"160 km\" is …); then what it measured: the text's color on what it is drawn on, each as `#RRGGBB` and, where they draw it, the design system's tokens of its role: the text by those declared a foreground, its ground by those declared a background (a `contrast` pair's `background`, or a `surface.*`), every one that shares the value (#8E8E93 (`text.faint`) on #FFFFFF (`surface.base`, `surface.row`)), never the white of words on an accent as a row's, then the ratio, the one it needs and the capture it was read in. One finding stands for the element in every capture it fails in, listed under its captures; its message gives the first's reading, so change the color it names and capture again."
+      "Error. Visible, enabled text, a control's label and an empty field's `prompt` among it, whose `foreground` on `background` is below 4.5:1, or 3:1 at 18 pt and above or bold (AD-075). A Mac window's title, semibold 15 pt, needs 4.5:1 (`help layout`, a dark ground). Hidden and disabled elements are not judged. Not judged either, and counted under `unjudged`: text whose color its host could not tell from the pixels (a control that is an icon or a picture, a `Canvas` or an image whatever its label says, where a caption beside the picture is judged; a Mac's switch or graphical `DatePicker`, text over a picture, text partly under a bar, text that scrolls under a bar or its scroll edge to the window's edge, wholly or partly (a conversation's turn under an iPhone's status bar), a row scrolled under words that do not scroll with it, as those of a bar the app insets, words over half cut by a clipping view (`.clipped()`), or scrolled under a sidebar's or inspector's glass on iOS), and no text more than half behind what does not scroll with it, as a section header under the ground of a bar the app insets at a list's foot (the starter's undo bar): the host leaves it out, as one scrolled off; one less hidden is judged on its part shown, text of no known size between 3:1 and 4.5:1, small text `measured` up to \{smoothed * 100.0}% under what it needs, as smoothed edges measure fainter, a Mac sidebar's section headers, which macOS draws at about 2.1:1, and the text a Swift Charts `Chart` draws, its axis labels and annotations, which no host reads as an element: each `chart` is counted, and its text judged only in the image (Swift Charts' own axis grey is under 4.5:1 in light; draw it in a color token). A control's words are judged by their own color, on the fill or `Canvas` they are drawn on (an answer's bubble), whatever shapes it draws beside them, or picture (a `Canvas`, an image) hangs over its edge, never by words another element draws over it; where one draws no text of SwiftUI's, as a wrapped AppKit or UIKit view, shapes may be read as words, and go in a `Canvas`. A stock section header or footer of a List or Form on iOS and iPadOS is judged, and in light fails: iOS's own grey is under 4.5:1 on the grouped background (a header's 3.6 to 3.9:1), and the app sets another. Draw each in a color token that reads there, as the starter's `text.secondary` does: `Section { … } header: { Text(…).foregroundStyle(DesignTokens.Colors.textSecondary) }`. So is an empty field's prompt there, and fails: iOS's own is about 1.7:1 in light and 2.5:1 in dark. Draw it in a token too, on iOS and iPadOS alone, `prompt: Text(…).foregroundStyle(DesignTokens.Colors.textSecondary)`: on macOS a prompt given a color leaves the caret's side of the field, and its host reads no prompt, so none is judged or counted there. A `contrast` message names the element, and one of no semantic id, its host's (its role numbered, `text-5`, which stands for other texts in other captures), by its words too, its first capture's (`text-5` \"160 km\" is …); then what it measured: the text's color on what it is drawn on, each as `#RRGGBB` and, where they draw it, the design system's tokens of its role: the text by those declared a foreground, its ground by those declared a background (a `contrast` pair's `background`, or a `surface.*`), every one that shares the value (#8E8E93 (`text.faint`) on #FFFFFF (`surface.base`, `surface.row`)), never the white of words on an accent as a row's, then the ratio, the one it needs and the capture it was read in. One finding stands for the element in every capture it fails in, listed under its captures; its message gives the first's reading, so change the color it names and capture again."
     Label =>
       "Error. A visible `button`, `link`, `toggle`, `text_field`, `slider`, `radio`, `tab`, `menu`, `picker` or `back` with no `label` (AD-082). A stock control's `part` (a stepper's arrow or half, a scroller's, the switch of an iOS `Toggle`) carries its control's name: unnamed, its control is. A field whose name is not drawn: the form `tide-xcode help screens` gives, under A form."
     Localized =>
@@ -237,7 +237,7 @@ pub impl @help.Table for Rule with fn help(self) {
     MacToolbar =>
       "Warning, taste. macOS: buttons in the content while no `toolbar` holds one; global actions belong in the toolbar (AD-166, AD-173)."
     MacSizing =>
-      "Warning, taste. macOS: a control \{ios_target} pt tall or more (iOS's touch target; a toolbar item measured by its control, not its slot; a stock control's `part`, a `picker`, as tall as macOS draws it, a calendar among them, a List row, as tall as what it stacks (lines of text, a picture), a `button` whose label the host reads no words off (a drawing, an image), as tall as its drawing, unless it is one SF Symbol under \{ios_target} pt tall, whose box the evidence has as the button's `symbol`: its height is its frame's, and it is judged, beside a drawing's marks too, and a `button` whose label combines several texts (SwiftUI joins them with \", \"), as tall as the lines it may stack them in, unless framed \{ios_target} pt, a `button` outside a List whose label, at its own `points`, is too long for one line of its width, as tall as its wrapped lines, and a `text_field` its host reads as `multiline`, as tall as its lines, not judged, nor is a `button` outside a List at least \{tile_least} pt both wide and tall, a picture or a tile as a grid, a calendar or a board holds (macOS draws a push button around a \{ios_target} pt label at most 64 pt tall), or one more than \{field_most} pt wide, a row of content as a chart's lane is, wider than a form's column; a push button no wider or a one-line field framed \{ios_target} pt tall is), nor a mark of a drawing (\{drawing_least} or more buttons of one innermost container, each beside another on a row and two over one another in a column, as a plan's beds at its scale or a `Fit` grid's cells, sized by what they measure; those framed \{ios_target} pt tall, all of one width, a keypad's keys, are judged, where marks of varied widths, as a plan's boats at their lengths, are a drawing on the display whose scale makes them \{ios_target} pt tall too; where the design plan's `## Reference` follows `a plan of a place`, \{drawing_least} or more such buttons of one innermost container are its marks wherever each lies, as `.position` sets a trap down a river's bend, unless all share an edge or a centre, as a stack aligns them), or text at an iOS-only size (\{ios_only_points.iter().map(p => p.to_string()).collect().join(", ")} pt) (AD-175)."
+      "Warning, taste. macOS: a control \{ios_target} pt tall or more (iOS's touch target; a toolbar item measured by its control, not its slot; a stock control's `part`, a `picker`, as tall as macOS draws it, a calendar among them, a List row, as tall as what it stacks (lines of text, a picture), a `button` whose label the host reads no words off (a drawing, an image), as tall as its drawing, as are those of its frame beside it in its row and container, unless it is one SF Symbol under \{ios_target} pt tall, the button's `symbol` in the evidence: it is judged by its frame, beside a drawing's marks too, and a `button` whose label combines several texts (SwiftUI joins them with \", \"), as tall as the lines it may stack them in, unless framed \{ios_target} pt, a `button` outside a List whose label, at its own `points`, is too long for one line of its width, as tall as its wrapped lines, and a `text_field` its host reads as `multiline`, as tall as its lines, not judged, nor is a `button` outside a List at least \{tile_least} pt both wide and tall, a picture or a tile of a grid or a calendar (macOS draws a push button around a \{ios_target} pt label at most 64 pt tall), or one more than \{field_most} pt wide, a row of content as a chart's lane is, wider than a form's column; a push button no wider or a one-line field framed \{ios_target} pt tall is), nor a mark of a drawing (\{drawing_least} or more buttons of one innermost container, each beside another on a row and two over one another in a column, as a plan's beds at its scale or a `Fit` grid's cells, sized by what they measure; those framed \{ios_target} pt tall, all of one width, a keypad's keys, are judged, where marks of varied widths, as a plan's boats at their lengths, are a drawing on the display whose scale makes them \{ios_target} pt tall too; where the design plan's `## Reference` follows `a plan of a place`, \{drawing_least} or more such buttons of one innermost container are its marks wherever each lies, as `.position` sets them, unless all share an edge or a centre, as a stack aligns them), or text at an iOS-only size (\{ios_only_points.iter().map(p => p.to_string()).collect().join(", ")} pt) (AD-175)."
     Readable =>
       "Warning, taste. In a wide window (macOS, or iPadOS at least \{regular_least} pt wide, an iPad at regular width): a `text_field` wider than \{field_most} pt or \{field_share * 100.0}% of the window, or a control row whose stock `part` (an iOS Toggle's switch) sits further than that from the row's leading edge, its label; on any platform, text long enough to fill a line holding more than \{line_most} characters, counted as its width over half its points (AD-168, AD-169)."
     Card =>
@@ -247,7 +247,7 @@ pub impl @help.Table for Rule with fn help(self) {
     Spacing =>
       "Warning, taste. The gaps and edges the app sets between its own elements, judged as a stack's spacing sets them. Under a Mac sheet only what the sheet holds is judged: the window's text it hides or leaves beside it is judged in the captures without it. Its elements are those the system does not place: no `container` (a List's or Form's section or header, a scroll view, a column), no stock control's `part` (a Stepper's half, a Table's cell, a scroll bar), nothing in a bar or the sidebar, no row or section header as wide as a stock section (in an inspector at regular width, an iPad's or the unfolded iPhone Duo's, a grouped Form's section on its glass, a `container` the host reads no `background` of), no label or control in a row of a Mac `.formStyle(.columns)` Form (two rows or more, each a control its label names, \{form_column_gap} pt after it), none a sibling (in the same innermost container) partly covers, no mark of a drawing (as `mac_sizing` reads one: a plan's paths between its beds are at its scale, as are its marks of varied widths \{ios_target} pt tall at one display's scale and a plan of a place's marks set where each lies, where a keypad's keys, all of one size, and a stack's buttons, of one edge or centre, are judged). Each, with its nearest sibling below and its nearest after it on its row: a gap wider than a \{seam} pt seam and up to the scale's largest step, off the design system's `spacing`, and not the one macOS sets between the radio buttons of a `Picker` (\{radio_gap_down} pt down the group, \{radio_gap_along} along a horizontal one), warns when it is a constant: the same gap, within half a point, as between another such pair in the capture, and within \{steady_within} pt in every variant of the screen that shows both, as what a `Spacer()` or a scroll position leaves is not. So does a leading edge \{edge_least} to \{edge_most} pt off the one stacked within that step above it, where neither is centred on the other nor shares its trailing edge, and the offset holds in every variant (AD-151, AD-183)."
     TypeScale =>
-      "Warning, taste. More than \{sizes_most} distinct sizes among a capture's text, whatever their weights, the sizes the system gives a bar's title (`navigation-title`, large or inline) and buttons left out and content scrolled under a bar counted, an element that joins several texts by its `points`, the smallest, and its `largest` (none between is in the evidence), or a `heading` smaller than other text, each told by its `largest`; on iOS and iPadOS the header of a `List`'s or `Form`'s section (text in a `container` read as a `heading`) is its section's heading, not the screen's, and is compared with that section's rows alone, a `text_field` among them not, as the header labels it; on macOS so is the `heading` over a grouped `Form`'s section, which macOS draws at \{form_header} pt over rows at \{mac_body} in an inspector, and a `List`'s section header (text in the stock cell, a `container` that is a `part`, macOS lays out for it), drawn at \{form_header} pt too and compared with its section's rows alone, not with an inspector's or an undo bar's text beside them: either at that size or larger is not judged against rows no larger than \{mac_body} pt. On every platform, a section's header is not judged against a figure in its own rows, text no heading at title 3 or larger (\{section_figure_least(false).unwrap_or(0.0)} pt on iOS, \{section_figure_least(true).unwrap_or(0.0)} pt on macOS), its hero. A `heading` of the app's own with such a figure above it and content under it (in the capture or `beyond` its foot), outside the bars, in one column or sheet, is a section's too: it is compared with what is under it alone, up to the next heading, and on macOS as a section's header is. The screen's own heading, with no figure above it, is compared with all its text, a Mac sheet's and its window's apart; one in an inspector, with the inspector's text alone. Where the design plan's `## Reference` follows `a tool of one value`, its readout (a capture's largest text that is no heading, at \{readout_range.0} pt or larger) is not compared with a heading: `tide-xcode help screens` draws it as the screen's hero, larger than the name heading it (AD-151, AD-144)."
+      "Warning, taste. More than \{sizes_most} distinct sizes among a capture's text, whatever their weights, the sizes the system gives a bar's title (`navigation-title`, large or inline) and buttons left out and content scrolled under a bar counted, an element that joins several texts by its `points` (its smallest) and its `largest` alone, or a `heading` smaller than other text, each told by its `largest`; on iOS and iPadOS the header of a `List`'s or `Form`'s section (text in a `container` read as a `heading`) is its section's heading, compared with that section's rows alone, but no `text_field`, which it labels; on macOS so is the `heading` over a grouped `Form`'s section, drawn at \{form_header} pt over rows at \{mac_body} in an inspector, and a `List`'s section header (text in its stock cell, a `container` that is a `part`), drawn at \{form_header} pt too, compared with its section's rows alone: either at that size or larger is not judged against rows no larger than \{mac_body} pt. On every platform, a section's header is not judged against a figure in its own rows, text no heading at title 3 or larger (\{section_figure_least(false).unwrap_or(0.0)} pt on iOS, \{section_figure_least(true).unwrap_or(0.0)} pt on macOS), its hero. A `heading` of the app's own, outside the bars, with content under it (in the capture or `beyond` its foot) is a section's too under such a figure in its column or sheet, or in a side column: text stands wholly before it, on the leading side, nothing runs across both, and no text of the column is above its first heading. It is compared with what is under it alone (in a side column, there alone), up to the next heading, and on macOS as a section's header is. Any other is the screen's, compared with all its text, a Mac sheet's and its window's apart; one in an inspector, with the inspector's text alone. Where the design plan's `## Reference` follows `a tool of one value`, its readout (a capture's largest text that is no heading, at \{readout_range.0} pt or larger) is not compared with a heading: it is the screen's hero (`tide-xcode help screens`) (AD-151, AD-144)."
     ScriptSize =>
       "Warning. Text in a script that reads small at the system's sizes (\{small_scripts.map(s => s.0).join(", ")}) drawn at less than \{script_scale} times, short of it by more than \{script_within * 100.0}%, the size of the same screen's text in a locale that writes none of it, each the smallest size of the visible texts whose size the host told, a Mac window's title, always 15 pt, left out, in captures of the same state and variant but the locale, on every platform; not where that other locale's is \{script_largest} pt or more (AD-072, AD-073, AD-027). Its letters' core is as tall as a Latin x-height at the same size and as wide, but it stacks its vowel signs and subjoined letters into it, its strokes closer than Latin's: the Mac's 13 pt body and the iPhone's 15 and 17 pt read small in it, its 28 pt and larger titles as Latin. A locale with no capture of the other locale's to compare is not judged. Draw the locale's text larger as `ScriptSized` does (`tide-xcode help scripts`)."
     Sample =>
@@ -583,13 +583,72 @@ fn Capture::headed_rows(self : Capture, header : Box) -> Box {
 }
 
 ///|
-/// The elements under `e`, a heading with a figure of the screen's above it
-/// (text no heading at title 3 or larger), which heads them and not the
-/// screen: those of `among`, the capture's content, from its foot to the
-/// next heading, in its own place (a split view's column, the Mac's sheet).
-/// None where no figure stands above it, or nothing under it, in the capture
-/// or scrolled below it: the screen's heading.
-fn Capture::figure_headed(
+/// The column of `among` that `self` stands in: `self` widened by each
+/// element that shares some of its width, until the rest stand beside it.
+fn Box::stacked(self : Box, among : Array[Element]) -> Box {
+  let mut column = self
+  while among
+        .iter()
+        .filter_map(Element::box)
+        .find_first(o => {
+          let level = { ..o, y: column.y, h: column.h, }
+          !level.within(column) &&
+          o.x < column.x + column.w - 0.5 &&
+          o.x + o.w > column.x + 0.5
+        })
+        is Some(o) {
+    column = column.union(o)
+  }
+  column
+}
+
+///|
+/// What of `among` stands in the side column of `b`, a heading's: text stands
+/// wholly before it, on the window's leading side, and none of its own above
+/// its first heading. None where it leads: the screen's own heading may.
+fn Capture::side_column(
+  self : Capture,
+  b : Box,
+  among : Array[Element],
+) -> Array[Element]? {
+  let among = among.filter(o => !grouping(o.role) && !o.part)
+  let column = b.stacked(among)
+  let start = column.led(self.right_to_left).x
+  let said = (o : Element) => o.text is Some(_) && !o.heading
+  let before = among
+    .iter()
+    .filter(said)
+    .filter_map(Element::box)
+    .any(o => o.led(self.right_to_left) is { x, w, .. } && x + w <= start + 0.5)
+  let own = among.filter(o => {
+    o.box() is Some(o) && { ..o, y: column.y, h: column.h, }.within(column)
+  })
+  let first = own
+    .iter()
+    .filter(o => o.heading)
+    .filter_map(o => o.y)
+    .fold(init=b.y, (first, y) => @cmp.minimum(first, y))
+  let topped = own
+    .iter()
+    .filter(said)
+    .filter_map(Element::box)
+    .any(o => o.y + o.h <= first + 0.5)
+  if before && !topped {
+    Some(own)
+  } else {
+    None
+  }
+}
+
+///|
+/// The elements under `e`, a heading of the app's own that heads them and
+/// not the screen: those of `among`, the capture's content, from its foot to
+/// the next heading, in its own place (a split view's column, the Mac's
+/// sheet), and there in its side column, where it stands in one, else under
+/// a figure of the screen's (text no heading at title 3 or larger). None
+/// with neither, or nothing under it, in the capture or scrolled below it:
+/// the screen's heading.
+fn Capture::section_headed(
   self : Capture,
   e : Element,
   among : Array[Element],
@@ -610,6 +669,7 @@ fn Capture::figure_headed(
   let beside = among.filter(o => {
     places.iter().all(p => shows(p, o) == shows(p, e))
   })
+  let side = self.side_column(b, beside)
   let figured = beside
     .iter()
     .any(o => {
@@ -620,16 +680,23 @@ fn Capture::figure_headed(
       o.box() is Some(f) &&
       f.y + f.h <= b.y + 0.5
     })
-  let below = beside.filter(o => {
-    !grouping(o.role) && !o.part && o.box() is Some(r) && r.y >= b.y + b.h - 0.5
-  })
+  let below = side
+    .unwrap_or(beside)
+    .filter(o => {
+      !grouping(o.role) &&
+      !o.part &&
+      o.box() is Some(r) &&
+      r.y >= b.y + b.h - 0.5
+    })
   // The first heading below ends what this one heads.
   let heads = below.iter().filter(o => o.heading).filter_map(o => o.y).collect()
   let under = below.filter(o => {
     !o.heading && o.y is Some(y) && heads.iter().all(h => y < h)
   })
   let cut = below.is_empty() && self.beyond is Some(more) && more.below > 0.0
-  guard figured && (cut || !under.is_empty()) else { return None }
+  guard (side is Some(_) || figured) && (cut || !under.is_empty()) else {
+    return None
+  }
   Some(under)
 }
 
@@ -1232,7 +1299,7 @@ pub fn run(
       gather.add(
         OpensScrolled.finding(
           "\{c.screen}/\{c.state}",
-          "the screen opens scrolled, \{beyond.above} pt of its content above its scroll view's top: \{names(off)} \{if off.length() == 1 { "is" } else { "are" }} out of sight there, in \{id}",
+          "the screen opens scrolled, \{beyond.above} pt of its content above its scroll view's top: \{names(off, called=Element::called)} \{if off.length() == 1 { "is" } else { "are" }} out of sight there, in \{id}",
           "start it at its top (no `.defaultScrollAnchor(.bottom)`, nor a scroll as it appears), or fit its content in the view at this size; or explain why it may stay",
         ),
         id,
@@ -1253,17 +1320,10 @@ pub fn run(
             names => "\{rgb.hex()} (\{names.map(n => "`\{n}`").join(", ")})"
           }
         }
-        // An element of no semantic id is told by its words: its id stands
-        // for other texts in other captures.
-        let quoted = match (e.text, e.label) {
-          (Some(t), _) | (None, Some(t)) if e.anonymous() && t.trim() != "" =>
-            " \"\{t.trim()}\""
-          _ => ""
-        }
         gather.add(
           Contrast.finding(
             at,
-            "`\{e.id}`\{quoted} is \{named(fg, Some(bg))} on \{named(bg, None)}, \{@tokens.ratio(have)}, below \{@tokens.ratio(need)}, in \{id}",
+            "\{e.called()} is \{named(fg, Some(bg))} on \{named(bg, None)}, \{@tokens.ratio(have)}, below \{@tokens.ratio(need)}, in \{id}",
             if c.headed_by(e) is Some(_) {
               "iOS draws a section's header in a grey of its own: give it a color token that reads on its background, as the starter's `text.secondary` does, `header: { Text(…).foregroundStyle(DesignTokens.Colors.textSecondary) }`"
             } else if e.shows_prompt() {

@@ -189,6 +189,35 @@ fn Element::framed_to_target(self : Element) -> Bool {
 }
 
 ///|
+/// `self` as its row among `shown` has it: a button is one the host reads no
+/// words off (not `measured`) where it reads none off another of the row's, of
+/// one frame in one innermost container, as one view draws them all and their
+/// pixels alone part them. One whose words are `covered`, or that draws a
+/// `symbol`, is read none for that, and says nothing of the others.
+fn Element::as_its_row(self : Element, shown : Array[Element]) -> Element {
+  guard self.role == "button" && self.measured && self.box() is Some(b) else {
+    return self
+  }
+  let within = (e : Element) => parent(shown, e, window=None).map(p => p.id)
+  let same = (p : Double, q : Double) => (p - q).abs() <= 0.5
+  let drawn = shown
+    .iter()
+    .any(e => {
+      e.role == "button" &&
+      !e.part &&
+      !e.measured &&
+      !e.covered &&
+      e.symbol is None &&
+      e.box() is Some(o) &&
+      same(o.y, b.y) &&
+      same(o.w, b.w) &&
+      same(o.h, b.h) &&
+      within(e) == within(self)
+    })
+  { ..self, measured: !drawn, }
+}
+
+///|
 /// Whether `self` is a button larger than any push button framed to iOS's
 /// touch target, its content's size: both ways, a picture or a tile; or wider
 /// than a form's column, a row of content (a chart's lane). No color
@@ -562,9 +591,13 @@ fn parent(among : Array[Element], e : Element, window~ : Box?) -> Element? {
 }
 
 ///|
-/// The ids of `elements`, quoted, the first three and a count of the rest.
-fn names(elements : Array[Element]) -> String {
-  let shown = elements.iter().take(3).map(e => "`\{e.id}`").collect()
+/// The names of `elements`, the first three and a count of the rest: each its
+/// id, quoted, or what `called` says of it.
+fn names(
+  elements : Array[Element],
+  called~ : (Element) -> String = e => "`\{e.id}`",
+) -> String {
+  let shown = elements.iter().take(3).map(called).collect()
   let more = elements.length() - shown.length()
   if more > 0 {
     "\{shown.join(", ")} and \{more} more"
@@ -983,7 +1016,7 @@ fn taste(
         !e.wrapped_row() &&
         !e.multiline &&
         !e.holds_content() &&
-        e.framed_to_target() {
+        e.as_its_row(shown).framed_to_target() {
         add(
           MacSizing,
           c.at(e.id),
@@ -1259,7 +1292,7 @@ fn taste(
     let rows = match section {
       Some(within) =>
         Some(shown.filter(r => r.box() is Some(b) && b.within(within)))
-      None => c.figure_headed(e, content)
+      None => c.section_headed(e, content)
     }
     let surface = shown.filter(o => {
       held(o, sheets) == held(e, sheets) && (!inspected(e) || inspected(o))

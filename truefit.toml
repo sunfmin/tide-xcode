@@ -1345,13 +1345,13 @@ check = ["test MacCanvasInkTests/testAPictureButtonHasNoTextColorAndIsNotPromine
 [[promise]]
 name = "a-containers-fill-is-no-pictures"
 says = "A container's fill is none of a picture's colors either, in it or behind it"
-source = "docs/adr/0053-a-picture-in-a-control.md:19"
+source = "docs/adr/0053-a-picture-in-a-control.md:21"
 check = ["test EvidenceTests/testAContainersFillIsNoneOfThePicturesInIt, EvidenceTests/testAContainersFillIsNoneOfAPictureBehindIt, MacCanvasInkTests/testAScrollViewOverADrawingHasABackgroundOnlyWhereTheAppFillsIt, SimulatorTests/testAScrollViewOverADrawingHasABackgroundOnlyWhereTheAppFillsIt"]
 
 [[promise]]
 name = "a-button-is-prominent-by-its-own-fill"
 says = "A button is prominent by a fill of its own, never by the ground it stands on, a color as well as a picture"
-source = "docs/adr/0053-a-picture-in-a-control.md:17"
+source = "docs/adr/0053-a-picture-in-a-control.md:19"
 check = ["test MacCanvasInkTests/testAButtonOnAColoredGroundIsNotProminentByIt, HostTests/testAToolbarButtonOnAColoredGroundIsNotProminentByIt, SimulatorTests/testAButtonOnAColoredGroundIsNotProminentByIt"]
 
 [[promise]]
@@ -1373,6 +1373,12 @@ source = "docs/adr/0053-a-picture-in-a-control.md:11"
 check = ["test MacCanvasInkTests/testAPegOverANotesTopIsNoneOfItsWords, SimulatorTests/testAPegOverANotesTopIsNoneOfItsWords"]
 
 [[promise]]
+name = "what-another-element-draws-over-a-control-is-none-of-its-words"
+says = "Words another element draws over a control are none of its own, nor is their copy there that VoiceOver is not told of"
+source = "docs/adr/0053-a-picture-in-a-control.md:13"
+check = ["test MacCanvasInkTests/testASumStruckOverAButtonsDrawingIsNoneOfItsWords, SimulatorTests/testASumStruckOverAButtonsDrawingIsNoneOfItsWords"]
+
+[[promise]]
 name = "an-ellipsis-is-read-where-the-letters-are"
 says = "Of a text, only the part its letters are drawn in is read, not the box of its layer"
 source = "docs/adr/0077-an-ellipsis-is-read-in-whole-lines.md:11"
@@ -1381,13 +1387,13 @@ check = ["test MacCanvasInkTests/testANotesPaperUnderItsWordsIsNoEllipsisOfTheir
 [[promise]]
 name = "a-control-that-draws-no-words-has-no-text-color"
 says = "A control that draws no words of its own there, an image or shapes alone, has no text color: it is unjudged."
-source = "docs/adr/0053-a-picture-in-a-control.md:13"
+source = "docs/adr/0053-a-picture-in-a-control.md:15"
 check = ["test EvidenceTests/testAMarkOfShapesOnAPathHasNoTextColor"]
 
 [[promise]]
 name = "a-text-that-draws-a-picture-is-an-image"
 says = "A text that stands on a picture of its own and draws no words there, but another text's, is that picture: an `image`, with no text and no text color."
-source = "docs/adr/0053-a-picture-in-a-control.md:15"
+source = "docs/adr/0053-a-picture-in-a-control.md:17"
 check = ["test EvidenceTests/testALabelledCanvasIsAnImageNotText, SimulatorTests/testALabelledCanvasIsCapturedAsAnImage"]
 
 [[promise]]
@@ -2066,6 +2072,12 @@ source = "docs/adr/0101-a-heading-under-the-screens-figure-is-its-sections.md:9"
 check = ["test type_scale: a heading under a screen's figure is its section's, judged against what is under it", "test type_scale: a Mac's heading under the screen's figure may be drawn as a section's header is, and a sheet's text is not under it"]
 
 [[promise]]
+name = "a-side-columns-heading-is-its-sections"
+says = "A heading in a side column, with content under it there, heads a section too, compared with what is under it in that column alone."
+source = "docs/adr/0101-a-heading-under-the-screens-figure-is-its-sections.md:17"
+check = ["test type_scale: a heading in a side column is its section's, judged against its own rows, not a figure in the column before it"]
+
+[[promise]]
 name = "a-joined-readout-is-told-by-its-largest-text"
 says = "An element that joins several texts, as a readout and its words for VoiceOver (`.accessibilityElement(children: .combine)`), is told by its largest text's size: the host writes it as `largest` beside `points`"
 source = "docs/adr/0101-a-heading-under-the-screens-figure-is-its-sections.md:15"
@@ -2165,7 +2177,7 @@ check = ["test backgrounds: a fill that stands beside the rest at large is no se
 name = "a-screen-that-opens-scrolled-past-a-control-is-opens-scrolled"
 says = "A screen whose scroll view rests scrolled with a control more than half its height above the view's top is a warning, `opens_scrolled`, one for the state. Its message names the controls, how far the view is scrolled and the first such capture."
 source = "docs/adr/0143-a-screen-that-opens-scrolled-past-a-control-is-opens-scrolled.md:7"
-check = ["test opens_scrolled: a button out of sight above its scroll view's top is one warning on the state, naming it and how far it is scrolled", "test opens_scrolled: half above or less, a text, a bar's button, a sheet's grabber and a row that ends where the next box starts are not found"]
+check = ["test opens_scrolled: a button out of sight above its scroll view's top is one warning on the state, naming it and how far it is scrolled", "test opens_scrolled: a button with no semantic id is named with its label, one with neither by its role", "test opens_scrolled: half above or less, a text, a bar's button, a sheet's grabber and a row that ends where the next box starts are not found"]
 
 [[promise]]
 name = "what-rests-scrolled-on-purpose-is-left-alone"
