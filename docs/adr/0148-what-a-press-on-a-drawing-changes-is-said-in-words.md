@@ -23,7 +23,7 @@ Fresko's first screen redrawn with each sign, light, English, the default text s
 
 The name was "sure" to open in all 60. The last row is what a line gone after the first press leaves. The line won over the word, which covers the level a bottle is there to show.
 
-`review run` on `list-loaded`, every variant on the displays named, three runs each:
+`review run` on `list-loaded`, in all variants of the displays named, three runs each:
 
 | Screen | AD-229 |
 |---|---|
