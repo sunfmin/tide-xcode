@@ -1497,10 +1497,13 @@ struct Pixels {
     /// of 1.02:1 on a selected row's fill) is read at what it shows and not
     /// as its ground, where the row was passed on its white words (a QA
     /// trial of 0.1.87, an iPad List). Nil where any pixel is ink, or none
-    /// differs from the ground: nothing of the text shows. `lines` and `shape`
-    /// as `ink`'s.
+    /// differs from the ground: nothing of the text shows; and where
+    /// `excluding` hides most of the rect: what is left may be the ground
+    /// under its letters alone, a blurred patch's fade read as the words.
+    /// `lines` and `shape` as `ink`'s.
     func faint(in rect: CGRect, lines: [CGRect] = [], excluding: [CGRect], on shape: CGRect?) -> (text: String, on: String, contrast: Double)? {
-        guard let drawn = contrasts(in: rect, lines: lines, excluding: excluding, on: shape),
+        guard sample(rect, excluding: excluding, { _ in }) * 2 >= sample(rect, excluding: [], { _ in }),
+              let drawn = contrasts(in: rect, lines: lines, excluding: excluding, on: shape),
               let most = drawn.contrast.indices.max(by: { drawn.contrast[$0] < drawn.contrast[$1] }),
               drawn.contrast[most] > 1, drawn.contrast[most] <= Pixels.inked else { return nil }
         let rgb = color(drawn.x + most % drawn.columns, drawn.y + most / drawn.columns)
@@ -1731,15 +1734,20 @@ struct Pixels {
 
     /// The pixels in the box of `shape`, filled with `fill` at each, that
     /// show what it stands on, each as its place in the frame: those that are ink on
-    /// the fill and that ink joins to a corner of the box. Words inside the
-    /// shape touch none, whatever their color.
+    /// the fill and that ink joins to a corner of the box, none of more
+    /// contrast than the box's border shows. Words inside the shape touch
+    /// none, whatever their color; those on a blurred one, whose fade joins
+    /// them to the corners, are told by their contrast.
     private func outside(_ shape: CGRect, of fill: (Int, Int) -> UInt32) -> Set<Int> {
         let (xs, ys) = box(shape)
         guard let right = xs.last, let foot = ys.last else { return [] }
+        func contrast(_ x: Int, _ y: Int) -> Double { Pixels.contrast(color(x, y), fill(x, y)) }
+        let border = xs.flatMap { [($0, ys.lowerBound), ($0, foot)] } + ys.flatMap { [(xs.lowerBound, $0), (right, $0)] }
+        let most = border.map(contrast).max() ?? 1
         var found: Set<Int> = []
         var next = [(xs.lowerBound, ys.lowerBound), (right, ys.lowerBound), (xs.lowerBound, foot), (right, foot)]
         while let (x, y) = next.popLast() {
-            guard xs.contains(x), ys.contains(y), !found.contains(y * width + x), Pixels.contrast(color(x, y), fill(x, y)) > Pixels.inked else { continue }
+            guard xs.contains(x), ys.contains(y), !found.contains(y * width + x), case let ink = contrast(x, y), ink > Pixels.inked, ink <= most else { continue }
             found.insert(y * width + x)
             next += [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)]
         }

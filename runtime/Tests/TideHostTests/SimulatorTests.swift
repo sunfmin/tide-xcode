@@ -1064,6 +1064,12 @@ final class SimulatorTests: XCTestCase {
         try capture("LitButtons()", declared: LitButtons.source, whole: true, LitButtons.check)
     }
 
+    /// A button's words over a blurred patch are read as they are drawn on
+    /// iPhone and iPad, never as the patch. Opt in as the tests above.
+    func testWordsOverABlurredPatchAreNeverReadAsThePatch() throws {
+        try capture("HaloButtons()", declared: HaloButtons.source, whole: true, HaloButtons.check)
+    }
+
     /// A text that runs onto another ground is read on the one it shows
     /// least on, on iOS too.
     func testWordsThatRunOntoADrawingAreReadOnIt() throws {
