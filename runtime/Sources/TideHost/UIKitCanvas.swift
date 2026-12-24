@@ -569,7 +569,7 @@ final class Canvas {
                     let own = role == "text" ? Drawings.rendered(in: frame, joining: words.map { Evidence.pieces(of: $0).count } ?? 1, of: drawings) : (layers: [], box: nil)
                     rendered += own.layers
                     let set = AppLanguage.asDrawn(words ?? Canvas.drawnPieces(said), in: locale, by: texts.filter { !Evidence.own([$0.frame], in: frame).isEmpty }.map(\.layer) + own.layers)
-                    let misfit = Evidence.misfit(role: role, words == nil ? nil : set.words, prompt: prompt != nil, in: CGSize(width: (shown ?? frame).width, height: (own.box ?? shown ?? frame).height))
+                    let misfit = Evidence.misfit(role: role, words == nil ? nil : set.words, prompt: prompt != nil, oneLine: (element as? UILabel)?.numberOfLines == 1, in: CGSize(width: (shown ?? frame).width, height: (own.box ?? shown ?? frame).height))
                     let holders = (element as? UIView)?.superview.map { sequence(first: $0, next: \.superview).map { String(describing: type(of: $0)) } } ?? []
                     let fonts = Canvas.fonts(of: element, said: said, input: prompt ?? input)
                     let title = Evidence.isTitle(role: role, heading: traits.contains(.header), bar: bar, holders: holders)

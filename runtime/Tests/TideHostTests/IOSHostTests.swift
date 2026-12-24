@@ -337,14 +337,17 @@ final class IOSHostTests: XCTestCase {
 
     /// The starter with every word of its own and its sample's in Urdu and
     /// Pakistan's Punjabi a Nastaliq one with a tall stroke and one with a deep tail.
-    static func copyInNastaliq() throws -> URL {
+    static func copyInNastaliq() throws -> URL { try copy(saying: ["ur": "گیا کام", "pa-Aran": "گیا کام"]) }
+
+    /// The starter with every word of its own and its sample's in each
+    /// language of `words` that language's.
+    static func copy(saying words: [String: String]) throws -> URL {
         let copy = try Self.copy(of: IOSHost.runtimePackage.deletingLastPathComponent().appendingPathComponent("templates/app"))
         for name in ["Localizable", "Sample"] {
             let catalog = copy.appendingPathComponent("Sources/TideStarterApp/\(name).xcstrings")
             var table = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: catalog)) as? [String: Any])
             table["strings"] = try XCTUnwrap(table["strings"] as? [String: Any]).mapValues { _ in
-                let words = ["stringUnit": ["state": "translated", "value": "گیا کام"]]
-                return ["localizations": ["ur": words, "pa-Aran": words]]
+                ["localizations": words.mapValues { ["stringUnit": ["state": "translated", "value": $0]] }]
             }
             try JSONSerialization.data(withJSONObject: table).write(to: catalog)
         }

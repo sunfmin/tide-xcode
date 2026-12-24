@@ -194,6 +194,33 @@ final class EvidenceTests: XCTestCase {
         XCTAssertEqual(elements.map(\.background), ["#D8DBE0", "#D8DBE0"])
     }
 
+    /// A large title UIKit draws is one line, whatever its height: گیا in
+    /// Nastaliq, 81.5 pt tall at 34 pt with its line's room, is broken in no
+    /// box narrower than it, but cut (25 pt, a QA trial of 0.1.233, iPhone,
+    /// ur and pa-Aran). Wrapped inside the word it is broken still, and a
+    /// Latin title is judged on its one line as on any.
+    func testATitleOfOneLineIsBrokenInsideNoWordHoweverTall() {
+        let room = NSMutableParagraphStyle()
+        room.lineHeightMultiple = 1.2
+        let bold: [NSAttributedString.Key: Any] = [.font: NSFont.boldSystemFont(ofSize: 34)]
+        func misfit(_ word: String, _ language: String? = nil, oneLine: Bool, _ width: CGFloat, _ height: CGFloat) -> [Bool] {
+            let own: [NSAttributedString.Key: Any] = language.map { [.languageIdentifier: $0, .paragraphStyle: room, .baselineOffset: 10] } ?? [:]
+            let words = NSAttributedString(string: word, attributes: bold.merging(own) { $1 })
+            let misfit = Evidence.misfit(role: "text", words, prompt: false, oneLine: oneLine, in: CGSize(width: width, height: height))
+            return [misfit.broken, misfit.overflows]
+        }
+        for language in ["ur", "pa-PK"] {
+            XCTAssertEqual(misfit("گیا", language, oneLine: true, 25, 81.5), [false, true], "\(language): cut")
+            XCTAssertEqual(misfit("گیا", language, oneLine: true, 36.67, 81.5), [false, false], "\(language): whole")
+            XCTAssertEqual(misfit("گیا", language, oneLine: false, 25, 122), [true, false], "\(language): wrapped")
+        }
+        for oneLine in [true, false] {
+            XCTAssertEqual(misfit("Soup", oneLine: oneLine, 82.5, 46.5), [false, false], "whole")
+            XCTAssertEqual(misfit("Soup", oneLine: oneLine, 40, 46.5), [false, true], "cut")
+        }
+        XCTAssertEqual(misfit("Soup", oneLine: false, 40, 87), [true, false], "wrapped")
+    }
+
     /// A text is broken inside a word when it wraps and a word of it is wider
     /// than its line: the trial's "La/st/do/ne", 44.5 pt wide, four lines
     /// tall. One wrapped between its words, Chinese wrapped between its

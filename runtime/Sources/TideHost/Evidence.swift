@@ -978,18 +978,21 @@ enum Evidence {
     /// control's label it does not draw (`drawn`) broken. Of a text or a
     /// progress broken, the height its words take wrapped (`Found.wraps`),
     /// but where it joins several, how far apart they stand being unsaid;
-    /// and the texts it draws as said (`Found.drawnTexts`).
-    static func misfit(role: String, _ words: NSAttributedString?, prompt: Bool, in size: CGSize) -> (broken: Bool, overflows: Bool, needs: CGFloat?, wraps: CGFloat?, drawnTexts: [NSAttributedString]) {
+    /// and the texts it draws as said (`Found.drawnTexts`). A label `oneLine`
+    /// by design, a large title UIKit draws, wraps in no word: it is one line
+    /// however tall, as Nastaliq's with its room is, 81.5 pt for 34 pt words.
+    static func misfit(role: String, _ words: NSAttributedString?, prompt: Bool, oneLine: Bool = false, in size: CGSize) -> (broken: Bool, overflows: Bool, needs: CGFloat?, wraps: CGFloat?, drawnTexts: [NSAttributedString]) {
         guard let words else { return (false, false, nil, nil, []) }
         let texts = pieces(of: words), said = ["text", "progress"].contains(role)
         let drawsThem = said || (brokenControls.contains(role) && drawn(texts, in: size))
+        let size = oneLine ? CGSize(width: size.width, height: min(size.height, line(words).height)) : size
         let broken = drawsThem && texts.contains { breaksAWord($0, in: size) }
         // An ellipsis of its own reads as a cut: its frame may be rounded to
         // the pixel under its width.
         let slack: CGFloat = ["…", "..."].contains(where: words.string.contains) ? 1 : 0
         return (broken, (role == "text" || prompt) && overflows(words, in: size, slack: slack), brokenControls.contains(role) ? texts.map(needed).max() : nil,
                 said && broken && texts.count == 1 ? wrapped(words, in: size.width) : nil,
-                drawsThem ? texts : [])
+                drawsThem && !oneLine ? texts : [])
     }
 
     /// Whether one of `texts` is seen broken inside a word in one of

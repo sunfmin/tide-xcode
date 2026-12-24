@@ -3179,6 +3179,26 @@ final class SimulatorTests: XCTestCase {
         }
     }
 
+    /// A large title is one line, which no word is broken on: a short word
+    /// in Nastaliq, whose line is taller than another script's, whole, a
+    /// long one, cut, and a Latin one. Opt in as the tests above.
+    func testALargeTitleOfOneWordIsBrokenInsideNone() throws {
+        try optIn()
+        // Joined by a mark that breaks no line, in the face of the short one.
+        let words = ["ur": "گیا", "pa-Aran": "گیا", "ur-IN": Array(repeating: "گیا", count: 24).joined(separator: "\u{200C}"), "fr": "Bol"]
+        let copy = try IOSHostTests.copy(saying: words)
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let hosts = try leased(copy, IOSHostTests.scratch.appendingPathComponent("sim"), product: "TideStarterScenes")
+        defer { hosts.close() }
+        for (locale, word) in words {
+            let variant = Variant("title-\(locale)", platform: "iPhone", width: 393, height: 852, locale: locale)
+            let elements = try Captures.capture(hosts, "list-loaded", store: variant, to: IOSHostTests.scratch.appendingPathComponent("\(variant.id).png").path).elements
+            let title = try XCTUnwrap(elements.first { $0.id == "navigation-title" }, "\(elements)")
+            XCTAssertEqual(title.text, word, locale)
+            XCTAssertNil(title.broken, "\(locale): \(title)")
+        }
+    }
+
     /// The composer `tide-xcode help screens` gives a conversation, its code
     /// read from the help itself (`IOSHostTests.copyWithHelpsComposer`), is
     /// a `text_field` and a button, 44 pt or more each way on iPhone and
