@@ -1136,6 +1136,34 @@ final class HostTests: XCTestCase {
         XCTAssertNil(DrawnFonts.drawing(said: [said], shown: []))
     }
 
+    /// The font of a symbol inline in a control's text is none of its
+    /// words': a name in 15 pt semibold joined to an 11 pt chevron, over a
+    /// line in 15 pt and a chevron alone, their size set around them, is
+    /// read in 15 pt, not in the chevron's, written left to right or right
+    /// to left, whose chevron the PDF does not say is one.
+    func testASymbolInlineInALabelGivesItsWordsNoFont() throws {
+        Accessibility.enable()
+        let canvas = Canvas(Variant("mac", platform: "Mac", width: 600, height: 400), whole: false)
+        defer { canvas.close() }
+        let chevron = Text(Image(systemName: "chevron.forward")).font(.system(size: 11, weight: .semibold))
+        let names = ["latin": "Haji Parwan", "dari": "حبیب · ۲۷ قوس"]
+        canvas.place(NSHostingView(rootView: VStack {
+            ForEach(names.sorted { $0.key < $1.key }, id: \.key) { id, name in
+                Button {} label: {
+                    VStack(alignment: .trailing) {
+                        (Text(verbatim: name + "\u{2060}\u{00A0}") + chevron).fontWeight(.semibold)
+                        Text(verbatim: "Jan 8")
+                        chevron
+                    }.font(.system(size: 15))
+                }.buttonStyle(.plain).accessibilityLabel(Text(verbatim: name + ", Jan 8")).accessibilityIdentifier(id)
+            }
+        }.frame(width: 600, height: 400)))
+        for _ in 0..<5 { canvas.turn() }
+        let found = canvas.found().filter { names.keys.contains($0.id ?? "") }
+        XCTAssertEqual(found.map(\.font?.points), [15, 15], "\(found)")
+        XCTAssertEqual(found.map(\.largest), [15, 15], "\(found)")
+    }
+
     /// The lines a flipped layer draws are read top to bottom, wherever its
     /// bounds begin, as those of one that is not flipped are.
     func testTheLinesOfAFlippedLayerAreRead() {

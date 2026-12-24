@@ -186,7 +186,7 @@ struct Drawings {
             let ink = path.boundingBoxOfPath, box = shape.bounds
             return box.insetBy(dx: -0.5, dy: -0.5).contains(ink) && [ink.minX - box.minX, box.maxX - ink.maxX].contains { $0 > 0.05 }
         case "CGDrawingLayer":
-            return DrawnFonts.of(layer).isEmpty
+            return DrawnFonts.of(layer, blanks: true).isEmpty
         default: return false
         }
     }
