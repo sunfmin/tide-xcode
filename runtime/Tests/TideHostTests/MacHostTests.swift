@@ -154,10 +154,12 @@ final class MacHostTests: XCTestCase {
     }
 
     /// A scene that crashes its host, the starter's opened item: the log
-    /// marks each crash as it comes, with its scenario, variant and report,
-    /// it is drawn once more and no more, and the second crash is said to be
-    /// the app's, at its own frame. Another scenario crashing alike is not
-    /// drawn again, and the list, which does not, is drawn.
+    /// marks each crash as it comes, with its scenario, variant and Swift's
+    /// own words, by no report of macOS's, which may write none; it is drawn
+    /// once more and no more, and the second crash is said to be the app's,
+    /// at its own frame. Another scenario crashing alike is not drawn again,
+    /// and the list, which does not, is drawn. A view that recurses until its
+    /// stack is full, the starter's editor, is named too.
     func testASceneThatCrashesIsMarkedAtOnceAndDrawnOnceMore() throws {
         let out = IOSHostTests.scratch
         defer { try? FileManager.default.removeItem(at: out) }
@@ -166,30 +168,35 @@ final class MacHostTests: XCTestCase {
         let text = try String(contentsOf: screens, encoding: .utf8)
         let row = "                Section {\n                    doneness(item)"
         XCTAssertTrue(text.contains(row), row)
-        try text.replacingOccurrences(of: row, with: "                let _: Int = { () -> Int in fatalError(\"drawn to crash\") }()\n" + row)
+        let field = "                    field(\"Title\", draft.title)"
+        XCTAssertTrue(text.contains(field), field)
+        try (text.replacingOccurrences(of: row, with: "                let _: Int = { () -> Int in fatalError(\"drawn to crash\") }()\n" + row)
+            .replacingOccurrences(of: field, with: "                    let _: Int = endless(1)\n" + field)
+            + "\nprivate func endless(_ depth: Int) -> Int { depth == 0 ? 0 : endless(depth + 1) + 1 }\n")
             .write(to: screens, atomically: true, encoding: .utf8)
-        let renamed = try HostCopy()
-        defer { renamed.remove() }
-        let host = try MacHost(Builder(package: copy, product: "TideStarterScenes"), executable: renamed.executable,
+        let executable = Bundle(for: MacHostTests.self).bundleURL.deletingLastPathComponent().appendingPathComponent("tide-host")
+        let host = try MacHost(Builder(package: copy, product: "TideStarterScenes"), executable: executable,
                                scratch: out.appendingPathComponent("scratch"))
         defer { host.close() }
         let mac = Variant("mac", platform: "Mac", width: 880, height: 560)
         var log: [String] = []
-        let manifest = try Captures.write(host, to: out, variants: [mac], scenarios: ["list-loaded", "detail", "detail-end"], log: { log.append($0) })
+        let manifest = try Captures.write(host, to: out, variants: [mac], scenarios: ["list-loaded", "detail", "detail-end", "new-item"], log: { log.append($0) })
         let crashes = log.compactMap { (try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any])?["crash"] as? String }
         let said = log.joined(separator: "\n")
         XCTAssertEqual(manifest.captures.map(\.scenario), ["list-loaded"], said)
-        XCTAssertEqual(Set(manifest.crashed.keys), ["detail", "detail-end"], said)
-        XCTAssertEqual(crashes.count, 3, "detail twice, detail-end once: \(said)")
-        guard crashes.count == 3 else { return }
-        for (crash, scenario) in zip(crashes, ["detail", "detail", "detail-end"]) {
+        XCTAssertEqual(Set(manifest.crashed.keys), ["detail", "detail-end", "new-item"], said)
+        XCTAssertEqual(crashes.count, 5, "new-item and detail twice, detail-end once: \(said)")
+        guard crashes.count == 5 else { return }
+        for (crash, scenario) in zip(crashes[2...], ["detail", "detail", "detail-end"]) {
             XCTAssertTrue(crash.hasPrefix("scenario \(scenario), variant mac, Mac: crashed the macOS host"), crash)
-            XCTAssertTrue(crash.contains("EXC_") && crash.contains("report: \(CrashReport.directory.path)/\(renamed.executable.lastPathComponent)-"), crash)
+            XCTAssertTrue(crash.contains("EXC_BREAKPOINT (SIGTRAP); ") && crash.contains("Screens.swift:") && crash.contains("Fatal error: drawn to crash"), crash)
+            XCTAssertFalse(crash.contains("report: "), crash)
         }
-        XCTAssertTrue(crashes[0].contains("drawing it once more"), crashes[0])
-        for blamed in [crashes[1], crashes[2], manifest.crashed["detail"] ?? ""] {
+        XCTAssertTrue(crashes[2].contains("drawing it once more"), crashes[2])
+        for blamed in [crashes[3], crashes[4], manifest.crashed["detail"] ?? ""] {
             XCTAssertNotNil(blamed.range(of: "the crash is the app's, at `[^`]*ItemDetailScreen\\.body", options: .regularExpression), blamed)
         }
+        XCTAssertNotNil(crashes[1].range(of: "the crash is the app's, at `endless[^`]*`[^;]*; EXC_BAD_ACCESS", options: .regularExpression), crashes[1])
     }
 
     /// The composer `tide-xcode help screens` gives a conversation, compiled

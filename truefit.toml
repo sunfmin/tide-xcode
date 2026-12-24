@@ -1023,7 +1023,7 @@ check = [
 
 [[promise]]
 name = "crash-said-as-it-comes"
-says = "The host now marks each crash in its log as macOS reports it, and `evidence` prints it at once."
+says = "The host now marks each crash in its log as it learns of it, and `evidence` prints it at once."
 source = "docs/adr/0030-mac-captures-in-their-own-process.md:15"
 check = [
     "test MacHostTests/testASceneThatCrashesIsMarkedAtOnceAndDrawnOnceMore",
@@ -2712,3 +2712,19 @@ name = "the-reviewer-cites-first-the-entry-that-names-the-fault"
 says = "The reviewer is told to cite first the entry that names a fault itself, before a general one it also falls under, as the entry cited decides the severity."
 source = "docs/adr/0155-a-mark-for-what-is-gone-is-drawn-as-a-lack.md:13"
 check = ["test the reviewer is told to cite first the entry that names a fault itself, before a general one"]
+
+[[promise]]
+name = "the-mac-host-accounts-for-its-own-crash"
+says = "The host that launched it reads the account once the process has ended, and waits for no report."
+source = "docs/adr/0154-the-mac-host-accounts-for-its-own-crash.md:7"
+check = ["test MacHostTests/testASceneThatCrashesIsMarkedAtOnceAndDrawnOnceMore"]
+why = "the account is written before the process ends and read after it has: nothing interleaves, and the test crashes a real host"
+why_forever = true
+
+[[promise]]
+name = "a-mac-host-another-process-ended-is-no-crash"
+says = "A host ended by SIGTERM, SIGKILL, SIGINT or SIGHUP writes no account: another process ended it, and that is no crash of the app's."
+source = "docs/adr/0154-the-mac-host-accounts-for-its-own-crash.md:13"
+check = ["test MacHostTests/testASessionThatNeverAnswersCostsItselfAndAnEndedProcessNothing"]
+why = "the signals that write an account are listed in one array, those four not among them, and the host reads how the process ended once it has: a test ends a real host by SIGTERM"
+why_forever = true

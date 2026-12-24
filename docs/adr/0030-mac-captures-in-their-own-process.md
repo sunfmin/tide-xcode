@@ -12,9 +12,9 @@ A host that does not launch again keeps what it drew, and names each scenario le
 
 ## Amended 2026-12-24: a crash is said as it comes, and drawn once more
 
-Claude, for Felix, from the QA trial of v0.1.223: a `ViewThatFits` crashed both hosts at every drawing, and for two minutes `evidence` said only "0 of 15 captures drawn". The host now marks each crash in its log as macOS reports it, and `evidence` prints it at once. A session that crashed is drawn once more; a second crash, or one with the top frames of an earlier scenario's, is the app's, named by the first frame that is not the system's, and the scenario is drawn no more. A crash that does not come again costs nothing.
+Claude, for Felix, from the QA trial of v0.1.223: a `ViewThatFits` crashed both hosts at every drawing, and for two minutes `evidence` said only "0 of 15 captures drawn". The host now marks each crash in its log as it learns of it, and `evidence` prints it at once. A session that crashed is drawn once more; a second crash, or one with the top frames of an earlier scenario's, is the app's, named by the first frame that is not the system's, and the scenario is drawn no more. A crash that does not come again costs nothing.
 
-The iOS host waited 60 s for each command to an app that had ended, as its pipe does not end with it; it now asks whether the app runs.
+The iOS host waited 60 s for each command to an app that had ended, as its pipe does not end with it; it now asks whether the app runs. [ADR 0154](0154-the-mac-host-accounts-for-its-own-crash.md) says how the macOS host learns of a crash.
 
 ## Limits
 
