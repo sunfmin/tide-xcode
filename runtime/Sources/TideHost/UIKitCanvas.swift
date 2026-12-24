@@ -560,7 +560,8 @@ final class Canvas {
                     let words = (prompt ?? element as? UILabel)?.attributedText
                         ?? (!Evidence.brokenControls.contains(role) ? Canvas.drawn(said) : isStock || stepper ? nil : Canvas.drawnPieces(said))
                     let shown = input.flatMap { input in prompt.map { promptFrame($0, in: input) } }
-                    let misfit = Evidence.misfit(role: role, words, prompt: prompt != nil, in: (shown ?? frame).size)
+                    let set = AppLanguage.asDrawn(words ?? Canvas.drawnPieces(said), in: locale, by: texts.filter { !Evidence.own([$0.frame], in: frame).isEmpty }.map(\.layer))
+                    let misfit = Evidence.misfit(role: role, words == nil ? nil : set.words, prompt: prompt != nil, in: (shown ?? frame).size)
                     let holders = (element as? UIView)?.superview.map { sequence(first: $0, next: \.superview).map { String(describing: type(of: $0)) } } ?? []
                     let fonts = Canvas.fonts(of: element, said: said, input: prompt ?? input)
                     let title = Evidence.isTitle(role: role, heading: traits.contains(.header), bar: bar, holders: holders)
@@ -577,7 +578,7 @@ final class Canvas {
                         truncated: role == "picker" ? (element as? UIView).map(Canvas.cut) ?? false
                             : (input as? UITextView).map(Canvas.heldToALine) ?? (input as? UITextField).map { Evidence.line($0.attributedText ?? NSAttributedString()).width > $0.textRect(forBounds: $0.bounds).width + 1 } ?? false,
                         broken: misfit.broken,
-                        overflows: misfit.overflows, needs: misfit.needs, wraps: misfit.wraps, drawnTexts: misfit.drawnTexts,
+                        overflows: misfit.overflows, drawnCut: set.cut, needs: misfit.needs, wraps: misfit.wraps, drawnTexts: misfit.drawnTexts, joined: set.words.map(Evidence.pieces) ?? [],
                         hit: Evidence.measuresHit(bar: bar, role: role) ? touched(element, drawn: frame) : nil,
                         confirmation: Evidence.confirms(
                             bar: bar, role: role,
