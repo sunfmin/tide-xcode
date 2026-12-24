@@ -100,15 +100,13 @@ public final class Session {
     func capture(as path: URL, revision: String, scale: Int = 2) throws -> (capture: Capture, png: Data) {
         try Session.admit(variant)
         let mapless = canvas.settleMaps()
-        // Read before the frame is drawn: the first reading of a window's
-        // elements changes what it draws, a selected row's fill on iOS and
-        // a toolbar's symbol on the Mac, and a live session has read them.
-        let found = canvas.found()
+        let moment = try settled(scale: scale)
+        let found = moment.found
+        let (png, width, height) = (try moment.picture.png(), moment.picture.width, moment.picture.height)
         // Of a frame scrolled to an item, what the container showing it leaves out.
         let target = presentation.scroll.flatMap { scroll in found.first { $0.id == scroll }?.frame }
         let left = canvas.left
         let beyond = Beyond(left, showing: target)
-        let (png, width, height) = try png(scale: scale)
         let (wide, high) = (Int(variant.width) * scale, Int(variant.height) * scale)
         guard width == wide, whole ? height == high : height >= high else {
             throw HostError.refused("the frame of \(scenario) is \(width)x\(height) pixels, not \(variant.id)'s \(wide)x\(high) at \(scale)x: nothing is cropped or scaled into a variant")
@@ -130,6 +128,39 @@ public final class Session {
             sideways: Beyond.sideways(left), barCleared: canvas.barCleared, barFoot: canvas.barFoot, roleless: canvas.roleless, past: beyond.map { _ in Evidence.past(found, window: canvas.size) }
         )
         return (capture, png)
+    }
+
+    /// The longest a capture waits for its screen to rest, in seconds: one
+    /// that never does, as with a spinner, is captured then as it is.
+    static let settleBound: TimeInterval = 1
+
+    /// The window's elements and its picture, of one settled moment: taken
+    /// again until two pictures `Still.held` apart, and the elements'
+    /// frames read before each, are the same, for at most `settleBound`.
+    /// Words may still be on their way to their frames, by an animation of
+    /// the app's or a layout under way, when a screen is first drawn.
+    private func settled(scale: Int) throws -> Moment {
+        try Still.wait(within: Self.settleBound, still: Still.held, busy: { false }, shown: {
+            // Read before the frame is drawn: the first reading of a window's
+            // elements changes what it draws, a selected row's fill on iOS and
+            // a toolbar's symbol on the Mac, and a live session has read them.
+            let found = canvas.found()
+            return Moment(found: found, picture: try canvas.drawn(scale: scale, opaque: whole))
+        }, turn: {
+            RunLoop.main.run(until: Date().addingTimeInterval(Still.held))
+            canvas.turn()
+        }).shown
+    }
+
+    /// Elements and a picture taken together: the same as another's when the
+    /// pictures and the elements' frames are.
+    private struct Moment: Equatable {
+        let found: [Found]
+        let picture: Picture
+
+        static func == (one: Moment, other: Moment) -> Bool {
+            one.picture == other.picture && one.found.map(\.frame) == other.found.map(\.frame)
+        }
     }
 
     /// Writes `png` to `path`, its directory made first.

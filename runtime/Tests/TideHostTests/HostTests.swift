@@ -53,6 +53,43 @@ private enum Plan: Prototype {
     }
 }
 
+/// A prototype of one screen, linked into the test: a black block of words'
+/// size that slides 200 pt down in 0.3 s once it has appeared, or beside one
+/// at rest a mark that turns without end.
+private enum Moving: Prototype {
+    struct State: Codable, Equatable { var rests: Bool }
+    enum Action: Codable, Equatable { case none }
+    struct Fixtures: Codable, Equatable {}
+    static let name = "Moving"
+    static let scenarios = [
+        Scenario<Moving>("arriving", "Arriving", state: State(rests: true), fixtures: Fixtures()),
+        Scenario<Moving>("turning", "Turning", state: State(rests: false), fixtures: Fixtures()),
+    ]
+    static let variants = [Variant("mac", platform: "Mac", width: 400, height: 400)]
+    static func screen(of state: State) -> String { "moving" }
+    static func semantics(of state: State) -> [SemanticItem] { [] }
+    static func reduce(_ state: inout State, _ action: Action, _ world: inout World<Action, Fixtures>) {}
+    static func view(_ state: State, send: @escaping (Action) -> Void) -> some View { Screen(rests: state.rests) }
+
+    struct Screen: View {
+        let rests: Bool
+        @State private var appeared: Date?
+        var body: some View {
+            TimelineView(.animation) { time in
+                let since = appeared.map { time.date.timeIntervalSince($0) } ?? 0
+                VStack(spacing: 0) {
+                    Color.white.frame(height: rests ? 200 * min(max(since / 0.3, 0), 1) : 0)
+                    Text("Words").foregroundStyle(.black).frame(width: 100, height: 40).background(.black, ignoresSafeAreaEdges: []).accessibilityIdentifier("words")
+                    if !rests { Color.red.frame(width: 20, height: 40).rotationEffect(.degrees(since * 360)).frame(height: 60) }
+                    Spacer(minLength: 0)
+                }
+            }
+            .frame(width: 400, height: 400).background(.white)
+            .onAppear { appeared = Date() }
+        }
+    }
+}
+
 /// The host on the reference prototype, Examples/Tasks, built once for the
 /// whole case. Every program the host starts runs with a stand-in `xcrun`
 /// and `simctl` first on PATH, which record any use of a simulator.
@@ -1330,6 +1367,40 @@ final class HostTests: XCTestCase {
                 XCTAssertTrue(dark ? found[2].ink > 0.8 : found[2].ink < 0.2, "dark \(dark): typed text \(found[2])")
             }
         }
+    }
+
+    /// A capture's picture and its elements are of one settled moment: words
+    /// that slide on after the first frame are drawn and read where they come
+    /// to rest. A screen that never rests is captured all the same.
+    func testACapturesPictureAndItsElementsAreOfOneSettledMoment() throws {
+        let module = try LoadedModule(
+            describe: { Module<Moving>.describe() }, call: { Module<Moving>.call($0) },
+            render: { Module<Moving>.render($0, $1) },
+            free: { free($0) }, from: "Moving"
+        )
+        /// The words' frame as read, where they are drawn, and the seconds
+        /// the capture took.
+        func capture(_ scenario: String) throws -> (read: ClosedRange<Int>, drawn: ClosedRange<Int>, took: TimeInterval) {
+            let session = try Session(id: scenario, prototype: "Moving", scenario: scenario, variant: Moving.variants[0],
+                                      reply: module.ask(ModuleRequest(.start, scenario: scenario)))
+            defer { session.close() }
+            try session.draw(module)
+            let start = Date()
+            let (capture, png) = try session.capture(as: out.appendingPathComponent("\(scenario).png"), revision: "r", scale: 1)
+            let took = Date().timeIntervalSince(start)
+            let bitmap = try XCTUnwrap(NSBitmapImageRep(data: png))
+            let black = (0..<bitmap.pixelsHigh).filter { y in
+                bitmap.colorAt(x: 200, y: y).map { $0.alphaComponent > 0.9 && $0.redComponent + $0.greenComponent + $0.blueComponent < 0.3 } == true
+            }
+            let frame = try XCTUnwrap(capture.elements.first { $0.id == "words" }, "\(capture.elements)").frame
+            return (Int(frame[1])...Int(frame[1] + frame[3]) - 1, try XCTUnwrap(black.first)...XCTUnwrap(black.last), took)
+        }
+        let arrived = try capture("arriving")
+        XCTAssertEqual(arrived.drawn, arrived.read, "drawn where it is read")
+        let turning = try capture("turning")
+        XCTAssertEqual(turning.drawn, turning.read)
+        XCTAssertEqual(arrived.read.lowerBound - turning.read.lowerBound, 200, "at rest, not on its way")
+        XCTAssertLessThan(turning.took, Session.settleBound + 4, "the bound, and the frame under way at it")
     }
 
     /// A tinted spinner in a split view's detail is lighter than a dark

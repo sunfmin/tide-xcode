@@ -2899,3 +2899,15 @@ name = "opens-scrolled-leaves-alone-a-view-at-the-place-its-words-name"
 says = "`opens_scrolled` leaves alone a view opened at the place its words name: a control in it whole, whose label up to the first comma a text elsewhere on the screen holds. The view must rest short of its content's end, or the place have been out of view from the top."
 source = "docs/adr/0160-a-long-drawing-opens-at-the-place-its-words-name.md:13"
 check = ["test opens_scrolled: a drawing opened at the place its words name is not found, resting short of its end, or at its end where the place was out of view", "test opens_scrolled: a scroll that leaves the place its words name out of view, or whose words name none, stays found"]
+
+[[promise]]
+name = "a-captures-picture-and-elements-are-of-one-moment"
+says = "A capture takes its elements and its picture again until two pictures in a row 50 ms apart, and the frames read before each, are the same, for at most 1 s."
+source = "docs/adr/0166-a-captures-picture-and-elements-are-of-one-settled-moment.md:7"
+check = ["test HostTests/testACapturesPictureAndItsElementsAreOfOneSettledMoment"]
+
+[[promise]]
+name = "a-screen-that-never-rests-is-captured"
+says = "A screen that never rests, as with a spinner, is captured as it is when the second ends."
+source = "docs/adr/0166-a-captures-picture-and-elements-are-of-one-settled-moment.md:9"
+check = ["test HostTests/testACapturesPictureAndItsElementsAreOfOneSettledMoment"]
