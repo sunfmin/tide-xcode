@@ -97,7 +97,7 @@ async test "help design is the offline manual: the catalog's counts, kinds, seve
   assert_eq((code, err), (0, ""))
   for
     line in [
-      "carries a catalog of 229 entries", "from 77 pages", "- `review_requirement`: A requirement of the App Review Guidelines",
+      "carries a catalog of 230 entries", "from 77 pages", "- `review_requirement`: A requirement of the App Review Guidelines",
       "- `technical_restriction`:", "- `error`: A deterministic violation of a mandatory rule",
       "- `review`: A subjective judgment by the independent reviewer", "- `stale`: The record answers another request",
       "`TIDE_XCODE_REVIEWER` names a program", "It is a `warning` when both hold: the `guidance` of an entry it cites",
@@ -178,7 +178,7 @@ async test "guidance answers the catalog offline, filtered, each entry with its 
     "guidance", "--platform", "macos", "--kind", "review_requirement",
   ])
   assert_eq(code, 0)
-  assert_eq((field(json, "count"), field(json, "total")), (22, 229))
+  assert_eq((field(json, "count"), field(json, "total")), (22, 230))
   let (_, json) = tide(exe, ["guidance", "--id", "AD-075", "--id", "AD-121"])
   guard field(json, "entries") is Array([contrast, scaling]) else {
     fail("not two entries: \{json.stringify()}")
@@ -228,7 +228,7 @@ async test "source regeneration: the catalog built in is apple.jsonl, regenerate
     assert_eq(grown, once + "  #|" + entry + "\n")
     // And the catalog read from it holds the entry, every other unchanged.
     let (entries, problems) = @design.read(source + entry)
-    assert_eq((entries.length(), problems), (230, []))
+    assert_eq((entries.length(), problems), (231, []))
   })
 }
 
@@ -1618,7 +1618,7 @@ async test "help design says, beside wide, which starter tests go with the list:
 async test "guidance answers the taste entries, each with its basis and licence" {
   let exe = binary()
   let (code, json) = tide(exe, ["guidance", "--kind", "taste"])
-  assert_eq((code, field(json, "count")), (0, 75))
+  assert_eq((code, field(json, "count")), (0, 76))
   let (_, json) = tide(exe, ["guidance", "--id", "AD-196"])
   guard field(json, "entries") is Array([primary]) else {
     fail("not one entry: \{json.stringify()}")
@@ -2848,6 +2848,35 @@ async test "help screens says how a part of a drawing shows that a press on it d
 }
 
 ///|
+async test "help screens says how a drawing marks what is gone from it, in the words the reviewer is given and with no more contrast, and help design and help concepts say it before the first draft" {
+  guard @design.find(@design.catalog(), "AD-230") is Some(entry) else {
+    fail("no AD-230")
+  }
+  let (_, out, _) = run(["help", "screens"])
+  assert_eq(out.split(entry.guidance()).to_array().length(), 2)
+  let at = out.find("## What is gone from a drawing\n").unwrap()
+  let said = out[at + 3:].to_owned()
+  let gone = said[:said.find("\n## ").unwrap()].to_owned()
+  for
+    line in [
+      entry.guidance(),
+      "\"1 of 4 here\"",
+      "it is not made brighter or thicker",
+    ] {
+    assert_true(gone.contains(line), msg=line)
+  }
+  let (_, design, _) = run(["help", "design"])
+  assert_true(
+    design.contains("`tide-xcode help screens`, What is gone from a drawing"),
+  )
+  let (_, concepts, _) = run(["help", "concepts"])
+  assert_eq(concepts.split(entry.guidance()).to_array().length(), 2)
+  assert_true(
+    concepts.contains("how that lack is drawn and which words say it"),
+  )
+}
+
+///|
 async test "help screens keeps the states of a first screen that is a drawing in that drawing, for each kind it holds for" {
   let (code, out, err) = run(["help", "screens"])
   assert_eq((code, err), (0, ""))
@@ -3004,7 +3033,7 @@ async test "help scripts says why what a person wrote is drawn in another langua
       "Urdu, Kashmiri and Punjabi in Pakistan write the Arabic script in Nastaliq",
       "Bulgarian, Serbian, Bashkir and Yakut", "`Text(verbatim:)`, what a person wrote, carries none",
       "End the root view with `.typesetInItsLocale()`", "an app that already exists adds that line after its `upgrade`",
-      "`.typesettingLanguage(locale.language)`",
+      "`.typesettingLanguage(locale.language)`", "For Punjabi in Pakistan declare `pa-Aran`, not `pa-Arab`",
     ] {
     assert_true(said.contains(line), msg=line)
   }

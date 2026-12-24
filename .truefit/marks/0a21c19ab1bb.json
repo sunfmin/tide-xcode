@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "The instruction on which entry to cite first bears on every review, and was measured on these two apps alone.",
+  "source": "docs/adr/0155-a-mark-for-what-is-gone-is-drawn-as-a-lack.md:40",
+  "why": "how far the measurement reaches, not what the system does"
+}
