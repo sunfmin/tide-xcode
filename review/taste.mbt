@@ -235,6 +235,15 @@ fn Element::holds_content(self : Element) -> Bool {
 }
 
 ///|
+/// Whether `self` is a drawing that is a slider to VoiceOver (a `Canvas`
+/// with a `Slider` as its `.accessibilityRepresentation`), as tall as it is
+/// drawn: a tile's height or more, where macOS draws a stock slider at its
+/// control size whatever its frame (ADR 0045).
+fn Element::drawn_slider(self : Element) -> Bool {
+  self.role == "slider" && self.height.unwrap_or(0.0) >= tile_least
+}
+
+///|
 /// The least of a drawing's marks that stand beside another of them: two
 /// rows of two at least, more than a form's pair of buttons over a third.
 let drawing_least : Int32 = 4
@@ -1016,6 +1025,7 @@ fn taste(
         !e.wrapped_row() &&
         !e.multiline &&
         !e.holds_content() &&
+        !e.drawn_slider() &&
         e.as_its_row(shown).framed_to_target() {
         add(
           MacSizing,

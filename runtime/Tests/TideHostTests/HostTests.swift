@@ -2344,6 +2344,21 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(canvas.found().filter { $0.role == "slider" }.map(\.frame.height), [16, 16, 14])
     }
 
+    /// A drawing that is a slider to VoiceOver is a `slider` as tall as it
+    /// is drawn, which tells it from a stock one.
+    func testAMacDrawingRepresentedByASliderIsAsTallAsItIsDrawn() {
+        Accessibility.enable()
+        let canvas = Canvas(Variant("mac", platform: "Mac", width: 300, height: 300), whole: false)
+        defer { canvas.close() }
+        canvas.place(NSHostingView(rootView: SwiftUI.Canvas { context, size in
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.blue))
+        }
+        .frame(width: 100, height: 200)
+        .accessibilityRepresentation { Slider(value: .constant(0.5)) { Text(verbatim: "Float") } }))
+        for _ in 0..<5 { canvas.turn() }
+        XCTAssertEqual(canvas.found().filter { $0.role == "slider" }.map(\.frame.height), [200])
+    }
+
     /// A `Picker`'s radio button is a `radio`, as tall as its control size
     /// and no less than the height review leaves unjudged on a Mac at
     /// `.regular` (`regular_height`), in a grouped Form or not, and as far
