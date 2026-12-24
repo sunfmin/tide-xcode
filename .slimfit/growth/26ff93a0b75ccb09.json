@@ -1,0 +1,9 @@
+{
+  "tree": "b55057682fb9107d35727f0a0d9c36a216ea28e7+d1fba762150c532c",
+  "lines": 183,
+  "serves": "tide-xcode#898",
+  "considered": "Recheck, which lets warnings on one element go and gives no fix; Restatement, whose answer pairs findings with no text; own_findings, notes, numbered and ask_twice are reused",
+  "reviewer": "grok:01a2a65e-ebf7-73c2-a20a-9595034fc7fa:grok-4.7-build",
+  "author": "claude-code:eb31a858-bede-5bbf-97f7-5faaab04ff50:opus",
+  "as_is": "The new lines are the reconciliation question and Reconciled field themselves: screen-and-platform candidate matching, answer checks and the meets-both wording have no existing function that already does them, while own_findings, notes, numbered, ask_twice and Record's body, read and completed paths are reused, and Judged::reconciled is the one wording step both Record::new and Record::completed need so the verdict keeps its own fix."
+}

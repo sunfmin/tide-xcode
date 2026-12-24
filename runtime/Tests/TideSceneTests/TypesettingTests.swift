@@ -13,21 +13,21 @@ final class TypesettingTests: XCTestCase {
     }
 
     /// Words drawn as they are and a string catalog's are in one face in
-    /// each locale written in Chinese characters or Korean, one the system
-    /// has no face of its own for (`nan-Hant`) too.
+    /// each locale whose language draws its script its own way, one the
+    /// system has no face of its own for (`nan-Hant`) too.
     @MainActor
     func testWordsAsTheyAreAreInTheFaceOfTheCatalogsBesideThem() throws {
-        let words = "骨直，。"
         let strings = FileManager.default.temporaryDirectory.appendingPathComponent("tide-typesetting-\(UUID().uuidString).bundle")
         defer { try? FileManager.default.removeItem(at: strings) }
-        let locales = ["zh-Hans", "zh-Hant", "zh-HK", "ja", "ko", "nan-Hant"]
-        for locale in locales {
+        var drawn = ["ur": "پتنگ کی ڈور", "ks": "پتنگ کی ڈور", "bg": "здравей"]
+        for locale in ["zh-Hans", "zh-Hant", "zh-HK", "ja", "ko", "nan-Hant"] { drawn[locale] = "骨直，。" }
+        for (locale, words) in drawn {
             let table = strings.appendingPathComponent("\(locale).lproj")
             try FileManager.default.createDirectory(at: table, withIntermediateDirectories: true)
             try "\"words\" = \"\(words)\";\n".write(to: table.appendingPathComponent("Localizable.strings"), atomically: true, encoding: .utf8)
         }
         let catalog = try XCTUnwrap(Bundle(url: strings))
-        for locale in locales {
+        for (locale, words) in drawn {
             XCTAssertEqual(
                 try pixels(Text(verbatim: words).typesetInItsLocale(), locale),
                 try pixels(Text("words", bundle: catalog).typesetInItsLocale(), locale), locale
@@ -35,12 +35,27 @@ final class TypesettingTests: XCTestCase {
         }
     }
 
-    /// In a locale of another script Chinese characters stay in the face the
-    /// person's own languages choose.
+    /// Of every language the system has a locale of, each that draws its
+    /// letters its own way is said, and no other: there Chinese characters
+    /// stay in the face the person's own languages choose.
     @MainActor
-    func testAnotherScriptsLocaleSaysNoLanguage() throws {
-        for locale in ["en", "ar"] {
-            XCTAssertEqual(try pixels(Text(verbatim: "骨直，。").typesetInItsLocale(), locale), try pixels(Text(verbatim: "骨直，。"), locale), locale)
+    func testTheLanguagesSaidAreThoseTheSystemDrawsTheirOwnWay() throws {
+        var read = Set<String>(), own = Set<String>()
+        for id in Locale.availableIdentifiers.sorted() {
+            let locale = Locale(identifier: id)
+            // Chinese, Japanese and Korean: the test above.
+            guard let code = locale.language.languageCode?.identifier, let script = locale.language.script?.identifier,
+                  !["Hans", "Hant", "Jpan", "Kore"].contains(script), read.insert("\(code)-\(script)").inserted,
+                  let used = locale.exemplarCharacterSet else { continue }
+            let letters = (0x41..<0x3000).compactMap(Unicode.Scalar.init).filter { used.contains($0) && $0.properties.isAlphabetic && $0.properties.generalCategory != .nonspacingMark }.prefix(100)
+            guard !letters.isEmpty else { continue }
+            let alone = letters.map(String.init).joined(separator: " ")
+            let words = Text(verbatim: alone + " 骨直，。").fixedSize()
+            let differs = try pixels(Text(verbatim: alone).fixedSize(), id) != pixels(Text(verbatim: alone).fixedSize().typesettingLanguage(locale.language), id)
+            if differs { own.insert("\(code)-\(script)") }
+            XCTAssertEqual(try pixels(words.typesetInItsLocale(), id), try pixels(words.typesettingLanguage(locale.language, isEnabled: differs), id), id)
         }
+        XCTAssertTrue(own.isSuperset(of: ["ur-Aran", "ks-Aran"]), "\(own)")
+        XCTAssertTrue(own.isDisjoint(with: ["en-Latn", "fa-Arab", "ar-Arab"]), "\(own)")
     }
 }

@@ -6,7 +6,7 @@
 # raises a warning instead; `elsewhere` raises that warning on no element;
 # `uneven` raises it in part 2 of a request in parts, a review item in the
 # others; `misread` one on `help`'s label, `unlabelled` one on `submit`'s;
-# `undoes` one by AD-173 on `submit`;
+# `undoes` one by AD-173 on `submit`; `objects` a review item on no element;
 # `partial` examines the first capture alone, and `noted` says so in a
 # field of its own, `note`;
 # `other` answers another request; `garbage` answers no JSON; `fail` exits 3;
@@ -29,6 +29,10 @@
 # A recheck it answers that the label of its first finding refutes it when that
 # is `Help`, that an earlier fix does when it cites AD-173, and that none is
 # refuted otherwise; REVIEWER_BAD holds for it too.
+# A reconciliation it answers, in the mode `objects`, that its first finding
+# objects to the first fix asked, when the request holds that fix and asks for
+# one that meets both, and that none does otherwise; REVIEWER_BAD holds for it
+# too.
 # A settlement it answers that its first fault is REVIEWER_SETTLED (`review`
 # when unset); REVIEWER_BAD holds for it too.
 # REVIEWER_DELAY, when set, is the seconds it takes over each answer, as a
@@ -45,7 +49,7 @@ fi
 sleep "${REVIEWER_DELAY:-0}"
 digest=$(printf '%s' "$request" | grep -o '"digest":"fnv1a64:[0-9a-f]*"' | tail -n 1 | sed 's/.*"\(fnv1a64:[0-9a-f]*\)"/\1/')
 case $request in
-    *'"kind":"tide-xcode.comparison"'* | *'"kind":"tide-xcode.restatement"'* | *'"kind":"tide-xcode.recheck"'* | *'"kind":"tide-xcode.settlement"'*)
+    *'"kind":"tide-xcode.comparison"'* | *'"kind":"tide-xcode.restatement"'* | *'"kind":"tide-xcode.recheck"'* | *'"kind":"tide-xcode.reconciliation"'* | *'"kind":"tide-xcode.settlement"'*)
         case ${REVIEWER_BAD:-} in
             ?*) case $request in
                 *"$REVIEWER_BAD"*)
@@ -70,6 +74,13 @@ case $request in
                     *'"AD-173"'*'"asked":['*) refuted='{"finding":0,"by":"asked","why":"The fix asked for it."}' ;;
                 esac
                 echo '{"kind":"tide-xcode.rechecked","version":1,"refuted":['"$refuted"']}'
+                exit 0 ;;
+            *'"kind":"tide-xcode.reconciliation"'*)
+                reconciled=
+                case ${REVIEWER_MODE:-}$request in
+                    objects*'that meets both'*'"asked":[{"asked":0,'*'"fix":"Set Forgot password? in the secondary text style."'*'"findings":['*) reconciled='{"finding":0,"asked":0,"fix":"Keep the secondary style, a size larger.","why":"It asked for the quieter style."}' ;;
+                esac
+                echo '{"kind":"tide-xcode.reconciled","version":1,"reconciled":['"$reconciled"']}'
                 exit 0 ;;
             *'"kind":"tide-xcode.settlement"'*)
                 echo '{"kind":"tide-xcode.settled","version":1,"settled":[{"fault":0,"severity":"'"${REVIEWER_SETTLED:-review}"'","why":"How far they compete is weighed."}]}'
@@ -110,6 +121,7 @@ case $mode in
     noted) examined=$first note=',"note":"I opened one capture."' ;;
     warning) severity=warning ;;
     elsewhere) severity=warning element=null ;;
+    objects) guidance=AD-145 element=null ;;
     uneven) case $request in *'"part":{"number":2,'*) severity=warning ;; esac ;;
     misread) severity=warning guidance=AD-082 element='"help"' ;;
     unlabelled) severity=warning guidance=AD-082 ;;

@@ -806,6 +806,9 @@ pub struct Record {
   /// The verdict's warnings their elements' own words contradict, left out
   /// of `findings`, each with those words.
   refuted : FixedArray[Refuted]
+  /// The verdict's findings that object to what an earlier review asked for,
+  /// each with that fix and the one that meets both, which `findings` gives.
+  reconciled : FixedArray[Reconciled]
   /// The faults the verdict's parts weighed differently, each with what they
   /// gave it and the severity the reviewer, asked, settled on.
   settled : FixedArray[Settled]
@@ -842,7 +845,7 @@ pub struct Record {
 
 ///|
 /// The record's JSON, its digest aside: `captures`, `findings`,
-/// `restated`, `refuted` and `settled` only when there are some.
+/// `restated`, `refuted`, `reconciled` and `settled` only when there are some.
 fn Record::body(self : Record) -> Map[String, Json] {
   let body : Map[String, Json] = {
     "kind": Json::string(record_kind),
@@ -875,6 +878,9 @@ fn Record::body(self : Record) -> Map[String, Json] {
   }
   if self.refuted.length() > 0 {
     body["refuted"] = ToJson::to_json(self.refuted)
+  }
+  if self.reconciled.length() > 0 {
+    body["reconciled"] = ToJson::to_json(self.reconciled)
   }
   if self.settled.length() > 0 {
     body["settled"] = ToJson::to_json(self.settled)
@@ -1268,7 +1274,8 @@ fn Record::elements_with(
 /// The record with a rerun's answers to what it lacked added to its own,
 /// sealed again: `verdict` on the captures left out, each finding of it
 /// that states none the record lists already and that `refuted`, by its
-/// place in `verdict`, does not name, and `preferences`; with `uncompared`
+/// place in `verdict`, does not name, worded by `reconciled`, and
+/// `preferences`; with `uncompared`
 /// those still unanswered. `plan` is the request's design plan.
 pub fn Record::completed(
   self : Record,
@@ -1276,6 +1283,7 @@ pub fn Record::completed(
   preferences : Array[Preference],
   uncompared : Array[Uncompared],
   refuted~ : Array[Refuted] = [],
+  reconciled~ : Array[Reconciled] = [],
   elements~ : Array[(String, String)] = [],
   plan? : String,
 ) -> Record {
@@ -1285,7 +1293,7 @@ pub fn Record::completed(
     Some(v) => {
       let captures = Array::from_fixed_array(self.captures)
       let more = Carried::new(v, captures, plan, Some(self), refuted~).others.map(o => {
-          o.1
+          o.1.reconciled(o.0, reconciled)
         },
       )
       (
@@ -1302,6 +1310,12 @@ pub fn Record::completed(
       [
         ..self.refuted,
         ..refuted.map(r => { ..r, finding: asked_before + r.finding, }),
+      ],
+    ),
+    reconciled: FixedArray::from_array(
+      [
+        ..self.reconciled,
+        ..reconciled.map(r => { ..r, finding: asked_before + r.finding, }),
       ],
     ),
     preferences: FixedArray::from_array([..self.preferences, ..preferences]),
@@ -1541,7 +1555,9 @@ fn Carried::new(
 /// is listed with that warning's key, so that its explanation still clears
 /// it. One that `joined` names, the answer to `Restatement::between`, is
 /// listed with the key of the verdict's finding it states again. One that
-/// `refuted` names, the answer to the verdict's `Recheck`, is not listed.
+/// `refuted` names, the answer to the verdict's `Recheck`, is not listed; one
+/// that `reconciled` names, the answer to its `Reconciliation`, is listed
+/// with the fix that meets an earlier one too.
 /// A warning of a fault that `settled`, the answer to the verdict's
 /// `Settlement`, finds a review item is listed as one.
 /// One `last` let by as a review item on the same element of the same
@@ -1560,6 +1576,7 @@ pub fn Record::new(
   restated~ : Array[Restated] = [],
   joined~ : Array[Restated] = [],
   refuted~ : Array[Refuted] = [],
+  reconciled~ : Array[Reconciled] = [],
   settled~ : Array[Settled] = [],
   uncompared~ : Array[Uncompared] = [],
   inputs~ : Array[(String, String)] = [],
@@ -1575,6 +1592,7 @@ pub fn Record::new(
     ..carried.others.filter_map(o => {
       match restated.iter().find_first(r => r.finding == o.0) {
         None => {
+          let listed = o.1.reconciled(o.0, reconciled)
           let severity = if settled_as_review(settled, o.0) ||
             (last is Some(last) && last.let_by(o.1, elements, plan)) {
             @design.Review
@@ -1583,8 +1601,8 @@ pub fn Record::new(
           }
           Some(
             match verdict.findings[first_said(o.0, joined)].key() {
-              key if key == o.1.key() => { ..o.1, severity, }
-              key => { ..o.1, severity, named: Some(key), }
+              key if key == o.1.key() => { ..listed, severity, }
+              key => { ..listed, severity, named: Some(key), }
             },
           )
         }
@@ -1606,6 +1624,7 @@ pub fn Record::new(
     findings: FixedArray::from_array(findings),
     restated: FixedArray::from_array(restated),
     refuted: FixedArray::from_array(refuted),
+    reconciled: FixedArray::from_array(reconciled),
     settled: FixedArray::from_array(settled),
     preferences: FixedArray::from_array(preferences),
     notes: FixedArray::from_array(notes(last, captures)),
@@ -1654,8 +1673,8 @@ pub(all) enum Given {
 pub fn Record::read(json : Json) -> Record raise @input.InputError {
   let o = @input.Obj::stamped(json, "the review record", record_kind, 1, [
     "request", "revision", "reviewer", "captures", "verdict", "findings", "restated",
-    "refuted", "settled", "preferences", "notes", "uncompared", "inputs", "guidance",
-    "named_elements", "plan_lines", made_by_field, "digest",
+    "refuted", "reconciled", "settled", "preferences", "notes", "uncompared", "inputs",
+    "guidance", "named_elements", "plan_lines", made_by_field, "digest",
   ])
   let claimed = o.string("digest")
   let written = json is Object(fields) &&
@@ -1690,6 +1709,11 @@ pub fn Record::read(json : Json) -> Record raise @input.InputError {
       o
       .items("refuted")
       .mapi((i, r) => refuted(r, "the review record's refuted[\{i}]")),
+    ),
+    reconciled: FixedArray::from_array(
+      o
+      .items("reconciled")
+      .mapi((i, r) => reconciled(r, "the review record's reconciled[\{i}]")),
     ),
     settled: FixedArray::from_array(
       o

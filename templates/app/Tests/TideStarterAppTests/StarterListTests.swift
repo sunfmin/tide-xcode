@@ -44,7 +44,7 @@ final class StarterListTests: XCTestCase {
 
     /// What a person wrote, drawn as it is, is in the face of the app's
     /// language, as the string catalog's words beside it are: the root says
-    /// the language of the characters Chinese, Japanese and Korean share
+    /// the language where it draws its script its own way
     /// (`typesetInItsLocale`). Drawn as with the language said around it.
     @MainActor
     func testWhatAPersonWroteIsDrawnInTheFaceOfTheAppsLanguage() throws {
@@ -66,9 +66,9 @@ final class StarterListTests: XCTestCase {
             view.cacheDisplay(in: view.bounds, to: image)
             return try XCTUnwrap(image.tiffRepresentation)
         }
-        // Three languages: the process's own needs none said.
-        for locale in ["zh-Hant", "zh-Hans", "ko"] {
-            let windows = [window("骨直，。", locale, said: false), window("骨直，。", locale, said: true), window("骨", locale, said: false)]
+        // More than one language: the process's own needs none said.
+        for (locale, written, other) in [("zh-Hant", "骨直，。", "骨"), ("zh-Hans", "骨直，。", "骨"), ("ko", "骨直，。", "骨"), ("ur", "پتنگ کی ڈور", "پتنگ")] {
+            let windows = [window(written, locale, said: false), window(written, locale, said: true), window(other, locale, said: false)]
             defer { windows.forEach { $0.close() } }
             var same = false
             let end = Date().addingTimeInterval(5)
