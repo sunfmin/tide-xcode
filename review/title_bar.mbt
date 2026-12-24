@@ -18,17 +18,23 @@ let bar_chroma : Int32 = 28
 ///|
 /// The title bar's foot, in points, where the capture is one to judge its
 /// bar on: a Mac's, its content at rest at its top and no sheet over it, its
-/// bar not told cleared.
+/// bar not told cleared. In evidence whose host did not tell the foot, it is
+/// the toolbar element's.
 fn Capture::bar_foot(self : Capture) -> Double? {
   guard self.variant.platform is MacOS &&
     self.bar_cleared != Some(true) &&
     !(self.beyond is Some(beyond) && beyond.above > 0) &&
-    self.sheet() is None &&
-    self.elements.iter().find_first(e => e.role == "toolbar" && !e.hidden)
-    is Some(bar) else {
+    self.sheet() is None else {
     return None
   }
-  bar.box().map(b => b.y + b.h)
+  if self.bar_foot is Some(foot) {
+    return Some(foot)
+  }
+  self.elements
+  .iter()
+  .find_first(e => e.role == "toolbar" && !e.hidden)
+  .bind(bar => bar.box())
+  .map(b => b.y + b.h)
 }
 
 ///|

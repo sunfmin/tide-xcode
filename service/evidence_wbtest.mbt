@@ -84,6 +84,7 @@ async fn todo(
     mapless: Some(true),
     sideways: None,
     bar_cleared: None,
+    bar_foot: None,
     roleless: None,
     past: Some([]),
   }

@@ -1,18 +1,24 @@
 ///|
 /// The `mac_title_bar` findings on a Mac window of 100 points by 80 under a
 /// title bar 52 tall: its picture's ground is `ground`, its bar `bar`, drawn
-/// `wide` points across, the host telling `cleared` of it.
+/// `wide` points across, the host telling `cleared` of it. With `foot`, a
+/// window with no toolbar, whose bar the host told ends there.
 fn title_bar(
   bar : (Int32, Int32, Int32),
   ground : (Int32, Int32, Int32),
   cleared? : Bool,
+  foot? : Double,
   wide~ : Int32 = 100,
   appearance~ : String = "light",
   platform~ : String = "macOS",
   above~ : Double = 0.0,
   sheet~ : Bool = false,
 ) -> Array[@review.Found] raise {
-  let elements = [el("toolbar", "toolbar", [0, 0, 100, 52])]
+  let elements = if foot is None {
+    [el("toolbar", "toolbar", [0, 0, 100, 52])]
+  } else {
+    [el("ground", "container", [0, 0, 100, 80])]
+  }
   if sheet {
     elements.push(el("sheet", "container", [20, 52, 60, 20]))
   }
@@ -32,11 +38,16 @@ fn title_bar(
   if cleared is Some(cleared) {
     o["bar_cleared"] = Json::boolean(cleared)
   }
+  if foot is Some(foot) {
+    o["bar_foot"] = Json::number(foot)
+  }
   if above > 0.0 {
     o["beyond"] = { "above": Json::number(above), "below": 0 }
   }
   let e = evidence("r1", [Json::object(o)])
-  let drawn = picture(ground, [((0, 0, wide * 2, 104), bar)])
+  let drawn = picture(ground, [
+    ((0, 0, wide * 2, (foot.unwrap_or(52.0) * 2.0).to_int()), bar),
+  ])
   let e = e.read_off(e.pictured().map(c => c.read_off(drawn)))
   @review.run(e.captures(), [], system()).filter(f => {
     f.finding().key().has_prefix("mac_title_bar:")
@@ -92,4 +103,13 @@ test "mac_title_bar: a bar the app cleared, the drawing's own edge, a window on 
   assert_eq(title_bar(pale, clay, above=24.0), [])
   assert_eq(title_bar(pale, clay, sheet=true), [])
   assert_eq(title_bar(pale, clay, platform="iPadOS"), [])
+}
+
+///|
+test "mac_title_bar: a window with no toolbar item is judged by the bar's foot its host tells" {
+  // A concept's sketch: a bare view on its own ground.
+  let (bar, ground) = ((249, 248, 246), (219, 214, 204))
+  assert_eq(title_bar(bar, ground, cleared=false, foot=32.0).length(), 1)
+  // With `ClearTitlebar`, an edge there is the drawing's own.
+  assert_eq(title_bar(bar, ground, cleared=true, foot=32.0), [])
 }

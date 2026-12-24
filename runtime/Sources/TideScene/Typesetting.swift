@@ -8,29 +8,25 @@ extension View {
     /// Cyrillic letters. A `Text` of the string catalog carries its language;
     /// `Text(verbatim:)` carries none, and is drawn as another language's
     /// beside the catalog's. In any other locale nothing is said: the
-    /// person's own languages choose the face. Nastaliq has the room its
-    /// strokes need above and under each line too.
+    /// person's own languages choose the face. A `Text` joined with another
+    /// or with an image loses what a view says: `Text.typeset(in:)`.
+    /// Nastaliq has the room its strokes need above and under each line too.
     public func typesetInItsLocale() -> some View {
         modifier(LocaleTypesetting())
     }
 }
 
+extension Text {
+    /// Words drawn in `locale`'s face where `typesetInItsLocale` would, said
+    /// on the words themselves, so that it holds where they are joined with
+    /// another `Text` or an image.
+    public func typeset(in locale: Locale) -> Text {
+        typesettingLanguage(locale.language, isEnabled: locale.language.drawsItsOwnWay)
+    }
+}
+
 private struct LocaleTypesetting: ViewModifier {
     @Environment(\.locale) private var locale
-
-    /// The scripts whose every language has a face of its own.
-    private static let faces: Set<Locale.Script> = [.hanSimplified, .hanTraditional, .japanese, .korean, .arabicNastaliq]
-    /// The languages that draw some letters of another script their own way:
-    /// those the system's fonts do, which a test reads from every locale.
-    private static let letters: [Locale.Script: Set<Locale.LanguageCode>] = [
-        .cyrillic: ["ba", "bg", "sah", "sr"], // Bashkir, Bulgarian, Yakut, Serbian
-        .devanagari: ["mr"], // Marathi
-    ]
-
-    private static func drawsItsOwnWay(_ language: Locale.Language) -> Bool {
-        guard let script = language.script, let code = language.languageCode else { return false }
-        return faces.contains(script) || letters[script]?.contains(code) == true
-    }
 
     /// Nastaliq's strokes rise and hang past the system's line for it, and
     /// are cut there. The line is this many times as tall, all of it above
@@ -51,7 +47,7 @@ private struct LocaleTypesetting: ViewModifier {
         #if os(iOS)
         let _ = nastaliq ? giveTitlesRoom(in: locale.language) : ()
         #endif
-        content.typesettingLanguage(locale.language, isEnabled: Self.drawsItsOwnWay(locale.language))
+        content.typesettingLanguage(locale.language, isEnabled: locale.language.drawsItsOwnWay)
             .transformEnvironment(\._lineHeightMultiple) { if nastaliq { $0 = Self.nastaliqLine } }
             .baselineOffset(nastaliq ? nastaliqFoot : 0)
     }
@@ -71,4 +67,36 @@ private struct LocaleTypesetting: ViewModifier {
         own.titleTextAttributes = room(every.titleTextAttributes, foot: nastaliqFoot)
     }
     #endif
+}
+
+extension Locale.Language {
+    /// The scripts whose every language has a face of its own.
+    private static let faces: Set<Locale.Script> = [.hanSimplified, .hanTraditional, .japanese, .korean, .arabicNastaliq]
+    /// The languages that draw some letters of another script their own way:
+    /// those the system's fonts do, which a test reads from every locale.
+    private static let letters: [Locale.Script: Set<Locale.LanguageCode>] = [
+        .cyrillic: ["ba", "bg", "sah", "sr"], // Bashkir, Bulgarian, Yakut, Serbian
+        .devanagari: ["mr"], // Marathi
+    ]
+
+    fileprivate var drawsItsOwnWay: Bool {
+        guard let script, let languageCode else { return false }
+        return Self.faces.contains(script) || Self.letters[script]?.contains(languageCode) == true
+    }
+}
+
+/// The name of a part of a drawing that opens, its chevron right after its
+/// last word: the sign at rest that a press opens it. The name is in the
+/// face of the view's locale (`Text.typeset(in:)`).
+public struct OpeningName: View {
+    @Environment(\.locale) private var locale
+    private let name: String
+
+    public init(name: String) { self.name = name }
+
+    public var body: some View {
+        // Joined to the last word, so it never starts a line of its own.
+        (Text(verbatim: name + "\u{2060}\u{00A0}").typeset(in: locale) + Text(Image(systemName: "chevron.forward")).font(.caption2.weight(.semibold)))
+            .accessibilityLabel(Text(verbatim: name))
+    }
 }
