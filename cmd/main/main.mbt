@@ -1454,6 +1454,7 @@ impl @help.Command for Command with fn help(self) {
 /// The binary's manual, assembled from the help written on each type.
 fn manual() -> @help.Help[Command] {
   let catalog = @design.catalog()
+  let guided = id => @design.find(catalog, id).map(e => e.guidance()).unwrap()
   @help.Help::new(
     @core.binary,
     text=(
@@ -1584,22 +1585,10 @@ fn manual() -> @help.Help[Command] {
   .constant("reviewer_budget", @review.reviewer_budget)
   .constant("reviewer_captures", @review.reviewer_captures)
   .constant("severity_rule", @review.severity_rule)
-  .constant(
-    "drawing_of_numbers",
-    @design.find(catalog, "AD-228").map(e => e.guidance()).unwrap(),
-  )
-  .constant(
-    "drawing_of_acts",
-    @design.find(catalog, "AD-229").map(e => e.guidance()).unwrap(),
-  )
-  .constant(
-    "drawing_of_gaps",
-    @design.find(catalog, "AD-230").map(e => e.guidance()).unwrap(),
-  )
-  .constant(
-    "drawing_opens_at",
-    @design.find(catalog, "AD-231").map(e => e.guidance()).unwrap(),
-  )
+  .constant("drawing_of_numbers", guided("AD-228"))
+  .constant("drawing_of_acts", guided("AD-229"))
+  .constant("drawing_of_gaps", guided("AD-230"))
+  .constant("drawing_opens_at", guided("AD-231"))
   .constant("elements_limits", @review.elements_limits)
   .constant("inspector_rule", @review.inspector_rule)
   .constant("edit_tint_rule", @review.edit_tint_rule)

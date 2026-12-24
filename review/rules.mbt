@@ -947,7 +947,7 @@ fn Capture::past_edge(self : Capture, e : Element) -> String? {
 /// than half their height, on a screen that opens scrolled; none where it
 /// rests so on purpose: scrolled by its scenario, a `conversation` or a
 /// thread with its `reply` docked, or its selected row or the place its words
-/// name (`opened_at`) in that view.
+/// name (`named_by`) in that view.
 fn Capture::scrolled_off(
   self : Capture,
   conversation~ : Bool,
@@ -972,10 +972,13 @@ fn Capture::scrolled_off(
   let words = shown.filter(e => {
     (e.role == "text" || e.role == "image") && !held(e, bars)
   })
-  let places = shown.filter(e => {
-    interactive_role(e.role) && !e.part && !held(e, bars) && e.named_by(words)
-  })
-  let places = places.iter().filter_map(Element::box).collect()
+  let places = shown
+    .iter()
+    .filter(e => {
+      interactive_role(e.role) && !e.part && !held(e, bars) && e.named_by(words)
+    })
+    .filter_map(Element::box)
+    .collect()
   shown.filter(e => {
     guard interactive_role(e.role) &&
       !e.part &&
@@ -997,7 +1000,14 @@ fn Capture::scrolled_off(
       chosen
       .iter()
       .any(c => c.shown(Some(v)).within(v) && v.y - c.y <= c.h / 2.0) ||
-      places.iter().any(p => p.opened_at(v, beyond))
+      places
+      .iter()
+      .any(p => {
+        // Short of its content's end, where no anchor at an end leaves it, or
+        // with the place out of view from the top.
+        p.within(v) &&
+        (beyond.below > 0.0 || p.y + beyond.above + p.h / 2.0 > v.y + v.h)
+      })
     })
   })
 }
@@ -1016,27 +1026,13 @@ fn Element::named_by(self : Element, words : Array[Element]) -> Bool {
   words
   .iter()
   .any(w => {
-    (match w.text {
-      Some(_) => w.text
-      None => w.label
-    })
-    is Some(said) &&
+    (if w.text is None { w.label } else { w.text }) is Some(said) &&
     said.contains(name) &&
     w.box() is Some(o) &&
     !o.within(b) &&
     !b.within(o) &&
     !o.overlaps(b)
   })
-}
-
-///|
-/// Whether `view`, resting with `beyond` left out of it, was scrolled to
-/// `self`, a place in it: `self` is in it whole, and the view rests short of
-/// its content's end, where no anchor at an end leaves it, or did not show
-/// `self` from its top.
-fn Box::opened_at(self : Box, view : Box, beyond : Beyond) -> Bool {
-  self.within(view) &&
-  (beyond.below > 0.0 || self.y + beyond.above + self.h / 2.0 > view.y + view.h)
 }
 
 ///|
