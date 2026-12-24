@@ -2539,3 +2539,21 @@ name = "a-text-measured-too-faint-is-a-reviewers-warning"
 says = "The reviewer is told that a text, or any part of one, it measures under what AD-075 asks is a warning"
 source = "docs/adr/0145-a-text-is-read-on-each-ground-it-runs-onto.md:15"
 check = ["test the reviewer is told a text it measures under AD-075's contrast is a warning, whatever question it answers no to"]
+
+[[promise]]
+name = "the-finish-check-asks-each-sketch-alone-for-fixed-faults"
+says = "The finish check asks a call a sketch, seeing that one alone, for four faults that make a picture unfit to be judged."
+source = "docs/adr/0147-the-finish-check-asks-for-faults-not-the-less-finished.md:9"
+check = ["test help concepts takes the concepts before any is preferred, sketches them to one finish and judges the pairs by calls that wrote none"]
+
+[[promise]]
+name = "a-mend-is-bounded-by-size"
+says = "A mend is given at most three faults and may answer 12 edits and 4000 characters."
+source = "docs/adr/0147-the-finish-check-asks-for-faults-not-the-less-finished.md:11"
+check = ["test help concepts takes the concepts before any is preferred, sketches them to one finish and judges the pairs by calls that wrote none"]
+
+[[promise]]
+name = "the-judges-always-leave-the-finish-out"
+says = "The judges are always told to leave the finish out, as the check no longer names a plainer drawing."
+source = "docs/adr/0147-the-finish-check-asks-for-faults-not-the-less-finished.md:13"
+check = ["test help concepts takes the concepts before any is preferred, sketches them to one finish and judges the pairs by calls that wrote none"]
