@@ -73,7 +73,7 @@ let design_topic : @help.Topic = @help.Topic::new(
     #|
     #|Before writing it, read `tide-xcode help screens`: how good shipped apps lay out each kind of screen (a log, a collection, a collection of words, a plan of a place, a reference, a tool of one value, a conversation, an opened item, a form), in measured numbers. The plan's `## Reference` names the kind its first screen follows, the numbers it takes (how many things the first view shows, the type, the rows, the spacing, what the iPad's and the Mac's width hold), and each departure with its reason in the app's words, a line `- Departs: …` apiece naming the number it departs from; the reviewer reads the same. `review check` measures some of them on the first screen's captures (the rule `reference`, among the rules below): a departure it reads names the number in its words (`things`, `lines`, the `readout`'s `size`, the `Mac`'s or the `iPad`'s window).
     #|
-    #|The plan names the app's signature under a heading of its own, `## The signature`: the one element that shows the app's subject rather than names it, such as a pot's photo or glaze swatch, a fermentation's days as a ring, a week's lunches as a week. It is the one memorable place (AD-148); everything around it stays quiet. Say which screens hold it, and what it looks like with no content yet, at the largest text size and in dark. Where its parts open, each says so on every display (`tide-xcode help screens`, The parts of a drawing). What any app could show, a check, a stock symbol or the accent color, is none. "None, because …" is a valid answer for an app that is better as a plain list, as the starter is. The reviewer reads the plan: a signature named and not drawn, or a plan with neither a signature nor a reason for none, is a warning to correct or explain.
+    #|The plan names the app's signature under a heading of its own, `## The signature`: the one element that shows the app's subject rather than names it, such as a pot's photo or glaze swatch, a fermentation's days as a ring, a week's lunches as a week. It is the one memorable place (AD-148); everything around it stays quiet. Say which screens hold it, and what it looks like with no content yet, at the largest text size and in dark. Where its parts open, each says so on every display (`tide-xcode help screens`, The parts of a drawing), and where a press on one does something, words on the screen say what (`tide-xcode help screens`, The acts of a drawing). What any app could show, a check, a stock symbol or the accent color, is none. "None, because …" is a valid answer for an app that is better as a plain list, as the starter is. The reviewer reads the plan: a signature named and not drawn, or a plan with neither a signature nor a reason for none, is a warning to correct or explain.
     #|
     #|The starter's list and form are a starting point, not the shape of every app. The plan chooses the main screen's shape from the content: a grid of pictures, a chart, a timeline, a calendar, one large value, or a list. Native components come first (`LazyVGrid`, Swift Charts, `Gauge`, `Grid`), a drawing of the app's own only where none shows the subject, true to the numbers written on it (`tide-xcode help screens`, The numbers of a drawing). Decoration that says nothing about the content stays out (AD-148, AD-150).
     #|
@@ -1568,6 +1568,10 @@ fn manual() -> @help.Help[Command] {
   .constant(
     "drawing_of_numbers",
     @design.find(catalog, "AD-228").map(e => e.guidance()).unwrap(),
+  )
+  .constant(
+    "drawing_of_acts",
+    @design.find(catalog, "AD-229").map(e => e.guidance()).unwrap(),
   )
   .constant("elements_limits", @review.elements_limits)
   .constant("inspector_rule", @review.inspector_rule)

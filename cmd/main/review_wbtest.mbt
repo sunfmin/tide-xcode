@@ -97,7 +97,7 @@ async test "help design is the offline manual: the catalog's counts, kinds, seve
   assert_eq((code, err), (0, ""))
   for
     line in [
-      "carries a catalog of 228 entries", "from 77 pages", "- `review_requirement`: A requirement of the App Review Guidelines",
+      "carries a catalog of 229 entries", "from 77 pages", "- `review_requirement`: A requirement of the App Review Guidelines",
       "- `technical_restriction`:", "- `error`: A deterministic violation of a mandatory rule",
       "- `review`: A subjective judgment by the independent reviewer", "- `stale`: The record answers another request",
       "`TIDE_XCODE_REVIEWER` names a program", "It is a `warning` when both hold: the `guidance` of an entry it cites",
@@ -178,7 +178,7 @@ async test "guidance answers the catalog offline, filtered, each entry with its 
     "guidance", "--platform", "macos", "--kind", "review_requirement",
   ])
   assert_eq(code, 0)
-  assert_eq((field(json, "count"), field(json, "total")), (22, 228))
+  assert_eq((field(json, "count"), field(json, "total")), (22, 229))
   let (_, json) = tide(exe, ["guidance", "--id", "AD-075", "--id", "AD-121"])
   guard field(json, "entries") is Array([contrast, scaling]) else {
     fail("not two entries: \{json.stringify()}")
@@ -228,7 +228,7 @@ async test "source regeneration: the catalog built in is apple.jsonl, regenerate
     assert_eq(grown, once + "  #|" + entry + "\n")
     // And the catalog read from it holds the entry, every other unchanged.
     let (entries, problems) = @design.read(source + entry)
-    assert_eq((entries.length(), problems), (229, []))
+    assert_eq((entries.length(), problems), (230, []))
   })
 }
 
@@ -1580,7 +1580,7 @@ async test "help design says, beside wide, which starter tests go with the list:
 async test "guidance answers the taste entries, each with its basis and licence" {
   let exe = binary()
   let (code, json) = tide(exe, ["guidance", "--kind", "taste"])
-  assert_eq((code, field(json, "count")), (0, 74))
+  assert_eq((code, field(json, "count")), (0, 75))
   let (_, json) = tide(exe, ["guidance", "--id", "AD-196"])
   guard field(json, "entries") is Array([primary]) else {
     fail("not one entry: \{json.stringify()}")
@@ -2778,6 +2778,34 @@ async test "help screens says how a part of a drawing shows that it opens, on ea
   let (_, design, _) = run(["help", "design"])
   assert_true(
     design.contains("`tide-xcode help screens`, The parts of a drawing"),
+  )
+}
+
+///|
+async test "help screens says how a part of a drawing shows that a press on it does something, in the words the reviewer is given, beside the sign of opening, and help design points there" {
+  guard @design.find(@design.catalog(), "AD-229") is Some(entry) else {
+    fail("no AD-229")
+  }
+  let (_, out, _) = run(["help", "screens"])
+  assert_eq(out.split(entry.guidance()).to_array().length(), 2)
+  let at = out.find("## The acts of a drawing\n").unwrap()
+  assert_true(out.find("## The parts of a drawing\n").unwrap() < at)
+  let said = out[at + 3:].to_owned()
+  let acts = said[:said.find("\n## ").unwrap()].to_owned()
+  for
+    line in [
+      entry.guidance(),
+      "Press a bottle to pour a cup",
+      "It stays after the first press",
+      "a symbol alone",
+      "keeps the chevron",
+      "takes the last one back",
+    ] {
+    assert_true(acts.contains(line), msg=line)
+  }
+  let (_, design, _) = run(["help", "design"])
+  assert_true(
+    design.contains("`tide-xcode help screens`, The acts of a drawing"),
   )
 }
 
