@@ -97,7 +97,7 @@ async test "help design is the offline manual: the catalog's counts, kinds, seve
   assert_eq((code, err), (0, ""))
   for
     line in [
-      "carries a catalog of 227 entries", "from 76 pages", "- `review_requirement`: A requirement of the App Review Guidelines",
+      "carries a catalog of 228 entries", "from 77 pages", "- `review_requirement`: A requirement of the App Review Guidelines",
       "- `technical_restriction`:", "- `error`: A deterministic violation of a mandatory rule",
       "- `review`: A subjective judgment by the independent reviewer", "- `stale`: The record answers another request",
       "`TIDE_XCODE_REVIEWER` names a program", "It is a `warning` when both hold: the `guidance` of an entry it cites",
@@ -178,7 +178,7 @@ async test "guidance answers the catalog offline, filtered, each entry with its 
     "guidance", "--platform", "macos", "--kind", "review_requirement",
   ])
   assert_eq(code, 0)
-  assert_eq((field(json, "count"), field(json, "total")), (22, 227))
+  assert_eq((field(json, "count"), field(json, "total")), (22, 228))
   let (_, json) = tide(exe, ["guidance", "--id", "AD-075", "--id", "AD-121"])
   guard field(json, "entries") is Array([contrast, scaling]) else {
     fail("not two entries: \{json.stringify()}")
@@ -1191,6 +1191,30 @@ async test "help concepts takes the concepts before any is preferred, sketches t
 }
 
 ///|
+async test "the author is told a drawing is true to its numbers in the words the reviewer is given: help screens, a sketch's call and its finish check, an opened part's call" {
+  guard @design.find(@design.catalog(), "AD-228") is Some(entry) else {
+    fail("no AD-228")
+  }
+  let words = entry.guidance()
+  let (_, screens, _) = run(["help", "screens"])
+  assert_eq(screens.split(words).to_array().length(), 2)
+  let at = screens.find("## The numbers of a drawing").unwrap()
+  assert_true(at < screens.find(words).unwrap())
+  let opened = screens[screens.find("## The opened part of a drawing").unwrap():]
+  assert_true(opened.contains("the words of The numbers of a drawing"))
+  let (_, concepts, _) = run(["help", "concepts"])
+  assert_eq(concepts.split(words).to_array().length(), 2)
+  assert_true(
+    concepts.find(words).unwrap() < concepts.find("## While they draw").unwrap(),
+  )
+  assert_true(concepts.contains("names each sketch that breaks them"))
+  let (_, design, _) = run(["help", "design"])
+  assert_true(
+    design.contains("`tide-xcode help screens`, The numbers of a drawing"),
+  )
+}
+
+///|
 async test "the Swift help concepts gives for the sketches' scenarios declares sketch-a, sketch-b and sketch-c" {
   let (code, out, err) = run(["help", "concepts"])
   assert_eq((code, err), (0, ""))
@@ -1550,7 +1574,7 @@ async test "help design says, beside wide, which starter tests go with the list:
 async test "guidance answers the taste entries, each with its basis and licence" {
   let exe = binary()
   let (code, json) = tide(exe, ["guidance", "--kind", "taste"])
-  assert_eq((code, field(json, "count")), (0, 73))
+  assert_eq((code, field(json, "count")), (0, 74))
   let (_, json) = tide(exe, ["guidance", "--id", "AD-196"])
   guard field(json, "entries") is Array([primary]) else {
     fail("not one entry: \{json.stringify()}")
