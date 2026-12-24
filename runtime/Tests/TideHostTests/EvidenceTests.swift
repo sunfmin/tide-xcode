@@ -870,6 +870,28 @@ final class EvidenceTests: XCTestCase {
         XCTAssertEqual(second, 2.1, accuracy: 0.3)
     }
 
+    /// Three numbered steps over drawn cork, each its number on a disc and
+    /// its sentence beside it, joined (`Fixtures/moscje-ios-steps.png`, a QA
+    /// trial of 0.1.225, iPhone, light, at scale 2): every one reads on the
+    /// cork, where the first read `#130600` on its disc's `#211208`.
+    func testAStepOverDrawnCorkIsReadOnTheCorkAndNotOnItsDisc() throws {
+        let png = try Data(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/moscje-ios-steps.png"))
+        let window = CGSize(width: 393, height: 160)
+        for (y, width, lines) in [(7.5, 293.0, ["Slide the brass bead to the eye before", "anything else."]), (68, 183.5, ["Two brown fibres, short."]),
+                                  (110, 299.5, ["Dark wool, with copper wire wound the", "other way over it."])] {
+            let disc = CGRect(x: 16, y: y, width: 26, height: 26)
+            let number = CGRect(x: 24, y: y + 4, width: 10, height: 18), words = CGRect(x: 50, y: y + 2, width: width, height: lines.count == 1 ? 20.5 : 42.5)
+            let said = "1, " + lines.joined(separator: " ")
+            let step = Found(role: "text", label: said, text: said, frame: disc.union(words))
+            let drawings = Drawings(pictures: [CGRect(origin: .zero, size: window)], texts: [
+                Drawings.Words(shown: number, whole: number), Drawings.Words(shown: words, whole: words, lines: lines.count == 1 ? [] : lines),
+            ], shapes: [disc])
+            let read = Evidence.elements([step], png: png, scale: 2, window: window, drawings: drawings)[0]
+            XCTAssertGreaterThan(try NumberedSteps.contrast(of: read), 7, "\(read)")
+        }
+    }
+
     /// A part of a capture of the trial Kistu (tide-xcode 0.1.96, macOS
     /// 27.2, at scale 2), kept under `Tests/Fixtures`.
     static func kistu(_ name: String) throws -> Data {
@@ -2210,6 +2232,14 @@ final class MacCanvasInkTests: XCTestCase {
     /// shape clear of its words, or a sky that runs, changes nothing.
     func testWordsThatRunOntoADrawingAreReadOnIt() throws {
         try KiteNotes.check(elements(KiteNotes(), height: 400), "Mac")
+    }
+
+    /// Texts joined into one element are each read on their own ground: a
+    /// step's sentence never on its number's disc, light and dark.
+    func testAJoinedSentenceIsNeverReadOnItsNumbersDisc() throws {
+        for dark in [false, true] {
+            try NumberedSteps.check(elements(NumberedSteps(), dark: dark, height: 700), dark ? "Mac dark" : "Mac light")
+        }
     }
 
     /// Characters whose strokes fill more of a line than letters do are read
