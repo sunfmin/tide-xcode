@@ -752,6 +752,12 @@ source = "docs/adr/0063-spacing-judges-what-it-can-know.md:7"
 check = ["test spacing: a gap off the scale warns where a constant sets it, between two pairs or more and in every variant", "test spacing: a gap that changes between variants is what a Spacer() or the width leaves, not judged"]
 
 [[promise]]
+name = "spacing-leaves-two-grounds"
+says = "A gap between two texts on two grounds is not judged: one stands on a shape the other is not on (a step's digit in its disc), whose edge the evidence does not hold."
+source = "docs/adr/0063-spacing-judges-what-it-can-know.md:7"
+check = ["test spacing: the gap from a text on a shape of its own to one that is not on it is the shape's inset too, not judged"]
+
+[[promise]]
 name = "spacing-edge-holds-in-every-variant"
 says = "An edge 1 to 4 pt off the one stacked above it warns where the offset holds in every variant."
 source = "docs/adr/0063-spacing-judges-what-it-can-know.md:9"
@@ -2551,3 +2557,21 @@ name = "a-text-measured-too-faint-is-a-reviewers-warning"
 says = "The reviewer is told that a text, or any part of one, it measures under what AD-075 asks is a warning"
 source = "docs/adr/0145-a-text-is-read-on-each-ground-it-runs-onto.md:15"
 check = ["test the reviewer is told a text it measures under AD-075's contrast is a warning, whatever question it answers no to"]
+
+[[promise]]
+name = "the-finish-check-asks-each-sketch-alone-for-fixed-faults"
+says = "The finish check asks a call a sketch, seeing that one alone, for four faults that make a picture unfit to be judged."
+source = "docs/adr/0147-the-finish-check-asks-for-faults-not-the-less-finished.md:9"
+check = ["test help concepts takes the concepts before any is preferred, sketches them to one finish and judges the pairs by calls that wrote none"]
+
+[[promise]]
+name = "a-mend-is-bounded-by-size"
+says = "A mend is given at most three faults and may answer 12 edits and 4000 characters."
+source = "docs/adr/0147-the-finish-check-asks-for-faults-not-the-less-finished.md:11"
+check = ["test help concepts takes the concepts before any is preferred, sketches them to one finish and judges the pairs by calls that wrote none"]
+
+[[promise]]
+name = "the-judges-always-leave-the-finish-out"
+says = "The judges are always told to leave the finish out, as the check no longer names a plainer drawing."
+source = "docs/adr/0147-the-finish-check-asks-for-faults-not-the-less-finished.md:13"
+check = ["test help concepts takes the concepts before any is preferred, sketches them to one finish and judges the pairs by calls that wrote none"]

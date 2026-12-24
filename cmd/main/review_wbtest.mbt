@@ -1161,8 +1161,14 @@ async test "help concepts takes the concepts before any is preferred, sketches t
     line in [
       "names 8 to 10 first screens in a line each, differing in kind", "add your own as lines alike, shuffled among them",
       "picks the three most worth drawing, told nothing of who wrote which", "the whole sample in its real words",
-      "says which are visibly less finished, and no judge starts before it answers",
-      "What it still names after that second draft", "the judges are told to leave the finish out",
+      "asks a fresh call a sketch, given that one's captures alone, for its faults, and no judge starts before they answer",
+      "its main thing is undrawn or cut off, so that what it is cannot be told",
+      "words that carry the screen are unreadable, broken or covered", "a placeholder, a blank or a stand-in stands where the main thing or its words belong",
+      "A prop, a ground or a texture that is plain, flat or crude is no fault", "never against another",
+      "the answer on a sketch not drawn again stands", "at most three faults, the worst first",
+      "at most 12 edits, the whole answer at most 4000 characters", "If mending them needs more, answer {\"edits\": []}.",
+      "An empty answer, or one past either bound, is left unapplied and the letter goes on `Finish:`",
+      "What a second check still names goes there too", "The judges are told to leave the finish out",
       "`evidence` refuses any other scenario while a `sketch-<letter>` one is declared (ADR 0129)",
       "Each sketch is drawn by a call that has its concept and no other (ADR 0133)",
       "you write no screen of any concept, in the project or out of it, before the judges answer",
@@ -1172,11 +1178,11 @@ async test "help concepts takes the concepts before any is preferred, sketches t
       "the project's minimum system versions (`platforms:` in its `Package.swift`)",
       "any API newer than those versions inside an `if #available` with a fallback",
       "a `GeometryReader`'s first pass may be 0 × 0, so draw nothing then", "a `Canvas` clips at its frame, so make it larger than what hangs past the button",
-      "ask it for its edits alone, `{\"edits\": [{\"old\", \"new\"}]}`, not the whole file",
+      "Answer your edits alone, {\"edits\": [{\"old\": \"...\", \"new\": \"...\"}]}",
       "its key object drawn from the concept's own viewpoint", "goes back to a call that has its concept alone",
       "`Picked:`, its line and the picking call's reason, as the calls gave them",
       "`Dropped:`, what of that line it leaves out and why", "`Opens:`, what opening a part is in this concept",
-      "The losers' opened items are never drawn", "a line `Finish: <none, or the letters still less finished",
+      "The losers' opened items are never drawn", "a line `Finish: <none, or the letters still at fault",
       "a line `Drawn from: ", "each pair judged twice, in both orders", "a pair whose two orders disagree is a tie",
       "of two tied at the top, the one that is not your own first idea", "why every other lost",
       "A field missing or under five words is written to lose: `check` refuses it",
@@ -1207,7 +1213,7 @@ async test "the author is told a drawing is true to its numbers in the words the
   assert_true(
     concepts.find(words).unwrap() < concepts.find("## While they draw").unwrap(),
   )
-  assert_true(concepts.contains("names each sketch that breaks them"))
+  assert_true(concepts.contains("it breaks the words on numbers below"))
   let (_, design, _) = run(["help", "design"])
   assert_true(
     design.contains("`tide-xcode help screens`, The numbers of a drawing"),
