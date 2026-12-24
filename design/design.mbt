@@ -335,6 +335,12 @@ pub fn Entry::how(self : Entry) -> Method {
 }
 
 ///|
+/// The entry's guidance, as the reviewer is given it.
+pub fn Entry::guidance(self : Entry) -> String {
+  self.guidance
+}
+
+///|
 /// The entry's rubric question, when it has one.
 pub fn Entry::question(self : Entry) -> String? {
   self.question
