@@ -40,6 +40,8 @@ struct AppRoot: View {
                         .tint(DesignTokens.Colors.accent)
                 }
             }
+            // What people wrote, in the face of the catalog's words beside it.
+            .typesetInItsLocale()
     }
 
     private var opened: Item? { Self.opened(in: state) }

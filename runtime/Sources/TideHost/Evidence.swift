@@ -182,7 +182,7 @@ struct Found {
     var needs: CGFloat?
     /// The height a text's or a progress's words broken inside a word
     /// (`broken`) take, wrapped in its width (`Evidence.misfit`): drawn
-    /// taller, it draws other words than it says.
+    /// taller, it draws other words than it says. Nil of several texts joined.
     var wraps: CGFloat?
     /// The texts a text, a progress or a control's label draws as it says
     /// them (`Evidence.misfit`): one drawn in lines narrower than its
@@ -929,29 +929,29 @@ enum Evidence {
     }
 
     /// How `words`, those said for an element of `role` or an empty field's
-    /// `prompt`, do not fit `size`: a text's or a progress's message, or any
-    /// of the texts a button's, a link's or a toggle's label joins (`pieces`),
-    /// each drawn in the frame's width, may be broken inside a word, and a
+    /// `prompt`, do not fit `size`: any of the texts the label of a text, a
+    /// progress, a button, a link or a toggle joins (`pieces`), each drawn in
+    /// the frame's width, may be broken inside a word, and a
     /// text or a prompt overflow its line; and the width a control's
     /// widest text needs on one line, which a line it draws narrower and
     /// ending in an ellipsis is cut of ("Take Off the S…"; `Found.needs`). No
     /// other role's label is drawn as said, nor is overflow told of a
     /// control's, whose label may hold more than it draws; nor is a
     /// control's label it does not draw (`drawn`) broken. Of a text or a
-    /// progress broken, the height its words take wrapped (`Found.wraps`);
+    /// progress broken, the height its words take wrapped (`Found.wraps`),
+    /// but where it joins several, how far apart they stand being unsaid;
     /// and the texts it draws as said (`Found.drawnTexts`).
     static func misfit(role: String, _ words: NSAttributedString?, prompt: Bool, in size: CGSize) -> (broken: Bool, overflows: Bool, needs: CGFloat?, wraps: CGFloat?, drawnTexts: [NSAttributedString]) {
         guard let words else { return (false, false, nil, nil, []) }
         let texts = pieces(of: words), said = ["text", "progress"].contains(role)
         let drawsThem = said || (brokenControls.contains(role) && drawn(texts, in: size))
-        let broken = said ? breaksAWord(words, in: size)
-            : drawsThem && texts.contains { breaksAWord($0, in: size) }
+        let broken = drawsThem && texts.contains { breaksAWord($0, in: size) }
         // An ellipsis of its own reads as a cut: its frame may be rounded to
         // the pixel under its width.
         let slack: CGFloat = ["…", "..."].contains(where: words.string.contains) ? 1 : 0
         return (broken, (role == "text" || prompt) && overflows(words, in: size, slack: slack), brokenControls.contains(role) ? texts.map(needed).max() : nil,
-                said && broken ? wrapped(words, in: size.width) : nil,
-                drawsThem ? (said ? [words] : texts) : [])
+                said && broken && texts.count == 1 ? wrapped(words, in: size.width) : nil,
+                drawsThem ? texts : [])
     }
 
     /// Whether one of `texts` is seen broken inside a word in one of

@@ -21,7 +21,7 @@ public final class MacHost: Hosting {
     var patience: TimeInterval
     private var drawing: Drawing
     /// Why the drawing process answers no more, until it is launched again.
-    private var stopped: Relaunch?
+    public private(set) var stopped: Stop?
 
     /// Builds `builder`'s prototype and launches `executable`, a
     /// `tide-host`, to draw it. A command it does not answer within
@@ -56,18 +56,17 @@ public final class MacHost: Hosting {
                 stopped = .killed
                 return HostReply(error: "the macOS host was ended by signal \(signal), which another process sent (a memory guard, a `kill`), in \(asked)")
             }
-            stopped = .ended
-            let crash = CrashReport.newest(of: "tide-host", pid: pid, bundleID: nil, since: drawing.launched)
+            // One that exited left no report to wait for.
+            let crash = process.terminationReason == .exit ? nil : CrashReport.newest(of: "tide-host", pid: pid, bundleID: nil, since: drawing.launched)
+            stopped = .ended(crash)
             return HostReply(error: "the macOS host has ended in \(asked): \(crash?.summary ?? "it exited \(signal), and macOS wrote no crash report of it")")
         }
     }
 
-    public func relaunched() throws -> Relaunch? {
-        guard let why = stopped else { return nil }
+    public func relaunch() throws {
         drawing.end()
         (drawing, _) = try MacHost.launch(command, scratch, patience)
         stopped = nil
-        return why
     }
 
     /// Draws one build: a saved source is the next run's.
