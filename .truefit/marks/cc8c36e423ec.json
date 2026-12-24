@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Leaving every such text unmeasured: a word lost at 2:1 would still pass the rule.",
+  "source": "docs/adr/0145-a-text-is-read-on-each-ground-it-runs-onto.md:25",
+  "why": "It is under Rejected: what an option not taken would do, no promise of the tool."
+}

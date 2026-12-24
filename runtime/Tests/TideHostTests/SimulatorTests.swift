@@ -1064,6 +1064,12 @@ final class SimulatorTests: XCTestCase {
         try capture("LitButtons()", declared: LitButtons.source, whole: true, LitButtons.check)
     }
 
+    /// A text that runs onto another ground is read on the one it shows
+    /// least on, on iOS too.
+    func testWordsThatRunOntoADrawingAreReadOnIt() throws {
+        try capture("KiteNotes()", declared: KiteNotes.source, whole: true, KiteNotes.check)
+    }
+
     /// A button's words are read for an ellipsis where their letters are
     /// drawn on iPhone and iPad, never in the paper under them, whole or
     /// scrolled under the head of their list. Opt in as the tests above.

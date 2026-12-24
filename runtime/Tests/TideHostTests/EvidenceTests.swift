@@ -2056,6 +2056,13 @@ final class MacCanvasInkTests: XCTestCase {
         try LitButtons.check(elements(LitButtons(), height: 700), "Mac")
     }
 
+    /// A text that runs onto another ground is read on the one it shows
+    /// least on, and has no color where its words may be lost in it; a
+    /// shape clear of its words, or a sky that runs, changes nothing.
+    func testWordsThatRunOntoADrawingAreReadOnIt() throws {
+        try KiteNotes.check(elements(KiteNotes(), height: 400), "Mac")
+    }
+
     /// A button's words are read for an ellipsis where their letters are
     /// drawn, never in what it draws under them, whole or scrolled under the
     /// head of its list; one a line limit cuts still is `truncated`.

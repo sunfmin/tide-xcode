@@ -2833,6 +2833,18 @@ test "the reviewer is told a fix never caps Dynamic Type, which AD-074 makes the
 }
 
 ///|
+test "the reviewer is told a text it measures under AD-075's contrast is a warning, whatever question it answers no to" {
+  let told = @review.instructions
+  for
+    line in [
+      "So is a text, or any part of one (its last word on a drawing), whose color you measure on the ground right there under what AD-075 asks, 4.5:1, or 3:1 at 18 pt and above or bold, whatever question of `rubric`",
+      "small text short of it by 10% or less",
+    ] {
+    assert_true(told.contains(line), msg=line)
+  }
+}
+
+///|
 test "the reviewer is told to warn on the starter's list kept with no reason, as on a missing signature" {
   let told = @review.instructions
   for

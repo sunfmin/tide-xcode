@@ -2515,3 +2515,21 @@ name = "a-fix-an-earlier-review-asked-for-is-no-fault"
 says = "A warning that calls a fault what one of these fixes asked for is let go: the record's `refuted` names it, `by` `asked`, with the fixes."
 source = "docs/adr/0141-a-fix-an-earlier-review-asked-for-is-no-fault.md:11"
 check = ["test a warning on an element an earlier review asked to change is asked of beside that fix, two reviews back too, and one the fix asked for is let go", "test review run --last: a review item called a warning on a capture redrawn elsewhere stays one, and blocks where its element was redrawn, unless it is what that item asked for"]
+
+[[promise]]
+name = "a-text-is-read-on-the-ground-it-shows-least-on"
+says = "the text is read on the one it shows least on"
+source = "docs/adr/0145-a-text-is-read-on-each-ground-it-runs-onto.md:9"
+check = ["test MacCanvasInkTests/testWordsThatRunOntoADrawingAreReadOnIt, SimulatorTests/testWordsThatRunOntoADrawingAreReadOnIt"]
+
+[[promise]]
+name = "a-ground-in-the-texts-color-leaves-it-uncolored"
+says = "A stretch in the text's own color leaves the text with no color, counted `unjudged`"
+source = "docs/adr/0145-a-text-is-read-on-each-ground-it-runs-onto.md:11"
+check = ["test MacCanvasInkTests/testWordsThatRunOntoADrawingAreReadOnIt, SimulatorTests/testWordsThatRunOntoADrawingAreReadOnIt"]
+
+[[promise]]
+name = "a-text-measured-too-faint-is-a-reviewers-warning"
+says = "The reviewer is told that a text, or any part of one, it measures under what AD-075 asks is a warning"
+source = "docs/adr/0145-a-text-is-read-on-each-ground-it-runs-onto.md:15"
+check = ["test the reviewer is told a text it measures under AD-075's contrast is a warning, whatever question it answers no to"]
