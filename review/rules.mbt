@@ -36,6 +36,8 @@ pub(all) enum Rule {
   MacNavigation
   /// A Mac screen's actions in its content, none in its toolbar.
   MacToolbar
+  /// The system's title bar as a band over a Mac app's own ground.
+  MacTitleBar
   /// iOS type sizes or 44 pt targets on the Mac.
   MacSizing
   /// A text field or a text column wider than a readable width.
@@ -92,6 +94,7 @@ pub fn Rule::all() -> Array[Rule] {
     Primary,
     MacNavigation,
     MacToolbar,
+    MacTitleBar,
     MacSizing,
     Readable,
     Card,
@@ -186,6 +189,7 @@ pub fn Rule::topic(self : Rule) -> RuleTopic {
     Token
     | Card
     | Backgrounds
+    | MacTitleBar
     | Spacing
     | TypeScale
     | LeadingMarks
@@ -230,6 +234,7 @@ fn Rule::guidance(self : Rule) -> FixedArray[String] {
     Primary => ["AD-196", "AD-145", "AD-173"]
     MacNavigation => ["AD-166", "AD-176"]
     MacToolbar => ["AD-166", "AD-173"]
+    MacTitleBar => ["AD-171"]
     MacSizing => ["AD-175"]
     Readable => ["AD-168", "AD-169"]
     Card => ["AD-170", "AD-161", "AD-150"]
@@ -269,6 +274,7 @@ pub impl @help.Table for Rule with fn code(self) {
     Primary => "primary_action"
     MacNavigation => "mac_navigation"
     MacToolbar => "mac_toolbar"
+    MacTitleBar => "mac_title_bar"
     MacSizing => "mac_sizing"
     Readable => "readable_width"
     Card => "card"
@@ -325,6 +331,8 @@ pub impl @help.Table for Rule with fn help(self) {
       "Warning, taste. macOS: a `back` button with no `sidebar`, a full-width stack of more than one level where NavigationSplitView's sidebar belongs (AD-166, AD-176)."
     MacToolbar =>
       "Warning, taste. macOS: buttons in the content while no `toolbar` holds one; global actions belong in the toolbar (AD-166, AD-173)."
+    MacTitleBar =>
+      "Warning. macOS: the system's title bar over a ground of the app's own, a band of another color with a hard edge at its foot (AD-171). Read off the capture's picture \{pt(foot_apart)} pt above the bar's foot and as far below: the two differ along \{band_least * 100.0}% of the window's width or more, and what is below is no background of the system's. A capture whose `bar_cleared` is `true`, its bar hidden or given a color by `toolbarBackground` for `.windowToolbar`, is not judged: an edge there is the app's drawing's. Where the host cannot tell, `bar_cleared` left out, only a bar as grey as the system's is. Nor is one that rests scrolled or has a sheet over it: the state without it is. `tide-xcode help layout` has the fix, `ClearTitlebar`, or `DarkTitlebar` on a dark ground."
     MacSizing =>
       "Warning, taste. macOS: a control \{ios_target} pt tall or more (iOS's touch target; a toolbar item measured by its control, not its slot; a stock control's `part`, a `picker`, as tall as macOS draws it, a calendar among them, a List row, as tall as what it stacks (lines of text, a picture), a `button` whose label the host reads no words off (a drawing, an image), as tall as its drawing, as are the others of its row, of one frame in one innermost container, whose words it reads, unless it is one SF Symbol under \{ios_target} pt tall, whose box the evidence has as the button's `symbol`: its height is its frame's, and it is judged, beside a drawing's marks too, and a `button` whose label combines several texts (SwiftUI joins them with \", \"), as tall as the lines it may stack them in, unless framed \{ios_target} pt, a `button` outside a List whose label, at its own `points`, is too long for one line of its width, as tall as its wrapped lines, and a `text_field` its host reads as `multiline`, as tall as its lines, not judged, nor is a `button` outside a List at least \{tile_least} pt both wide and tall, a picture or a tile as a grid, a calendar or a board holds (macOS draws a push button around a \{ios_target} pt label at most 64 pt tall), or one more than \{field_most} pt wide, a row of content as a chart's lane is, wider than a form's column; a push button no wider or a one-line field framed \{ios_target} pt tall is), nor a mark of a drawing (\{drawing_least} or more buttons of one innermost container, each beside another on a row and two over one another in a column, as a plan's beds at its scale or a `Fit` grid's cells, sized by what they measure; those framed \{ios_target} pt tall, all of one width, a keypad's keys, are judged, where marks of varied widths, as a plan's boats at their lengths, are a drawing on the display whose scale makes them \{ios_target} pt tall too; where the design plan's `## Reference` follows `a plan of a place`, \{drawing_least} or more such buttons of one innermost container are its marks wherever each lies, as `.position` sets a trap down a river's bend, unless all share an edge or a centre, as a stack aligns them), or text at an iOS-only size (\{ios_only_points.iter().map(p => p.to_string()).collect().join(", ")} pt) (AD-175)."
     Readable =>
@@ -1744,6 +1752,7 @@ pub fn run(
   let place = reference is Some(r) && r.kind is Place
   for c in captures {
     taste(c, captures, gather, tool~, place~)
+    title_bar(c, gather)
     // Spacing: the gaps and edges the app sets between its own elements.
     spacing(c, captures, system, gather, place~)
   }

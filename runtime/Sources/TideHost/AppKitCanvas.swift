@@ -620,6 +620,10 @@ final class Canvas {
     /// role, which SwiftUI may make a group, from one it leaves out.
     var roleless: [String]? { nil }
 
+    /// Whether the window's title bar is clear, or in a color the content gave
+    /// it; nil where this macOS's SwiftUI does not tell what was asked.
+    var barCleared: Bool? { window.titlebarAppearsTransparent ? true : toolbar.told ? false : nil }
+
     /// Where `sheet`'s content is drawn, in the window's points from its
     /// bottom left: as the Mac attaches a sheet, centered, its top at the
     /// bottom of the toolbar.

@@ -17,6 +17,8 @@ final class WindowToolbar {
     /// Whether the bar is clear because the content asked: a bar the
     /// content cleared itself, on the window, is left as it is.
     private var cleared = false
+    /// Whether the last window drawn told what its content asks of the bar.
+    private(set) var told = false
     /// The color asked for, drawn across the bar under its items.
     private var ground: NSHostingView<AnyView>?
 
@@ -26,6 +28,7 @@ final class WindowToolbar {
     /// which AppKit lays out at the next turn.
     func give(_ window: NSWindow) -> Bool {
         let asked = window.contentView.flatMap(Self.asked)
+        told = asked != nil
         Self.approximations = asked == nil ? ["the window's title bar is the system's, whatever `toolbarBackground` asks for `.windowToolbar`: this macOS's SwiftUI does not tell the host"] : []
         let color = asked?.hidden == true ? nil : asked?.color
         draw(color, in: window)

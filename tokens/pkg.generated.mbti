@@ -119,6 +119,7 @@ pub struct Rgb {
   b : Int32
 }
 pub fn Rgb::hex(Self) -> String
+pub fn Rgb::new(Int32, Int32, Int32) -> Self
 pub fn Rgb::parse(String) -> Self?
 
 #derive(Eq, @debug.Debug)

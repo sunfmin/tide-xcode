@@ -284,6 +284,14 @@ pub struct Capture {
   /// asked for. None where the scenario scrolls nothing, and in evidence
   /// written before it said so.
   scroll : String?
+  /// Whether the content cleared its Mac window's title bar or gave it a color
+  /// of its own; `false`, the bar is the system's. None where its host cannot
+  /// tell, and in evidence written before it said so.
+  bar_cleared : Bool?
+  /// Whether the system's title bar lies as a band over the app's own ground,
+  /// read off its picture by `review` (`Evidence::read_off`); `false` until
+  /// read.
+  banded : Bool
   /// The ground each line of its picture shows, read off it by `review`
   /// (`Evidence::read_off`) where the plan's Reference is measured on a wide
   /// window; none until read.
@@ -632,7 +640,7 @@ fn platform(
 fn capture(json : Json, path : String) -> Capture raise @input.InputError {
   let o = @input.Obj::new(json, path, [
     "screen", "state", "variant", "host", "digest", "image", "elements", "right_to_left",
-    "beyond", "mapless", "sideways", "scroll",
+    "beyond", "mapless", "sideways", "scroll", "bar_cleared",
   ])
   let v = match o.get("variant") {
     Some(v) =>
@@ -675,6 +683,8 @@ fn capture(json : Json, path : String) -> Capture raise @input.InputError {
     .items("sideways")
     .mapi((i, b) => box_of(b, "\{o.at("sideways")}[\{i}]")),
     scroll: o.string_or_none("scroll"),
+    bar_cleared: o.get("bar_cleared").map(_ => o.flag("bar_cleared", false)),
+    banded: false,
     grounds: None,
     elements: FixedArray::from_array(
       o
@@ -1023,8 +1033,8 @@ fn DrawnElement::to_json(self : DrawnElement) -> Json {
 /// variant, whether it is laid out right to left, the host that drew it, its
 /// image and that image's SHA-256, what its screen holds beyond it, whether a
 /// live map lacks its tiles, where its sideways scroll views stand, each
-/// framed as an element is, the item its scenario scrolls to, and each
-/// element the host read.
+/// framed as an element is, the item its scenario scrolls to, whether its Mac
+/// title bar is cleared, and each element the host read.
 #derive(Eq, Debug)
 pub(all) struct Drawn {
   screen : String
@@ -1038,6 +1048,7 @@ pub(all) struct Drawn {
   mapless : Bool
   sideways : Array[Array[Double]]
   scroll : String?
+  bar_cleared : Bool?
   elements : Array[DrawnElement]
 }
 
@@ -1071,6 +1082,9 @@ pub fn drawn(
     }
     if c.scroll is Some(item) {
       capture["scroll"] = Json::string(item)
+    }
+    if c.bar_cleared is Some(cleared) {
+      capture["bar_cleared"] = Json::boolean(cleared)
     }
     Json::object(capture)
   })
