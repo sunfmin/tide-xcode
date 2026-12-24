@@ -807,7 +807,7 @@ let assumptions_topic : @help.Topic = @help.Topic::new(
     #|
     #|Add each under its assumption, in the order it happened:
     #|
-    #|- `- Result: 2026-12-24, failed, real, iPhone 12 on iOS 26.1: Settings opened on its first page.`: `held` or `failed`; `real`, `fixture`, `fake` or `document`; on what; what was seen. The latest `real` one settles it or opens it again, the others settle nothing. Never write `real` of a simulator, a stand-in or a page you read.
+    #|- `- Result: 2026-12-24, failed, real, iPhone 12 on iOS 26.1: Settings opened on its first page.`: `held` or `failed`; `real`, `fixture`, `fake` or `document`; on what; what was seen. The latest `real` one settles it or opens it again, the others settle nothing. Never write `real` of a simulator, a stand-in or a page you read. With only a Mac at hand, what the Mac's own system lacks or fails at is a `real` failure, on that Mac; what works there is no proof of an iPhone: try it on one, or leave it open.
     #|- `- Fault: 2026-12-25: back from Settings, the app did not see the switch.`: something wrong in the approach, found while building on it.
     #|- `- Owner: 2026-12-25, accepted: "<their words>"`: the owner takes it as it is. It is theirs to say, never yours. `keep`, `change` or `drop` in its place answers a choice put to them.
     #|- `- Fresh call:` and `- Asks the owner:` are `reconsider`'s to write.
@@ -816,7 +816,7 @@ let assumptions_topic : @help.Topic = @help.Topic::new(
     #|
     #|## When it fails
     #|
-    #|A failed `real` result, or a second fault in one approach since it was last answered, stops the mending: `check` refuses until `tide-xcode reconsider <dir>` has asked. On `keep`, repair it and try again. On `change`, write the new way as an approach with assumptions of its own. On `drop`, do so too, and write `- Rests on it: nothing, dropped.` under the old one.
+    #|A failed `real` result, or a second fault in one approach since it was last answered, stops the mending: `check` refuses until `tide-xcode reconsider <dir>` has asked. On `keep`, repair it and try again. On `change`, write the new way as an approach with assumptions of its own. On `drop`, do so too, and write `- Rests on it: nothing, dropped.` under the old one: refused before a fresh call or the owner has said `drop`.
     #|
     #|Where the answer leaves the owner a choice, `inspect` holds it under `owner`: the question, what was seen, the ways open and the one recommended. Put it to them as that, never as a list of faults, and write their answer as an `Owner:` line.
     #|

@@ -12,6 +12,10 @@ A failed real result, or a second fault in one approach since it was last answer
 
 All of it works in a directory with no manifest, which amends [ADR 0163](0163-the-plan-names-where-people-start.md): its assumptions are checked too.
 
+## Evidence
+
+Two fresh agents were each given a brief holding a false belief, unmarked, and the tool's help; their plans and the order of their commits are kept (`fixtures/assumptions/`). Lector reads Latin aloud with the iPhone's own Latin voice, and there is none. Marani reads Georgian labels with the phone's text recognition, which has no Georgian. Each tried it within two minutes, before anything else, and wrote its first screen three to five minutes later on another approach. For Lector the fresh call said drop, and left the owner the choice of voice.
+
 ## Rejected
 
 - Refusing to build a screen on an open assumption: a trial that needs a phone or the owner would stop all work. `check` warns instead.
