@@ -312,7 +312,13 @@ async fn put_question() -> Json {
   let _ = @input.parse(question, "the question") catch {
     e => raise Stop(@core.Answer::input(e))
   }
-  let reviewer = reviewer_or_stop()
+  answer_to(reviewer_or_stop(), question)
+}
+
+///|
+/// The JSON object `reviewer`, started fresh, answers `question`; refused as
+/// unavailable when it gives none.
+async fn answer_to(reviewer : Reviewer, question : String) -> Json {
   let asked = @scratch.with_dir("reviewer", async fn(dir) {
     ask(reviewer, question, input="\{dir}/question.json")
   })

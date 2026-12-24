@@ -598,7 +598,11 @@ final class Canvas {
                         // UIKit draws a segment's in a label of its own, which
                         // `Drawings` places nowhere: off its frame, its
                         // color would be two of the ground's.
-                        words: role == "tab" ? .null : own.box ?? shown, scrolls: scrolls, port: port
+                        words: role == "tab" ? .null : own.box ?? shown,
+                        // A large title is the bar's, drawn over its glass,
+                        // though UIKit puts it in the list's scroll view
+                        // (iOS 27.3): it scrolls under no bar.
+                        scrolls: title ? [] : scrolls, port: port
                     ))
                 } else if let id, label != nil, !roleless.contains(id) {
                     roleless.append(id)

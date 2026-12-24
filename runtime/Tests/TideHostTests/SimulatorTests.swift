@@ -1020,6 +1020,17 @@ final class SimulatorTests: XCTestCase {
         try capture("TiledScrolls()", declared: TiledScrolls.source, whole: true, besides: [inner], TiledScrolls.check)
     }
 
+    /// Nor has one whose drawing ends short of its foot, under its cards'
+    /// shadows, and one the app fills over a drawing of its size has its
+    /// fill, on iPhone and iPad. Opt in as the tests above.
+    func testAScrollViewOnADrawingShortOfItsFootHasNoBackground() throws {
+        for filled in [false, true] {
+            try capture("TableSlips(filled: \(filled))", declared: TableSlips.source, whole: true) {
+                try TableSlips.check($0, filled: filled, "\($1), filled \(filled)", file: $2, line: $3)
+            }
+        }
+    }
+
     /// A button's words over a bar of shapes are as faint as they are drawn,
     /// whichever covers more, on iPhone and iPad, as words alone and words in
     /// a fill are. Opt in as the tests above.
@@ -3263,6 +3274,45 @@ final class SimulatorTests: XCTestCase {
             for state in ["list-loading", "list-empty", "list-failure", "delete-item"] {
                 XCTAssertEqual(try marks(state), loaded, "\(variant.id): the drawing in \(state) and in list-loaded")
             }
+        }
+    }
+
+    /// A bar's title longer than its line ends in an ellipsis, in Nastaliq
+    /// as in Latin, and is `truncated`; one that fits is not. Large, larger
+    /// and inline. Opt in as the tests above.
+    func testALargeTitleCutOnItsLineIsTruncated() throws {
+        try titlesCutOnTheirLine("large")
+    }
+
+    func testALargeTitleCutOnItsLineIsTruncatedAtAccessibility3() throws {
+        try titlesCutOnTheirLine("accessibility3")
+    }
+
+    func testAnInlineTitleCutOnItsLineIsTruncated() throws {
+        try titlesCutOnTheirLine("large", inline: true)
+    }
+
+    private func titlesCutOnTheirLine(_ size: String, inline: Bool = false) throws {
+        try optIn()
+        func long(_ word: String) -> String { Array(repeating: word, count: 12).joined() }
+        let words = ["de": long("Gabel"), "ur-IN": long("گیا کام "), "pa-Aran": long("گیا کام "), "fr": "Bol", "ur": "گیا"]
+        let copy = try IOSHostTests.copy(saying: words)
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        if inline {
+            let screens = copy.appendingPathComponent("Sources/TideStarterApp/Screens.swift")
+            let text = try String(contentsOf: screens, encoding: .utf8), title = "            .navigationTitle(Text(StarterWord.items))\n"
+            XCTAssertTrue(text.contains(title))
+            try text.replacingOccurrences(of: title, with: title + "            .navigationBarTitleDisplayMode(.inline)\n").write(to: screens, atomically: true, encoding: .utf8)
+        }
+        let hosts = try leased(copy, IOSHostTests.scratch.appendingPathComponent("sim"), product: "TideStarterScenes")
+        defer { hosts.close() }
+        let out = URL(fileURLWithPath: ProcessInfo.processInfo.environment["TIDE_KEEP_FRAMES"] ?? IOSHostTests.scratch.path)
+        for locale in words.keys.sorted() {
+            let variant = Variant("title-\(inline ? "inline" : size)-\(locale)", platform: "iPhone", width: 393, height: 852, textSize: size, locale: locale)
+            let elements = try Captures.capture(hosts, "list-loaded", store: variant, to: out.appendingPathComponent("\(variant.id).png").path).elements
+            let title = try XCTUnwrap(elements.first { $0.id == "navigation-title" }, "\(elements)")
+            XCTAssertEqual(title.truncated, !["fr", "ur"].contains(locale), "\(variant.id): \(title)")
+            XCTAssertNil(title.broken, "\(variant.id): \(title)")
         }
     }
 

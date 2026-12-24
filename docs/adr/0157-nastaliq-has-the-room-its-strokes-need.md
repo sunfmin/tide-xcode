@@ -6,7 +6,7 @@ Accepted 2026-12-24, Claude for Felix, from the QA trial of 0.1.227 (an app in `
 
 In a locale read in Nastaliq `.typesetInItsLocale()` gives each line 1.2 times the system's height, all of it above the words, and room under them, so that their strokes are in the text's own box. Under them it is 5 pt at the iPhone's body size and 3 pt on the Mac, scaled with Dynamic Type.
 
-The titles UIKit draws have the same line, by the appearance of the bars whose typesetting language is that one. No app names a factor, and no other script's layout changes.
+The titles UIKit draws have the same line, by the appearance of the bars whose typesetting language is that one. One longer than its line ends in an ellipsis, as in any script. No app names a factor, and no other script's layout changes.
 
 ## Measured
 

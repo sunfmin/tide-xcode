@@ -60,6 +60,9 @@ private struct LocaleTypesetting: ViewModifier {
     private func giveTitlesRoom(in language: Locale.Language) {
         let line = NSMutableParagraphStyle()
         line.lineHeightMultiple = Self.nastaliqLine
+        // As UIKit's own: a style of ours wraps, and a long title's last
+        // words are gone from its one line with no ellipsis.
+        line.lineBreakMode = .byTruncatingTail
         func room(_ own: [NSAttributedString.Key: Any]?, foot: CGFloat) -> [NSAttributedString.Key: Any] {
             (own ?? [:]).merging([.paragraphStyle: line, .baselineOffset: foot, .languageIdentifier: language.minimalIdentifier]) { $1 }
         }

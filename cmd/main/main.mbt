@@ -12,6 +12,7 @@ let for_each_change : String = "Run for every UI change"
 enum Command {
   Doctor
   Reviewer
+  Starts
   New
   Inspect
   Upgrade
@@ -70,6 +71,8 @@ let design_topic : @help.Topic = @help.Topic::new(
     #|Before the plan settles a layout, it writes 3 to 5 concepts under `## Concepts`, which differ in kind, not in look: another thing the first screen is built around, another analogy, another way to do the core act. Two concepts with one first screen and other colours are one. A model's first concept is the one every model draws, no later critique lifts a bland one, and the concepts are where the app is made other than the starter. How they are taken, sketched and judged, step by step: `tide-xcode help concepts`, read before you write one. In short: fresh calls name first screens and pick three, told nothing of which are yours; each is written in the same fields and sketched to one finish, each checked by a fresh call; then fresh calls judge the pairs in both orders, and only then is the winner built. `check` refuses with `bad_project` a plan that lacks a field, a sketch, the finish check or a pair. The reviewer reads them: a plan with fewer than three, with concepts that share one first screen, or with no reason why each lost, is a `review`, AD-152.
     #|
     #|The plan names, under `## Core tasks` and before any screen, what a person comes to the app to do: three to five tasks in their words, each line ending in the scenario that shows it, `- Tell what I am holding: `identify``. They are the subject's, never the starter's add, rename and tick off: a field guide's are browse by season, identify, compare look-alikes; a yogurt timer's start a batch, watch it, be told it is set. They are the core tasks of the concept that won (`## Concepts`, above). One of them is its signature interaction, `- Signature interaction: <what it does>, from `<before>`: `<scenario>``, in a scenario of the app's own that performs it, never a starter's flow. A scenario ends on one state, so its captures show the after alone: the line names in `from `…`` the scenario whose state the interaction starts from, and the reviewer reads the two scenarios' captures together, the before and the after (`- Signature interaction: a tap on the disc counts one bead, the numeral rolls from 71 to 72, from `list-loaded`: `count-bead``; a knot's guide, from `knot-opened`: `first-tuck``). The scenarios come from them, the starter's to-do flows deleted where the app has no use for them, and so do the manifest's `core_flows`: these scenarios and no others. `check` holds the plan to it before it builds anything, refusing with `bad_project` a plan without the section, a count outside three to five, a task naming no scenario or one no source declares, a core flow off the tasks or a task in none, and, once the Brief is the app's own, the starter's tasks or exactly the starter's scenarios still kept (ADR 0082), a signature interaction missing from the tasks or performed by a starter's flow (ADR 0091), and any of the starter's editor sheet (`new-item`, `add-item`, `edit-item`), undo bar (`delete-item`) or recovery (`recovered`) left in the sources or tests while no core task names its scenarios, nor a scenario of any name whose steps send what opens or uses it (`.add` or `.edit` the sheet, `.delete` or `.undoDelete` the bar): delete its scenarios, screens, reducer cases and tests, and build the app's own tasks in its place; the list's states stay (ADR 0093). Each flow's tests are a file of its own in `Tests/<Name>AppTests/`, deleted whole with it: the editor sheet's `EditorTests.swift`, the undo bar's `UndoTests.swift` (and of `StarterListTests.swift`, where a sidebar keeps it, the tests named for `UndoBar`), the recovery's `RecoveryTests.swift`. The to-do's tick is none of those flows, and `check` refuses none of it, but an app whose items are not ticked (a log, a reference, a plan, a tool of one value) deletes it: `Item.done`, the `toggle` action and its reducer case, the `complete-item` scenario, the row's circle and the opened item's Mark as Done, and its tests, `TickTests.swift`, whole. `ScenarioTests.swift` holds none of them and passes unedited without them, and no other test sends a tick, but `StarterListTests.swift`'s `TickableRow`, which goes with the sidebar. The view the signature's action changes carries its own feedback on the state it changes: a `.sensoryFeedback(_:trigger:)` on that state and an animation of it (`.animation(_, value:)`, `withAnimation`, `contentTransition`, `matchedGeometryEffect`), so the chart does not swap in one frame. A trigger or value counts when it names a state field the action's reducer case reads or sets (`state.span = span`, `span`) or a field it changes on an item, assigned or by one of Swift's mutating methods (`items[index].days = 0`, so `trigger: item.days` on the item's own view counts; `items[index].done.toggle()`, `item.done`, as with `insert`, `append`, `remove`, `removeAll`, `sort`; through an optional, `items[index].quote?.agreed = true`, `quote` and `agreed` do); `withAnimation` counts around the action too; `check` warns, naming the scenario and what it lacks, when the sources hold neither on it, and a plan line `No haptic, because …` answers the haptic (ADR 0096).
+    #|
+    #|The plan names, under `## Starting points`, from where people start who are not set up as you were told: the device and its role, the system, what is installed or allowed, the account, the network, what else is connected, a first open or a return. Each that matters ends every core task in a way through, another way, or a refusal in the app's words, named by its scenario. An app that syncs photos says what a person with no account meets, not a spinner; one that drives a lamp, what it says when the lamp is off or paired to another phone; one on a wall tablet and a phone, which first screen each opens. Write them right after the core tasks, before any screen, then run `tide-xcode starts .`: a fresh call lists its own, and the ones you did not answer come back. `check` refuses a start with no end. The form, and a project `new` did not write: `tide-xcode help starting-points`.
     #|
     #|Before writing it, read `tide-xcode help screens`: how good shipped apps lay out each kind of screen (a log, a collection, a collection of words, a plan of a place, a reference, a tool of one value, a conversation, an opened item, a form), in measured numbers. The plan's `## Reference` names the kind its first screen follows, the numbers it takes (how many things the first view shows, the type, the rows, the spacing, what the iPad's and the Mac's width hold), and each departure with its reason in the app's words, a line `- Departs: …` apiece naming the number it departs from; the reviewer reads the same. `review check` measures some of them on the first screen's captures (the rule `reference`, among the rules below): a departure it reads names the number in its words (`things`, `lines`, the `readout`'s `size`, the `Mac`'s or the `iPad`'s window).
     #|
@@ -709,6 +712,69 @@ let concepts_topic : @help.Topic = @help.Topic::new(
 )
 
 ///|
+/// The topic of the design plan's starting points (ADR 0163).
+let starts_topic : @help.Topic = @help.Topic::new(
+  "starting-points",
+  (
+    #|The design plan's `## Starting points` (`tide-xcode help design`, The design plan): what differs between the people who open the app, and how each core task ends for each. A plan is written for the one setup its author was told of; every other is found by the first person who has it, unless it is named here.
+    #|
+    #|## What may differ
+    #|
+    #|{table:start_kind}
+    #|
+    #|Take each kind in turn and ask, of each core task: does a person who differs so have to do something else, or be told something? Where one does, it is a start. Where none does, the kind does not matter, and a line says why for this app. A reason is about the app ("the list is on the device alone"), never "not needed".
+    #|
+    #|## How it is written
+    #|
+    #|A line each, of these five forms:
+    #|
+    #|- `- Start: <name> [<kinds>]: <who it is>`: one that matters, under a short name.
+    #|- `- Does not matter [<kinds>]: <why>`: the kinds that change nothing. Every kind stands in one form or the other.
+    #|- `- Pairs left out: <which, and why>`: needed once there are two starts.
+    #|- `- From <name>, `<task>`, `<task>`: <end>, `<scenario>`.`: how those core tasks end from that start, each task by the scenario its own line ends in.
+    #|- Any line that begins with none of these is prose, and is not read.
+    #|
+    #|An end is one of three:
+    #|
+    #|- `a way through`: the task is done from there, in the scenario named.
+    #|- `another way, <what it is>`: the same end by other means.
+    #|- `refused, "<the app's words>"`: what is missing and what to do about it, as the screen says it.
+    #|
+    #|Keep the combinations few: two kinds in one start at most (`[account, network]`), and only where together they ask what neither asks alone. Never write out the full product.
+    #|
+    #|## Examples
+    #|
+    #|An app that syncs photos to a frame on a shelf:
+    #|
+    #|```
+    #|- Start: no account [account]: the person has never signed in.
+    #|- Start: frame off [connected]: the frame is paired and unplugged.
+    #|- Does not matter [device, system, installed, allowed, network, return]: …
+    #|- Pairs left out: no account while the frame is off, as signing in comes first.
+    #|- From no account, `send`, `remove`: refused, "Sign in to reach your frame. Tap Sign In below.", `signed-out`.
+    #|- From no account, `showing`: another way, the last picture sent is kept on the phone, `last-shown`.
+    #|- From frame off, `send`: a way through, the photo waits and goes once the frame is back, `send-queued`.
+    #|```
+    #|
+    #|A score board, an iPad that shows and an iPhone that controls: `- Start: the iPad on the wall [device]: it shows the score and is touched by nobody.`, and `- From the iPad on the wall, `add-point`: another way, it says to open the app on an iPhone nearby, `wall-waiting`.`
+    #|
+    #|A shortcut keyboard with an app beside it: `- Start: keyboard not switched on [installed, allowed]: only the app is there.`, and `- From keyboard not switched on, `type-phrase`: refused, "Turn on the keyboard in Settings, General, Keyboard, Keyboards.", `keyboard-off`.`
+    #|
+    #|## The fresh call
+    #|
+    #|Once the section is written, before the screens are built, `tide-xcode starts <dir>` names those a fresh reviewer sees and yours do not answer (`tide-xcode starts --help`). It refuses while the section is not whole, so you have not read its list when you write yours. Take each finding as a start with its ends, or as a kind that does not matter with a truer reason. Once is enough: another run names others, fewer of them worth having.
+    #|
+    #|## What `check` refuses
+    #|
+    #|With `bad_project`, a fault each, before it builds anything: no such section; a core task with no end from a start, both named; an end whose scenario no source declares, the task and the start named; a kind in neither form; a `Does not matter` with no reason; three kinds in one start; two starts and no `Pairs left out`; a refusal without the app's words.
+    #|
+    #|## A project `new` did not write
+    #|
+    #|A directory with no `tide-xcode.json` needs only `design/plan.md`, with `## Core tasks` and `## Starting points` (and `## Brief`, for `starts`). `tide-xcode check <dir>` then checks those two sections and nothing else, building nothing, and says so in `warnings`. A core task and an end may name there, in the scenario's place, a test in one of its Swift sources, by its function's name (`testSignedOut`, or a function marked `@Test`), or a picture, by its path in the directory (`shots/signed-out.png`).
+  ),
+)
+
+///|
 /// The help's topic on a reviewer program and a finding across reviews.
 let verdicts_topic : @help.Topic = @help.Topic::new(
   "verdicts",
@@ -1085,6 +1151,8 @@ impl @help.Command for Command with fn help(self) {
           #|It answers `{"status": "pass", "steps": [{"command", "seconds", "log"}], "strings": [{"locale", "key", "state", "at": ["<path>:<line>"]}], "samples": [{"locale", "state", "keys"}], "warnings": ["<sentence>"]}`, each check's output kept in its log under `.build/tide/logs/`. `warnings` names, first, a project behind its design system, manifest or this tide-xcode, as `inspect` answers `behind`: each file `upgrade` would create, update or retire, and the fix, `tide-xcode upgrade <dir>`; until then the app builds, draws and tests what the last upgrade wrote, so an edited accent shows nowhere. It names each plural form of the string catalog that its locale never draws, by string, locale and form ([project](help:project)). It names a signature interaction whose state changes with no feedback of its own, read from the sources alone, as `--no-build` reads them, and blocks nothing: once the Brief is the app's own, the plan's signature scenario's actions (`.send(.<action>…)` in its steps), the state fields their reducer case reads or changes (`state.<field>`) and the fields it changes on a copy, assigned or by one of Swift's mutating methods (`items[index].days = 0`, `days`; `items[index].done.toggle()`, `done`; `items[index].quote?.agreed = true`, `quote` and `agreed`), and no `.sensoryFeedback(_:trigger:)` whose trigger names one of them, or no motion on it (`.animation(_, value:)` naming one, a `withAnimation` around the action, a `contentTransition` or `matchedGeometryEffect` in a source that reads it), each named; a plan line `No haptic, because …` answers the haptic (ADR 0096). `strings` names, for each of the manifest's locales but the catalog's source language, each key the app's sources (`Sources/<Name>App/`) use that `Localizable.xcstrings` lacks there, and every place they use it: `state` is `untranslated` (none in that locale) or the catalog's state for it (`needs_review`, `new`), a key with no entry at all (SwiftPM never adds one) being refused, as below; empty when every locale has every string. A key is the literal first argument of `Text("…")` (its `bundle:` and `tableName:` forms too, never `Text(verbatim:)`), `String(localized: "…")`, `LocalizedStringKey("…")`, `LocalizedStringResource("…")`, `Label("…", …)` or `Button("…", …)`, or of a function the app's sources declare whose first parameter is a `LocalizedStringKey` (`field("Name", …)` of `func field(_ key: LocalizedStringKey, …)`, `section(title: "…")` of `func section(title: LocalizedStringKey)`), or either literal of a conditional there (`Text(done ? "Undo" : "Done")`), an interpolation matching a catalog format specifier of its value's kind (`"\(n) items"` is `%lld items`, never `%@ items`) and a literal `%` beside one doubled, as SwiftUI does (`"\(n)% done"` is `%lld%% done`, `"100% cotton"` itself); a key with no entry is named as the catalog writes it, each specifier chosen by the type its declaration in scope gives its value (a `let` or `var` of the enclosing function or computed property first, its value's type where it writes none, then the enclosing type's own member; with none in the file, the sources' declaration of the name) (`%lld` an `Int` or a `.count`, `%lf` a `Double`, `%f` a `Float`, the one `specifier:` names, `%@` any other type), a `let` of a literal of its type (`let n = 108`, an `Int`), a call of a function the sources declare the type it returns (`\(weight(x))` of `func weight(_ kg: Double) -> Text`, `%@`), a call of a number's or a `String`'s initializer that type whatever its arguments (`\(Int(x * 100))` `%lld`, `\(Double(…))` `%lf`, `\(String(describing: x))` `%@`), a `Text` interpolated into a `Text` `%@` whatever it holds (`"You: \(Text(verbatim: x))"` is `You: %@`), arithmetic of its operands' (`\(item.rounds + 1)`, `%lld` where `rounds` is an `Int`), a name an `if let`, `guard let` or `while let` binds of the unwrapped type of its value (`x` of `if let x = item.tempo`, or of `item?.tempo`, `%lld` where `tempo` is an `Int?`), a closure's parameter (`$0`, `x in`) of the type of the elements of what it maps over (`n: Int?` in `n.map { … }`, `xs: [Int]` in `ForEach(xs) { … }`); a fold of its seed's (`let total = xs.reduce(0) { $0 + $1.kg }`, `%lld`; `reduce(into: 0.0)`, `%lf`), `max(…)`, `min(…)` or `abs(…)` of its arguments' one; an interpolation whose type the sources do not tell matches a specifier of any kind, and a string holding one with no entry is refused apart, never as a key a build makes: named with its form (`%{specifier of \($0)} degrees`), each such value, where it is used and the fix, to write its type where it is declared (`let total: Int = …`), after which `check` names the key; a key the catalog marks `shouldTranslate: false` is lacked nowhere. Add each to the catalog in its locale and mark it `translated`. `samples` names what each of those locales' sample lacks: `untranslated`, the keys of `Sources/<Name>App/Sample.xcstrings` still to write there, which show the source's words; or `one_language`, no source looks its sample up by `SampleLocale.words`, so every locale shows the source's (an app upgraded from a starter before it: `tide-xcode help project`); empty when each locale has its own. Before the checks it refuses with `build_failed`, a fault for each, every key the sources use that the catalog has no entry for: SwiftUI looks it up, finds none, and draws the source's words in every locale, which the catalog's own test cannot see; and, a fault for each set, every set of the catalog's keys that name one string symbol, equal once case is folded and all but letters and digits dropped (`Poured tonight` and `Poured Tonight`), each key with where the sources use it, and every such set of the sample catalog's keys (`Sources/<Name>App/Sample.xcstrings`; `S r G` and `S R G`); and each key of either catalog marked `"extractionState": "manual"` that has no symbol, holding no letter or digit but its format specifiers' (`%@, %@`): the build's string-symbol generation (`GenerateStringSymbols`) refuses them; where the design plan is refused too (`bad_project`, as `tide-xcode help design` says), one refusal names both, the plan's faults first, its `error` each one's joined by `; `. It stops at the first check that fails, refusing with `build_failed`: the command, its exit code, its last error line (for a test run, each failing test's first failure, every one of them) and where its log is. It refuses a command that names a simulator, and what `inspect` refuses.
           #|
           #|`--no-build` stops before the first check: it refuses what it refuses before them (the design plan's, the catalog's keys), in the same words, reading only the sources, and otherwise answers `pass` with `steps` empty. It builds nothing and runs in seconds, so a pre-flight runs it outside any queue.
+          #|
+          #|In a directory with a `design/plan.md` and no `tide-xcode.json` it checks that plan's core tasks and starting points alone, and says so in `warnings` ([starting-points](help:starting-points)).
         ),
         args=[
           @help.Arg::positional("dir", help="The project's directory."),
@@ -1128,6 +1196,24 @@ impl @help.Command for Command with fn help(self) {
           #|
           #|The question is a JSON object on stdin, whose `instructions` say what to judge and which JSON object to answer, any image named by its absolute path: `tide-xcode reviewer < question.json`. It records nothing: a review's verdict is `review run`'s alone. Which reviewer it is, `tide-xcode doctor` says ([design](help:design), The reviewer). It refuses with `reviewer_unavailable` when there is none, its accounts are at their usage limits or it answers no JSON, quoting the head of what it printed. `{const:reviewer_log}` set to a directory keeps each question and answer of the built-in reviewer there, as `<HHMMSS>-<pid>.json`, `.out` and `.err` ([design](help:design), The reviewer).
         ),
+      )
+    Starts =>
+      @help.CommandHelp::new(
+        "starts",
+        group=by_the_agent,
+        text=(
+          #|Asks a fresh reviewer from where people start who open the app, and names the starting points its design plan does not answer: run it once the plan's are written, before the screens are built ([starting-points](help:starting-points)).
+          #|
+          #|It reads `design/plan.md` alone, so any directory that holds one will do. One call is given the plan's `## Brief` and `## Core tasks` and nothing else; a second, given its list and the plan's `## Starting points`, says which the plan leaves unanswered. It answers `{"reviewer", "named": [{"start", "task", "meets"}], "findings": [{"start", "task", "meets", "why"}], "seconds": [<each call's>]}` and exits 0 with findings too: they are the author's to weigh, and block nothing. It records nothing: keep the answer with `> starts.json`.
+          #|
+          #|It refuses with `bad_project`, calling nobody, while the plan's own starting points are missing or not whole, as `check` does, but for a scenario not built yet; and with `reviewer_unavailable` as `tide-xcode reviewer` does.
+        ),
+        args=[
+          @help.Arg::positional(
+            "dir",
+            help="The directory that holds `design/plan.md`.",
+          ),
+        ],
       )
     Guidance =>
       @help.CommandHelp::new(
@@ -1489,6 +1575,7 @@ fn manual() -> @help.Help[Command] {
       Evidence,
       Review,
       Reviewer,
+      Starts,
       Webdriver,
       Live,
       Service,
@@ -1531,6 +1618,8 @@ fn manual() -> @help.Help[Command] {
   .constant("no_serif", @project.scripts_without_serif(on_mac=false))
   .constant("mac_serif", @project.scripts_without_serif(on_mac=true))
   .topic(concepts_topic)
+  .topic(starts_topic)
+  .table("start_kind", @project.StartKind::all())
   .topic(verdicts_topic)
   .table("action", @project.Action::all())
   .table("weight", [@project.Weight::Blocking, Pending, Advised])
@@ -1767,6 +1856,11 @@ fn request(
         Some(dir) =>
           Ok(Check(dir~, no_build=args.flags.get("no-build").unwrap_or(false)))
         None => Err("`check` takes the project's directory")
+      }
+    Starts =>
+      match some("dir") {
+        Some(dir) => Ok(Starts(dir~))
+        None => Err("`starts` takes the directory whose design plan it reads")
       }
     Clean =>
       match some("dir") {

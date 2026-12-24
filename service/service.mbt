@@ -66,6 +66,7 @@ async fn answer(
     Service(Install) => agent_installed()
     Service(Remove) => agent_removed()
     Reviewer => Replied(put_question().stringify())
+    Starts(dir~) => Replied(starts(dir).stringify())
     Doctor => {
       let (reviewer, unreviewed) = match reviewer_in_use() {
         Ok(reviewer) => (Some(reviewer.name), [])
@@ -295,6 +296,7 @@ fn absolute(request : @core.Request, here : String) -> @core.Request {
     Upgrade(dir~, verb~) => Upgrade(dir=resolve(dir), verb~)
     Check(dir~, no_build~) => Check(dir=resolve(dir), no_build~)
     Clean(dir~) => Clean(dir=resolve(dir))
+    Starts(dir~) => Starts(dir=resolve(dir))
     Evidence(dir~, platforms~) => Evidence(dir=resolve(dir), platforms~)
     Draft(dir~, platforms~, scenarios~, variants~) =>
       Draft(dir=resolve(dir), platforms~, scenarios~, variants~)
