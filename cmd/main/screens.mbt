@@ -533,11 +533,41 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|
     #|- A height stands at its height on the scale, a size along a tape under the thing, a thread's name at its spool, whose it is on a tag tied to it. A step of how it is done carries a number, the same number on the picture where it is done. What the act would change is drawn dashed where it would be, the button beside it.
     #|- Every fact, note and act the panel would hold is there, once. A colour that means one thing on the first screen (what is late, what may be cut) means it here, and tints no other button.
-    #|- The other parts are out of view, so the way back to the whole drawing is always in it: Close on the iPad, 44 pt; on the Mac one button at the toolbar's leading end, named for the drawing (Back to the Shop), with `.keyboardShortcut(.cancelAction)` for Escape, in the toolbar in every state and disabled with none open. It takes Hide Inspector's place, as there is no inspector. The window's title is the part's name, so the Mac's drawing carries neither the name nor Close.
+    #|- The other parts are out of view, so the way back to the whole drawing is always in it: Close on the iPad, 44 pt; on the Mac one button at the toolbar's leading end, named for the drawing (Back to the Shop), in the toolbar only while a part is open, and its command in the View menu in every state, disabled with none open (below). There is no inspector, so no Hide Inspector. The window's title is the part's name, so the Mac's drawing carries neither the name nor Close.
     #|- The Mac's window is wider than tall: the drawing takes the leading part, the words that do not fit on it a column beside it, on the drawing's own ground.
     #|- At the accessibility sizes no word stays on the drawing: it is a picture with none of its words, whole, a third of the window, at the head of one scrolling column: the name, the state, the act, how it is done, the other facts. A step's number may stay on the picture.
     #|- The drawing is hidden from VoiceOver. The words read in the order seen, the name first, as a header; a number and its unit are one element, a leader line none.
     #|- On the iPhone it is a pushed page, in that one column; it was not measured there.
+    #|
+    #|The Mac's way back, in the root's one toolbar, `opened` being the part open, and in `TideStarter.commands`:
+    #|
+    #|```swift
+    #|.toolbar {
+    #|    if opened != nil {
+    #|        ToolbarItem(placement: .navigation) {
+    #|            Button { send(.back) } label: {
+    #|                Label { Text("Back to the Shop", bundle: .module) } icon: { Image(systemName: "chevron.backward") }
+    #|            }
+    #|            .keyboardShortcut(.cancelAction)
+    #|            .help(Text("Back to the Shop", bundle: .module))
+    #|        }
+    #|    }
+    #|    // Only where the toolbar holds nothing else: it keeps the bar.
+    #|    if #available(macOS 26.0, *) {
+    #|        ToolbarSpacer(.flexible)
+    #|    } else {
+    #|        ToolbarItem { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
+    #|    }
+    #|}
+    #|
+    #|CommandGroup(after: .sidebar) {
+    #|    Button { send(.back) } label: { Text("Back to the Shop", bundle: .module) }
+    #|        .keyboardShortcut("[")
+    #|        .disabled(state.path.isEmpty)
+    #|}
+    #|```
+    #|
+    #|`.cancelAction` is Escape, so Escape closes the part while the button is there. Why not in every state, as Hide Inspector is: that one is a toggle of a panel of this window, while a back button returns to the level above (AD-042), and on the first screen there is none. The title moves 36 pt aside as the button comes, from 106 to 142 pt, as it does when the system's own `NavigationStack` pushes a page (macOS 27.3), and its words change at the same moment: leave it so, with nothing to hold its place. The spacer is for a window whose toolbar holds nothing else (no +): with no item it has no toolbar, and as the button comes its title bar grows from 32 to 52 pt and the window by 52. The spacer draws nothing, where a clear item in its place draws a sliver of glass at the window's edge (macOS 27.3); below macOS 26, which has no spacer, the clear item stands in for it, not run there. Any other toolbar item stays in every state, disabled where it cannot act: the starter's `testEveryScenariosWindowIsTitledByWhatItShowsUnderOneToolbar` allows this one to come with the part, in every part or in none, never as the toolbar's only item, and no other.
     #|
     #|What the parts share is said once, for all of them:
     #|

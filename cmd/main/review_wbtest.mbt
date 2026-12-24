@@ -1511,8 +1511,12 @@ async test "help screens opens a drawing's part in the drawing, and keeps the pa
   for
     line in [
       "each fact written where it is true", "The panel of rows stays for collections of words, references and logs",
-      "one scrolling column", "none of its words", "hidden from VoiceOver", "`.keyboardShortcut(.cancelAction)`",
-      "disabled with none open", "the way back to the whole drawing",
+      "one scrolling column", "none of its words", "hidden from VoiceOver", ".keyboardShortcut(.cancelAction)",
+      "the way back to the whole drawing",
+      // A back button only where there is a level above; its command always.
+       "in the toolbar only while a part is open", "in the View menu in every state, disabled with none open",
+      "if opened != nil {\n        ToolbarItem(placement: .navigation)", ".disabled(state.path.isEmpty)",
+      "ToolbarSpacer(.flexible)",
       // Every part is drawn close, not the one the capture shows (ADR 0136).
        "every part of the sample with its facts", "what a sketch's call is told of a `GeometryReader` and a `Canvas` (`tide-xcode help concepts`, Sketch them)",
       "a drawing each", "a call a part, at once", "Never split a note at its full stops",
