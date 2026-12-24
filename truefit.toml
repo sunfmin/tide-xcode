@@ -2627,3 +2627,15 @@ name = "help-scripts-says-the-line-that-typesets-in-the-locale"
 says = "`help scripts` says why, and the line an app that already exists adds."
 source = "docs/adr/0149-what-a-person-wrote-is-in-the-apps-language.md:9"
 check = ["test help scripts says why what a person wrote is drawn in another language's face, and the line an app that exists adds, which help design leads to"]
+
+[[promise]]
+name = "a-mac-bar-nobody-told-of-is-the-systems-by-its-grey"
+says = "Where the host cannot tell, and in older evidence, the bar is the system's only when it is as grey as that: a chroma of 28 of 255 at most."
+source = "docs/adr/0150-the-systems-bar-over-an-apps-own-ground-is-mac-title-bar.md:9"
+check = ["test mac_title_bar: a bar the app cleared, the drawing's own edge, a window on the system's ground and a band of half the window do not"]
+
+[[promise]]
+name = "a-mac-bar-over-scrolled-content-is-not-judged"
+says = "A screen that always opens scrolled is never judged."
+source = "docs/adr/0150-the-systems-bar-over-an-apps-own-ground-is-mac-title-bar.md:27"
+check = ["test mac_title_bar: a bar the app cleared, the drawing's own edge, a window on the system's ground and a band of half the window do not"]
