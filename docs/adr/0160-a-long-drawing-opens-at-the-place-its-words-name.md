@@ -1,4 +1,4 @@
-# 0159 · A long drawing opens at the place its words name
+# 0160 · A long drawing opens at the place its words name
 
 Accepted 2026-12-24, Claude for Felix, from the QA trial of 0.1.227 (Bhattha, a brick kiln drawn as a ring). With twenty-eight chambers the ring scrolls sideways, and it opened at its cold end, under words naming the burning chamber and the next, neither in the picture. Three reviews said so 7 times, each a Review item, which blocks nothing.
 
