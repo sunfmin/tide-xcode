@@ -533,9 +533,10 @@ async test "review run --last: a review item stands when the next reviewer calls
 }
 
 ///|
-async test "review run --last: a review item called a warning on a capture redrawn elsewhere stays one, and blocks where its element was redrawn, unless it is what that item asked for" {
+async test "review run --last: a review item called a warning on a capture redrawn elsewhere stays one, and blocks where its element was redrawn, unless it is what that item asked for; a finding that objects to its fix says so, with one that meets both" {
   let exe = binary()
   @scratch.with_dir("redrawn", async fn(dir) {
+    let unanswered : Ref[String] = { val: "", }
     // `one-drawn` and `one-settled` read as bitmaps, differ in no column before the fifth.
     let reviewed = async fn(
       image : String,
@@ -584,6 +585,8 @@ async test "review run --last: a review item called a warning on a capture redra
         "--revision",
         "a",
       ])
+      let env = reviewer(mode)
+      env["REVIEWER_BAD"] = unanswered.val
       let (code, record) = tide(
         exe,
         [
@@ -593,7 +596,7 @@ async test "review run --last: a review item called a warning on a capture redra
           save(dir, "request.json", request),
           ..last,
         ],
-        env=reviewer(mode),
+        env~,
       )
       guard code == 0 else { fail(record.stringify()) }
       record
@@ -616,6 +619,41 @@ async test "review run --last: a review item called a warning on a capture redra
       fail("not let go: \{second.stringify()}")
     }
     assert_eq(field(refuted, "by"), "asked")
+    // A review item on no element, which objects to the fix all the same.
+    let second = reviewed("one-settled", 100, "objects", last)
+    guard field(second, "findings") is Array([finding]) &&
+      field(finding, "finding") is String(says) else {
+      fail("not one finding: \{second.stringify()}")
+    }
+    let asked = "Set Forgot password? in the secondary text style."
+    assert_true(
+      says.contains("what an earlier review asked for: «\{asked}»"),
+      msg=says,
+    )
+    let fix : Json = "Keep the secondary style, a size larger."
+    assert_eq(field(finding, "fix"), fix)
+    assert_eq(field(finding, "severity"), "review")
+    assert_eq(field(second, "reconciled"), [
+      {
+        "finding": 0,
+        "asked": Json::string(asked),
+        "fix": fix,
+        "why": "It asked for the quieter style.",
+      },
+    ])
+    // The verdict keeps the reviewer's own words.
+    guard field(field(second, "verdict"), "findings") is Array([own]) else {
+      fail("the verdict is not whole")
+    }
+    assert_eq(field(own, "fix"), Json::string(asked))
+    // No answer that reads, twice: it is listed with its own fix.
+    unanswered.val = "tide-xcode.reconciliation"
+    let second = reviewed("one-settled", 100, "objects", last)
+    assert_eq(field(second, "reconciled"), Json::null())
+    assert_eq(
+      field(second, "findings"),
+      field(field(second, "verdict"), "findings"),
+    )
   })
 }
 
