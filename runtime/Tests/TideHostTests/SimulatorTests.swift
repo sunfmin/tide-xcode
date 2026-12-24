@@ -1137,6 +1137,13 @@ final class SimulatorTests: XCTestCase {
         try capture("ValuedTexts()", declared: ValuedTexts.source, ValuedTexts.check)
     }
 
+    /// A value the app draws, a drawing one adjusts and a slider are read
+    /// with the values the app gives them on iPhone and iPad, as on the Mac.
+    /// Opt in as the tests above.
+    func testASliderAndADrawnControlHaveTheValuesTheAppGivesThem() throws {
+        try capture("DrawnDials()", declared: DrawnDials.source, whole: true, DrawnDials.check)
+    }
+
     /// Words a `.clipped()` room cuts are `truncated` on iPhone and iPad, as
     /// on the Mac. Opt in as the tests above.
     func testWordsAClippedRoomCutsAreTruncated() throws {

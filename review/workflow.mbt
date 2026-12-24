@@ -164,7 +164,7 @@ pub let severity_rule : String =
 /// a host's `progress` covers: the reviewer is told it, and `help captures`
 /// gives it.
 pub let elements_limits : String =
-  #|On either host an element the app gives a value and no role reads as a `progress` too, but a chart, which is a `chart`, and on iOS and iPadOS the element a selectable `Text` (`.textSelection(.enabled)`) adds, its words as its value, which is read as that `text` alone. Drawn and in no element: on the Mac a `DisclosureGroup`'s triangle with its label, a `ColorPicker`'s well and an AppKit level indicator; on either host an element the app makes with a label and neither a role nor a value, and on iOS and iPadOS a spinner or bar of UIKit's own: not in `elements`, it is no sign that VoiceOver misses it.
+  #|On either host an element the app gives a value and no role reads as a `progress` too, but one it gives `.accessibilityAdjustableAction`, which is a `slider`, a chart, which is a `chart`, and on iOS and iPadOS the element a selectable `Text` (`.textSelection(.enabled)`) adds, its words as its value, which is read as that `text` alone. On the Mac a `slider` the app gives no `.accessibilityValue` has no `value`, though VoiceOver reads its number. Drawn and in no element: on the Mac a `DisclosureGroup`'s triangle with its label, a `ColorPicker`'s well and an AppKit level indicator; on either host an element the app makes with a label and neither a role nor a value, and on iOS and iPadOS a spinner or bar of UIKit's own: not in `elements`, it is no sign that VoiceOver misses it.
 
 ///|
 /// What the reviewer is told, before the request's data.

@@ -33,6 +33,21 @@ enum Accessibility {
         return (value as? String ?? titled).flatMap { $0.isEmpty ? nil : $0 }
     }
 
+    /// The words `element` has as its value: a field's or a text's own, or
+    /// those the app gives it (`accessibilityValue(_:)`), which SwiftUI
+    /// answers as the value's description, a slider's own being a number
+    /// (macOS 27.3). Nil where it has none.
+    static func value(_ element: NSObject) -> String? {
+        attribute(element, "Value") as? String ?? string(element, "ValueDescription")
+    }
+
+    /// Whether one adjusts `element` step by step, as VoiceOver does: a
+    /// slider, or what the app gives `accessibilityAdjustableAction(_:)`,
+    /// to which SwiftUI gives no role (macOS 27.3).
+    static func adjusts(_ element: NSObject) -> Bool {
+        (element as AnyObject).isAccessibilitySelectorAllowed?(NSSelectorFromString("accessibilityPerformIncrement")) == true
+    }
+
     static func flag(_ element: NSObject, _ name: String) -> Bool? {
         let selector = NSSelectorFromString("isAccessibility" + name)
         if element.responds(to: selector) { return element.value(forKey: "accessibility" + name) as? Bool }
@@ -724,16 +739,13 @@ final class Canvas {
         return drawnWindows.flatMap { _, elements, inScene in elements.flatMap { Accessibility.identified(under: $0) }.map { ($0.id, $0.element, inScene) } }.map { id, element, inScene in
             let role = Accessibility.string(element, "Role") ?? ""
             let field = role == "AXTextField" || role == "AXTextArea"
-            // SwiftUI answers `accessibilityValue(_:)` as the value's
-            // description; a field's text is its value.
-            let shown = Accessibility.attribute(element, "Value").flatMap { $0 as? String } ?? Accessibility.string(element, "ValueDescription")
             // Screen points, from the bottom left, made the scene's.
             let frame = Accessibility.frame(element).map(inScene)
             return Reading(
                 id: id, element: element, button: role == "AXButton", field: field,
                 secure: Accessibility.string(element, "Subrole") == "AXSecureTextField",
                 disabled: Accessibility.flag(element, "Enabled") == false, selected: Accessibility.selected(element),
-                label: Accessibility.label(element), shown: shown, frame: frame
+                label: Accessibility.label(element), shown: Accessibility.value(element), frame: frame
             )
         }
     }
@@ -782,15 +794,18 @@ final class Canvas {
                 ))
                 return
             }
-            // SwiftUI gives a `Gauge` a value and no role (macOS 27.2).
-            let valued = role == "AXUnknown" && Accessibility.attribute(element, "Value") != nil
-            if var mapped = Canvas.roles[role] ?? (valued ? "progress" : nil), let frame = Canvas.drawnFrame(element).map(inScene) {
+            // SwiftUI gives a `Gauge`, and a drawing the app gives a value,
+            // no role (macOS 27.2), nor one that is adjusted, which is read
+            // as iOS reads its trait.
+            let unsaidRole = role != "AXUnknown" ? nil : Accessibility.adjusts(element) ? "slider"
+                : Accessibility.attribute(element, "Value") != nil || Accessibility.value(element) != nil ? "progress" : nil
+            if var mapped = Canvas.roles[role] ?? unsaidRole, let frame = Canvas.drawnFrame(element).map(inScene) {
                 if mapped == "button", Canvas.isBack(element) { mapped = "back" }
                 // AppKit's radio buttons too, told by their subrole: a
                 // `TabView`'s tab and a segmented control's segment (macOS
                 // 27.2).
                 if mapped == "radio", ["AXTabButton", "AXSegment"].contains(Accessibility.string(element, "Subrole")) { mapped = "tab" }
-                let value = Canvas.date(element) ?? Accessibility.attribute(element, "Value") as? String
+                let value = Canvas.date(element) ?? Accessibility.value(element)
                     ?? (mapped == "progress" && role != "AXBusyIndicator" ? share(element) : nil)
                 // A text is named by itself: the label titling a
                 // `LabeledContent`'s value is a text of its own. A part is
