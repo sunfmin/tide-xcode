@@ -25,7 +25,7 @@ The entry is the sentence's one home: `help screens` prints it (Where a long dra
 
 Without the sentence in the instructions, one run of three on the ring as built named the fault whole under AD-145, a Review item.
 
-The rule, on the ring opened at the fire: found on the folded Duo before, in none of 28 captures after. Kariz is found in the same five states as before; its words name a shaft in view, but it rests at its content's end and that shaft was in view from the top.
+The rule, on the ring opened at the fire: found on the folded Duo before, in none of 8 captures of the iPhone and the folded Duo after. Kariz is found in the same five states as before; its words name a shaft in view, but it rests at its content's end and that shaft was in view from the top.
 
 ## Rejected
 
