@@ -4959,7 +4959,8 @@ test "the reviewer is told what the elements leave out and what a progress with 
   assert_true(told.contains(@review.elements_limits))
   for
     line in [
-      "an element the app gives a value and no role reads as a `progress` too", "an element the app makes with a label and neither a role nor a value",
+      "an element the app gives a value and no role reads as a `progress` too", "`.accessibilityAdjustableAction`, which is a `slider`",
+      "has no `value`, though VoiceOver reads its number", "an element the app makes with a label and neither a role nor a value",
       "it is no sign that VoiceOver misses it", "never from an element's absence",
     ] {
     assert_true(told.contains(line), msg=line)

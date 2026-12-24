@@ -1137,6 +1137,13 @@ final class SimulatorTests: XCTestCase {
         try capture("ValuedTexts()", declared: ValuedTexts.source, ValuedTexts.check)
     }
 
+    /// A value the app draws, a drawing one adjusts and a slider are read
+    /// with the values the app gives them on iPhone and iPad, as on the Mac.
+    /// Opt in as the tests above.
+    func testASliderAndADrawnControlHaveTheValuesTheAppGivesThem() throws {
+        try capture("DrawnDials()", declared: DrawnDials.source, whole: true, DrawnDials.check)
+    }
+
     /// Words a `.clipped()` room cuts are `truncated` on iPhone and iPad, as
     /// on the Mac. Opt in as the tests above.
     func testWordsAClippedRoomCutsAreTruncated() throws {
@@ -3136,6 +3143,34 @@ final class SimulatorTests: XCTestCase {
                 XCTAssertEqual(try width("typeset.bare"), catalog, accuracy: 0.5, "\(platform), \(locale), bare")
                 XCTAssertEqual(try width("typeset.row"), catalog, accuracy: 0.5, "\(platform), \(locale), a row")
                 XCTAssertLessThan(typeset[at][2], plain[at][2] * 0.95, "\(platform), \(locale), the title")
+            }
+        }
+    }
+
+    /// Nastaliq's strokes rise and hang past the system's line: in the
+    /// starter in Urdu, and in Punjabi of Pakistan, whose language UIKit
+    /// hears by its code alone, each word's are in its own box, a button's
+    /// and the large title's too, at each text size. Opt in as the tests above.
+    func testNastaliqsStrokesAreInTheirWordsBoxesOnAnIPhone() throws {
+        try nastaliq("iPhone", width: 393, height: 852)
+    }
+
+    func testNastaliqsStrokesAreInTheirWordsBoxesOnAnIPad() throws {
+        try nastaliq("iPad", width: 1032, height: 1376)
+    }
+
+    private func nastaliq(_ platform: String, width: Double, height: Double) throws {
+        try optIn()
+        let copy = try IOSHostTests.copyInNastaliq()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let hosts = try leased(copy, IOSHostTests.scratch.appendingPathComponent("sim"), product: "TideStarterScenes")
+        defer { hosts.close() }
+        let out = URL(fileURLWithPath: ProcessInfo.processInfo.environment["TIDE_KEEP_FRAMES"] ?? IOSHostTests.scratch.path)
+        for (size, locale) in [("large", "ur"), ("accessibility3", "ur"), ("large", "pa-Aran")] {
+            for scenario in ["list-loaded", "list-failure", "detail", "new-item"] {
+                let variant = Variant("\(platform)-\(size)-\(locale)", platform: platform, width: width, height: height, textSize: size, locale: locale)
+                let capture = try Captures.capture(hosts, scenario, store: variant, to: out.appendingPathComponent("\(variant.id)-\(scenario).png").path)
+                XCTAssertEqual(try IOSHostTests.crossed(capture), [])
             }
         }
     }

@@ -274,7 +274,7 @@ public enum Captures {
 
         static func roleMend(_ ids: [String]) -> String {
             let one = ids.count == 1
-            return "\(ids.map { "`\($0)`" }.joined(separator: ", ")) \(one ? "is" : "are") drawn but \(one ? "has" : "have") no role: give \(one ? "it one" : "each one") (`.accessibilityAddTraits(.isImage)` for a drawing, `.isButton`, …), as `tide-xcode help captures` says an element with a label and no role is in no evidence"
+            return "\(ids.map { "`\($0)`" }.joined(separator: ", ")) \(one ? "is" : "are") drawn but \(one ? "has" : "have") no role: give \(one ? "it one" : "each one") (`.accessibilityAddTraits(.isImage)` for a drawing, `.isButton`, …, or `.accessibilityRepresentation { Slider(…) }` for a drawn control), as `tide-xcode help captures` says an element with a label and no role is in no evidence"
         }
     }
 
