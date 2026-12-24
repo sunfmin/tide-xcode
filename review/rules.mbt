@@ -731,32 +731,27 @@ fn Capture::side_column(
 }
 
 ///|
-/// The y a section headed at `b` ends at, among the elements `under` it: the
-/// first text there that is the screen's again, set as a text of its column
-/// above every heading of `beside` is (its points and weight) and further
-/// from what is over it than the section's rows are from each other and
-/// their heading. None where the section runs on.
-fn section_foot(
+/// The rows of the section headed at `b`, of the elements `under` it: those
+/// before the first text there that is the screen's again, set as a text of
+/// its column above every heading of `beside` is (its points and weight) and
+/// further from what is over it than the section's rows are from each other
+/// and their heading.
+fn section_rows(
   b : Box,
   under : Array[Element],
   beside : Array[Element],
-) -> Double? {
+) -> Array[Element] {
   let framed = (all : Array[Element]) => {
     all.filter_map(e => {
-      if e.text is Some(_) && e.box() is Some(f) {
-        Some((e, f))
-      } else {
-        None
+      match e.box() {
+        Some(f) if e.text is Some(_) => Some((e, f))
+        _ => None
       }
     })
   }
-  let first = beside
-    .iter()
-    .filter(o => o.heading)
-    .filter_map(o => o.y)
-    .fold(init=b.y, (first, y) => @cmp.minimum(first, y))
+  let heads = framed(beside.filter(o => o.heading))
   let own = framed(beside).filter(o => {
-    !o.0.heading && o.1.y + o.1.h <= first + 0.5
+    !o.0.heading && heads.iter().all(h => o.1.y + o.1.h <= h.1.y + 0.5)
   })
   let rows = framed(under)
   rows.sort_by((o, p) => o.1.y.compare(p.1.y))
@@ -777,18 +772,18 @@ fn section_foot(
         o.1.x < f.x + f.w &&
         f.x < o.1.x + o.1.w
       }) {
-      return Some(f.y)
+      return under.filter(o => o.y is Some(y) && y < f.y)
     }
     apart = Some(@cmp.maximum(apart.unwrap_or(gap), gap))
     foot = @cmp.maximum(foot, f.y + f.h)
   }
-  None
+  under
 }
 
 ///|
 /// The elements under `e`, a heading of the app's own that heads them and
 /// not the screen: those of `among`, the capture's content, from its foot to
-/// the next heading or the screen's next line (`section_foot`), in its own
+/// the next heading or the screen's next line (`section_rows`), in its own
 /// place (a split view's column, the Mac's sheet), and there in its side
 /// column, where it stands in one, else under a figure of the screen's (text
 /// no heading, or a button's label, at title 3 or larger). None
@@ -844,10 +839,7 @@ fn Capture::section_headed(
   guard (side is Some(_) || figured) && (cut || !under.is_empty()) else {
     return None
   }
-  match section_foot(b, under, beside) {
-    Some(foot) => Some(under.filter(o => o.y is Some(y) && y < foot))
-    None => Some(under)
-  }
+  Some(section_rows(b, under, beside))
 }
 
 ///|
