@@ -1602,27 +1602,53 @@ final class HostTests: XCTestCase {
         for (locale, title, height, cut) in [
             ("ur", urdu, 25.0, nil), ("my", burmese, 25, nil), ("en", burmese, 19, "bottom"), ("en", "Renew the passport", 19, nil), ("ar", "تجديد جواز السفر", 20, nil),
         ] as [(String, String, Double, String?)] {
-            let variant = Variant("mac-\(locale)", platform: "Mac", width: 800, height: 600, locale: locale)
-            let canvas = Canvas(variant, whole: false)
-            defer { canvas.close() }
-            canvas.place(NSHostingView(rootView: Color.clear.navigationTitle(Text(verbatim: title)).toolbar { Button("Settings") {} }.variant(variant)))
-            let frame = try XCTUnwrap(canvas.window.contentView?.superview)
-            let field = try XCTUnwrap(Canvas.views(in: frame).compactMap { $0 as? NSTextField }.first { $0.stringValue == title })
-            XCTAssertEqual(field.frame.height, height, "\(locale) \(title)")
-            let png = try canvas.png(opaque: true).png, path = out.appendingPathComponent("title.png")
-            try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
-            try png.write(to: path)
-            let pixels = try Pixels(path.path), x = field.convert(field.bounds, to: frame).minX
-            let rows = stride(from: 0.0, to: 52, by: 0.5).filter { y in
-                pixels.within(x: x, y: y, width: field.frame.width, height: 0.5).contains { $0.red < 0.7 }
-            }
-            let line = CTLineCreateWithAttributedString(NSAttributedString(string: title, attributes: [.font: try XCTUnwrap(field.font)]))
-            let drawn = try XCTUnwrap(rows.last) - XCTUnwrap(rows.first) + 0.5, glyphs = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds).height
-            XCTAssertEqual(drawn > glyphs - 1, cut == nil, "\(locale) \(title): \(drawn) pt drawn of \(glyphs)")
-            let read = try XCTUnwrap(Evidence.elements(canvas.found(), png: png, scale: 2, window: canvas.size, drawings: canvas.drawings).first { $0.id == "navigation-title" })
-            XCTAssertEqual(read.cut, cut, "\(locale) \(title)")
-            XCTAssertEqual(read.truncated, cut != nil, "\(locale) \(title)")
+            let drawn = try windowTitle(title, in: locale)
+            XCTAssertEqual(drawn.line, height, "\(locale) \(title)")
+            XCTAssertEqual(drawn.ink.height > drawn.glyphs.height - 1, cut == nil, "\(locale) \(title): \(drawn)")
+            XCTAssertEqual(drawn.read.cut, cut, "\(locale) \(title)")
+            XCTAssertEqual(drawn.read.truncated, cut != nil, "\(locale) \(title)")
         }
+    }
+
+    /// AppKit clips a title at the end of its line. Right to left, the
+    /// stroke of a first گ that rises past it is cut and گیا reads لیا, in
+    /// a running app as in the capture (a probe, macOS 27.3), which says so;
+    /// an en space before the letter gives the stroke its room. One
+    /// ended in an ellipsis is cut at no edge.
+    func testAMacTitleWhoseFirstStrokePassesItsLinesEndIsCutThere() throws {
+        for (title, cut) in [("گیا کام", "right"), ("\u{2002}گیا کام", nil)] as [(String, String?)] {
+            let drawn = try windowTitle(title, in: "ur")
+            XCTAssertEqual(drawn.ink.width > drawn.glyphs.width - 1, cut == nil, "\(title): \(drawn)")
+            XCTAssertEqual(drawn.read.cut, cut, title)
+            XCTAssertEqual(drawn.read.truncated, cut != nil, title)
+        }
+        let long = Array(repeating: "گیا کام", count: 40).joined(separator: " ")
+        XCTAssertNil(try windowTitle(long, in: "ur").read.cut, "ended in an ellipsis")
+    }
+
+    /// `title` as a Mac window's in `locale`: the height of its line, the
+    /// size of the ink drawn, the bounds of its glyphs and its element.
+    private func windowTitle(_ title: String, in locale: String) throws -> (line: Double, ink: CGSize, glyphs: CGRect, read: Element) {
+        let variant = Variant("mac-\(locale)", platform: "Mac", width: 800, height: 600, locale: locale)
+        let canvas = Canvas(variant, whole: false)
+        defer { canvas.close() }
+        canvas.place(NSHostingView(rootView: Color.clear.navigationTitle(Text(verbatim: title)).toolbar { Button("Settings") {} }.variant(variant)))
+        let frame = try XCTUnwrap(canvas.window.contentView?.superview)
+        let field = try XCTUnwrap(Canvas.views(in: frame).compactMap { $0 as? NSTextField }.first { $0.stringValue == title })
+        let png = try canvas.png(opaque: true).png, path = out.appendingPathComponent("title.png")
+        try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        try png.write(to: path)
+        // As far past the field's sides as a letter's stroke reaches.
+        let pixels = try Pixels(path.path), room = field.convert(field.bounds, to: frame).insetBy(dx: -8, dy: 0)
+        func inked(_ x: Double, _ y: Double, _ width: Double, _ height: Double) -> Bool {
+            pixels.within(x: x, y: y, width: width, height: height).contains { $0.red < 0.7 }
+        }
+        let rows = stride(from: 0.0, to: 52, by: 0.5).filter { inked(room.minX, $0, room.width, 0.5) }
+        let columns = stride(from: room.minX, to: room.maxX, by: 0.5).filter { inked($0, 0, 0.5, 52) }
+        let ink = CGSize(width: try XCTUnwrap(columns.last) - XCTUnwrap(columns.first) + 0.5, height: try XCTUnwrap(rows.last) - XCTUnwrap(rows.first) + 0.5)
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: title, attributes: [.font: try XCTUnwrap(field.font)]))
+        let read = try XCTUnwrap(Evidence.elements(canvas.found(), png: png, scale: 2, window: canvas.size, drawings: canvas.drawings).first { $0.id == "navigation-title" })
+        return (field.frame.height, ink, CTLineGetBoundsWithOptions(line, .useGlyphPathBounds), read)
     }
 
     /// AppKit's own words are in the language of the variant drawn,

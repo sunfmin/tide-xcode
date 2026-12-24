@@ -3012,7 +3012,7 @@ final class SimulatorTests: XCTestCase {
     /// launched with `-AppleLanguages (ur)` (a probe, iOS 27.2): the back
     /// button of a list with no title and a compact date picker are named in it, and the large title
     /// is in its face, Nastaliq in Urdu, narrower than the Arabic one of the
-    /// same words. An English or Arabic session opened before is as it was
+    /// same words, its first گ whole to the tip of its stroke. An English or Arabic session opened before is as it was
     /// after. Opt in as the tests above.
     func testUIKitsWordsAndFaceAreTheVariantsLanguages() throws {
         try optIn()
@@ -3022,7 +3022,7 @@ final class SimulatorTests: XCTestCase {
         var text = try String(contentsOf: screens, encoding: .utf8)
         for (from, to) in [
             ("        .navigationTitle(\"Tasks\")\n", ""),
-            ("        .navigationTitle(item.title)\n", "        .navigationTitle(Text(verbatim: \"دیکھ بھال\")).navigationBarTitleDisplayMode(.large)\n"),
+            ("        .navigationTitle(item.title)\n", "        .navigationTitle(Text(verbatim: \"گیا دیکھ بھال\")).navigationBarTitleDisplayMode(.large)\n"),
             ("            Text(item.title).font(.title2)", "            DatePicker(selection: .constant(Date(timeIntervalSince1970: 1_700_000_000)), displayedComponents: .date) { Text(verbatim: \"x\") }.accessibilityIdentifier(\"on\")\n            Text(item.title).font(.title2)"),
         ] {
             XCTAssertTrue(text.contains(from), from)
@@ -3034,8 +3034,9 @@ final class SimulatorTests: XCTestCase {
         let hosts = try leased(copy, IOSHostTests.scratch)
         defer { hosts.close() }
         /// The frame's digest, the back button's name and the date picker's,
-        /// and the width of the title's ink in points.
-        func drawn(_ locale: String) throws -> (sha256: String, names: [String?], title: Double) {
+        /// the width of the title's ink in points, and the height of that in
+        /// its last point: a stroke's tip, or the flat of one cut.
+        func drawn(_ locale: String) throws -> (sha256: String, names: [String?], title: Double, tip: Double) {
             let path = out.appendingPathComponent("\(locale).png").path
             let capture = try Captures.capture(hosts, "detail", store: Variant("iphone-\(locale)", platform: "iPhone", width: 393, height: 852, locale: locale), to: path)
             let title = try XCTUnwrap(capture.elements.first { $0.id == "navigation-title" }, "\(capture.elements)").frame
@@ -3043,13 +3044,20 @@ final class SimulatorTests: XCTestCase {
             let inked = stride(from: 0.0, to: 393, by: 1).filter { x in
                 pixels.within(x: x, y: title[1], width: 1, height: title[3]).contains { max($0.red, $0.green, $0.blue) < 0.4 }
             }
+            func tip(_ x: Double) -> Double {
+                0.5 * Double(stride(from: title[1], to: title[1] + title[3], by: 0.5).filter { y in
+                    pixels.within(x: x, y: y, width: 1, height: 0.5).contains { max($0.red, $0.green, $0.blue) < 0.4 }
+                }.count)
+            }
             return (capture.sha256, [capture.elements.first { $0.role == "back" }?.label, capture.elements.first { $0.id == "on" }?.label],
-                    try XCTUnwrap(inked.last) - XCTUnwrap(inked.first))
+                    try XCTUnwrap(inked.last) - XCTUnwrap(inked.first), tip(try XCTUnwrap(inked.last)))
         }
         let english = try drawn("en"), arabic = try drawn("ar"), urdu = try drawn("ur"), punjabi = try drawn("pa-Aran")
         XCTAssertEqual([english, arabic, urdu].map(\.names), [["Back", "Date Picker"], ["رجوع", "منتقي التاريخ"], ["پیچھے", "تاریخ چننے والا"]])
         XCTAssertLessThan(urdu.title, arabic.title * 0.9, "Nastaliq")
         XCTAssertEqual(punjabi.title, urdu.title, accuracy: 1, "Nastaliq in Pakistan's Punjabi too")
+        XCTAssertLessThan(urdu.tip, 4, "a flat edge: گ cut at the title's side")
+        XCTAssertLessThan(punjabi.tip, 4, "a flat edge: گ cut at the title's side")
         XCTAssertEqual(try drawn("ar").sha256, arabic.sha256, "Arabic after Urdu")
         XCTAssertEqual(try drawn("en").sha256, english.sha256, "English after Urdu")
         XCTAssertEqual(try drawn("ur").sha256, urdu.sha256, "Urdu after English")

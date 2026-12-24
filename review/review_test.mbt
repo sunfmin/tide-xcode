@@ -365,6 +365,26 @@ test "truncated: words a clipped room cuts are a warning naming its edge; whole 
       "`navigation-title`, the window's title, is taller than the line macOS gives it: its letters are cut off at the bottom",
     ],
   )
+  // One whose first letter has a stroke past its line's end.
+  let stroke = text("navigation-title", label="گیا کام")
+  stroke["truncated"] = true
+  stroke["cut"] = "right"
+  assert_eq(
+    warned([
+      capture(
+        "detail",
+        "detail",
+        [stroke],
+        platform="macOS",
+        host="macOS",
+        size="880x560",
+        right_to_left=true,
+      ),
+    ]).map(f => f.1),
+    [
+      "`navigation-title`, the window's title, has a stroke past the leading end of the line macOS clips it to: the stroke is cut off, and the letter may read as another",
+    ],
+  )
   // The same words whole inside it, a row scrolled under a bar and a page
   // of a sideways row past the window's edge: its host marks none cut.
   let whole = text("detail#pipe", label="The black pipe trap")

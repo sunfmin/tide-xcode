@@ -3057,7 +3057,7 @@ async test "help scripts says when a Mac cuts a window's title, and what an app 
   for
     line in [
       "the line of the person's first language", "`truncated` says so on `navigation-title`",
-      "draw the name as a heading in the content",
+      "draw the name as a heading in the content", "Begin such a title with an en space, U+2002, on the Mac",
     ] {
     assert_true(said.contains(line), msg=line)
   }

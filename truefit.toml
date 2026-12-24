@@ -2685,9 +2685,9 @@ check = ["test HostTests/testAMacTitleIsDrawnInItsLanguagesLineAndSaysWhereThatC
 
 [[promise]]
 name = "a-title-its-line-cuts-is-truncated"
-says = "A title whose glyphs still run more than a point past a view of the title bar that clips them is `truncated`, `cut` at `top` or `bottom`"
+says = "A title whose glyphs still run more than a point past a view of the title bar that clips them is `truncated`, `cut` at that edge, `top`, `bottom`, `left` or `right`"
 source = "docs/adr/0151-a-mac-title-has-its-languages-line.md:9"
-check = ["test HostTests/testAMacTitleIsDrawnInItsLanguagesLineAndSaysWhereThatCutsIt", "test truncated: words a clipped room cuts are a warning naming its edge; whole inside it, or scrolled, none", "test help scripts says when a Mac cuts a window's title, and what an app does with a name taller than its line"]
+check = ["test HostTests/testAMacTitleIsDrawnInItsLanguagesLineAndSaysWhereThatCutsIt", "test HostTests/testAMacTitleWhoseFirstStrokePassesItsLinesEndIsCutThere", "test truncated: words a clipped room cuts are a warning naming its edge; whole inside it, or scrolled, none", "test help scripts says when a Mac cuts a window's title, and what an app does with a name taller than its line"]
 
 [[promise]]
 name = "a-mac-bar-nobody-told-of-is-the-systems-by-its-grey"
