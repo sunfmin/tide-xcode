@@ -86,9 +86,36 @@ final class TypesettingTests: XCTestCase {
             let words = Text(verbatim: alone + " 骨直，。").fixedSize()
             let differs = try pixels(Text(verbatim: alone).fixedSize(), id) != pixels(Text(verbatim: alone).fixedSize().typesettingLanguage(locale.language), id)
             if differs { own.insert("\(code)-\(script)") }
+            // Its line is its own too: the test below.
+            if script == "Aran" { continue }
             XCTAssertEqual(try pixels(words.typesetInItsLocale(), id), try pixels(words.typesettingLanguage(locale.language, isEnabled: differs), id), id)
         }
         XCTAssertTrue(own.isSuperset(of: ["ur-Aran", "ks-Aran"]), "\(own)")
         XCTAssertTrue(own.isDisjoint(with: ["en-Latn", "fa-Arab", "ar-Arab"]), "\(own)")
+    }
+
+    /// Nastaliq's strokes rise and hang past the system's line: a tall one,
+    /// a deep tail and a tail under a letter that stands high are in the
+    /// text's own box at body size, and the first two at every style but the
+    /// boldest largest, whose tail ends a point under it.
+    @MainActor
+    func testNastaliqsStrokesAreInTheTextsBox() throws {
+        let every: [Font] = [.caption2, .body, .body.bold(), .title2.bold(), .title.bold(), .largeTitle]
+        for (word, fonts) in [("گیا", every), ("کام", every), ("کسٹم", [.body])] {
+            for font in fonts {
+                let text = Text(verbatim: word).font(font).foregroundStyle(.black).fixedSize()
+                    .background(Color.white).padding(40).typesetInItsLocale().environment(\.locale, Locale(identifier: "ur"))
+                let image = try XCTUnwrap(ImageRenderer(content: text).cgImage)
+                var alpha = [UInt8](repeating: 0, count: image.width * image.height * 4)
+                try XCTUnwrap(CGContext(data: &alpha, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width * 4,
+                                        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+                    .draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+                // Above and under the box nothing is drawn but its own ink.
+                let outside = (Array(0..<40) + Array(image.height - 40..<image.height)).filter { row in
+                    (0..<image.width).contains { alpha[(row * image.width + $0) * 4 + 3] > 127 }
+                }
+                XCTAssertEqual(outside, [], "\(word) \(font)")
+            }
+        }
     }
 }
