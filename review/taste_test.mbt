@@ -2517,6 +2517,25 @@ test "mac_sizing: a plain button whose label is a drawing is as tall as it; one 
 }
 
 ///|
+test "mac_sizing: a drawing that is a slider to VoiceOver is as tall as it is drawn; a slider framed 44 pt is judged" {
+  // A glass's float, a `Canvas` with a `Slider` for its representation.
+  let slider = (wide : Double, tall : Double) => {
+    el("glass.float", "slider", [95, 58, wide, tall], fields={
+      "label": "The float",
+    })
+  }
+  let found = e => finds("mac_sizing", [e], platform="macOS")
+  for size in [(236.0, 627.0), (236.0, 200.0), (24.0, 200.0), (236.0, 66.0)] {
+    assert_eq(found(slider(size.0, size.1)), [])
+  }
+  // An iPhone's slider brought over in its frame, and a stock one.
+  for tall in [44.0, 64.0, 65.5] {
+    assert_eq(found(slider(236, tall)), ["mac_sizing:S/s#glass.float"])
+  }
+  assert_eq(found(slider(236, 16)), [])
+}
+
+///|
 test "mac_sizing: a row of equal buttons is drawings where the host reads no words off some; a keypad's row read whole is judged" {
   // Mizan's rack of eight brass weights (QA trial of 0.1.218), a number
   // struck on each, five of them read.
