@@ -2575,3 +2575,15 @@ name = "the-judges-always-leave-the-finish-out"
 says = "The judges are always told to leave the finish out, as the check no longer names a plainer drawing."
 source = "docs/adr/0147-the-finish-check-asks-for-faults-not-the-less-finished.md:13"
 check = ["test help concepts takes the concepts before any is preferred, sketches them to one finish and judges the pairs by calls that wrote none"]
+
+[[promise]]
+name = "ad-229-has-words-say-what-a-press-on-a-drawing-changes"
+says = "where a press on a part of a drawing changes something, words on the screen at rest say what, on every display, at every text size, and after the first press too."
+source = "docs/adr/0148-what-a-press-on-a-drawing-changes-is-said-in-words.md:7"
+check = ["test AD-229 names the words that say what a press on a drawing's part changes, how long they stay and what it is not for, on every platform, and asks no rubric question, whose no is a review", "test help screens says how a part of a drawing shows that a press on it does something, in the words the reviewer is given, beside the sign of opening, and help design points there"]
+
+[[promise]]
+name = "ad-229-names-what-is-no-sign-and-what-it-is-not-for"
+says = "It names what is no such sign (the chevron of a name that opens, a symbol without a word, a hover, VoiceOver's label) and what it is not for: a stock control, a gesture that repeats a visible control, a part that only opens."
+source = "docs/adr/0148-what-a-press-on-a-drawing-changes-is-said-in-words.md:7"
+check = ["test AD-229 names the words that say what a press on a drawing's part changes, how long they stay and what it is not for, on every platform, and asks no rubric question, whose no is a review"]

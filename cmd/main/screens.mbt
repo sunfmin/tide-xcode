@@ -60,6 +60,21 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|
     #|Why: Tisreo's ten marks on sand (QA trial of 0.1.201), redrawn with each sign and shown to fresh reviewers asked what can be pressed. As built, every answer was a guess. The names in the accent, and the first mark open and ringed beside the others, were each "maybe" in every answer. The chevron after the name was "sure" in every one, on the iPhone, the unfolded Duo and the Mac, and at the default text size the screen still read as a picture. The line was "sure" too, but not for a mark flagged to be left alone.
     #|
+    #|## The acts of a drawing
+    #|
+    #|Where a press on a part of a drawing does something (pours a cup from a bottle, ticks a knot, takes one off a count) rather than opens it, it holds AD-229, in the words the reviewer is given: {const:drawing_of_acts}
+    #|
+    #|An act with no such words is a `warning`. The sign is one line in the subject's own words that names the part and what a press does, "Press a bottle to pour a cup", in body type, and it reaches every like part at once. It stands by those parts and clear of them, in a place of its own: set as the last of the day's facts it is read as one more of them, and pressed against the first part, as that part's label.
+    #|
+    #|- It stays after the first press, on every display and at every text size. Without it the screen is the bare drawing again, for the next person and for the same one a week later, and this act changes the data. A line that says a part opens may go: a press there costs nothing.
+    #|- Where parts do different things, or there is no room for a line, the act's own word stands on each part ("Pour"), clear of what the drawing measures there (a bottle's level). Not a symbol alone.
+    #|- A worded button that acts on the chosen part ("Pour a Cup of Grenadine") says the act as surely, but costs a press to choose, and that a press on a part chooses it has to be said too.
+    #|- A thing with both acts: the name keeps the chevron and opens, the picture does the act the line names, each a button of its own. No line, and the chevron alone tells people the picture opens too, so the act is met by accident.
+    #|- A control in reach takes the last one back ("Put It Back"), shown once there is one to take back. It is no sign of the act.
+    #|- The Mac's pointer, a hover state and VoiceOver's label add to the words, never stand in for them.
+    #|
+    #|Why: Fresko's nine bottles, which pour when pressed, over names that open (QA trial of 0.1.222), redrawn with each sign on the iPhone and the Mac and shown to fresh reviewers asked what a press on a bottle does, ten a sign. The line and the word were "sure", and right, in all ten. The bare bottles were "maybe" in all ten, each guessing that they might open as the names do; so were they once a cup was poured and only Put It Back was left. A paper cup with a drop, on each bottle, was guessed right and still "maybe" in all ten. With the button, what a press on another bottle does was "maybe" in all ten.
+    #|
     #|## The colours of a drawing in dark
     #|
     #|Choose a drawing's dark colours part by part, by what each part is for. Taken down alike, what leads in light sinks into its ground, and no rule says so, as the words stay readable.
