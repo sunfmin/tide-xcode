@@ -20,6 +20,6 @@ tide-xcode passes the project's platforms to the host, and a capture of a platfo
 
 On the Mac, iOS's SwiftUI recurses without end drawing any `Stepper` in an iPhone variant, a phone idiom overridden on an iPad-idiom process, and the app ends at the stack guard; no linked stack size ends it. An iPad variant draws it, and so do the kept simulators `captures` draws in, so `check` names none. Amended 2026-12-14, Claude for Felix: it had blamed a grouped section.
 
-A scenario that ends the app costs only itself: the app is launched again for the rest, the scenario `uncovered` with the crash (ADR 0030).
+A scenario that ends the app costs only itself: the app is launched again for the rest, and the scenario is `uncovered` with the crash.
 
 After a crash macOS lists the app as running for more than 30 s, so a relaunch takes another identifier.
