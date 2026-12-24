@@ -2480,7 +2480,7 @@ check = ["test HostTests/testAMacCaptureDrawsNoPocketOfAClippedScrollView"]
 
 [[promise]]
 name = "simulator-tests-run-at-idle"
-says = "The answer is kept, and printed again without a run while the runtime, the app template, Xcode and the simulator runtimes are the same."
+says = "The answer is kept, and printed again without a run while the runtime, the app template, `help screens`, Xcode and the simulator runtimes are the same."
 source = "docs/adr/0132-the-simulator-tests-run-at-idle.md:9"
 check = ["test idle lists a task for each simulator test that is red, and runs none again until what they test changes"]
 
@@ -2899,6 +2899,18 @@ name = "opens-scrolled-leaves-alone-a-view-at-the-place-its-words-name"
 says = "`opens_scrolled` leaves alone a view opened at the place its words name: a control in it whole, whose label up to the first comma a text elsewhere on the screen holds. The view must rest short of its content's end, or the place have been out of view from the top."
 source = "docs/adr/0160-a-long-drawing-opens-at-the-place-its-words-name.md:13"
 check = ["test opens_scrolled: a drawing opened at the place its words name is not found, resting short of its end, or at its end where the place was out of view", "test opens_scrolled: a scroll that leaves the place its words name out of view, or whose words name none, stays found"]
+
+[[promise]]
+name = "a-drawings-size-and-place-are-the-windows-and-the-text-sizes"
+says = "A drawing's size and place come from the window and the text size alone, never from its words or the state."
+source = "docs/adr/0165-a-drawings-size-is-the-windows-not-its-words.md:9"
+check = ["test SimulatorTests/testTheHelpsDrawingStandsInOneFrameInEveryState", "test help screens keeps the states of a first screen that is a drawing in that drawing, for each kind it holds for"]
+
+[[promise]]
+name = "a-drawings-place-holds-as-a-person-acts"
+says = "The rule holds for every state a person moves between on that screen, by an act of theirs too."
+source = "docs/adr/0165-a-drawings-size-is-the-windows-not-its-words.md:9"
+check = ["test SimulatorTests/testTheHelpsDrawingStandsInOneFrameInEveryState", "test help screens keeps the states of a first screen that is a drawing in that drawing, for each kind it holds for"]
 
 [[promise]]
 name = "a-captures-picture-and-elements-are-of-one-moment"

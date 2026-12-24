@@ -14,8 +14,9 @@
 # tests do not build or none is found.
 #
 # The answer of every test is kept, and printed again without a run while
-# the runtime, the app template, Xcode and the simulator runtimes are the
-# same: idle comes round every few hours whether or not they changed.
+# the runtime, the app template, `help screens` (whose code some of them
+# build), Xcode and the simulator runtimes are the same: idle comes round
+# every few hours whether or not they changed.
 set -eu
 cd "$(dirname "$0")/.."
 jobs=${1:-4}
@@ -23,7 +24,7 @@ jobs=${1:-4}
 kept=
 if [ $# -eq 0 ]; then
     name=$({
-        git rev-parse HEAD:runtime HEAD:templates/app HEAD:scripts/simulator-tests.sh
+        git rev-parse HEAD:runtime HEAD:templates/app HEAD:cmd/main/screens.mbt HEAD:scripts/simulator-tests.sh
         xcodebuild -version
         xcrun simctl list runtimes
     } | shasum -a 256 | cut -d' ' -f1)

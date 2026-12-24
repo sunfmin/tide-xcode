@@ -6,7 +6,7 @@ Accepted 2026-12-23, Claude for Felix, whose issue asked that something run them
 
 `scripts/simulator-tests.sh`, in factorium's `[idle]` tasks line, runs each test of `SimulatorTests` and lists a task for each red one. No landing or promotion waits for it: the gates still lease no simulator.
 
-Each runs in a process of its own, as a test may leave its stand-in for `xcrun` behind. The answer is kept, and printed again without a run while the runtime, the app template, Xcode and the simulator runtimes are the same.
+Each runs in a process of its own, as a test may leave its stand-in for `xcrun` behind. The answer is kept, and printed again without a run while the runtime, the app template, `help screens`, Xcode and the simulator runtimes are the same.
 
 ## Rejected
 

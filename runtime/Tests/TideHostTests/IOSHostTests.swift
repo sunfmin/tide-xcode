@@ -399,23 +399,92 @@ final class IOSHostTests: XCTestCase {
         return copy
     }
 
+    /// The code `tide-xcode help screens` gives, read from the help itself:
+    /// from the line `first`, the only one, to the end of its block.
+    static func helpsCode(from first: String) throws -> String {
+        let help = try String(contentsOf: IOSHost.runtimePackage.deletingLastPathComponent().appendingPathComponent("cmd/main/screens.mbt"), encoding: .utf8)
+        let lines = help.components(separatedBy: "\n").map { $0.replacingOccurrences(of: #"^\s*#\|"#, with: "", options: .regularExpression) }
+        XCTAssertEqual(lines.filter { $0 == first }.count, 1, first)
+        let start = try XCTUnwrap(lines.firstIndex(of: first), first)
+        return try lines[start..<XCTUnwrap(lines[start...].firstIndex(of: "```"))].joined(separator: "\n")
+    }
+
+    /// The starter with its first screen the drawing of `tide-xcode help
+    /// screens`, The states of a drawing, by the help's own code: a windmill,
+    /// its words `beside` it and at an accessibility size `under` it; and in
+    /// dark a tool's `figure` in the upper part of the phone's column. The
+    /// drawing here is a ground with two red marks near its leading edge, at
+    /// a quarter and three quarters of its height, which tell its frame.
+    static func copyWithHelpsDrawing() throws -> URL {
+        let copy = try Self.copy(of: IOSHost.runtimePackage.deletingLastPathComponent().appendingPathComponent("templates/app"))
+        let screens = copy.appendingPathComponent("Sources/TideStarterApp/Screens.swift")
+        var text = try String(contentsOf: screens, encoding: .utf8)
+        /// Puts `code` in place of what starts with `first` and ends with `last`.
+        func put(_ code: String, from first: String, through last: String) throws {
+            let start = try XCTUnwrap(text.range(of: first), first)
+            let end = try XCTUnwrap(text.range(of: last, range: start.upperBound..<text.endIndex), last)
+            text.replaceSubrange(start.lowerBound..<end.upperBound, with: code)
+        }
+        try put("Self.placing(shown,", from: "Self.placing(", through: "content,")
+        try put("""
+            private let beside = false
+            @Environment(\\.colorScheme) private var scheme
+            @ViewBuilder private var shown: some View {
+                if scheme == .dark {
+                    GeometryReader { room in
+                        ScrollView { VStack { figure(height: room.whole * 0.38); Text(verbatim: "12") } }
+                    }
+                } else { content }
+            }
+        \(helpsCode(from: "@ViewBuilder private func figure(height: CGFloat?) -> some View {"))
+        \(helpsCode(from: "@ViewBuilder private var content: some View {"))
+
+        """, from: "    @ViewBuilder private var content: some View {\n", through: "\n    }\n")
+        try put(helpsCode(from: "case .loaded(let items) where items.isEmpty:") + "\ncase .loaded:\n", from: "        case .loaded(let items) where items.isEmpty:\n", through: "            }\n        case .loaded:\n")
+        try put("        case .failed(", from: "                .frame(maxWidth: .infinity, maxHeight: .infinity)\n", through: "        case .failed(")
+        try put("_ symbol: String?, _ title: Text, _ description: Text", from: "_ symbol: String, _ title: Text", through: ", _ description: Text")
+        try put(helpsCode(from: "VStack(spacing: DesignTokens.Spacing.s) {") + "\n    }\n", from: "        ContentUnavailableView {\n            stateHeading(symbol, title)\n", through: "\n    }\n")
+        try (text + """
+
+        extension View {
+        \(helpsCode(from: "/// The words in the room the drawing leaves at its trailing side, `room` of"))
+        }
+        \(helpsCode(from: "extension GeometryProxy {"))
+        extension DesignTokens.Colors { static let millSky = Color.yellow }
+        typealias Mat = Mill
+        struct Mill: View {
+            let items: [Item]
+            var body: some View {
+                GeometryReader { room in
+                    Color.yellow
+                    ForEach([0.25, 0.75], id: \\.self) { share in
+                        Color(red: 1, green: 0, blue: 0).frame(width: 8, height: 8).position(x: 6, y: room.size.height * share)
+                    }
+                }
+            }
+        }
+        struct PartNames: View {
+            let items: [Item]
+            let send: (AppAction) -> Void
+            var body: some View { VStack { ForEach(items) { Text(verbatim: $0.title) } } }
+        }
+
+        """).write(to: screens, atomically: true, encoding: .utf8)
+        return copy
+    }
+
     /// The starter with the composer `tide-xcode help screens` gives a
     /// conversation docked under its opened item, the code read from the
     /// help itself, only `.semantic` added (`detail.reply`, `detail.send`),
     /// and over it SwiftUI's own field in a pill, `bare`. Its words are in
     /// the catalog in the starter's two languages. Both hold `draft`.
     static func copyWithHelpsComposer(draft: String = "") throws -> URL {
-        let root = IOSHost.runtimePackage.deletingLastPathComponent()
-        let help = try String(contentsOf: root.appendingPathComponent("cmd/main/screens.mbt"), encoding: .utf8)
-        let lines = help.components(separatedBy: "\n").map { $0.replacingOccurrences(of: #"^\s*#\|"#, with: "", options: .regularExpression) }
-        let start = try XCTUnwrap(lines.firstIndex(of: "struct Composer: View {"), "the help's composer")
-        let end = try XCTUnwrap(lines[start...].firstIndex(of: "```"))
-        var composer = lines[start..<end].joined(separator: "\n")
+        var composer = try helpsCode(from: "struct Composer: View {")
         for (view, id) in [("ComposerField(prompt: prompt, text: $draft, send: send)", "detail.reply"), (#".accessibilityLabel(Text("Send", bundle: .module))"#, "detail.send")] {
             XCTAssertTrue(composer.contains(view), composer)
             composer = composer.replacingOccurrences(of: view, with: "\(view).semantic(\"\(id)\")")
         }
-        let copy = try Self.copy(of: root.appendingPathComponent("templates/app"))
+        let copy = try Self.copy(of: IOSHost.runtimePackage.deletingLastPathComponent().appendingPathComponent("templates/app"))
         let app = copy.appendingPathComponent("Sources/TideStarterApp")
         let screens = app.appendingPathComponent("Screens.swift")
         let text = try String(contentsOf: screens, encoding: .utf8)
