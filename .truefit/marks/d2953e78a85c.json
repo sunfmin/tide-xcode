@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "It extends [ADR 0151](0151-a-mac-title-has-its-languages-line.md) to every text, and amends [ADR 0030](0030-mac-captures-in-their-own-process.md) and [ADR 0074](0074-simulators-from-simhangar.md).",
+  "source": "docs/adr/0161-a-capture-is-drawn-by-an-app-started-in-its-language.md:3"
+}

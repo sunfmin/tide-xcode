@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "A `.system(size:)` font has one line in every language, and so has a Mac text given no font.",
+  "source": "docs/adr/0161-a-capture-is-drawn-by-an-app-started-in-its-language.md:26"
+}

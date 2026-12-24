@@ -1689,6 +1689,7 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(AppLanguage.hasFaceOfItsOwn(Locale(identifier: "ar")), false)
         XCTAssertEqual(["ar", "ur"].map { said($0).filter { $0.contains("typeface") }.count }, [0, 1])
         XCTAssertEqual(said("ur").filter { $0.contains("accessibility name") }.count, 1)
+        XCTAssertEqual(["ar", "hi", "km", "vi", "he", "ru", "zh-Hans", "ja"].map { said($0).filter { $0.contains("the line of the host's language") }.count }, [1, 1, 1, 1, 0, 0, 0, 0])
         XCTAssertEqual(said("sr").filter { $0.contains("AxisValueLabel(format:)") }.count, 1, "a chart's axis formats in the process's locale")
     }
 

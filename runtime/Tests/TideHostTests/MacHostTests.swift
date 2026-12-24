@@ -289,6 +289,35 @@ final class MacHostTests: XCTestCase {
         XCTAssertTrue(said.contains("ended by signal 15"), said)
     }
 
+    /// A capture has the lines of the app a person opens in its language: a
+    /// person's words and a date's alike, which no view around them is given
+    /// it for. A language whose line is English's is drawn in the process
+    /// English is, so no pixel of it changes; and so is English after another.
+    func testAMacCapturesLinesAreThoseOfAnAppLaunchedInItsLanguage() throws {
+        let out = IOSHostTests.scratch.appendingPathComponent("lines")
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let executable = Bundle(for: MacHostTests.self).bundleURL.deletingLastPathComponent().appendingPathComponent("tide-host")
+        let host = try MacHost(Builder(package: HostTests.package, product: "TasksScenes"), executable: executable, scratch: out.appendingPathComponent("scratch"))
+        defer { host.close() }
+        func drawn(_ scenario: String, _ locale: String) throws -> Capture {
+            let mac = Variant("mac", platform: "Mac", width: 880, height: 560, locale: locale)
+            return try Captures.capture(host, scenario, store: mac, to: out.appendingPathComponent("\(scenario)-\(locale).png").path)
+        }
+        func height(_ capture: Capture, _ id: String) -> Double? { capture.elements.first { $0.id == id }?.frame[3] }
+        let first = try drawn("detail", "en"), english = host.pid
+        for locale in ["he", "ru", "zh-Hans", "ja"] {
+            XCTAssertEqual(height(try drawn("detail", locale), "detail.title"), 21, locale)
+            XCTAssertEqual(host.pid, english, locale)
+        }
+        // As `Text`s of those styles are in an app launched `-AppleLanguages`.
+        for (locale, title, due) in [("ar", 23.0, 18.0), ("hi", 26, 19), ("km", 29, 21), ("vi", 23, 18)] {
+            XCTAssertEqual(height(try drawn("detail", locale), "detail.title"), title, locale)
+            XCTAssertEqual(height(try drawn("compose", locale), "compose.due"), due, locale)
+            XCTAssertEqual(try drawn("detail", locale).approximations.filter { $0.contains("the line of the host's language") }, [], locale)
+        }
+        XCTAssertEqual(try drawn("detail", "en").sha256, first.sha256)
+    }
+
     /// Nastaliq's strokes rise and hang past the system's line: in the
     /// starter in Urdu each word's are in its own box, a button's too.
     func testNastaliqsStrokesAreInTheirWordsBoxesInTheStarterOnTheMac() throws {

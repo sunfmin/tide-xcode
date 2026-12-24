@@ -45,6 +45,11 @@ final class CapturesTests: XCTestCase {
         /// The variants whose runs the library cannot read.
         var unreadable: Set<String> = []
         private(set) var opened = 0
+        /// The scenario and variant of each session opened, and the variants
+        /// drawn in an app started in their language.
+        private(set) var drawn: [String] = []
+        var spoken: Set<String> = []
+        func language(for variant: Variant) -> String? { spoken.contains(variant.id) ? variant.locale : nil }
         private var hung = false
         private(set) var launches = 1
 
@@ -74,6 +79,7 @@ final class CapturesTests: XCTestCase {
             switch command.command {
             case .open:
                 opened += 1
+                drawn.append("\(command.scenario ?? "")/\(command.variant ?? "")")
                 if let variant = command.variant, unreadable.contains(variant) {
                     return HostReply(error: "error loading: \(LoadedModule.unreadable)")
                 }
@@ -121,6 +127,21 @@ final class CapturesTests: XCTestCase {
         let out = FileManager.default.temporaryDirectory.appendingPathComponent("tide-host-captures-\(UUID().uuidString)")
         addTeardownBlock { try? FileManager.default.removeItem(at: out) }
         return out
+    }
+
+    /// The app is started once in each language, of each device: what it
+    /// draws in one comes before the next. The manifest lists the captures
+    /// as if it drew all in one.
+    func testTheVariantsOfALanguageAreDrawnTogetherAndListedInTheirPlace() throws {
+        let hindi = Variant("iphone-hi", platform: "iPhone", width: 393, height: 852, locale: "hi")
+        let host = Hanging(hangs: [:], more: [hindi, Variant("iphone-last", platform: "iPhone", width: 393, height: 852)])
+        host.spoken = ["iphone-hi"]
+        let manifest = try Captures.write(host, to: scratch(), log: { _ in })
+        let first = ["iphone-light", "iphone-dark", "iphone-last"], scenarios = ["list-empty", "add-item"]
+        XCTAssertEqual(host.drawn, scenarios.flatMap { scenario in first.map { "\(scenario)/\($0)" } } + scenarios.map { "\($0)/iphone-hi" })
+        XCTAssertEqual(manifest.captures.map { "\($0.scenario)/\($0.variant)" }, scenarios.flatMap { scenario in
+            ["iphone-light", "iphone-dark", "iphone-hi", "iphone-last"].map { "\(scenario)/\($0)" }
+        })
     }
 
     /// A session whose `open` goes unanswered once is drawn again in the

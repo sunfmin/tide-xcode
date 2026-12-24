@@ -37,12 +37,15 @@ enum AppLanguage {
                 : "the system's own words, such as a back button's \"Back\", are in the host's language, not the variant's: this system looks none up in another")
             found.append(processFormat)
         }
+        if line(in: locale.language) != line(in: nil) { found.append(lineLeft) }
         return found
     }
 
     /// Swift Charts formats `AxisValueLabel(format:)` in `Locale.current`,
     /// not in `\.locale`: the host's, in every variant (QA trial of 0.1.139).
     private static let processFormat = "a format given to a framework in place of a `Text`, such as Swift Charts' `AxisValueLabel(format:)`, draws in the host's language, not the variant's, as it reads the process's locale; a device set to the variant's language draws it in that, and so does a label drawn as a `Text` given the format (`tide-xcode help screens`, a log)"
+
+    private static let lineLeft = "a text has the line of the host's language, lower or taller than the variant's: words that fit here may be cut or run into others in an app opened in it. `tide-xcode evidence` and `release screenshots` run the app in the variant's language, and draw its line"
 
     #if os(macOS)
     private static let faceLeft = "text SwiftUI draws from no string catalog, such as a formatted date, is in the typeface of the host's language, not the variant's"
@@ -116,7 +119,35 @@ enum AppLanguage {
         })
     }
 
+    /// The height of the body style's line in an app that runs in
+    /// `language`, or, with none, in this process.
+    private static func line(in language: Locale.Language?) -> CGFloat {
+        #if os(macOS)
+        let font = NSFont.preferredFont(forTextStyle: .body)
+        let own = language.flatMap { NSFont(descriptor: font.fontDescriptor.addingAttributes([spoken: $0.minimalIdentifier]), size: font.pointSize) } ?? font
+        return own.ascender - own.descender
+        #else
+        return UIFont.preferredFont(forTextStyle: .body, compatibleWith: UITraitCollection { $0.typesettingLanguage = language?.inItsCode }).lineHeight
+        #endif
+    }
+
     #if os(macOS)
+    /// The language an app must be started in to draw `locale` with the
+    /// line it has there, where one that runs in `running` gives it another;
+    /// nil where that one draws it. No view can be given it instead: a text
+    /// of a string catalog, a date or a number keeps its process's line
+    /// whatever language is said around it (docs/adr/0161).
+    static func toStart(in locale: Locale, besides running: Locale.Language) -> String? {
+        line(in: locale.language) == line(in: running) ? nil : locale.language.minimalIdentifier
+    }
+
+    /// The arguments that start an app in `language`, before those of the
+    /// person's, `after`, which choose the face of what it shares with
+    /// another; none for nil.
+    static func arguments(_ language: String?, after: [String]) -> [String] {
+        language.map { ["-AppleLanguages", "(" + ([$0] + after).map { "\"\($0)\"" }.joined(separator: ", ") + ")"] } ?? []
+    }
+
     /// Answers `locale`'s words while `body` runs, as `AppDirection.using`.
     static func using(_ locale: Locale, _ body: () -> Void) {
         let before = language
