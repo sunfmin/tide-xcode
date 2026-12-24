@@ -3041,16 +3041,9 @@ final class SimulatorTests: XCTestCase {
             let capture = try Captures.capture(hosts, "detail", store: Variant("iphone-\(locale)", platform: "iPhone", width: 393, height: 852, locale: locale), to: path)
             let title = try XCTUnwrap(capture.elements.first { $0.id == "navigation-title" }, "\(capture.elements)").frame
             let pixels = try Pixels(path)
-            let inked = stride(from: 0.0, to: 393, by: 1).filter { x in
-                pixels.within(x: x, y: title[1], width: 1, height: title[3]).contains { max($0.red, $0.green, $0.blue) < 0.4 }
-            }
-            func tip(_ x: Double) -> Double {
-                0.5 * Double(stride(from: title[1], to: title[1] + title[3], by: 0.5).filter { y in
-                    pixels.within(x: x, y: y, width: 1, height: 0.5).contains { max($0.red, $0.green, $0.blue) < 0.4 }
-                }.count)
-            }
+            let ink = try XCTUnwrap(IOSHostTests.ink(pixels, title))
             return (capture.sha256, [capture.elements.first { $0.role == "back" }?.label, capture.elements.first { $0.id == "on" }?.label],
-                    try XCTUnwrap(inked.last) - XCTUnwrap(inked.first), tip(try XCTUnwrap(inked.last)))
+                    ink.width, ink.tip)
         }
         let english = try drawn("en"), arabic = try drawn("ar"), urdu = try drawn("ur"), punjabi = try drawn("pa-Aran")
         XCTAssertEqual([english, arabic, urdu].map(\.names), [["Back", "Date Picker"], ["رجوع", "منتقي التاريخ"], ["پیچھے", "تاریخ چننے والا"]])
@@ -3172,6 +3165,9 @@ final class SimulatorTests: XCTestCase {
                 let variant = Variant("\(platform)-\(size)-\(locale)", platform: platform, width: width, height: height, textSize: size, locale: locale)
                 let capture = try Captures.capture(hosts, scenario, store: variant, to: out.appendingPathComponent("\(variant.id)-\(scenario).png").path)
                 XCTAssertEqual(try IOSHostTests.crossed(capture), [])
+                for title in capture.elements where title.id == "navigation-title" {
+                    XCTAssertLessThan(try XCTUnwrap(IOSHostTests.ink(Pixels(capture.path), title.frame)).tip, 4, "\(variant.id) \(scenario): گ cut at the title's side")
+                }
             }
         }
     }
