@@ -633,6 +633,10 @@ final class Canvas {
     /// it; nil where this macOS's SwiftUI does not tell what was asked.
     var barCleared: Bool? { window.titlebarAppearsTransparent ? true : toolbar.told ? false : nil }
 
+    /// Where the window's title bar ends, in points from the window's top,
+    /// its toolbar in it where it has one.
+    var barFoot: Int? { Int((window.frame.height - window.contentLayoutRect.maxY).rounded()) }
+
     /// Where `sheet`'s content is drawn, in the window's points from its
     /// bottom left: as the Mac attaches a sheet, centered, its top at the
     /// bottom of the toolbar.

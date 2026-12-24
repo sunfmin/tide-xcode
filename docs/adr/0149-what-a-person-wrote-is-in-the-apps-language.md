@@ -10,11 +10,15 @@ Those languages are the ones the system's fonts draw apart, not a choice: Chines
 
 `help scripts` says why, and the line an app that already exists adds. The modifier is in `TideScene`, not in the starter's screens, so that an `upgrade` brings it to an app that edited them.
 
+A `Text` joined with another or with an image loses the language said around it. There it is said on the words, `Text.typeset(in:)`, for the same languages, and the name of a drawing's part with its chevron is `TideScene`'s `OpeningName`, which says it, so that no app writes the join.
+
 ## Measured
 
 macOS 27.3, "骨直，。" at 40 pt by `ImageRenderer`, in 14 locales. With the locale's language said, the verbatim text's pixels are the catalog's in every one; without it, in `zh-Hans`, `zh-Hant`, `zh-HK`, `ko` and `nan-Hant` they are not. An iPad's simulator answers the same for those five, and for `ja`.
 
 Every available locale's own letters, 339 languages and scripts, on macOS and in the iOS 27.3 simulator: without the language said, those above differ and no other does. Persian, Arabic, Sorani and Punjabi in `pa-Arab` do not.
+
+A name of a drawing's part in `ur` at 40 pt, on macOS 27.3: 143 pt wide alone; with its chevron 200 where the view says the language, in Naskh, and 160 where the words do, in Nastaliq. In `zh-Hans` and `ko` the joined marks lose their face alike.
 
 ## Rejected
 

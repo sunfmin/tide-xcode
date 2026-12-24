@@ -2660,6 +2660,12 @@ source = "docs/adr/0149-what-a-person-wrote-is-in-the-apps-language.md:9"
 check = ["test TypesettingTests/testTheLanguagesSaidAreThoseTheSystemDrawsTheirOwnWay"]
 
 [[promise]]
+name = "a-name-with-its-chevron-keeps-the-face-of-its-locale"
+says = "the name of a drawing's part with its chevron is `TideScene`'s `OpeningName`, which says it, so that no app writes the join."
+source = "docs/adr/0149-what-a-person-wrote-is-in-the-apps-language.md:13"
+check = ["test TypesettingTests/testANameWithItsChevronIsInTheFaceItHasAlone"]
+
+[[promise]]
 name = "help-scripts-says-the-line-that-typesets-in-the-locale"
 says = "`help scripts` says why, and the line an app that already exists adds."
 source = "docs/adr/0149-what-a-person-wrote-is-in-the-apps-language.md:11"
@@ -2684,9 +2690,21 @@ source = "docs/adr/0150-the-systems-bar-over-an-apps-own-ground-is-mac-title-bar
 check = ["test mac_title_bar: a bar the app cleared, the drawing's own edge, a window on the system's ground and a band of half the window do not"]
 
 [[promise]]
+name = "a-mac-bar-with-no-toolbar-item-has-its-foot-told"
+says = "It says too where the bar ends, `bar_foot`, whether the window has a toolbar item or none"
+source = "docs/adr/0150-the-systems-bar-over-an-apps-own-ground-is-mac-title-bar.md:9"
+check = ["test HostTests/testAMacCaptureTellsItsTitleBarsFootWithNoToolbarItem", "test mac_title_bar: a window with no toolbar item is judged by the bar's foot its host tells"]
+
+[[promise]]
+name = "a-mac-bar-whose-foot-nobody-told-ends-where-its-toolbar-does"
+says = "Only in evidence without it is the foot the toolbar element's."
+source = "docs/adr/0150-the-systems-bar-over-an-apps-own-ground-is-mac-title-bar.md:9"
+check = ["test mac_title_bar: the system's bar over the app's own ground warns, light and dark, told by the host or by its grey, and the fix names both modifiers", "test mac_title_bar: a window with no toolbar item is judged by the bar's foot its host tells"]
+
+[[promise]]
 name = "a-mac-bar-over-scrolled-content-is-not-judged"
 says = "A screen that always opens scrolled is never judged."
-source = "docs/adr/0150-the-systems-bar-over-an-apps-own-ground-is-mac-title-bar.md:27"
+source = "docs/adr/0150-the-systems-bar-over-an-apps-own-ground-is-mac-title-bar.md:28"
 check = ["test mac_title_bar: a bar the app cleared, the drawing's own edge, a window on the system's ground and a band of half the window do not"]
 
 [[promise]]

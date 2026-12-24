@@ -288,6 +288,9 @@ pub struct Capture {
   /// of its own; `false`, the bar is the system's. None where its host cannot
   /// tell, and in evidence written before it said so.
   bar_cleared : Bool?
+  /// Where its Mac window's title bar ends, in points from the window's top.
+  /// None on iOS, and in evidence written before its host said so.
+  bar_foot : Double?
   /// Whether the system's title bar lies as a band over the app's own ground,
   /// read off its picture by `review` (`Evidence::read_off`); `false` until
   /// read.
@@ -640,7 +643,7 @@ fn platform(
 fn capture(json : Json, path : String) -> Capture raise @input.InputError {
   let o = @input.Obj::new(json, path, [
     "screen", "state", "variant", "host", "digest", "image", "elements", "right_to_left",
-    "beyond", "mapless", "sideways", "scroll", "bar_cleared",
+    "beyond", "mapless", "sideways", "scroll", "bar_cleared", "bar_foot",
   ])
   let v = match o.get("variant") {
     Some(v) =>
@@ -684,6 +687,7 @@ fn capture(json : Json, path : String) -> Capture raise @input.InputError {
     .mapi((i, b) => box_of(b, "\{o.at("sideways")}[\{i}]")),
     scroll: o.string_or_none("scroll"),
     bar_cleared: o.get("bar_cleared").map(_ => o.flag("bar_cleared", false)),
+    bar_foot: o.number_or_none("bar_foot"),
     banded: false,
     grounds: None,
     elements: FixedArray::from_array(
@@ -1049,6 +1053,7 @@ pub(all) struct Drawn {
   sideways : Array[Array[Double]]
   scroll : String?
   bar_cleared : Bool?
+  bar_foot : Double?
   elements : Array[DrawnElement]
 }
 
@@ -1085,6 +1090,9 @@ pub fn drawn(
     }
     if c.bar_cleared is Some(cleared) {
       capture["bar_cleared"] = Json::boolean(cleared)
+    }
+    if c.bar_foot is Some(foot) {
+      capture["bar_foot"] = Json::number(foot)
     }
     Json::object(capture)
   })
