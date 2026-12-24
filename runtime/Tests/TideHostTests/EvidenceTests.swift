@@ -2141,6 +2141,15 @@ final class MacCanvasInkTests: XCTestCase {
         try KiteNotes.check(elements(KiteNotes(), height: 400), "Mac")
     }
 
+    /// Characters whose strokes fill more of a line than letters do are read
+    /// on the ground they stand on, never on their own strokes; a line of
+    /// them that runs onto a shape still is read on it.
+    func testDenseCharactersAreNoGroundOfTheirOwn() throws {
+        for dark in [true, false] {
+            try DenseWords.check(elements(DenseWords(dark: dark), dark: dark, height: 500), dark ? "Mac dark" : "Mac light")
+        }
+    }
+
     /// A button's words are read for an ellipsis where their letters are
     /// drawn, never in what it draws under them, whole or scrolled under the
     /// head of its list; one a line limit cuts still is `truncated`.
