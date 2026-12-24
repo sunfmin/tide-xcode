@@ -69,7 +69,8 @@ public struct Element: Codable, Equatable {
     /// The edge of the window, `left`, `right`, `top` or `bottom`, past which
     /// a view that clips its words cuts them where no scroll brings them into
     /// view (`Drawings.Words.cut`): a `.clipped()` room beside an
-    /// inspector. Such an element is `truncated` too. Written only when so.
+    /// inspector, or a Mac's title bar whose line is lower than the title's
+    /// letters (`Canvas.cutTitle`). Such an element is `truncated` too. Written only when so.
     public var cut: String? = nil
     /// A text, or one of the texts a control's label joins, broken inside a
     /// word ("La/st/do/ne"): a fault of its own beside a cut, as a row's
@@ -168,6 +169,9 @@ struct Found {
     var multiline = false
     /// Cut short of its width, as `Element.truncated`.
     var truncated = false
+    /// The edge its words are cut at, as `Element.cut`, where the canvas
+    /// tells it: a Mac window's title, which AppKit draws.
+    var cut: String?
     /// Broken inside a word, as `Element.broken`.
     var broken = false
     /// Under a sheet, as `Element.hidden`.
@@ -822,8 +826,8 @@ enum Evidence {
             // Words a view that clips them cuts where no scroll shows the
             // rest: the room's edge beside an inspector, as an ellipsis is
             // read in none of them.
-            let edge = texts.union(labelled).contains(item.role)
-                ? lettering.lazy.compactMap { words in drawings.texts.first { $0.shown == words }?.cut }.first : nil
+            let edge = item.cut ?? (texts.union(labelled).contains(item.role)
+                ? lettering.lazy.compactMap { words in drawings.texts.first { $0.shown == words }?.cut }.first : nil)
             func points(_ f: CGRect) -> [Double] { [f.minX, f.minY, f.width, f.height].map { (Double($0) * 2).rounded() / 2 } }
             func tenths(_ points: Double) -> Double { (points * 10).rounded() / 10 }
             let size = item.font.map { tenths($0.points) }, largest = item.largest.map(tenths)

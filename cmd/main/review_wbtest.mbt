@@ -2977,6 +2977,22 @@ async test "help scripts says why what a person wrote is drawn in another langua
 }
 
 ///|
+async test "help scripts says when a Mac cuts a window's title, and what an app does with a name taller than its line" {
+  let (code, out, err) = run(["help", "scripts"])
+  assert_eq((code, err), (0, ""))
+  let said = out[out
+    .find("## Scripts taller than a Mac window's title")
+    .unwrap():]
+  for
+    line in [
+      "the line of the person's first language", "`truncated` says so on `navigation-title`",
+      "draw the name as a heading in the content",
+    ] {
+    assert_true(said.contains(line), msg=line)
+  }
+}
+
+///|
 async test "help screens says the starter's EditorTests find an added item wherever the app puts it, so a log's newest first passes unedited" {
   let (code, out, err) = run(["help", "screens"])
   assert_eq((code, err), (0, ""))
