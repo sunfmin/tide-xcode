@@ -88,10 +88,11 @@ final class CrashReportTests: XCTestCase {
         XCTAssertEqual(report.termination, "Trace/BPT trap: 5")
         XCTAssertEqual(report.frames, ["_assertionFailure (libswiftCore.dylib)", "TaskDetailScreen.body.getter (TasksScenes)"])
         XCTAssertEqual(report.own, ["TaskDetailScreen.body.getter (TasksScenes)"])
-        XCTAssertEqual(URL(fileURLWithPath: report.path).lastPathComponent, path.lastPathComponent)
+        let found = try XCTUnwrap(report.path)
+        XCTAssertEqual(URL(fileURLWithPath: found).lastPathComponent, path.lastPathComponent)
         XCTAssertEqual(report.summary, "EXC_BREAKPOINT (SIGTRAP) at 0x1; Trace/BPT trap: 5; "
             + "crashed thread: _assertionFailure (libswiftCore.dylib) < TaskDetailScreen.body.getter (TasksScenes); "
-            + "its first own frames: TaskDetailScreen.body.getter (TasksScenes); report: \(report.path)")
+            + "its first own frames: TaskDetailScreen.body.getter (TasksScenes); report: \(found)")
     }
 
     /// An app that ends while asked is not waited for: its pipe, held open
@@ -123,7 +124,7 @@ final class CrashReportTests: XCTestCase {
         try write("tide-ios-host-another-bundle.ips", pid: 8, bundleID: "app.other")
         XCTAssertNil(newest(pid: nil, bundleID: "app.tide.host", since: launched))
         let ours = try write("tide-ios-host-ours.ips", pid: 9)
-        XCTAssertEqual(newest(pid: nil, bundleID: "app.tide.host", since: launched).map { URL(fileURLWithPath: $0.path).lastPathComponent }, ours.lastPathComponent)
+        XCTAssertEqual(newest(pid: nil, bundleID: "app.tide.host", since: launched).flatMap(\.path).map { URL(fileURLWithPath: $0).lastPathComponent }, ours.lastPathComponent)
     }
 }
 #endif

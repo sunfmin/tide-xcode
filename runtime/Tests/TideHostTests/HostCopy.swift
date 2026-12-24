@@ -3,9 +3,8 @@ import XCTest
 
 @testable import TideHost
 
-/// The built `tide-host` under a name no run had before, beside it, where
-/// its libraries resolve: macOS writes 25 crash reports of one process name
-/// and then none.
+/// The built `tide-host` under a name of its own, `tide-host.<tag>`, beside
+/// it, where its libraries resolve.
 struct HostCopy {
     /// Its name is 16 characters: `proc_name` cuts one at 32.
     let executable: URL
@@ -16,12 +15,5 @@ struct HostCopy {
         try FileManager.default.copyItem(at: host, to: executable)
     }
 
-    /// Removes it, and macOS's crash reports of its name alone.
-    func remove() {
-        let (files, reports) = (FileManager.default, CrashReport.directory)
-        try? files.removeItem(at: executable)
-        for name in (try? files.contentsOfDirectory(atPath: reports.path)) ?? [] where name.hasPrefix(executable.lastPathComponent + "-") {
-            try? files.removeItem(at: reports.appendingPathComponent(name))
-        }
-    }
+    func remove() { try? FileManager.default.removeItem(at: executable) }
 }

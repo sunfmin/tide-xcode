@@ -1,21 +1,24 @@
 #if os(macOS)
 import Foundation
 
-/// What macOS wrote of a process that crashed: the newest report of it in
-/// `~/Library/Logs/DiagnosticReports`, read as the iOS host's error names
-/// it (docs/adr/0021-captures.md). The app's own console seldom says why
-/// it ended; this does.
+/// Why a process crashed: what macOS wrote of it, the newest report of it
+/// in `~/Library/Logs/DiagnosticReports`, read as the iOS host's error names
+/// it (docs/adr/0021-captures.md), or what the macOS host wrote of itself
+/// (`CrashAccount`). The app's own console seldom says why it ended; this
+/// does.
 public struct CrashReport: Equatable, Sendable {
     /// `EXC_BAD_ACCESS (SIGSEGV) KERN_PROTECTION_FAILURE at 0x…`.
     public var exception: String
-    /// Why the system ended it, when it says: a watchdog's reason.
+    /// Why it ended, when that is said: a watchdog's reason, Swift's fatal
+    /// error.
     public var termination: String?
     /// The crashed thread's top frames, innermost first: `symbol (image)`.
     public var frames: [String]
     /// The first frames of the crashed thread in code outside the system:
     /// the app's and the prototype's.
     public var own: [String]
-    public var path: String
+    /// Where macOS's report is, when this is one.
+    public var path: String?
 
     /// Where macOS writes them for this user.
     public static var directory: URL {
@@ -76,20 +79,15 @@ public struct CrashReport: Equatable, Sendable {
             let index = frame["imageIndex"] as? Int ?? -1
             return index >= 0 && index < images.count ? images[index] : [:]
         }
-        func shown(_ frame: [String: Any]) -> String {
-            let symbol = (frame["symbol"] as? String).map { String($0.prefix(120)) } ?? "?"
-            return "\(symbol) (\(image(frame)["name"] as? String ?? "?"))"
-        }
         // A simulator's system is on a volume of its own, whose path macOS
         // writes as `/Volumes/VOLUME/*/`; the app it runs never is.
         let simulated = images.contains { $0["name"] as? String == "dyld_sim" }
-        let system = ["/System/", "/usr/lib/", "/Library/Apple/"] + (simulated ? ["/Volumes/VOLUME/"] : [])
-        let own = stack.filter { frame in
-            let path = image(frame)["path"] as? String ?? ""
-            return !path.isEmpty && !system.contains { path.hasPrefix($0) }
+        let frames = stack.map { frame in
+            let image = image(frame)
+            return Frame(symbol: frame["symbol"] as? String ?? "?", image: image["path"] as? String ?? "", name: image["name"] as? String)
         }
-        let report = CrashReport(exception: said.isEmpty ? "an unnamed exception" : said, termination: reasons,
-                                 frames: stack.prefix(6).map(shown), own: own.prefix(4).map(shown), path: path)
+        let report = CrashReport(exception: said.isEmpty ? "an unnamed exception" : said, termination: reasons, stack: frames,
+                                 system: simulated ? ["/Volumes/VOLUME/"] : [], path: path)
         let pid = (body["pid"] as? Int).map(Int32.init)
         return (report, pid, bundleID: header["bundleID"] as? String ?? (body["bundleInfo"] as? [String: Any])?["CFBundleIdentifier"] as? String)
     }
@@ -113,8 +111,40 @@ public struct CrashReport: Equatable, Sendable {
         if let termination { parts.append(termination) }
         parts.append("crashed thread: \(frames.joined(separator: " < "))")
         if !own.isEmpty, own != Array(frames.prefix(own.count)) { parts.append("its first own frames: \(own.joined(separator: " < "))") }
-        parts.append("report: \(path)")
+        if let path { parts.append("report: \(path)") }
         return parts.joined(separator: "; ")
+    }
+
+    /// One frame of the crashed thread.
+    struct Frame {
+        var symbol: String
+        /// The path of the image it is in, empty when unknown.
+        var image: String
+        /// The image's name, where it is not its path's last part.
+        var name: String?
+
+        /// `symbol (image)`, a Swift symbol as macOS's report has it.
+        var shown: String {
+            let name = name ?? (image.isEmpty ? "?" : URL(fileURLWithPath: image).lastPathComponent)
+            return "\(demangled.prefix(120)) (\(name))"
+        }
+
+        private var demangled: String {
+            // A name with `Simulator` in it drives none.
+            guard symbol.hasPrefix("$s"), let found = try? Command.run(["xcrun", "swift-demangle", "-simplified", "-compact", symbol], apart: true, forSimulator: true),
+                  found.status == 0 else { return symbol }
+            return found.output.trimmingCharacters(in: .newlines)
+        }
+    }
+}
+
+extension CrashReport {
+    /// Of the crashed thread's whole `stack`, innermost first; an image under
+    /// `system` is the system's, beside macOS's own.
+    init(exception: String, termination: String?, stack: [Frame], system: [String] = [], path: String? = nil) {
+        let system = ["/System/", "/usr/lib/", "/Library/Apple/"] + system
+        let own = stack.filter { frame in !frame.image.isEmpty && !system.contains { frame.image.hasPrefix($0) } }
+        self.init(exception: exception, termination: termination, frames: stack.prefix(6).map(\.shown), own: own.prefix(4).map(\.shown), path: path)
     }
 }
 #endif
