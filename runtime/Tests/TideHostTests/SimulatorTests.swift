@@ -3231,6 +3231,41 @@ final class SimulatorTests: XCTestCase {
         }
     }
 
+    /// The drawing of an app made from the code `tide-xcode help screens`
+    /// gives (`IOSHostTests.copyWithHelpsDrawing`) stands in one frame on the
+    /// iPhone in every state, whatever its words: loaded, loading, empty,
+    /// failed, and with the undo bar an act brings; at the large size and at
+    /// accessibility3; the windmill in light, a tool's figure in dark. Opt in
+    /// as the tests above.
+    func testTheHelpsDrawingStandsInOneFrameInEveryState() throws {
+        try optIn()
+        let copy = try IOSHostTests.copyWithHelpsDrawing()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try leased(copy, scratch, product: "TideStarterScenes")
+        defer { hosts.close() }
+        for (size, dark) in [("large", false), ("accessibility3", false), ("large", true), ("accessibility3", true)] {
+            let variant = Variant("iphone-\(size)-\(dark ? "tool" : "mill")", platform: "iPhone", width: 393, height: 852, dark: dark, textSize: size)
+            /// Where the drawing's two marks are, from the top.
+            func marks(_ scenario: String) throws -> [Double] {
+                let png = scratch.appendingPathComponent("\(variant.id)-\(scenario).png").path
+                _ = try Captures.capture(hosts, scenario, store: variant, to: png)
+                let pixels = try Pixels(png)
+                let rows: [Double] = (0..<852 * 2).map { Double($0) / 2 }
+                let red = rows.filter { (y: Double) -> Bool in
+                    guard let pixel = pixels.within(x: 6, y: y, width: 0.5, height: 0.5).first else { return false }
+                    return pixel.red > 0.9 && pixel.green < 0.2 && pixel.blue < 0.2
+                }
+                return red.filter { !red.contains($0 - 0.5) }
+            }
+            let loaded = try marks("list-loaded")
+            XCTAssertEqual(loaded.count, 2, "\(variant.id): \(loaded)")
+            for state in ["list-loading", "list-empty", "list-failure", "delete-item"] {
+                XCTAssertEqual(try marks(state), loaded, "\(variant.id): the drawing in \(state) and in list-loaded")
+            }
+        }
+    }
+
     /// The composer `tide-xcode help screens` gives a conversation, its code
     /// read from the help itself (`IOSHostTests.copyWithHelpsComposer`), is
     /// a `text_field` and a button, 44 pt or more each way on iPhone and

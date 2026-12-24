@@ -7,11 +7,12 @@ async fn simulated(between : String) -> (Json, Json, String) {
   @scratch.with_dir("simulators", async fn(dir) {
     let script =
       #|set -e
-      #|mkdir -p "$1/repo/scripts" "$1/repo/runtime" "$1/repo/templates/app" "$1/bin"
+      #|mkdir -p "$1/repo/scripts" "$1/repo/runtime" "$1/repo/templates/app" "$1/repo/cmd/main" "$1/bin"
       #|cp scripts/simulator-tests.sh "$1/repo/scripts"
       #|cd "$1/repo"
       #|printf 'echo SimulatorTests/testGreen\necho SimulatorTests/testRed\necho HostTests/testOther\n' >runtime/test-names.sh
       #|echo app >templates/app/a
+      #|echo help >cmd/main/screens.mbt
       #|tool() { cat >"$1"; chmod +x "$1"; }
       #|printf '#!/bin/sh\necho 1\n' | tool "$1/bin/xcodebuild"
       #|printf '#!/bin/sh\necho /built\n' | tool "$1/bin/swift"
@@ -65,6 +66,8 @@ async test "idle lists a task for each simulator test that is red, and runs none
   )
   assert_eq(again, first)
   assert_eq(ran, once)
-  let (_, _, ran) = simulated("echo more >templates/app/a; commit")
-  assert_eq(ran.split("\n").count(), 5, msg=ran)
+  for tested in ["templates/app/a", "cmd/main/screens.mbt"] {
+    let (_, _, ran) = simulated("echo more >\{tested}; commit")
+    assert_eq(ran.split("\n").count(), 5, msg="\{tested}: \{ran}")
+  }
 }

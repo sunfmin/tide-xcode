@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "A drawing's size and place come from the window and the text size alone, never from its words or the state.",
+  "source": "docs/adr/0165-a-drawings-size-is-the-windows-not-its-words.md:9",
+  "why": "why a check on the evidence was rejected, no promise of the system"
+}
