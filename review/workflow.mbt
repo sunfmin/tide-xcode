@@ -1557,7 +1557,7 @@ fn Carried::new(
 /// listed with the key of the verdict's finding it states again. One that
 /// `refuted` names, the answer to the verdict's `Recheck`, is not listed; one
 /// that `reconciled` names, the answer to its `Reconciliation`, is listed
-/// with the fix that meets an earlier one too.
+/// as a review item, with the fix that meets an earlier one too.
 /// A warning of a fault that `settled`, the answer to the verdict's
 /// `Settlement`, finds a review item is listed as one.
 /// One `last` let by as a review item on the same element of the same
@@ -1597,7 +1597,7 @@ pub fn Record::new(
             (last is Some(last) && last.let_by(o.1, elements, plan)) {
             @design.Review
           } else {
-            o.1.severity
+            listed.severity
           }
           Some(
             match verdict.findings[first_said(o.0, joined)].key() {

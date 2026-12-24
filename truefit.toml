@@ -235,6 +235,18 @@ source = "docs/adr/0102-the-tool-ships-its-reviewer.md:9"
 check = ["test with no reviewer set, doctor names the built-in one's engine: stablehand's pick, else the first found, or the one asked for", "test review run with no reviewer set records the verdict of each engine alone on PATH"]
 
 [[promise]]
+name = "reviewer-limit-asked-again"
+says = "A built-in reviewer whose account met its usage limit is asked once more, fresh, on the account stablehand picks next, and stderr says so."
+source = "docs/adr/0158-a-reviewer-at-its-usage-limit-is-asked-on-another-account.md:9"
+check = ["test a reviewer whose account met its usage limit is asked once more on the next account stablehand picks, said on stderr", "test review run asks a verdict and its comparisons again on another account, and says a usage limit when none is left"]
+
+[[promise]]
+name = "reviewer-limit-none-left"
+says = "With no account left, or the second at its limit too, `reviewer_unavailable` says it is a usage limit, quotes the engine on when it lifts, and gives stablehand's time where it has one."
+source = "docs/adr/0158-a-reviewer-at-its-usage-limit-is-asked-on-another-account.md:13"
+check = ["test with no account left, or a second at its limit, the refusal says it is a usage limit and when it lifts, not that no reviewer is on PATH"]
+
+[[promise]]
 name = "reviewer-answered-without-exiting"
 says = "A reviewer that has printed a whole JSON object and then nothing for 3 s has answered."
 source = "docs/adr/0102-the-tool-ships-its-reviewer.md:17"
@@ -2572,6 +2584,18 @@ check = ["test a warning on an element an earlier review asked to change is aske
 name = "a-finding-that-objects-to-an-earlier-fix-meets-both"
 says = "A finding that objects says so in the record, quoting the earlier fix, and its fix is one that meets both."
 source = "docs/adr/0152-a-finding-that-objects-to-an-earlier-fix-meets-both.md:11"
+check = ["test a finding is asked of beside the fixes the last two reviews asked for on its screen, on any element, and one that objects to a fix is listed with the fix that meets both", "test review run --last: a review item called a warning on a capture redrawn elsewhere stays one, and blocks where its element was redrawn, unless it is what that item asked for; a finding that objects to its fix says so, with one that meets both"]
+
+[[promise]]
+name = "a-finding-that-objects-to-an-earlier-fix-blocks-nothing"
+says = "A finding the reconciliation names is listed as a Review item, whatever the reviewer called it."
+source = "docs/adr/0159-a-finding-that-objects-to-an-earlier-fix-blocks-nothing.md:9"
+check = ["test a finding is asked of beside the fixes the last two reviews asked for on its screen, on any element, and one that objects to a fix is listed with the fix that meets both", "test review run --last: a review item called a warning on a capture redrawn elsewhere stays one, and blocks where its element was redrawn, unless it is what that item asked for; a finding that objects to its fix says so, with one that meets both"]
+
+[[promise]]
+name = "a-warning-no-reconciliation-names-blocks-as-before"
+says = "A warning it does not name blocks as before."
+source = "docs/adr/0159-a-finding-that-objects-to-an-earlier-fix-blocks-nothing.md:11"
 check = ["test a finding is asked of beside the fixes the last two reviews asked for on its screen, on any element, and one that objects to a fix is listed with the fix that meets both", "test review run --last: a review item called a warning on a capture redrawn elsewhere stays one, and blocks where its element was redrawn, unless it is what that item asked for; a finding that objects to its fix says so, with one that meets both"]
 
 [[promise]]

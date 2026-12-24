@@ -156,7 +156,7 @@ async fn say(line : String) -> Unit {
 /// ms when it holds one. Refused as unavailable when it fails, overruns or
 /// prints no UTF-8. However this ends, nothing the reviewer started is left
 /// running.
-async fn ask(
+async fn ask_once(
   reviewer : Reviewer,
   text : String,
   input~ : String,
@@ -372,7 +372,8 @@ let said_limit : Int32 = 400
 /// What `read` makes of the reviewer's answer to `text`, the `question`. An
 /// `answer` that does not read is asked for once more, fresh; a second one
 /// leaves the question unanswered, said on stderr, and what else the
-/// reviewer answered stands.
+/// reviewer answered stands. One at its usage limit, no account left, is not
+/// asked again at once.
 async fn[T] ask_twice(
   reviewer : Reviewer,
   text : String,
@@ -382,7 +383,13 @@ async fn[T] ask_twice(
   read : (Json) -> T raise @input.InputError,
 ) -> T? {
   for again in [true, false] {
-    let (out, err) = ask(reviewer, text, input~)
+    let (out, err) = match ask(reviewer, text, input~) {
+      Ok(printed) => printed
+      Err(why) => {
+        say("review run: left \{question} unanswered: \{why}")
+        return None
+      }
+    }
     return Some(read(reviewer_json(out, "the \{answer}"))) catch {
       e => {
         let why = "\{e.message()}; \{said(out, err)}"
@@ -480,7 +487,10 @@ async fn judge(
   digest : String,
   input~ : String,
 ) -> @review.Verdict {
-  let (out, err) = ask(reviewer, part, input~)
+  let (out, err) = match ask(reviewer, part, input~) {
+    Ok(printed) => printed
+    Err(why) => raise unavailable(why, fix=limit_fix)
+  }
   let answer = @review.Verdict::read(reviewer_json(out, "the verdict")) catch {
     e =>
       raise unavailable(
@@ -768,7 +778,7 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
             ).unwrap_or([])
             for r in reconciled {
               say(
-                "review run: \{answer.findings[r.finding].key()} objects to what an earlier review asked for, «\{r.asked}», and is given one fix that meets both: \{r.why}",
+                "review run: \{answer.findings[r.finding].key()} objects to what an earlier review asked for, «\{r.asked}», so it is a `review`, given one fix that meets both: \{r.why}",
               )
             }
           }
@@ -849,7 +859,7 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
     @review.Record::new(
       digest,
       revision,
-      reviewer.name,
+      reviewer.answered_by(),
       verdict.val.unwrap(),
       preferences~,
       captures~,

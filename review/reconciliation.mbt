@@ -2,7 +2,8 @@
 // for, so it may object to what the author did because one of them asked, on
 // another element or on none. Once its verdict is in, a reviewer is shown
 // those fixes beside its findings: a finding that objects to one says so,
-// with one fix that meets both (ADR 0152).
+// with one fix that meets both (ADR 0152), and is a review item, so that no
+// author is blocked by having listened (ADR 0159).
 
 ///|
 /// The kind of the question which findings object to an earlier fix.
@@ -146,7 +147,8 @@ pub fn Reconciliation::read(
 
 ///|
 /// The verdict's finding `n` as the record lists it: one that `reconciled`
-/// names says what an earlier review asked for, with the fix that meets both.
+/// names is a review item that says what an earlier review asked for, with the
+/// fix that meets both.
 fn Judged::reconciled(
   self : Judged,
   n : Int32,
@@ -156,6 +158,7 @@ fn Judged::reconciled(
     Some(r) =>
       {
         ..self,
+        severity: Review,
         finding: "\{self.finding} This objects to what an earlier review asked for: «\{r.asked}» The fix here meets both.",
         fix: r.fix,
       }
