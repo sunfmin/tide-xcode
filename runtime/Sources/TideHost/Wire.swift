@@ -124,7 +124,7 @@ public struct ModuleFault: Codable, Equatable, Error, CustomStringConvertible {
 }
 
 /// Where a run of the host is: one JSON line on its stderr each time it
-/// begins a phase and after each capture, which `tide-xcode evidence` tells
+/// begins a phase, after each capture and at each crash, which `tide-xcode evidence` tells
 /// as they come and times the run's phases by. A phase lasts until a mark of
 /// another.
 public struct Mark: Codable, Equatable {
@@ -148,17 +148,21 @@ public struct Mark: Codable, Equatable {
     /// The captures drawn, of how many the run is to draw.
     public var drawn: Int?
     public var total: Int?
+    /// A crash of the host while it drew, said as it comes: the scenario
+    /// and variant, what macOS reported, and what comes of it.
+    public var crash: String?
 
     /// When this process began, as near as its first use: `tide-host` reads
     /// it first of all.
     public static let began = Monotonic.now()
 
-    public init(_ phase: Phase, of: String? = nil, drawn: Int? = nil, total: Int? = nil, at: Double = (Monotonic.since(began) / 100).rounded() / 10) {
+    public init(_ phase: Phase, of: String? = nil, drawn: Int? = nil, total: Int? = nil, crash: String? = nil, at: Double = (Monotonic.since(began) / 100).rounded() / 10) {
         self.phase = phase
         self.of = of
         self.at = at
         self.drawn = drawn
         self.total = total
+        self.crash = crash
     }
 
     /// Its line.
@@ -676,6 +680,9 @@ public final class Lines: @unchecked Sendable {
             }
         }
     }
+
+    /// Whether the output ended.
+    var over: Bool { lock.withLock { ended } }
 
     /// The next line, or nil when none comes within `seconds` or the
     /// output ended.
