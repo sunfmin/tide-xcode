@@ -2843,6 +2843,17 @@ test "contrast: a chart's own text is in no element, and the chart is counted un
 }
 
 ///|
+test "the reviewer is told to cite first the entry that names a fault itself, before a general one" {
+  let told = @review.instructions
+  for
+    line in [
+      "look through `guidance` for one that names this very fault: cite that one first",
+    ] {
+    assert_true(told.contains(line), msg=line)
+  }
+}
+
+///|
 test "the reviewer is told a fix never caps Dynamic Type, which AD-074 makes the next reviewer's warning" {
   let told = @review.instructions
   for

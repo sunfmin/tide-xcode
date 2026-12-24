@@ -75,6 +75,19 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|
     #|Why: Fresko's nine bottles, which pour when pressed, over names that open (QA trial of 0.1.222), redrawn with each sign on the iPhone and the Mac and shown to fresh reviewers asked what a press on a bottle does, ten a sign. The line and the word were "sure", and right, in all ten. The bare bottles were "maybe" in all ten, each guessing that they might open as the names do; so were they once a cup was poured and only Put It Back was left. A paper cup with a drop, on each bottle, was guessed right and still "maybe" in all ten. With the button, what a press on another bottle does was "maybe" in all ten.
     #|
+    #|## What is gone from a drawing
+    #|
+    #|Where a mark stands for what is not there (a place kept, a piece lost, a day missed, a seat free), it holds AD-230, in the words the reviewer is given: {const:drawing_of_gaps}
+    #|
+    #|A whole thing drawn there with no such word is a `warning`. Two needs meet in one mark, to be seen and not to be taken for a thing, and brightness serves the first at the cost of the second. So the mark is a lack, and the words carry it:
+    #|
+    #|- Draw what the thing left: the hole it was hooked in, the pale shape the soot spared, its outline broken. Not its hook, its stand or its box whole, which could lie there themselves, whatever the plan calls it.
+    #|- It lacks what the things beside it have: their inner detail, their shine, the shadow they cast. A flat shape may be paler than they are, as a key's place on a sooted wall is.
+    #|- Where the screen is about what is left and what is gone, each group says it in words at rest, by its name ("1 of 4 here", "None left"), the count VoiceOver's label already has. A total for the whole screen does not say which.
+    #|- Called too faint, it is not made brighter or thicker, nor its outline clearer: make the hole itself plain, and say the count.
+    #|
+    #|Why: a fly box's empty places (QA trial of 0.1.225) were faint, so a review asked for 3:1. Drawn as whole bright hooks, they were then read as bare hooks still in the box, in 14 remarks of the next three reviews.
+    #|
     #|## The colours of a drawing in dark
     #|
     #|Choose a drawing's dark colours part by part, by what each part is for. Taken down alike, what leads in light sinks into its ground, and no rule says so, as the words stay readable.

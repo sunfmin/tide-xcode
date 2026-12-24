@@ -2702,6 +2702,30 @@ source = "docs/adr/0153-the-app-declares-its-manifests-locales.md:9"
 check = ["test HostTests/testARightToLeftMacCaptureSaysWhatTurnsTheAppsWindow"]
 
 [[promise]]
+name = "ad-230-draws-what-is-gone-as-a-lack"
+says = "a mark for what is not there is drawn as the hole, the broken outline or the flat shadow the thing left, never as a whole thing that could be there itself, unless visible words by it say what is gone or how many are left."
+source = "docs/adr/0155-a-mark-for-what-is-gone-is-drawn-as-a-lack.md:7"
+check = ["test AD-230 has a mark of what is not there drawn as a lack, seen by its shape and by words and never by more contrast, says what it is not for, on every platform, and asks no rubric question, whose no is a review", "test help screens says how a drawing marks what is gone from it, in the words the reviewer is given and with no more contrast, and help design and help concepts say it before the first draft"]
+
+[[promise]]
+name = "ad-230-is-seen-by-shape-and-words-not-contrast"
+says = "It is made to be seen by its shape and by words, never by more contrast."
+source = "docs/adr/0155-a-mark-for-what-is-gone-is-drawn-as-a-lack.md:7"
+check = ["test AD-230 has a mark of what is not there drawn as a lack, seen by its shape and by words and never by more contrast, says what it is not for, on every platform, and asks no rubric question, whose no is a review"]
+
+[[promise]]
+name = "ad-230-names-what-it-is-not-for"
+says = "It names what it is not for: an empty place a system control draws, a thing done or disabled and still there, a screen with no content yet."
+source = "docs/adr/0155-a-mark-for-what-is-gone-is-drawn-as-a-lack.md:9"
+check = ["test AD-230 has a mark of what is not there drawn as a lack, seen by its shape and by words and never by more contrast, says what it is not for, on every platform, and asks no rubric question, whose no is a review"]
+
+[[promise]]
+name = "the-reviewer-cites-first-the-entry-that-names-the-fault"
+says = "The reviewer is told to cite first the entry that names a fault itself, before a general one it also falls under, as the entry cited decides the severity."
+source = "docs/adr/0155-a-mark-for-what-is-gone-is-drawn-as-a-lack.md:13"
+check = ["test the reviewer is told to cite first the entry that names a fault itself, before a general one"]
+
+[[promise]]
 name = "the-mac-host-accounts-for-its-own-crash"
 says = "The host that launched it reads the account once the process has ended, and waits for no report."
 source = "docs/adr/0154-the-mac-host-accounts-for-its-own-crash.md:7"
