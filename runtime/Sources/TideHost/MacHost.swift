@@ -56,12 +56,9 @@ public final class MacHost: Hosting {
                 stopped = .killed
                 return HostReply(error: "the macOS host was ended by signal \(signal), which another process sent (a memory guard, a `kill`), in \(asked)")
             }
-            // One that exited left no report to wait for. macOS names
-            // one by the program launched, a copy's by the copy's name.
-            let (name, exited) = (URL(fileURLWithPath: self.command[0]).lastPathComponent, process.terminationReason == .exit)
-            let crash = exited ? nil : CrashReport.newest(of: name, pid: pid, bundleID: nil, since: drawing.launched)
+            let (crash, why) = drawing.ending()
             stopped = .ended(crash)
-            return HostReply(error: "the macOS host has ended in \(asked): \(crash?.summary ?? (exited ? "it exited \(signal), which leaves no crash report" : "it was ended by signal \(signal), and \(CrashReport.missing(of: name))"))")
+            return HostReply(error: "the macOS host has ended in \(asked): \(why)")
         }
     }
 
@@ -88,7 +85,7 @@ public final class MacHost: Hosting {
             drawing.end()
             throw HostError.load("the macOS host did not start within \(Int(patience)) s")
         case .ended:
-            throw HostError.load("the macOS host ended while starting (\(drawing.process.terminationReason == .uncaughtSignal ? "signal" : "exit") \(drawing.process.terminationStatus))")
+            throw HostError.load("the macOS host ended while starting: \(drawing.ending().why)")
         }
     }
 }
@@ -101,10 +98,13 @@ private final class Drawing {
 
     let process = Process()
     let launched = Date()
+    /// Its temporary directory.
+    private let scratch: URL
     private let input = Pipe()
     private let lines: Lines
 
     init(_ command: [String], _ scratch: URL) throws {
+        self.scratch = scratch
         let output = Pipe()
         process.executableURL = URL(fileURLWithPath: command[0])
         process.arguments = Array(command.dropFirst())
@@ -132,6 +132,20 @@ private final class Drawing {
         guard Date() < deadline else { return .silent }
         process.waitUntilExit()
         return .ended
+    }
+
+    /// Why it ended, once it has: the crash, when it was one, and that in
+    /// words. A crash is as the process accounts for it itself; one that
+    /// could not (a thread but the main one overflowed its stack) is as
+    /// macOS reports it, which takes 0.3 s of a Mac's process, or never
+    /// comes (`CrashReport.missing`).
+    func ending() -> (crash: CrashReport?, why: String) {
+        let status = process.terminationStatus
+        guard process.terminationReason == .uncaughtSignal else { return (nil, "it exited \(status)") }
+        let (name, pid, patience) = (process.executableURL!.lastPathComponent, process.processIdentifier, 5.0)
+        let crash = CrashAccount.read(of: pid, in: scratch)
+            ?? CrashReport.newest(of: name, pid: pid, bundleID: nil, since: launched, patience: patience)
+        return (crash, crash?.summary ?? "it was ended by signal \(status) and left no account, and \(CrashReport.missing(of: name, within: patience))")
     }
 
     func end() {

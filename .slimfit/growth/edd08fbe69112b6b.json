@@ -1,0 +1,9 @@
+{
+  "tree": "b91e9ab458032f4f2b1a5b9316c273efc3cde7e7+d1fba762150c532c",
+  "lines": 133,
+  "serves": "tide-xcode#907",
+  "considered": "macOS's own report alone (CrashReport.newest), which never comes past 25 of a name; Swift's SWIFT_BACKTRACE; reading the fatal error from stderr, which does not name the view",
+  "reviewer": "grok:01a2a6ec-14a9-71a0-b811-8ed16a526192:grok-4.7-build",
+  "author": "claude-code:929648d4-de4f-5989-9bb2-3787f8604d9f:opus",
+  "as_is": "The handler runs on an alt stack and can only see the crashed thread from the ucontext frame pointer, so the allocation-free walk, crash_info scan and signal account are the feature; CrashReport's shared initializer already formats frames and splits system images, and MacHost.ending already reuses CrashReport.newest for the short report fallback."
+}

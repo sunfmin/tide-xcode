@@ -270,6 +270,7 @@ func main() {
             serve(host)
         case "draw":
             guard let library = options.library, let revision = options.revision else { fail("draw takes --library <file> and --revision <digest>") }
+            CrashAccount.arm()
             do {
                 serve(try SceneHost(Builder(package: options.package, product: options.product), scratch: scratch, built: (library, revision)))
             } catch {
