@@ -65,6 +65,18 @@ A scenario ends on one state, so its captures show the after alone: name in `fro
 - Rename it: `edit-item`
 - Signature interaction: tick it off at once, a tap on the check, undone by tapping again, from `list-loaded`: `complete-item`
 
+## Starting points
+
+What differs between the people who open the app and changes what they must do, and how each core task ends from there (`tide-xcode help starting-points`). Write your app's before its screens: `tide-xcode check` refuses a kind of difference left unsaid, and a core task with no end from a start.
+
+- Start: nothing kept yet [return]: a first open, or a list worked down to nothing.
+- Start: the list does not load [network]: the service that keeps it does not answer.
+- Does not matter [device, system, installed, allowed, account, connected]: every display adds, renames and ticks with controls of its own, and a to-do needs no permission, account, accessory or second app.
+- Pairs left out: nothing kept yet while the list does not load, as the failed load is met first and asks the same.
+- From nothing kept yet, `add-item`: a way through, Add Item stands under "No Items Yet", `list-empty`.
+- From nothing kept yet, `edit-item`, `complete-item`: another way, there is nothing to rename or tick, so the screen offers the first item, `list-empty`.
+- From the list does not load, `add-item`, `edit-item`, `complete-item`: refused, "The server didn’t answer. Check your connection and try again.", Try Again under it, `list-failure`.
+
 ## Tokens
 
 - Tint: the design system's `accent`, on every interactive element but a delete, and nothing else (AD-159), lighter in dark mode so it reads as text there; `accent.fill` under white, on a prominent button, a selected row and a switch that is on (`.tint(DesignTokens.Colors.accentFill)` on its `Toggle`, whose knob is white), as no one dark-mode value does both (AD-075). All other colors but the quiet text's are the system's semantic ones, so dark mode and increased contrast follow on their own (AD-182).

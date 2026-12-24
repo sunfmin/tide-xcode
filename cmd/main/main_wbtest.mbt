@@ -207,6 +207,7 @@ test "each command's arguments are the request they name" {
         verb=Apply(dry_run=false, resolved=["a", "b"], replay=true),
       ),
     ),
+    (["starts", "d"], Starts(dir="d")),
     (["upgrade", "d", "--rollback"], Upgrade(dir="d", verb=Rollback)),
     (
       ["version", "d", "--bump", "minor", "--dry-run"],

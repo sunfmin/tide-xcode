@@ -1,0 +1,109 @@
+{
+ "reviewer": "built-in: claude, through stablehand",
+ "named": [
+  {
+   "start": "Someone who has just bought the frame and opens the app for the first time, with no frame set up on this phone",
+   "task": "Send a photo to the frame",
+   "meets": "A send screen with no frame to send to: an empty picker or a send that fails, with nothing saying the frame must first be plugged in, found and paired, or how to do it."
+  },
+  {
+   "start": "Someone whose frame is paired but unplugged, switched off or off its home Wi-Fi",
+   "task": "See what the frame shows now",
+   "meets": "The last known photo presented as what the frame shows now, or an endless spinner. Nothing says the frame cannot be reached, when it was last seen, or what to check at the frame."
+  },
+  {
+   "start": "Someone who refused photo access, or allowed only a few selected photos",
+   "task": "Send a photo to the frame",
+   "meets": "An empty or nearly empty photo grid that looks as if they have no photos, with no word that access is limited and no way to choose more photos or open Settings."
+  },
+  {
+   "start": "Someone away from the frame's home, on mobile data or another Wi-Fi, such as a grandchild sending to a grandparent's frame",
+   "task": "Send a photo to the frame",
+   "meets": "A frame that is simply not found, or a send that hangs, if the app only looks nearby. They are not told whether sending works from afar, or that they must be on the frame's own network."
+  },
+  {
+   "start": "Someone whose phone has no network at the moment they send or remove a photo",
+   "task": "Take a photo off the frame",
+   "meets": "The photo vanishes in the app while the frame at home still shows it, or an error appears with no cause. They cannot tell whether the change is waiting to go out, failed or must be repeated."
+  },
+  {
+   "start": "A second person in the home, or a relative, with their own iPhone, where the frame is already paired to someone else's phone",
+   "task": "Send a photo to the frame",
+   "meets": "A pairing that fails or a frame that never appears, with no word that it belongs to another phone and no way to ask its owner for an invitation, or a pairing that silently cuts off the first person."
+  },
+  {
+   "start": "Someone who shares the frame with others and did not send the photo it shows now",
+   "task": "Take a photo off the frame",
+   "meets": "A photo they do not recognise, with no sender named, and a remove action that either fails without a reason or takes away another person's photo without warning."
+  },
+  {
+   "start": "Someone who refused local network or Bluetooth access, or has Bluetooth off, while the app looks for the frame beside them",
+   "task": "Send a photo to the frame",
+   "meets": "A search that never finds a frame standing lit in front of them, so they blame the frame. Nothing names the refused permission or the switch that is off, or leads to Settings."
+  },
+  {
+   "start": "Someone whose frame came from the shop with older firmware, or has not updated since the app did",
+   "task": "See what the frame shows now",
+   "meets": "A blank or wrong current photo, or a remove that does nothing, because the frame does not understand the request. They are not told that the frame needs an update, how to start it or how long it takes."
+  },
+  {
+   "start": "Someone returning on a new iPhone or after reinstalling, whose frame at home is still set up and full of photos",
+   "task": "Take a photo off the frame",
+   "meets": "The app treats them as new, with no frame and no list of sent photos, so they cannot remove what is still showing. Nothing offers to reconnect to the existing frame without resetting it."
+  }
+ ],
+ "findings": [
+  {
+   "start": "Someone who has just bought the frame and opens the app for the first time, with no frame set up on this phone",
+   "task": "Send a photo to the frame",
+   "meets": "A send screen with no frame to send to: an empty picker or a send that fails, with nothing saying the frame must first be plugged in, found and paired, or how to do it.",
+   "why": "The nearest line is 'Start: no account', which ends in 'Sign in to reach your frame.' That covers signing in, not having no frame set up. The [connected] line is left out because the frame is already 'on the shelf beside the phone, paired', which is false for a new buyer. What they meet after signing in, and how they find and pair the frame, is left open."
+  },
+  {
+   "start": "Someone whose frame is paired but unplugged, switched off or off its home Wi-Fi",
+   "task": "See what the frame shows now",
+   "meets": "The last known photo presented as what the frame shows now, or an endless spinner. Nothing says the frame cannot be reached, when it was last seen, or what to check at the frame.",
+   "why": "The [connected] line assumes the frame is on the shelf and paired, and does not consider one that is unplugged, switched off or off its Wi-Fi. 'Start: offline' covers only the phone having no network. With the phone online and the frame unreachable, the plan does not say what 'what the frame shows now' displays, or whether the person is told."
+  },
+  {
+   "start": "Someone away from the frame's home, on mobile data or another Wi-Fi, such as a grandchild sending to a grandparent's frame",
+   "task": "Send a photo to the frame",
+   "meets": "A frame that is simply not found, or a send that hangs, if the app only looks nearby. They are not told whether sending works from afar, or that they must be on the frame's own network.",
+   "why": "The [connected] line is left out because the frame stands beside the phone, which is false for someone away from the frame's home. 'Start: offline' does not cover them either, as their phone has a network. Whether sending works from afar, or what they are told if it does not, is left open."
+  },
+  {
+   "start": "A second person in the home, or a relative, with their own iPhone, where the frame is already paired to someone else's phone",
+   "task": "Send a photo to the frame",
+   "meets": "A pairing that fails or a frame that never appears, with no word that it belongs to another phone and no way to ask its owner for an invitation, or a pairing that silently cuts off the first person.",
+   "why": "The [connected] line assumes the frame is already paired with this phone, and 'no account' ends only in signing in. Neither covers a second person whose frame is paired to someone else's phone. How they join, are invited or are refused is left open."
+  },
+  {
+   "start": "Someone who shares the frame with others and did not send the photo it shows now",
+   "task": "Take a photo off the frame",
+   "meets": "A photo they do not recognise, with no sender named, and a remove action that either fails without a reason or takes away another person's photo without warning.",
+   "why": "No Start or 'Does not matter' line mentions a frame shared by several people or a photo sent by someone else. `testRemove` is answered only for no account and offline. Whether this person may remove another's photo, and what they are told, is left open."
+  },
+  {
+   "start": "Someone who refused local network or Bluetooth access, or has Bluetooth off, while the app looks for the frame beside them",
+   "task": "Send a photo to the frame",
+   "meets": "A search that never finds a frame standing lit in front of them, so they blame the frame. Nothing names the refused permission or the switch that is off, or leads to Settings.",
+   "why": "The [allowed] line is left out because the system's photo picker asks for no permission. That reason holds for photos only, not for local network or Bluetooth access, or Bluetooth being off. The [connected] line simply assumes the frame is reached. What happens when the search is blocked is left open."
+  },
+  {
+   "start": "Someone whose frame came from the shop with older firmware, or has not updated since the app did",
+   "task": "See what the frame shows now",
+   "meets": "A blank or wrong current photo, or a remove that does nothing, because the frame does not understand the request. They are not told that the frame needs an update, how to start it or how long it takes.",
+   "why": "The [device, system, installed] line gives 'it is one iPhone app' as its reason, which speaks of the app and not of the frame's own firmware. The [connected] line says only that the frame is paired. What happens when an older frame does not understand a request is left open."
+  },
+  {
+   "start": "Someone returning on a new iPhone or after reinstalling, whose frame at home is still set up and full of photos",
+   "task": "Take a photo off the frame",
+   "meets": "The app treats them as new, with no frame and no list of sent photos, so they cannot remove what is still showing. Nothing offers to reconnect to the existing frame without resetting it.",
+   "why": "The [installed, return] line's reason, one iPhone app and a photo picker needing no permission, does not hold for someone whose new or reinstalled app has lost its set-up. 'Start: no account' is for a person who has 'never signed in', and ends only in a sign-in refusal. Whether signing in again brings back the existing frame and its photos, without a new pairing or a reset, is left open."
+  }
+ ],
+ "seconds": [
+  13.2,
+  17
+ ]
+}

@@ -120,8 +120,19 @@ async fn step(
 /// plural form a locale never draws. With `no_build`, it
 /// stops before the first check: what it
 /// refuses then reads only the sources, so it runs in seconds outside any
-/// queue.
+/// queue. In a directory with a plan and no manifest, the plan's starting points
+/// alone (`check_outside`).
 async fn check(dir : String, no_build~ : Bool) -> @core.Answer {
+  if !@fs.exists(at(dir, @project.manifest_path)) {
+    guard existing(at(dir, @project.plan_path)) is Some(plan) else {
+      return @core.Answer::refuse(
+        NotAProject,
+        "`\{dir}` holds neither `\{@project.manifest_path}` nor `\{@project.plan_path}`",
+        "for a new app run `\{@core.binary} new \{dir} --name <Name> --bundle-id <id>` on a missing or empty directory; for one `new` did not write, write `\{@project.plan_path}` (`\{@core.binary} help starting-points`)",
+      )
+    }
+    return check_outside(dir, plan)
+  }
   let seen = see(dir)
   // The subject's own tasks, before any build: nothing built stands in for
   // them (ADR 0082).
@@ -150,6 +161,8 @@ async fn check(dir : String, no_build~ : Bool) -> @core.Answer {
         platforms=Array::from_fixed_array(seen.manifest.platforms),
       ),
     )
+    // Each core task's end from each starting point (ADR 0162).
+    tasks.append(@project.start_problems(plan, Scenarios(sources)))
   }
   let warnings = match plan {
     Some(plan) => @project.signature_warnings(plan, sources)
@@ -190,7 +203,7 @@ async fn check(dir : String, no_build~ : Bool) -> @core.Answer {
   if !tasks.is_empty() {
     let refused = @core.Answer::bad_project(
       tasks,
-      fix="correct the design plan's concepts or core tasks, the app's scenarios or the manifest's core flows as the message says, then run `check` again",
+      fix="correct the design plan's concepts, core tasks or starting points, the app's scenarios or the manifest's core flows as the message says, then run `check` again",
     )
     return merged(Some(refused), keys).unwrap_or(refused)
   }

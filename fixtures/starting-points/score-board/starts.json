@@ -1,0 +1,103 @@
+{
+ "reviewer": "built-in: claude, through stablehand",
+ "named": [
+  {
+   "start": "An umpire with the app on the iPhone, but the iPad by the table does not have it installed or open",
+   "task": "Read the score from across the hall",
+   "meets": "The iPhone takes points as normal while the iPad shows nothing. Nobody is told that the second device needs the same app, open in its showing role."
+  },
+  {
+   "start": "An umpire who refused the local network (or Bluetooth) permission on the iPhone or the iPad, or has Bluetooth or Wi-Fi switched off",
+   "task": "Add a point as it is won",
+   "meets": "The two devices never find each other. The app searches forever or shows an empty list, without saying which switch or permission is off, on which device, or how to turn it on."
+  },
+  {
+   "start": "An umpire whose iPhone loses the iPad in mid-match: the iPad slept, ran out of battery, had the app closed, or the phone went out of range",
+   "task": "Add a point as it is won",
+   "meets": "Points go up on the phone while the iPad keeps an old score that looks live. Neither device says the link is lost, whether the points are kept, or which score holds when they join again."
+  },
+  {
+   "start": "An umpire in a hall with no Wi-Fi, or with the iPhone on mobile data or a guest network that keeps devices apart while the iPad is on the club's Wi-Fi",
+   "task": "Add a point as it is won",
+   "meets": "Both devices look online but cannot reach each other. The umpire is not told that they need a shared network or a direct link, nor that scoring can go on using the phone alone."
+  },
+  {
+   "start": "An umpire with only an iPhone, because the club's iPad is absent or in use at another table",
+   "task": "Add a point as it is won",
+   "meets": "The app waits for a display to pair before a match can start, or the phone shows only point buttons with no score large enough to turn round and show the players."
+  },
+  {
+   "start": "A club night with several tables, each with its own iPad and umpire's iPhone running the app",
+   "task": "Add a point as it is won",
+   "meets": "The phone finds several iPads with similar names, or joins the last one or the nearest one by itself. Points land on another table's score, with no table name to check and no warning that an iPad already has an umpire."
+  },
+  {
+   "start": "A club member with only the iPad at hand, the umpire's iPhone being absent, flat or gone home with its owner",
+   "task": "Add a point as it is won",
+   "meets": "The iPad only shows the score and has no way to add or correct a point, so the match cannot start or finish, and nothing says how another phone could take over."
+  },
+  {
+   "start": "A member looking for a match on a device that did not score it: their own iPhone, a new umpire's phone, or a replaced iPad",
+   "task": "Look up a match already played",
+   "meets": "The list is empty or lacks that match, because matches are kept on the devices that played them. It reads as if the match was lost, with no word on which device holds it or how to bring it over."
+  },
+  {
+   "start": "A first open on a device with nothing kept, before the club has played any match with the app",
+   "task": "Look up a match already played",
+   "meets": "A blank history with no explanation that finished matches will appear there and no way on to start the first one."
+  },
+  {
+   "start": "A club that updated the app on the umpire's iPhone but not on the iPad, whose older system or app version stays behind, with matches kept from the earlier version",
+   "task": "Read the score from across the hall",
+   "meets": "The two versions fail to join or the iPad shows a wrong or partial score, with no message naming the device to update or saying that the matches already kept are safe."
+  }
+ ],
+ "findings": [
+  {
+   "start": "An umpire with the app on the iPhone, but the iPad by the table does not have it installed or open",
+   "task": "Read the score from across the hall",
+   "meets": "The iPhone takes points as normal while the iPad shows nothing. Nobody is told that the second device needs the same app, open in its showing role.",
+   "why": "The nearest line says 'installed' does not matter because matches are kept on the devices with no service behind them. That covers where matches are stored, not an iPad that lacks the app or has it closed. The score cannot be read from across the hall there, and nothing tells the umpire that the second device needs the app open."
+  },
+  {
+   "start": "An umpire who refused the local network (or Bluetooth) permission on the iPhone or the iPad, or has Bluetooth or Wi-Fi switched off",
+   "task": "Add a point as it is won",
+   "meets": "The two devices never find each other. The app searches forever or shows an empty list, without saying which switch or permission is off, on which device, or how to turn it on.",
+   "why": "The plan says 'allowed' and 'connected' do not matter because there is no service behind the matches. Two devices sharing a score still need local network or Bluetooth access to find each other. With permission refused or the radios off, the plan gives no way through, no scoring on one device alone as a stated fallback, and no refusal in the app's words."
+  },
+  {
+   "start": "An umpire whose iPhone loses the iPad in mid-match: the iPad slept, ran out of battery, had the app closed, or the phone went out of range",
+   "task": "Add a point as it is won",
+   "meets": "Points go up on the phone while the iPad keeps an old score that looks live. Neither device says the link is lost, whether the points are kept, or which score holds when they join again.",
+   "why": "The plan says 'connected' does not matter because matches are kept on the devices. That may keep the points on the phone, but it leaves open the iPad showing an old score as if live, whether anyone is told the link is lost, and which score holds when the devices join again."
+  },
+  {
+   "start": "An umpire in a hall with no Wi-Fi, or with the iPhone on mobile data or a guest network that keeps devices apart while the iPad is on the club's Wi-Fi",
+   "task": "Add a point as it is won",
+   "meets": "Both devices look online but cannot reach each other. The umpire is not told that they need a shared network or a direct link, nor that scoring can go on using the phone alone.",
+   "why": "The plan says 'network' and 'connected' do not matter because there is no service. Having no service removes the need for the internet, not the need for the iPhone and iPad to reach each other. Nothing says what happens on separate networks or without Wi-Fi, or that scoring can go on with the phone alone."
+  },
+  {
+   "start": "A club night with several tables, each with its own iPad and umpire's iPhone running the app",
+   "task": "Add a point as it is won",
+   "meets": "The phone finds several iPads with similar names, or joins the last one or the nearest one by itself. Points land on another table's score, with no table name to check and no warning that an iPad already has an umpire.",
+   "why": "No line speaks of several tables or several iPads and iPhones in use at once. 'Every device runs the same app and does the same things' does not say which iPad a phone joins, how the umpire checks the table, or what happens when an iPad already has an umpire, so points could land on another table's score."
+  },
+  {
+   "start": "A member looking for a match on a device that did not score it: their own iPhone, a new umpire's phone, or a replaced iPad",
+   "task": "Look up a match already played",
+   "meets": "The list is empty or lacks that match, because matches are kept on the devices that played them. It reads as if the match was lost, with no word on which device holds it or how to bring it over.",
+   "why": "The plan says matches are kept on the devices themselves, and treats device and account as making no difference. For this person that is the very cause of the problem: the match is on another device. The only ending given for `past-match` is the offer to start the first match, which does not say where the played match is held or how to bring it over."
+  },
+  {
+   "start": "A club that updated the app on the umpire's iPhone but not on the iPad, whose older system or app version stays behind, with matches kept from the earlier version",
+   "task": "Read the score from across the hall",
+   "meets": "The two versions fail to join or the iPad shows a wrong or partial score, with no message naming the device to update or saying that the matches already kept are safe.",
+   "why": "The plan says 'system' does not matter because matches are kept on the devices, and that every device runs the same app. Here the two devices run different versions, so that reason does not hold. Nothing says whether they still join, which device to update, or whether matches kept from the earlier version are safe."
+  }
+ ],
+ "seconds": [
+  14.8,
+  11.7
+ ]
+}

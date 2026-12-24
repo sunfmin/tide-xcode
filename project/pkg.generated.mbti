@@ -82,6 +82,10 @@ pub fn merged_paths(Manifest) -> Array[String]
 
 pub fn module_of(String) -> Module?
 
+pub fn named_pictures(String) -> Array[String]
+
+pub fn named_starts(@json.Json) -> Array[NamedStart]?
+
 pub fn no_longer_run(Array[Step]) -> Array[String]
 
 pub let offered_suffix : String
@@ -89,6 +93,8 @@ pub let offered_suffix : String
 pub fn openapi_client(String) -> String raise DocumentError
 
 pub let openapi_path : String
+
+pub fn outside_problems(String, Array[(String, String)], Array[String]) -> Array[String]
 
 pub let partial_evidence_dir : String
 
@@ -146,11 +152,15 @@ pub let skeleton : Int32
 
 pub let sketches_dir : String
 
+pub fn start_problems(String, Proofs) -> Array[String]
+
 pub fn starter_flows() -> FixedArray[Flow]
 
 pub fn starter_scenarios(modules? : Bool) -> Array[String]
 
 pub fn starter_sentences() -> Array[String]
+
+pub fn starts_question(String) -> @json.Json?
 
 pub fn store_locale(String) -> String
 
@@ -175,6 +185,10 @@ pub fn tracking_events(String) -> String raise DocumentError
 pub let tracking_plan_kind : String
 
 pub let tracking_plan_path : String
+
+pub fn unanswered(@json.Json, Array[NamedStart]) -> Array[Unanswered]?
+
+pub fn unanswered_question(String, Array[NamedStart]) -> @json.Json
 
 pub fn undrawn(String?, Array[String]) -> Array[Undrawn]
 
@@ -338,6 +352,13 @@ pub fn Module::sources(Self) -> Array[String]
 pub fn Module::tag(Self) -> String
 pub impl @help.Table for Module
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct NamedStart {
+  start : String
+  task : String
+  meets : String
+}
+
 #derive(Eq, @debug.Debug)
 pub(all) enum Ownership {
   Owned
@@ -353,6 +374,12 @@ pub(all) struct Phases {
   draw : Double
 }
 pub fn Phases::of(Array[@hostwire.Mark], Double) -> Self
+
+pub(all) enum Proofs {
+  Scenarios(Array[(String, String)])
+  Outside(sources~ : Array[(String, String)], pictures~ : Array[String])
+  Planned
+}
 
 #derive(Eq, @debug.Debug)
 pub struct Replayed {
@@ -411,6 +438,20 @@ pub(all) struct Signing {
 pub impl @json.ToJson for Signing
 
 #derive(Eq, @debug.Debug)
+pub(all) enum StartKind {
+  Device
+  System
+  Installed
+  Allowed
+  Account
+  Network
+  Connected
+  Return
+}
+pub fn StartKind::all() -> Array[Self]
+pub impl @help.Table for StartKind
+
+#derive(Eq, @debug.Debug)
 pub struct Step {
   path : String
   action : Action
@@ -438,6 +479,14 @@ pub(all) struct Target {
   edition : String
   bundle_id : String
   family : String?
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Unanswered {
+  start : String
+  task : String
+  meets : String
+  why : String
 }
 
 #derive(Eq, @debug.Debug, @json.ToJson)
