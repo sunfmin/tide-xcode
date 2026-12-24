@@ -88,6 +88,34 @@ enum AppLanguage {
 
     private static var faces: [String: Bool] = [:]
 
+    /// `words` in the language `layers`, what is drawn where they are, draw
+    /// them in, and whether they are drawn cut: `locale`'s, where it gives
+    /// them another face than this process and a layer draws that face, or
+    /// none is told. Nastaliq is narrower than the Arabic face, 125 pt for
+    /// 165 (macOS 27.3). A cut is read there from the ellipsis drawn, which
+    /// has a character of its own where joined letters have none: in the
+    /// picture ۰۰۰ is three dots alike too, and a small one's dots are one.
+    static func asDrawn(_ words: NSAttributedString?, in locale: Locale, by layers: @autoclosure () -> [CALayer]) -> (words: NSAttributedString?, cut: Bool) {
+        guard let words, hasFaceOfItsOwn(locale) else { return (words, false) }
+        let set = NSMutableAttributedString(attributedString: words)
+        words.enumerateAttributes(in: NSRange(location: 0, length: words.length)) { attributes, range, _ in
+            // A run of no attributes parts two texts (`Evidence.pieces`).
+            if attributes.isEmpty { return }
+            set.addAttribute(NSAttributedString.Key(kCTLanguageAttributeName as String), value: locale.language.minimalIdentifier, range: range)
+        }
+        let layers = layers(), own = faces(of: set).subtracting(faces(of: words))
+        guard !own.isEmpty, layers.isEmpty || layers.contains(where: { layer in DrawnFonts.of(layer).contains { own.contains($0.name) } }) else { return (words, false) }
+        return (set, !words.string.contains("…") && layers.contains { layer in DrawnFonts.lines(of: layer).contains { $0.contains("…") } })
+    }
+
+    /// The names of the fonts `words` are set in, those they fall back to.
+    private static func faces(of words: NSAttributedString) -> Set<String> {
+        let runs = CTLineGetGlyphRuns(CTLineCreateWithAttributedString(words)) as? [CTRun] ?? []
+        return Set(runs.compactMap { run in
+            (CTRunGetAttributes(run) as NSDictionary)[kCTFontAttributeName].map { CTFontCopyPostScriptName($0 as! CTFont) as String }
+        })
+    }
+
     #if os(macOS)
     /// Answers `locale`'s words while `body` runs, as `AppDirection.using`.
     static func using(_ locale: Locale, _ body: () -> Void) {

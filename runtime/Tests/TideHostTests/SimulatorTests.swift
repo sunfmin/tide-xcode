@@ -1143,6 +1143,16 @@ final class SimulatorTests: XCTestCase {
         try capture("ClippedWords()", declared: ClippedWords.source, ClippedWords.check)
     }
 
+    /// A line in Nastaliq is `truncated` on iPhone and iPad only where it is
+    /// cut, and `overlaps` quote such texts as the app wrote them, as on the
+    /// Mac. Opt in as the tests above.
+    func testWordsInNastaliqAreMeasuredAndQuotedAsTheAppWroteThem() throws {
+        let nastaliq = [("iPhone", 393.0, 852.0), ("iPad", 1032, 1376)].flatMap { platform, width, height in
+            ["ur", "pa-Aran"].map { Variant("\(platform)-\($0)", platform: platform, width: width, height: height, locale: $0) }
+        }
+        try capture("NastaliqWords()", declared: NastaliqWords.source, besides: nastaliq, NastaliqWords.check)
+    }
+
     /// Beside an open inspector on iPhone Duo's inner display, a sideways
     /// row's words its `.clipped()` room cuts, or that lie under the
     /// inspector's glass, have no color to judge; those in the room, and the
