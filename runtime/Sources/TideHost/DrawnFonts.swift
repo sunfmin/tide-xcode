@@ -31,12 +31,15 @@ enum DrawnFonts {
     }
 
     /// The fonts of the runs `layer` draws, each as accessibility would
-    /// name it (`.SFNS-Semibold`), and its points.
+    /// name it (`.SFNS-Semibold`), and its points: those of its words, or,
+    /// with `blanks`, of the runs of blanks alone too. A symbol inline in a
+    /// text, `Text(Image(systemName:))`, is drawn as a path beside a blank
+    /// in the symbol's own font, which is no word's (macOS 27.3, iOS 27.2).
     @MainActor
-    static func of(_ layer: CALayer) -> [(name: String, points: Double)] {
+    static func of(_ layer: CALayer, blanks: Bool = false) -> [(name: String, points: Double)] {
         guard let document = drawing(of: layer), let page = document.documentRef?.page(at: 1),
               let table = CGPDFOperatorTableCreate() else { return [] }
-        let scan = Scan(fonts: baseFonts(of: page))
+        let scan = Scan(fonts: baseFonts(of: page), blanks: blanks)
         CGPDFOperatorTableSetCallback(table, "BT") { _, info in Scan.of(info).scale = 1 }
         CGPDFOperatorTableSetCallback(table, "Tf") { scanner, info in
             var size: CGPDFReal = 0
@@ -49,8 +52,19 @@ enum DrawnFonts {
             for index in (0..<6).reversed() where !CGPDFScannerPopNumber(scanner, &matrix[index]) { return }
             Scan.of(info).scale = Double(hypot(matrix[2], matrix[3]))
         }
-        for shows in ["Tj", "TJ", "'", "\""] {
-            CGPDFOperatorTableSetCallback(table, shows) { _, info in Scan.of(info).shown() }
+        for shows in ["Tj", "'", "\""] {
+            CGPDFOperatorTableSetCallback(table, shows) { scanner, info in
+                var text: CGPDFStringRef?
+                Scan.of(info).shown(CGPDFScannerPopString(scanner, &text) ? [text] : [])
+            }
+        }
+        CGPDFOperatorTableSetCallback(table, "TJ") { scanner, info in
+            var array: CGPDFArrayRef?
+            guard CGPDFScannerPopArray(scanner, &array), let array else { return }
+            Scan.of(info).shown((0..<CGPDFArrayGetCount(array)).map { index in
+                var text: CGPDFStringRef?
+                return CGPDFArrayGetString(array, index, &text) ? text : nil
+            })
         }
         let scanner = CGPDFScannerCreate(CGPDFContentStreamCreateWithPage(page), table, Unmanaged.passUnretained(scan).toOpaque())
         CGPDFScannerScan(scanner)
@@ -120,16 +134,22 @@ enum DrawnFonts {
     /// it has shown.
     private final class Scan {
         let fonts: [String: String]
+        let blanks: Bool
         var font: (name: String, size: Double)?
         var scale = 1.0
         var found: [(name: String, points: Double)] = []
 
-        init(fonts: [String: String]) { self.fonts = fonts }
+        init(fonts: [String: String], blanks: Bool) { (self.fonts, self.blanks) = (fonts, blanks) }
 
         static func of(_ info: UnsafeMutableRawPointer?) -> Scan { Unmanaged<Scan>.fromOpaque(info!).takeUnretainedValue() }
 
-        func shown() {
-            guard let font, let base = fonts[font.name] else { return }
+        /// A run is shown in `strings`: a blank is a space's code in them.
+        func shown(_ strings: [CGPDFStringRef?]) {
+            let blank = strings.allSatisfy { text in
+                guard let text, let bytes = CGPDFStringGetBytePtr(text) else { return true }
+                return UnsafeBufferPointer(start: bytes, count: CGPDFStringGetLength(text)).allSatisfy { $0 == 0x20 }
+            }
+            guard blanks || !blank, let font, let base = fonts[font.name] else { return }
             found.append((DrawnFonts.name(base), (font.size * scale * 100).rounded() / 100))
         }
     }

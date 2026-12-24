@@ -1601,7 +1601,8 @@ final class SimulatorTests: XCTestCase {
     /// its words is: neither "Parwan ›" nor "قوس ›" drawn whole on a line
     /// of its own (a 2026-12-24 QA trial of 0.1.220, the iPhone Duo's outer
     /// display, en and fa-AF) is, and a word wider than the line, the
-    /// chevron joined to it, is. Opt in as the tests above.
+    /// chevron joined to it, is. Its words are read in the 13 pt they are
+    /// drawn in, not in the chevron's 11. Opt in as the tests above.
     func testANamesLastWordJoinedToAChevronIsBrokenOnlyWhereItIsDrawnBroken() throws {
         try optIn()
         let copy = try IOSHostTests.copyOfTasks()
@@ -1632,6 +1633,8 @@ final class SimulatorTests: XCTestCase {
         let buttons = elements.filter { element in names.contains { $0.0 == element.id } }
         XCTAssertEqual(buttons.count, 3, "\(elements)")
         XCTAssertEqual(buttons.filter { $0.broken == true }.map(\.id), ["broken"], "\(buttons)")
+        XCTAssertEqual(buttons.map(\.points), [13, 13, 13], "a name's words are read in the chevron's font: \(buttons)")
+        XCTAssertEqual(buttons.map(\.largest), [nil, nil, nil], "\(buttons)")
     }
 
     /// On an iPhone at accessibility3 a button whose label is drawn on one
