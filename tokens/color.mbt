@@ -44,6 +44,12 @@ pub fn Rgb::parse(text : String) -> Rgb? {
 }
 
 ///|
+/// The color of a picture's pixel, each channel of 255.
+pub fn Rgb::new(r : Int32, g : Int32, b : Int32) -> Rgb {
+  { r, g, b, }
+}
+
+///|
 /// The color as `#RRGGBB`, upper case.
 pub fn Rgb::hex(self : Rgb) -> String {
   let digits = "0123456789ABCDEF"

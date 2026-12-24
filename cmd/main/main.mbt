@@ -457,6 +457,8 @@ let captures_topic : @help.Topic = @help.Topic::new(
     #|
     #|A capture waits up to 5 s for a live `Map` to finish drawing. One whose tiles did not come has `mapless`, `true`, and shows a blank or a bare grid there; `evidence` names each such state and its variants in `mapless`, and the review request carries it, so the reviewer judges all but the map (`tide-xcode help project`, A map).
     #|
+    #|A Mac capture says whether its content cleared the window's title bar, `bar_cleared`: `true` where `toolbarBackground` for `.windowToolbar` hides it or gives it a color, `false` where the bar is the system's, left out where this macOS does not tell. `mac_title_bar` reads it (`tide-xcode help {const:mac_title_bar_topic}`).
+    #|
     #|What a scenario's screen presents is captured with it on the Mac as follows. A `.sheet` is drawn over its window, centered below the toolbar, with a shadow the host draws, and its elements are read with the window's, framed where it is drawn. An alert (`.alert`, and what AppKit attaches as a sheet) is not drawn: its scenario fails, `evidence` names it in `failing`, and the host's captures manifest says what the frame leaves out; `review check` is blocked while it is. A `.popover` is not drawn, and nothing tells: present that content as a sheet or in the screen itself for its capture. On the iOS host a `.sheet` is drawn where UIKit presents it, on iPad inset from the window's sides and on iPhone across its width, and its elements are read with the window's, and so is an `.inspector` the state opens at compact width, which iOS presents as a sheet; an alert and a `.popover` are not measured there, and nothing tells if one is left out: look at the frame. On either host a sheet is drawn in its variant's locale and appearance, and on the iOS host its text size, as a device set to them draws it, with nothing passed into its content: its catalog strings are the variant's language's, as the window's are. A variant in a right-to-left locale (`ar`, `he`) is laid out right to left, as a device or a Mac set to that language lays the app out: its sidebar, title, bars, rows and sheets are the left-to-right ones mirrored.
     #|
     #|A view's effects are drawn on the Mac as its window shows them: `.colorMultiply`, `.saturation`, `.brightness`, `.contrast`, `.hueRotation`, `.grayscale`, `.colorInvert`, `.luminanceToAlpha`, `.blur` and `.blendMode`, and the rules read the colors they leave. Two are not: `.blendMode` of `.hue`, `.saturation`, `.color` or `.luminosity`, captured as if not blended, and a filter over the rows of a sidebar or an inspector, or over the scroll indicators there, captured unfiltered (a drawing there in a `ScrollView(showsIndicators: false)` is captured filtered). Its scenario fails as an alert's does, `failing` naming it. In a drawing, set it inside the `Canvas` in its place, which every capture draws: `context.blendMode = .hue`, `context.addFilter(.saturation(0.3))`; give a sidebar's rows their colors themselves.
@@ -1550,6 +1552,10 @@ fn manual() -> @help.Help[Command] {
     @tokens.control_size_names().map(n => "`\{n}`").join(", "),
   )
   .table("rule_topic", @review.RuleTopic::all())
+  .constant(
+    "mac_title_bar_topic",
+    @help.Table::code(@review.MacTitleBar.topic()),
+  )
   .constant("past_edge_topic", @help.Table::code(@review.PastEdge.topic()))
   .constant("repeated_text_topic", @help.Table::code(@review.Repeated.topic()))
   .constant(

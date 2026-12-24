@@ -56,8 +56,9 @@ public final class MacHost: Hosting {
                 stopped = .killed
                 return HostReply(error: "the macOS host was ended by signal \(signal), which another process sent (a memory guard, a `kill`), in \(asked)")
             }
-            // One that exited left no report to wait for.
-            let crash = process.terminationReason == .exit ? nil : CrashReport.newest(of: "tide-host", pid: pid, bundleID: nil, since: drawing.launched)
+            // One that exited left no report to wait for. macOS names
+            // one by the program launched, a copy's by the copy's name.
+            let crash = process.terminationReason == .exit ? nil : CrashReport.newest(of: URL(fileURLWithPath: self.command[0]).lastPathComponent, pid: pid, bundleID: nil, since: drawing.launched)
             stopped = .ended(crash)
             return HostReply(error: "the macOS host has ended in \(asked): \(crash?.summary ?? "it exited \(signal), and macOS wrote no crash report of it")")
         }

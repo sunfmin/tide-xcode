@@ -63,6 +63,7 @@ pub(all) struct Capture {
   beyond : Beyond?
   mapless : Bool?
   sideways : Array[Array[Double]]?
+  bar_cleared : Bool?
   roleless : Array[String]?
   past : Array[String]?
 }

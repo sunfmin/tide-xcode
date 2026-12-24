@@ -173,6 +173,8 @@ pub struct Capture {
   mapless : Bool
   sideways : Array[Box]
   scroll : String?
+  bar_cleared : Bool?
+  banded : Bool
   grounds : Grounds?
   elements : FixedArray[Element]
 }
@@ -224,6 +226,7 @@ pub(all) struct Drawn {
   mapless : Bool
   sideways : Array[Array[Double]]
   scroll : String?
+  bar_cleared : Bool?
   elements : Array[DrawnElement]
 }
 
@@ -641,6 +644,7 @@ pub(all) enum Rule {
   Primary
   MacNavigation
   MacToolbar
+  MacTitleBar
   MacSizing
   Readable
   Card

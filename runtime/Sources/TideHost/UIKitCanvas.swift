@@ -396,6 +396,9 @@ final class Canvas {
     /// but their label.
     private(set) var roleless: [String]? = []
 
+    /// iOS has no window title bar to clear.
+    var barCleared: Bool? { nil }
+
     /// The maps the window draws live, in sight.
     var maps: [UIView] {
         guard let kind = LiveMap.view else { return [] }
