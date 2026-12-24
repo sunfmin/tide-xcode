@@ -17,7 +17,7 @@ struct KiteNotes: View {
     private func sky(to far: Int, kite: CGRect, _ paper: Int) -> some View {
         SwiftUI.Canvas { context, size in
             let run = Gradient(colors: [color(0x30496D), color(far)])
-            context.fill(Path(CGRect(origin: .zero, size: size)), with: .linearGradient(run, startPoint: .zero, endPoint: CGPoint(x: size.width, y: 0)))
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .linearGradient(run, startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
             context.fill(Path(kite), with: .color(color(paper)))
         }
         .accessibilityHidden(true)
