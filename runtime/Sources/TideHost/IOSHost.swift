@@ -114,8 +114,9 @@ public final class IOSHost: Hosting {
     /// With `simulator`, the app runs in that leased simulator: built for
     /// the simulator, unsigned, installed and launched by `simctl`; it
     /// needs no signing credentials and no session on the console.
+    /// With `named`, the app runs under that process name.
     public init(package: URL, product: String, arguments: [String] = [], scratch: URL, device: Device? = nil, simulator: Simulator? = nil, pool: Pool = .host,
-                environment: [String: String] = ProcessInfo.processInfo.environment) throws {
+                named: String? = nil, environment: [String: String] = ProcessInfo.processInfo.environment) throws {
         try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
         self.scratch = scratch
         self.device = device
@@ -127,6 +128,7 @@ public final class IOSHost: Hosting {
         if device == nil, simulator == nil, let refusal = Console.refusal() { throw HostError.refused(refusal) }
         let package = package.standardizedFileURL
         (builder, app) = try IOSHost.builders(package, product, arguments, forSimulator: simulator != nil)
+        if let named { app.name = named }
         revision = try SceneHost.digest(package)
         let directory = scratch.appendingPathComponent("app-0")
         let (builder, app, signing, revision) = (builder, app, signing, revision)
@@ -159,7 +161,7 @@ public final class IOSHost: Hosting {
         let ios = ["--triple", "arm64-apple-ios\(minimumOS)" + (forSimulator ? "-simulator" : ""), "--sdk", try sdk("--show-sdk-path")]
         let kind = forSimulator ? "ios-simulator" : "ios"
         return (Builder(package: package, product: product, arguments: iOSScratch(arguments, package, kind: kind) + ios, forSimulator: forSimulator),
-                AppBuild(Builder(package: runtimePackage, product: "tide-ios-host",
+                AppBuild(Builder(package: runtimePackage, product: AppBuild.product,
                                  arguments: ["--scratch-path", runtimePackage.appendingPathComponent(".build/\(kind)").path] + ios
                                      + linked(kind, with: version) + (forSimulator ? entitled : []),
                                  forSimulator: forSimulator), sdk: version))
@@ -412,7 +414,7 @@ public final class IOSHost: Hosting {
             try AppBuild.exclusively(library.scratch, of: library.product) {
                 let built = try build(library: library.build, app: app.executable)
                 seconds = built.seconds
-                return try bundle(built.library, built.executable, bundleID: bundleID, revision: revision, build: signing == nil ? buildName(library, revision: revision, app: app.digest ?? "") : nil, in: directory)
+                return try bundle(built.library, built.executable, named: app.name, bundleID: bundleID, revision: revision, build: signing == nil ? buildName(library, revision: revision, app: app.digest ?? "") : nil, in: directory)
             }
         }
         guard let signing else { return (try made().app, seconds) }
@@ -440,15 +442,15 @@ public final class IOSHost: Hosting {
     }
 
     /// Puts `library` and the app's `executable` in an app bundle, unsigned,
-    /// in its wrapper in `directory`; answers the bundle and its library.
+    /// which runs as `named`, in its wrapper in `directory`; answers the bundle and its library.
     /// With `build`, for a simulator: in `directory` itself, as a simulator's
     /// app, `build` naming what it was built from (`IOSHost.buildKey`).
-    static func bundle(_ built: URL, _ executable: URL, bundleID: String, revision: String, build: String? = nil, in directory: URL) throws -> (app: URL, libraries: [URL]) {
+    static func bundle(_ built: URL, _ executable: URL, named: String = AppBuild.product, bundleID: String, revision: String, build: String? = nil, in directory: URL) throws -> (app: URL, libraries: [URL]) {
         let files = FileManager.default
         let bundle = directory.appendingPathComponent(build == nil ? "TideHost.app/Wrapper/TideHost.app" : "TideHost.app")
         let frameworks = bundle.appendingPathComponent("Frameworks")
         try files.createDirectory(at: frameworks, withIntermediateDirectories: true)
-        try files.copyItem(at: executable, to: bundle.appendingPathComponent("tide-ios-host"))
+        try files.copyItem(at: executable, to: bundle.appendingPathComponent(named))
         let library = frameworks.appendingPathComponent(built.lastPathComponent)
         try files.copyItem(at: built, to: library)
         // SwiftPM's resource bundles, where `Bundle.module` finds them in an
@@ -457,7 +459,7 @@ public final class IOSHost: Hosting {
         where resource.pathExtension == "bundle" {
             try files.copyItem(at: resource, to: bundle.appendingPathComponent(resource.lastPathComponent))
         }
-        var info = info(bundleID: bundleID, library: library.lastPathComponent, revision: revision)
+        var info = info(executable: named, bundleID: bundleID, library: library.lastPathComponent, revision: revision)
         if let build {
             info["CFBundleSupportedPlatforms"] = ["iPhoneSimulator"]
             info[IOSHost.buildKey] = build
@@ -469,9 +471,9 @@ public final class IOSHost: Hosting {
 
     /// The app's Info.plist: an iOS app for iPhone and iPad, with one scene,
     /// naming its library and the revision it was built from.
-    static func info(bundleID: String, library: String, revision: String) -> [String: Any] {
+    static func info(executable: String, bundleID: String, library: String, revision: String) -> [String: Any] {
         [
-            "CFBundleExecutable": "tide-ios-host",
+            "CFBundleExecutable": executable,
             "CFBundleIdentifier": bundleID,
             "CFBundleName": "Tide Host",
             "CFBundlePackageType": "APPL",
@@ -493,15 +495,21 @@ public final class IOSHost: Hosting {
 /// runtime's sources changed: a prototype's edit leaves it as it is.
 @MainActor
 final class AppBuild {
+    /// The runtime's product it builds.
+    nonisolated static let product = "tide-ios-host"
     let builder: Builder
+    /// The process name the app runs under, by which macOS counts and names
+    /// its crash reports.
+    var name = product
     /// The version of the SDK it is linked with, which iOS draws it by.
     private let sdk: String
     private var built: (digest: String, file: URL)?
 
     init(_ builder: Builder, sdk: String) { (self.builder, self.sdk) = (builder, sdk) }
 
-    /// What it was last built from: the runtime's digest and the SDK.
-    var digest: String? { built.map { "\($0.digest) \(sdk)" } }
+    /// What it was last built from, the runtime's digest and the SDK, and
+    /// the name it runs under.
+    var digest: String? { built.map { "\($0.digest) \(sdk) \(name)" } }
 
     /// The executable, and the seconds its build took now: none when the
     /// runtime is as it was built. Built holding its scratch path's lock
@@ -509,8 +517,8 @@ final class AppBuild {
     func executable() throws -> (URL, Double) {
         let digest = try SceneHost.digest(builder.package)
         if let built, built.digest == digest { return (built.file, 0) }
-        let (file, seconds) = try AppBuild.exclusively(builder.scratch, of: "tide-ios-host") {
-            try builder.build("tide-ios-host")
+        let (file, seconds) = try AppBuild.exclusively(builder.scratch, of: AppBuild.product) {
+            try builder.build(AppBuild.product)
         }
         built = (digest, file)
         return (file, seconds)
@@ -629,6 +637,8 @@ final class Launched {
     fileprivate let alive: () -> Bool
     private let stop: () -> Void
     private let bundleID: String
+    /// The process name it runs under: its crash reports' first word.
+    private let process: String
     /// When it was launched: a crash report of it is written after.
     private let launched: Date
     /// Whether a command went unanswered within `patience` while the app
@@ -655,6 +665,14 @@ final class Launched {
             return try Launched(app, bundleID: bundleID, on: device, simulator: simulator, in: directory)
         }
     }
+
+    /// The process name `app` runs under, its bundle's executable: `app` is
+    /// a simulator's bundle, or the Mac's and a device's in its wrapper.
+    static func process(of app: URL) -> String {
+        let wrapped = app.appendingPathComponent("WrappedBundle/Info.plist"), own = app.appendingPathComponent("Info.plist")
+        return (NSDictionary(contentsOf: wrapped) ?? NSDictionary(contentsOf: own))?["CFBundleExecutable"] as? String ?? AppBuild.product
+    }
+
     /// What `open` says when an instance of the app runs already.
     static let alreadyRunning = "-10670"
 
@@ -675,7 +693,7 @@ final class Launched {
     /// and catalog.
     init(_ app: URL, bundleID: String, on device: Device?, simulator: Simulator? = nil, in directory: URL) throws {
         let errors = directory.appendingPathComponent("stderr.log")
-        let launched = Date()
+        let launched = Date(), name = Launched.process(of: app)
         let send: (Data) throws -> Void, close: () -> Void, lines: Lines, alive: () -> Bool, stop: () -> Void
         // The app's pid on this Mac, once it says it.
         var pid: Int32 = 0
@@ -745,10 +763,10 @@ final class Launched {
             // machine until a watchdog ends it.
             stop()
             let printed = Launched.console(said, errors)
-            if ended, device == nil, let crash = CrashReport.newest(of: "tide-ios-host", pid: nil, bundleID: bundleID, since: launched) {
+            if ended, device == nil, let crash = CrashReport.newest(of: name, pid: nil, bundleID: bundleID, since: launched) {
                 throw HostError.load("the iOS host's app has ended while starting up: \(crash.summary); its console last printed: \(printed)")
             }
-            throw HostError.load("the iOS host's app \(Launched.silent) \(Int(Launched.patience)) s of its launch, while starting up, before it named its runtime; ended now. \(device == nil && simulator == nil ? Console.refusal().map { "\($0). " } ?? "" : "")\(stuck.map { "\($0). " } ?? "")Its console last printed: \(printed)")
+            throw HostError.load("the iOS host's app \(Launched.silent) \(Int(Launched.patience)) s of its launch, while starting up, before it named its runtime; \(ended && device == nil ? "it had ended, and \(CrashReport.missing(of: name))" : "ended now"). \(device == nil && simulator == nil ? Console.refusal().map { "\($0). " } ?? "" : "")\(stuck.map { "\($0). " } ?? "")Its console last printed: \(printed)")
         }
         guard let runtime = try? JSONDecoder().decode(HostRuntime.self, from: Data(first.utf8)) else {
             stop()
@@ -763,12 +781,12 @@ final class Launched {
         guard let ready = answered, let catalog = ready.catalog else {
             let ended = !alive()
             stop()
-            let crash = ended && device == nil ? CrashReport.newest(of: "tide-ios-host", pid: runtime.pid, bundleID: bundleID, since: launched) : nil
-            throw HostError.load("the iOS host's app answered no catalog\(crash.map { ", having ended: \($0.summary)" } ?? ""). Its console last printed: \(Launched.console(said, errors))")
+            let crash = ended && device == nil ? CrashReport.newest(of: name, pid: runtime.pid, bundleID: bundleID, since: launched)?.summary ?? CrashReport.missing(of: name) : nil
+            throw HostError.load("the iOS host's app answered no catalog\(crash.map { ", having ended: \($0)" } ?? ""). Its console last printed: \(Launched.console(said, errors))")
         }
         (self.catalog, catalogs) = (catalog, ready.catalogs ?? [catalog])
         (self.runtime, self.send, self.close, self.lines, self.errors, self.alive, self.stop) = (runtime, send, close, lines, errors, alive, stop)
-        (self.bundleID, self.launched) = (bundleID, launched)
+        (self.bundleID, self.process, self.launched) = (bundleID, name, launched)
     }
 
     /// The app's answer to `command`, which `doing` names in an error: when
@@ -784,8 +802,8 @@ final class Launched {
                 hung = true
                 return HostReply(error: "the iOS host's app did not answer within \(Int(Launched.patience)) s, in \(doing). Its console last printed: \(printed)")
             }
-            crash = CrashReport.newest(of: "tide-ios-host", pid: runtime.pid, bundleID: bundleID, since: launched)
-            let ended = HostReply(error: "the iOS host's app has ended in \(doing): \(crash?.summary ?? "macOS wrote no crash report of it within \(Int(CrashReport.patience)) s"). Its console last printed: \(printed)")
+            crash = CrashReport.newest(of: process, pid: runtime.pid, bundleID: bundleID, since: launched)
+            let ended = HostReply(error: "the iOS host's app has ended in \(doing): \(crash?.summary ?? CrashReport.missing(of: process)). Its console last printed: \(printed)")
             last = ended
             return ended
         }

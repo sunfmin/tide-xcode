@@ -58,9 +58,10 @@ public final class MacHost: Hosting {
             }
             // One that exited left no report to wait for. macOS names
             // one by the program launched, a copy's by the copy's name.
-            let crash = process.terminationReason == .exit ? nil : CrashReport.newest(of: URL(fileURLWithPath: self.command[0]).lastPathComponent, pid: pid, bundleID: nil, since: drawing.launched)
+            let (name, exited) = (URL(fileURLWithPath: self.command[0]).lastPathComponent, process.terminationReason == .exit)
+            let crash = exited ? nil : CrashReport.newest(of: name, pid: pid, bundleID: nil, since: drawing.launched)
             stopped = .ended(crash)
-            return HostReply(error: "the macOS host has ended in \(asked): \(crash?.summary ?? "it exited \(signal), and macOS wrote no crash report of it")")
+            return HostReply(error: "the macOS host has ended in \(asked): \(crash?.summary ?? (exited ? "it exited \(signal), which leaves no crash report" : "it was ended by signal \(signal), and \(CrashReport.missing(of: name))"))")
         }
     }
 

@@ -18,10 +18,14 @@ struct HostCopy {
 
     /// Removes it, and macOS's crash reports of its name alone.
     func remove() {
-        let (files, reports) = (FileManager.default, CrashReport.directory)
-        try? files.removeItem(at: executable)
-        for name in (try? files.contentsOfDirectory(atPath: reports.path)) ?? [] where name.hasPrefix(executable.lastPathComponent + "-") {
-            try? files.removeItem(at: reports.appendingPathComponent(name))
-        }
+        try? FileManager.default.removeItem(at: executable)
+        CrashReport.remove(of: executable.lastPathComponent)
+    }
+}
+
+extension CrashReport {
+    /// Removes macOS's crash reports of the process name `process` alone.
+    static func remove(of process: String) {
+        for report in held(of: process, in: directory) { try? FileManager.default.removeItem(at: report) }
     }
 }
