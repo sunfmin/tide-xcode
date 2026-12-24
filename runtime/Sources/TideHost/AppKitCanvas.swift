@@ -802,7 +802,9 @@ final class Canvas {
                     guard acted, let frame = Accessibility.frame(element)?.insetBy(dx: -1, dy: -1) else { return [] }
                     return texts.filter { frame.contains($0.frame) }.flatMap { DrawnFonts.of($0.layer) }
                 }
-                let misfit = Evidence.misfit(role: mapped, typeset.words, prompt: false, in: frame.size)
+                let around = Accessibility.frame(element) ?? .null
+                let set = AppLanguage.asDrawn(typeset.words, in: locale, by: texts.filter { !Evidence.own([$0.frame], in: around).isEmpty }.map(\.layer))
+                let misfit = Evidence.misfit(role: mapped, set.words, prompt: false, in: frame.size)
                 found.append(Found(
                     id: mapped == "back" ? nil : Accessibility.string(element, "Identifier"), role: mapped,
                     label: label ?? (mapped == "text" ? text : nil), text: text,
@@ -817,7 +819,7 @@ final class Canvas {
                     // label joining texts of several fonts (a question, its
                     // year and its wrapped answer, combined), which line
                     // each draws is not said: none is held to the widest's.
-                    overflows: misfit.overflows, needs: Canvas.oneFont(typeset.words) ? misfit.needs : nil, wraps: misfit.wraps, drawnTexts: misfit.drawnTexts,
+                    overflows: misfit.overflows, drawnCut: set.cut, needs: Canvas.oneFont(typeset.words) ? misfit.needs : nil, wraps: misfit.wraps, drawnTexts: misfit.drawnTexts, joined: set.words.map(Evidence.pieces) ?? [],
                     rowOfLines: mapped != "text" && Accessibility.fillsARow(element),
                     hit: acted ? Accessibility.selectingRow(element).map(inScene) : nil,
                     symbol: mapped == "button" && control == nil ? Accessibility.frame(element).flatMap { Drawings.symbol(in: $0, of: drawn) }.map(inScene) : nil,
