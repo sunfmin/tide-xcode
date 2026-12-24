@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "What begins to move only after the picture has held still for 50 ms is not waited for.",
+  "source": "docs/adr/0164-a-captures-picture-and-elements-are-of-one-settled-moment.md:24"
+}

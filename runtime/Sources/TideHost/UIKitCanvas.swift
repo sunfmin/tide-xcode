@@ -61,7 +61,7 @@ final class Canvas {
         controlsAnswer = false
         controlsAnswer = Still.wait(within: 5, still: 0, busy: { UIStepper().accessibilityElementCount() == NSNotFound }, shown: { 0 }) {
             RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.005))
-        }
+        }.held
     }
 
     let window: UIWindow
@@ -288,17 +288,12 @@ final class Canvas {
         settle()
     }
 
-    /// How long the controllers shown hold still before a frame is drawn:
-    /// three of the display's frames, as four turns of the run loop can
-    /// pass in one.
-    static let stillFor: TimeInterval = 0.05
-
     /// Turns the run loop while a view controller transition, such as a
     /// navigation push, is under way, or a bar whose title is inline still
     /// has its large title's height, for at most a second: a frame is of
     /// the state reached, never of the way to it. A scroll indicator's fade
     /// is no transition. Nor is a frame drawn until the controllers shown
-    /// have held still for `stillFor`.
+    /// have held still for `Still.held`.
     private func settle() {
         func transitioning(_ controller: UIViewController) -> Bool {
             controller.transitionCoordinator != nil || controller.children.contains(where: transitioning)
@@ -321,7 +316,7 @@ final class Canvas {
             return ["\(ObjectIdentifier(controller)) \(view.convert(view.bounds, to: window))"]
                 + controller.children.flatMap(shown) + (controller.presentedViewController.map(shown) ?? [])
         }
-        Still.wait(within: 1, still: Self.stillFor, busy: { transitioning(container) || lowering(window) }, shown: { shown(container) }) {
+        Still.wait(within: 1, still: Still.held, busy: { transitioning(container) || lowering(window) }, shown: { shown(container) }) {
             RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.005))
         }
         window.layoutIfNeeded()
@@ -337,7 +332,8 @@ final class Canvas {
         window.layoutIfNeeded()
     }
 
-    func png(_ rect: Rect? = nil, scale: Int = 2, opaque: Bool = false) throws -> (png: Data, width: Int, height: Int) {
+    /// The window as drawn, or the part of it `rect` covers.
+    func drawn(_ rect: Rect? = nil, scale: Int = 2, opaque: Bool = false) throws -> Picture {
         let whole = window.bounds
         let bounds = rect.map { CGRect(x: $0.x, y: $0.y, width: $0.width, height: $0.height).intersection(whole) } ?? whole
         beApp()
@@ -354,8 +350,8 @@ final class Canvas {
             }
             window.drawHierarchy(in: whole, afterScreenUpdates: true)
         }
-        guard let png = image.pngData() else { throw HostError.refused("the frame does not encode as PNG") }
-        return (png, Int(bounds.width) * scale, Int(bounds.height) * scale)
+        guard let pixels = image.cgImage?.dataProvider?.data else { throw HostError.refused("the frame has no pixels to read") }
+        return Picture(width: Int(bounds.width) * scale, height: Int(bounds.height) * scale, pixels: pixels as Data, encode: image.pngData)
     }
 
     /// Takes from each glass under `layer` what the content beside it bleeds
