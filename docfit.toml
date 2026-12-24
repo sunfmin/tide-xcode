@@ -2,8 +2,9 @@
 # A QA trial's log is its record: data, as docs/qa/trials.jsonl is
 # (docs/qa/trial.md).
 # The benchmark's apps are its data, frozen (bench/README.md).
-# The sample plans of starting points are test data (ADR 0163).
-ignore = ["docs/qa/v*.md", "bench/*/app/**", "fixtures/starting-points/**"]
+# The sample plans of starting points are test data (ADR 0163),
+# and the trials' of assumptions (ADR 0168).
+ignore = ["docs/qa/v*.md", "bench/*/app/**", "fixtures/starting-points/**", "fixtures/assumptions/**"]
 [documents]
 "README.md" = "readme"
 "skills/tide-xcode/*.md" = "skill"

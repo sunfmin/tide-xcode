@@ -1,0 +1,11 @@
+22:54:53 brief
+22:56:47 Trial before any design: the system has no Latin voice
+22:57:03 Drop the Latin voice: the Italian voice reads, with its own assumptions and trials
+22:58:11 Starting points, first writing, before the fresh call
+22:58:43 Fresh call on the Latin voice: drop; the Italian voice for the prototype, the choice left to the owner
+22:58:43 Design plan: starting points answered after the fresh call, layout, signature, preferences
+22:59:27 Tests for each core task and each end, red: nothing they test is written yet
+22:59:58 The lesson, its lines and the kept list, green on a fake voice
+23:00:41 The Italian voice behind the seam, tried silently on this Mac over all six lines
+23:01:10 The screens: the line with its moving mark, the controls, the kept lines
+23:01:11 Plan follows the drawn screens: red for the mark and Hear alone; the Settings path is an assumption

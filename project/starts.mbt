@@ -315,7 +315,8 @@ pub fn start_problems(plan : String, proofs : Proofs) -> Array[String] {
 
 ///|
 /// What the plan of a directory `new` did not write lacks: core tasks, each
-/// ending in what shows it, and its starting points (`start_problems`).
+/// ending in what shows it, its starting points (`start_problems`) and its
+/// assumptions (`assumption_problems`).
 pub fn outside_problems(
   plan : String,
   sources : Array[(String, String)],
@@ -342,5 +343,5 @@ pub fn outside_problems(
         }
     }
   }
-  [..found, ..start_problems(plan, proofs)]
+  [..found, ..start_problems(plan, proofs), ..assumption_problems(plan)]
 }

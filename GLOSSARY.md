@@ -2,17 +2,18 @@
 
 - A **screen** is a named production SwiftUI view with typed inputs and actions.
 - A **scenario** defines a repeatable initial state, actions and observable expectations in Swift.
-- A **variant** selects a rendering environment: a platform's device, locale, size, appearance or text scale. Its platform alone picks its host.
+- A **variant** is a rendering environment: a platform's device, locale, size, appearance or text scale. Its platform alone picks its host.
 - A **flow** is an ordered path through screens and states that ends in an observable result.
 - A **core flow** is a product-critical path designated for the owner's approval before integration: a **core task**'s scenario, of the plan.
 - A **prototype** runs production views with replaceable local dependencies.
 - **Integration** connects the reviewed path to real services or persistence.
 - A **version** is a durable, reviewable capture in Moonlight.
-- A **visual approval** covers a specified rendering. A **flow approval** covers behavior along a specified path.
+- A **visual approval** covers a rendering, a **flow approval** the behavior along a path.
 - A **guidance entry** is one line of the design catalog: Apple's guidance, or a **taste entry** (kind `taste`: what makes a screen good beyond conformance, with its basis and its source's licence), paraphrased under a stable `AD-` id, with its kind, method, evidence and source.
 - A **design system** is the project's one file of SwiftUI tokens (colors, type, spacing, controls, motion) and the variants every screen covers.
 - An app's **signature** is the one element that shows its subject rather than names it.
 - A **starting point** is a setup people open an app with that changes a core task.
+- An **assumption** is what a core task needs nobody has seen work.
 - **Evidence** is every capture the host made at one source revision. A **capture** is one screen in one state and variant, its digest, elements and height **beyond** it.
 - The **scope** is the captures added or changed (ADR 0037) since the base evidence, the last reviewed.
 - A **review request** binds the scope, the rules' findings and the guidance to a revision under one digest. The reviewer answers it with a **verdict**; `review run` keeps both in a **review record**. It is read as a **verdict request**: each capture's elements and the findings on it in a **detail** file.
@@ -20,7 +21,7 @@
 - A **standing** finding is the last record's on an unchanged capture; **restatement** asks which others repeat it or each other; **reconciliation**, which object to an earlier fix.
 - A **comparison** asks the reviewer which of a changed capture and its **approved** one is better, in one order. Orders agreeing by a clear **margin** settle it better or worse; else a **tie**, the owner's. A **critique** is the owner's one-line reason for rejecting, commenting on or revising a capture.
 - A **run** is a prototype's state on its deterministic world: clock, identifiers, fixtures and pending work.
-- A **host** renders one platform's screens natively, loading a prototype's library and drawing its runs: an **iOS host** iOS and iPadOS, the **macOS host** macOS alone. The macOS host is a process that draws offscreen. The iOS host is an iOS app on a Mac with Apple silicon, signed for development, relaunched on a rebuild. Both are tide-xcode's own, never a project's.
+- A **host** renders one platform's screens natively, loading a prototype's library and drawing its runs: an **iOS host** iOS and iPadOS, the **macOS host** macOS alone. The macOS host is a process that draws offscreen. The iOS host is an iOS app on a Mac with Apple silicon, signed for development, relaunched on a rebuild. Both are tide-xcode's own.
 - The **host build** is the host tide-xcode built from the runtime it carries, named by its version and the runtime's digest; each record a host writes names it in `host_build`.
 - A **target** is the platform and device family a session, flow or capture is for: `ios/iphone`, `ipados/ipad` or `macos/mac`, as the Moonlight profile 1.3 names them. Only a runtime of that platform on a device of that family serves it, or, where its client accepts compatibility mode, the iOS host's app on a Mac.
 - **Compatibility mode** is an iOS app running on a Mac, as the iOS host's does. It serves no iPhone or iPad target.
@@ -32,13 +33,13 @@
 - **Partial** evidence names each platform **left out**: no change passes on it.
 - A **draft** captures named scenarios and variants, to confirm a fix: no review reads it.
 - A **historical** capture is one its platform's own host did not draw, or that names no host: evidence of nothing.
-- A **session** is one client's run, presentation, variant and window in the host, isolated from every other.
+- A **session** is one client's run, presentation, variant and window, isolated from every other.
 - A **project** is an app `tide-xcode new` generated: its **manifest** tide-xcode.json declares its name, platforms, locales, editions, version and core flows.
 - An **edition** is one app built from the project, with a bundle identifier and compilation condition of its own.
 - The **ledger** records the digest of each file as tide-xcode last wrote it, and the **skeleton**, the version of what it writes.
 - A **seed** is a file tide-xcode writes once and the project owns from then on. Every other file it writes is tide-xcode's until edited. The design system and the string catalog are **merged** seeds: an upgrade adds a locale the manifest declares and they lack, keeping every edit.
 - A **conflict** is a file edited since tide-xcode wrote it, or written by someone else, that this build would write otherwise. Its text is offered beside it as <path>.tide-new.
-- A **rollback** undoes the last upgrade.
+- A **rollback** undoes an upgrade.
 - A **check** builds or tests a project on this Mac, on no simulator.
 - The **listing** is a project's store text, per edition and locale, as App Store Connect shows it.
 - A **gap** stands between a project and its delivery: **blocking** when App Store Connect would refuse it, **pending** when only the owner or a device can settle it.

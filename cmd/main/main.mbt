@@ -13,6 +13,7 @@ enum Command {
   Doctor
   Reviewer
   Starts
+  Reconsider
   New
   Inspect
   Upgrade
@@ -72,7 +73,9 @@ let design_topic : @help.Topic = @help.Topic::new(
     #|
     #|The plan names, under `## Core tasks` and before any screen, what a person comes to the app to do: three to five tasks in their words, each line ending in the scenario that shows it, `- Tell what I am holding: `identify``. They are the subject's, never the starter's add, rename and tick off: a field guide's are browse by season, identify, compare look-alikes; a yogurt timer's start a batch, watch it, be told it is set. They are the core tasks of the concept that won (`## Concepts`, above). One of them is its signature interaction, `- Signature interaction: <what it does>, from `<before>`: `<scenario>``, in a scenario of the app's own that performs it, never a starter's flow. A scenario ends on one state, so its captures show the after alone: the line names in `from `…`` the scenario whose state the interaction starts from, and the reviewer reads the two scenarios' captures together, the before and the after (`- Signature interaction: a tap on the disc counts one bead, the numeral rolls from 71 to 72, from `list-loaded`: `count-bead``; a knot's guide, from `knot-opened`: `first-tuck``). The scenarios come from them, the starter's to-do flows deleted where the app has no use for them, and so do the manifest's `core_flows`: these scenarios and no others. `check` holds the plan to it before it builds anything, refusing with `bad_project` a plan without the section, a count outside three to five, a task naming no scenario or one no source declares, a core flow off the tasks or a task in none, and, once the Brief is the app's own, the starter's tasks or exactly the starter's scenarios still kept (ADR 0082), a signature interaction missing from the tasks or performed by a starter's flow (ADR 0091), and any of the starter's editor sheet (`new-item`, `add-item`, `edit-item`), undo bar (`delete-item`) or recovery (`recovered`) left in the sources or tests while no core task names its scenarios, nor a scenario of any name whose steps send what opens or uses it (`.add` or `.edit` the sheet, `.delete` or `.undoDelete` the bar): delete its scenarios, screens, reducer cases and tests, and build the app's own tasks in its place; the list's states stay (ADR 0093). Each flow's tests are a file of its own in `Tests/<Name>AppTests/`, deleted whole with it: the editor sheet's `EditorTests.swift`, the undo bar's `UndoTests.swift` (and of `StarterListTests.swift`, where a sidebar keeps it, the tests named for `UndoBar`), the recovery's `RecoveryTests.swift`. The to-do's tick is none of those flows, and `check` refuses none of it, but an app whose items are not ticked (a log, a reference, a plan, a tool of one value) deletes it: `Item.done`, the `toggle` action and its reducer case, the `complete-item` scenario, the row's circle and the opened item's Mark as Done, and its tests, `TickTests.swift`, whole. `ScenarioTests.swift` holds none of them and passes unedited without them, and no other test sends a tick, but `StarterListTests.swift`'s `TickableRow`, which goes with the sidebar. The view the signature's action changes carries its own feedback on the state it changes: a `.sensoryFeedback(_:trigger:)` on that state and an animation of it (`.animation(_, value:)`, `withAnimation`, `contentTransition`, `matchedGeometryEffect`), so the chart does not swap in one frame. A trigger or value counts when it names a state field the action's reducer case reads or sets (`state.span = span`, `span`) or a field it changes on an item, assigned or by one of Swift's mutating methods (`items[index].days = 0`, so `trigger: item.days` on the item's own view counts; `items[index].done.toggle()`, `item.done`, as with `insert`, `append`, `remove`, `removeAll`, `sort`; through an optional, `items[index].quote?.agreed = true`, `quote` and `agreed` do); `withAnimation` counts around the action too; `check` warns, naming the scenario and what it lacks, when the sources hold neither on it, and a plan line `No haptic, because …` answers the haptic (ADR 0096).
     #|
-    #|The plan names, under `## Starting points`, from where people start who are not set up as you were told: the device and its role, the system, what is installed or allowed, the account, the network, what else is connected, a first open or a return. Each that matters ends every core task in a way through, another way, or a refusal in the app's words, named by its scenario. An app that syncs photos says what a person with no account meets, not a spinner; one that drives a lamp, what it says when the lamp is off or paired to another phone; one on a wall tablet and a phone, which first screen each opens. Write them right after the core tasks, before any screen, then run `tide-xcode starts .`: a fresh call lists its own, and the ones you did not answer come back. `check` refuses a start with no end. The form, and a project `new` did not write: `tide-xcode help starting-points`.
+    #|The plan names, under `## Starting points`, from where people start who are not set up as you were told: the device and its role, the system, what is installed or allowed, the account, the network, what else is connected, a first open or a return. Each that matters ends every core task in a way through, another way, or a refusal in the app's words. An app that syncs photos says what a person with no account meets, not a spinner; one that drives a lamp, what it says when the lamp is off or paired to another phone; one on a wall tablet and a phone, which first screen each opens. Write them before any screen, then run `tide-xcode starts .`: a fresh call names those you did not answer. The form, and a project `new` did not write: `tide-xcode help starting-points`.
+    #|
+    #|The plan lists, under `## Assumptions`, what a core task needs that nobody has seen work: that a keyboard's app can open its page of Settings, that a plant is named right from a photo, that a lamp answers two phones. `tide-xcode inspect .` lists them; try the first before building a screen on it. Only the real thing settles one, or the owner's word. When one fails, or its approach meets a second fault, stop mending: `tide-xcode reconsider .`. The form: `tide-xcode help assumptions`.
     #|
     #|Before writing it, read `tide-xcode help screens`: how good shipped apps lay out each kind of screen (a log, a collection, a collection of words, a plan of a place, a reference, a tool of one value, a conversation, an opened item, a form), in measured numbers. The plan's `## Reference` names the kind its first screen follows, the numbers it takes (how many things the first view shows, the type, the rows, the spacing, what the iPad's and the Mac's width hold), and each departure with its reason in the app's words, a line `- Departs: …` apiece naming the number it departs from; the reviewer reads the same. `review check` measures some of them on the first screen's captures (the rule `reference`, among the rules below): a departure it reads names the number in its words (`things`, `lines`, the `readout`'s `size`, the `Mac`'s or the `iPad`'s window).
     #|
@@ -772,7 +775,58 @@ let starts_topic : @help.Topic = @help.Topic::new(
     #|
     #|## A project `new` did not write
     #|
-    #|A directory with no `tide-xcode.json` needs only `design/plan.md`, with `## Core tasks` and `## Starting points` (and `## Brief`, for `starts`). `tide-xcode check <dir>` then checks those two sections and nothing else, building nothing, and says so in `warnings`. A core task and an end may name there, in the scenario's place, a test in one of its Swift sources, by its function's name (`testSignedOut`, or a function marked `@Test`), or a picture, by its path in the directory (`shots/signed-out.png`).
+    #|A directory with no `tide-xcode.json` needs only `design/plan.md`, with `## Core tasks`, `## Starting points` and `## Assumptions` (and `## Brief`, for `starts` and `reconsider`). `tide-xcode check <dir>` then checks those three sections and nothing else, building nothing, and says so in `warnings`. A core task and an end may name there, in the scenario's place, a test in one of its Swift sources, by its function's name (`testSignedOut`, or a function marked `@Test`), or a picture, by its path in the directory (`shots/signed-out.png`).
+  ),
+)
+
+///|
+/// The topic of the design plan's assumptions (ADR 0168).
+let assumptions_topic : @help.Topic = @help.Topic::new(
+  "assumptions",
+  (
+    #|The design plan's `## Assumptions` (`tide-xcode help design`, The design plan): what must be true for a core task to work and nobody has seen work. Built on for days and tried last, a false one costs all of them; tried first, an hour.
+    #|
+    #|Ask of each core task what it needs of a system page, a permission, a model, an accessory, a service, the oldest device. What you have seen work is none; what you read, remember or expect is one.
+    #|
+    #|## How it is written
+    #|
+    #|Each assumption is these lines, in this order:
+    #|
+    #|```
+    #|- Assumed [task]: Settings opens on the keyboards' own page when the app asks.
+    #|- Approach: the app opens the system's page and waits.
+    #|- Rests on it: `turn-on`, `type-phrase`.
+    #|- If false: a person must find the page alone, and most stop there.
+    #|- Trial: a one-button app on an iPhone that asks for the page.
+    #|- Instead: the path through Settings, drawn in the app.
+    #|```
+    #|
+    #|In the brackets stands what changes if it is false: `concept`, the app is another app; `task`, a core task is done another way or not at all; `screen`, a screen changes and its task stays. `inspect` lists the open ones by it, then by how many tasks rest on them. Assumptions of one way of doing a thing share its `Approach:`, word for word, and their faults count together. `Rests on it:` names each core task by the scenario its line ends in. With none, write `- Nothing assumed: <why>`.
+    #|
+    #|Other apps' are, for a plant guide, `- Assumed [concept]: a leaf is named right nine times in ten from a photo taken indoors.`, its trial thirty photos of plants whose names you know; for a lamp's remote, `- Assumed [screen]: the lamp says within a second that another phone changed it.`, its trial two phones and the lamp.
+    #|
+    #|## What came of it
+    #|
+    #|Add each under its assumption, in the order it happened:
+    #|
+    #|- `- Result: 2026-12-24, failed, real, iPhone 12 on iOS 26.1: Settings opened on its first page.`: `held` or `failed`; `real`, `fixture`, `fake` or `document`; on what; what was seen. The latest `real` one settles it or opens it again, the others settle nothing. Never write `real` of a simulator, a stand-in or a page you read. With only a Mac at hand, what the Mac's own system lacks or fails at is a `real` failure, on that Mac; what works there is no proof of an iPhone: try it on one, or leave it open.
+    #|- `- Fault: 2026-12-25: back from Settings, the app did not see the switch.`: something wrong in the approach, found while building on it.
+    #|- `- Owner: 2026-12-25, accepted: "<their words>"`: the owner takes it as it is. It is theirs to say, never yours. `keep`, `change` or `drop` in its place answers a choice put to them.
+    #|- `- Fresh call:` and `- Asks the owner:` are `reconsider`'s to write.
+    #|
+    #|The trial is thrown away: none of it goes into the app. Its line stays.
+    #|
+    #|## When it fails
+    #|
+    #|A failed `real` result, or a second fault in one approach since it was last answered, stops the mending: `check` refuses until `tide-xcode reconsider <dir>` has asked. On `keep`, repair it and try again. On `change`, write the new way as an approach with assumptions of its own. On `drop`, do so too, and write `- Rests on it: nothing, dropped.` under the old one: refused before a fresh call or the owner has said `drop`.
+    #|
+    #|Where the answer leaves the owner a choice, `inspect` holds it under `owner`: the question, what was seen, the ways open and the one recommended. Put it to them as that, never as a list of faults, and write their answer as an `Owner:` line.
+    #|
+    #|## Integrated
+    #|
+    #|A core task that runs on the real thing is called so by a line in the same section, `- Integrated: `type-phrase`.` `check` refuses it while an assumption the task rests on is open, and `inspect` keeps its core flow `closed`, whatever the owner approved. `check` warns when a screen is built on the assumption to try first.
+    #|
+    #|All of it works in a directory `new` did not write, which needs only `design/plan.md` ([starting-points](help:starting-points)).
   ),
 )
 
@@ -989,7 +1043,9 @@ impl @help.Command for Command with fn help(self) {
         text=(
           #|Answers where a project stands: run it before an upgrade, and before connecting a core flow to a live service. It reads everything and changes nothing.
           #|
-          #|It answers `{"project": <manifest>, "skeleton": {"project": 1, "tool": 1}, "status": "current" | "behind" | "conflict", "files": [{"path", "action"}], "conflicts": ["<path>"], "core_flows": [{"id", "summary", "scenarios", "integration": "open" | "closed", "why": ["<reason>"], "environments": ["<capture drawn off a device, its runtime and limitations>"], "text_sizes": ["<capture or gap in a text size the owner cannot approve>"], "review": [<subject>]}], "modules": [{"module", "requires", "dependency", "live", "environment", "fixtures", "scenarios", "integration": "fixtures", "why"}], "checks": ["<command>"]}`: each file's action is what `upgrade` would do to it, as the topic [project](help:project) lists them. `behind` means an upgrade would write something. It refuses with `not_a_project` on a directory `new` did not make, `newer_skeleton` when a newer tide-xcode wrote it, `bad_project`, `design_system` or `module_document` when its manifest, design system or a module's document has a problem.
+          #|It answers `{"project": <manifest>, "skeleton": {"project": 1, "tool": 1}, "status": "current" | "behind" | "conflict", "files": [{"path", "action"}], "conflicts": ["<path>"], "core_flows": [{"id", "summary", "scenarios", "integration": "open" | "closed", "why": ["<reason>"], "environments": ["<capture drawn off a device, its runtime and limitations>"], "text_sizes": ["<capture or gap in a text size the owner cannot approve>"], "review": [<subject>]}], "modules": [{"module", "requires", "dependency", "live", "environment", "fixtures", "scenarios", "integration": "fixtures", "why"}], "assumptions": {"problems": ["<sentence>"], "open": [{"assumption", "why", "changes", "core_tasks", "results", "approach", "if_false", "trial", "instead"}], "reconsider": ["<approach>"], "owner": [{"approach", "question", "results", "instead", "recommended"}]}, "checks": ["<command>"]}`: each file's action is what `upgrade` would do to it, as the topic [project](help:project) lists them. `behind` means an upgrade would write something. It refuses with `not_a_project` on a directory `new` did not make, `newer_skeleton` when a newer tide-xcode wrote it, `bad_project`, `design_system` or `module_document` when its manifest, design system or a module's document has a problem.
+          #|
+          #|`assumptions` is where the design plan's stand ([assumptions](help:assumptions)): `open`, in the order to try them; `reconsider`, the approaches to put to a fresh call; `owner`, each choice the owner has not answered. A core flow that rests on an open one is `closed`. In a directory with a `design/plan.md` and no `tide-xcode.json` it answers `assumptions` alone.
           #|
           #|A core flow's integration is `open` only when the owner approved, in Moonlight, every capture of its scenarios and its recorded flow as they are now (ADR 0005). Connect a live service to a core flow only while it answers `open`; every other path goes on as its own review allows. To judge it, pass `--verdicts` with what `moonlight verdicts` answers and `--captures` with the manifest.json `tide-xcode host <dir> captures` wrote for the project's sources as they are, once per host the project's platforms need. For a project on iPhone or iPad and on the Mac:
           #|
@@ -1154,7 +1210,7 @@ impl @help.Command for Command with fn help(self) {
           #|
           #|`--no-build` stops before the first check: it refuses what it refuses before them (the design plan's, the catalog's keys), in the same words, reading only the sources, and otherwise answers `pass` with `steps` empty. It builds nothing and runs in seconds, so a pre-flight runs it outside any queue.
           #|
-          #|In a directory with a `design/plan.md` and no `tide-xcode.json` it checks that plan's core tasks and starting points alone, and says so in `warnings` ([starting-points](help:starting-points)).
+          #|In a directory with a `design/plan.md` and no `tide-xcode.json` it checks that plan's core tasks, starting points and assumptions alone, and says so in `warnings` ([starting-points](help:starting-points)).
         ),
         args=[
           @help.Arg::positional("dir", help="The project's directory."),
@@ -1209,6 +1265,24 @@ impl @help.Command for Command with fn help(self) {
           #|It reads `design/plan.md` alone, so any directory that holds one will do. One call is given the plan's `## Brief` and `## Core tasks` and nothing else; a second, given its list and the plan's `## Starting points`, says which the plan leaves unanswered. It answers `{"reviewer", "named": [{"start", "task", "meets"}], "findings": [{"start", "task", "meets", "why"}], "seconds": [<each call's>]}` and exits 0 with findings too: they are the author's to weigh, and block nothing. It records nothing: keep the answer with `> starts.json`.
           #|
           #|It refuses with `bad_project`, calling nobody, while the plan's own starting points are missing or not whole, as `check` does, but for a scenario not built yet; and with `reviewer_unavailable` as `tide-xcode reviewer` does.
+        ),
+        args=[
+          @help.Arg::positional(
+            "dir",
+            help="The directory that holds `design/plan.md`.",
+          ),
+        ],
+      )
+    Reconsider =>
+      @help.CommandHelp::new(
+        "reconsider",
+        group=by_the_agent,
+        text=(
+          #|Asks a fresh reviewer whether to keep, change or drop each approach of the design plan whose assumption failed or that met a second fault: run it in place of another repair, when `check` says so ([assumptions](help:assumptions)).
+          #|
+          #|It reads `design/plan.md` alone, so any directory that holds one will do. Each call is given the brief, the core tasks that rest on the approach, what was seen and the alternatives, and nothing of what the author prefers. It answers `{"reviewer", "approaches": [{"approach", "answer": "keep" | "change" | "drop", "why", "owner": "<a question for the owner>" | null}]}`, and writes each answer into the plan as a `- Fresh call:` line under the approach's assumptions, with a `- Asks the owner:` line where the choice is the owner's: `inspect` then holds it under `owner`, with what was seen and the way recommended. With no approach due it calls nobody and answers none.
+          #|
+          #|It refuses with `bad_project`, calling nobody, while the plan's assumptions are not whole; and with `reviewer_unavailable` as `tide-xcode reviewer` does, the answers it had already kept.
         ),
         args=[
           @help.Arg::positional(
@@ -1578,6 +1652,7 @@ fn manual() -> @help.Help[Command] {
       Review,
       Reviewer,
       Starts,
+      Reconsider,
       Webdriver,
       Live,
       Service,
@@ -1621,6 +1696,7 @@ fn manual() -> @help.Help[Command] {
   .constant("mac_serif", @project.scripts_without_serif(on_mac=true))
   .topic(concepts_topic)
   .topic(starts_topic)
+  .topic(assumptions_topic)
   .table("start_kind", @project.StartKind::all())
   .topic(verdicts_topic)
   .table("action", @project.Action::all())
@@ -1863,6 +1939,12 @@ fn request(
       match some("dir") {
         Some(dir) => Ok(Starts(dir~))
         None => Err("`starts` takes the directory whose design plan it reads")
+      }
+    Reconsider =>
+      match some("dir") {
+        Some(dir) => Ok(Reconsider(dir~))
+        None =>
+          Err("`reconsider` takes the directory whose design plan it reads")
       }
     Clean =>
       match some("dir") {

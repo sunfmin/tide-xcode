@@ -1,0 +1,1 @@
+Lector: an iPhone app for people learning Latin by ear. It shows a line of Caesar or Ovid, reads it aloud in Latin with the iPhone's own Latin voice, offline, and marks each word as it is spoken. A person taps a word to hear it again slowly, and keeps the lines they want to come back to. One feeling: a patient teacher.

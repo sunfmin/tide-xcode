@@ -199,13 +199,21 @@ async fn undrawn(
 
 ///|
 /// `inspect`: where the project stands, and each core flow's integration,
-/// changing nothing.
+/// changing nothing. In a directory with a plan and no manifest, where the
+/// plan's assumptions stand alone. A flow that rests on an open one is closed,
+/// whatever the owner approved (ADR 0168).
 async fn inspect(
   dir : String,
   verdicts~ : String?,
   captures~ : Array[String],
   approved~ : Array[String],
 ) -> @core.Answer {
+  let plan = existing(at(dir, @project.plan_path))
+  if plan is Some(plan) && !@fs.exists(at(dir, @project.manifest_path)) {
+    let answer : Json = { "assumptions": @project.assumptions_json(plan) }
+    return Replied(answer.stringify())
+  }
+  let plan = plan.unwrap_or("")
   let seen = see(dir)
   let (steps, _) = @project.plan(seen.files, seen.ledger, seen.disk)
   Inspected(
@@ -223,10 +231,23 @@ async fn inspect(
     ),
     undrawn=FixedArray::from_array(undrawn(dir, seen.manifest)),
     integration=FixedArray::from_array(
-      integration(dir, seen.manifest, verdicts~, captures~, approved~).map(
-        answered,
-      ),
+      integration(dir, seen.manifest, verdicts~, captures~, approved~).map(d => {
+        let i = answered(d)
+        let open = seen.manifest.core_flows
+          .iter()
+          .filter(f => f.id == d.flow)
+          .flat_map(f => f.scenarios.iter())
+          .flat_map(s => @project.unproved(plan, s).iter())
+          .to_array()
+        if open.is_empty() {
+          i
+        } else {
+          let why = FixedArray::from_array([..i.why, ..open])
+          { ..i, open: false, why, }
+        }
+      }),
     ),
+    assumptions=@project.assumptions_json(plan).stringify(),
   )
 }
 

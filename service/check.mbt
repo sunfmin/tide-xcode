@@ -120,8 +120,8 @@ async fn step(
 /// plural form a locale never draws. With `no_build`, it
 /// stops before the first check: what it
 /// refuses then reads only the sources, so it runs in seconds outside any
-/// queue. In a directory with a plan and no manifest, the plan's starting points
-/// alone (`check_outside`).
+/// queue. In a directory with a plan and no manifest, the plan's own
+/// sections alone (`check_outside`).
 async fn check(dir : String, no_build~ : Bool) -> @core.Answer {
   if !@fs.exists(at(dir, @project.manifest_path)) {
     guard existing(at(dir, @project.plan_path)) is Some(plan) else {
@@ -163,9 +163,17 @@ async fn check(dir : String, no_build~ : Bool) -> @core.Answer {
     )
     // Each core task's end from each starting point (ADR 0163).
     tasks.append(@project.start_problems(plan, Scenarios(sources)))
+    // No core task integrated on what nobody has seen work (ADR 0168).
+    tasks.append(@project.assumption_problems(plan))
   }
   let warnings = match plan {
-    Some(plan) => @project.signature_warnings(plan, sources)
+    Some(plan) => {
+      let found = @project.signature_warnings(plan, sources)
+      if @project.built_too_soon(plan, Scenarios(sources)) is Some(warning) {
+        found.push(warning)
+      }
+      found
+    }
     None => []
   }
   // Each screenshot the listing names that no scenario declares, which
@@ -203,7 +211,7 @@ async fn check(dir : String, no_build~ : Bool) -> @core.Answer {
   if !tasks.is_empty() {
     let refused = @core.Answer::bad_project(
       tasks,
-      fix="correct the design plan's concepts, core tasks or starting points, the app's scenarios or the manifest's core flows as the message says, then run `check` again",
+      fix="correct the design plan's concepts, core tasks, starting points or assumptions, the app's scenarios or the manifest's core flows as the message says, then run `check` again",
     )
     return merged(Some(refused), keys).unwrap_or(refused)
   }

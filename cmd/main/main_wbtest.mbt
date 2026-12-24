@@ -208,6 +208,7 @@ test "each command's arguments are the request they name" {
       ),
     ),
     (["starts", "d"], Starts(dir="d")),
+    (["reconsider", "d"], Reconsider(dir="d")),
     (["upgrade", "d", "--rollback"], Upgrade(dir="d", verb=Rollback)),
     (
       ["version", "d", "--bump", "minor", "--dry-run"],

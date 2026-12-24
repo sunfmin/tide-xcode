@@ -1,6 +1,7 @@
 ///|
-/// The design plan's starting points in a directory `new` did not write,
-/// which has no manifest: what `check` answers there, its plan at `plan`.
+/// The design plan's core tasks, starting points and assumptions in a
+/// directory `new` did not write, which has no manifest: what `check` answers
+/// there, its plan at `plan`.
 /// Nothing else of it is checked, as its answer says.
 async fn check_outside(dir : String, plan : String) -> @core.Answer {
   let pictures = []
@@ -9,16 +10,27 @@ async fn check_outside(dir : String, plan : String) -> @core.Answer {
       pictures.push(path)
     }
   }
-  let found = @project.outside_problems(plan, swift_in(dir), pictures)
+  let sources = swift_in(dir)
+  let found = @project.outside_problems(plan, sources, pictures)
   if !found.is_empty() {
     return @core.Answer::bad_project(
       found,
       fix="correct `\{@project.plan_path}` as the message says, then run `check` again",
     )
   }
-  Built(steps=[], strings=[], samples=[], warnings=[
-    "`\{dir}` holds no `\{@project.manifest_path}`, so only the core tasks and starting points of its `\{@project.plan_path}` were checked: nothing was built or tested",
-  ])
+  let warnings = [
+    "`\{dir}` holds no `\{@project.manifest_path}`, so only the core tasks, starting points and assumptions of its `\{@project.plan_path}` were checked: nothing was built or tested",
+  ]
+  if @project.built_too_soon(plan, Outside(sources~, pictures~))
+    is Some(warning) {
+    warnings.push(warning)
+  }
+  Built(
+    steps=[],
+    strings=[],
+    samples=[],
+    warnings=FixedArray::from_array(warnings),
+  )
 }
 
 ///|

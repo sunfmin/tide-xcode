@@ -16,11 +16,19 @@ import {
 // Values
 pub fn assets(Manifest, @tokens.DesignSystem) -> Array[File]
 
+pub fn assumption_form_problems(String) -> Array[String]
+
+pub fn assumption_problems(String) -> Array[String]
+
+pub fn assumptions_json(String) -> @json.Json
+
 pub fn at_work(String, String, dirs~ : Array[String], asker~ : Int32) -> Array[String]
 
 pub fn behind(Array[Step], String, String) -> String?
 
 pub let build_products : FixedArray[String]
+
+pub fn built_too_soon(String, Proofs) -> String?
 
 pub let check_dir : String
 
@@ -116,6 +124,10 @@ pub fn read_screenshots(@json.Json) -> Array[Screenshot] raise @input.InputError
 
 pub fn readiness(Manifest, yaml~ : String, privacy~ : String?, icon~ : Bool, sources~ : Array[(String, String)], listing~ : Array[Gap], screenshots~ : Array[Gap]) -> (Array[Signing], Array[Gap])
 
+pub fn reconsider_questions(String) -> Array[(String, @json.Json)]
+
+pub fn reconsidered(String, String, @json.Json, on~ : String) -> String?
+
 pub let retired_hosts : Array[String]
 
 pub let reviewed_evidence_dir : String
@@ -195,6 +207,8 @@ pub fn undrawn(String?, Array[String]) -> Array[Undrawn]
 pub fn unjudged_screens(Array[(String, String)], Array[String]) -> String?
 
 pub fn unnamed_screenshots(Manifest, Array[Shot], Array[(String, String)]) -> Array[Gap]
+
+pub fn unproved(String, String) -> Array[String]
 
 pub fn untranslated(Manifest, Array[File], Array[Step], Array[(String, String)]) -> Array[Untranslated]
 

@@ -21,6 +21,10 @@ let frame_plan : String =
   #|- From frame off, offline, `send`: a way through, it waits and is sent later, `send-queued`.
   #|- From frame off, offline, `showing`, `remove`: another way, the last picture shown is kept here, `last-shown`.
   #|
+  #|## Assumptions
+  #|
+  #|- Nothing assumed: each part was seen working with a frame.
+  #|
 
 ///|
 /// Sources declaring every scenario `frame_plan` names.
@@ -165,7 +169,7 @@ test "with no manifest an end and a core task may name a test or a picture, and 
     is [_],
   )
   assert_true(
-    @project.outside_problems("# Plan\n", tests, pictures) is [tasks, starts] &&
+    @project.outside_problems("# Plan\n", tests, pictures) is [tasks, starts, _] &&
     tasks.contains("## Core tasks") &&
     starts.contains("## Starting points"),
   )

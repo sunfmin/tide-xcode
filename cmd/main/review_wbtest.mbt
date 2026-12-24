@@ -135,7 +135,7 @@ async test "help design is the workflow a newcomer reads whole, under 40 KB: the
   for
     topic in [
       "taste", "layout", "concepts", "captures", "rules", "scripts", "verdicts",
-      "starting-points",
+      "starting-points", "assumptions",
     ] {
     assert_true(out.contains("`tide-xcode help \{topic}`"), msg=topic)
     let (code, page, err) = run(["help", topic])
@@ -1203,6 +1203,8 @@ async test "help design asks for the design plan before any screen is built, rev
       "the manifest's `core_flows`: these scenarios and no others", "A scenario ends on one state, so its captures show the after alone",
       "from `list-loaded`: `count-bead``", "The plan names, under `## Starting points`",
       "An app that syncs photos", "one that drives a lamp", "one on a wall tablet and a phone",
+      "The plan lists, under `## Assumptions`", "a keyboard's app", "a plant is named right",
+      "a lamp answers two phones",
     ] {
     assert_true(out.contains(line), msg=line)
   }

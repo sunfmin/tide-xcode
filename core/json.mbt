@@ -78,6 +78,7 @@ pub impl ToJson for Request with fn to_json(self) {
       }
     Clean(dir~) => { "command": "clean", "dir": Json::string(dir) }
     Starts(dir~) => { "command": "starts", "dir": Json::string(dir) }
+    Reconsider(dir~) => { "command": "reconsider", "dir": Json::string(dir) }
     Evidence(dir~, platforms~) =>
       {
         "command": "evidence",
@@ -314,6 +315,7 @@ pub impl @json.FromJson for Request with fn from_json(json, path) {
       Upgrade(dir=field(object, "dir", path), verb=Rollback)
     ("clean", _) => Clean(dir=field(object, "dir", path))
     ("starts", _) => Starts(dir=field(object, "dir", path))
+    ("reconsider", _) => Reconsider(dir=field(object, "dir", path))
     ("check", _) =>
       Check(
         dir=field(object, "dir", path),
@@ -548,7 +550,7 @@ pub impl ToJson for Answer with fn to_json(self) {
         "reviewer": optional_json(reviewer),
         "findings": ToJson::to_json(findings),
       }
-    Replied(text) => @json.parse(text) catch { _ => Json::string(text) }
+    Replied(text) => reread(text)
     Stopped(url~, requests~) =>
       { "stopped": ToJson::to_json(url), "requests": ToJson::to_json(requests) }
     Live(project~, kept~, platforms~) =>
@@ -650,6 +652,7 @@ pub impl ToJson for Answer with fn to_json(self) {
       untranslated~,
       undrawn~,
       integration~,
+      assumptions~,
     ) =>
       {
         "project": ToJson::to_json(manifest),
@@ -687,6 +690,7 @@ pub impl ToJson for Answer with fn to_json(self) {
         "modules": Json::array(
           Array::from_fixed_array(manifest.modules).map(module_json),
         ),
+        "assumptions": reread(assumptions),
         "checks": ToJson::to_json(checks),
       }
     RolledBack(restored~, removed~, kept~) =>
@@ -828,6 +832,14 @@ fn module_json(m : @project.Module) -> Json {
     "why": Json::string(
       "its flow runs on its fixtures; the app integrates it by passing `\{live}` where it takes a `\{dependency}`\{configured}",
     ),
+  }
+}
+
+///|
+/// The JSON an answer holds as `text`; the text itself when it is none.
+fn reread(text : String) -> Json {
+  @json.parse(text) catch {
+    _ => Json::string(text)
   }
 }
 

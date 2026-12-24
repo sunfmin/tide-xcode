@@ -1,0 +1,7 @@
+22:54:53 brief
+22:56:16 Plan: the brief and its riskiest assumption, tried first; Vision on this Mac lists no Georgian
+23:00:21 Plan: years only, the photo stands for the name; tasks, starts and layout follow from the trial
+23:00:52 Tests: one per core task and per end, red, with the words they hold the app to
+23:02:25 Logic: shelf, its files and the label's year, tests green; a slow first reading never holds the sheet
+23:03:04 Screens: shelf, adding sheet, opened bottle, camera, and the empty, failed and camera-off states
+23:03:13 Screens: the sell button says how many are left; sold out is read; the plan keeps what the picture changed

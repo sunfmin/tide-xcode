@@ -1,0 +1,1 @@
+Marani: an iPhone app for a small wine shop in Tbilisi. The keeper photographs a bottle's label, printed in Georgian, the phone's own text recognition reads the name and the year off it, offline, and the bottle is on the shelf list, to be counted down as it is sold. One feeling: quick, one hand busy.

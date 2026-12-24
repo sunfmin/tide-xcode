@@ -77,6 +77,12 @@ What differs between the people who open the app and changes what they must do, 
 - From nothing kept yet, `edit-item`, `complete-item`: another way, there is nothing to rename or tick, so the screen offers the first item, `list-empty`.
 - From the list does not load, `add-item`, `edit-item`, `complete-item`: refused, "The server didn’t answer. Check your connection and try again.", Try Again under it, `list-failure`.
 
+## Assumptions
+
+What a core task needs that nobody has seen work, each with what breaks if it is false, the cheapest trial that settles it and what the app does instead (`tide-xcode help assumptions`). Write your app's before its screens and try the first that `tide-xcode inspect` lists before building on it.
+
+- Nothing assumed: every part is the system's own, seen working in this starter on each platform it targets.
+
 ## Tokens
 
 - Tint: the design system's `accent`, on every interactive element but a delete, and nothing else (AD-159), lighter in dark mode so it reads as text there; `accent.fill` under white, on a prominent button, a selected row and a switch that is on (`.tint(DesignTokens.Colors.accentFill)` on its `Toggle`, whose knob is white), as no one dark-mode value does both (AD-075). All other colors but the quiet text's are the system's semantic ones, so dark mode and increased contrast follow on their own (AD-182).
