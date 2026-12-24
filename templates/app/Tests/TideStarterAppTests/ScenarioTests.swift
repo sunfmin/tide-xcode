@@ -133,11 +133,12 @@ final class ScenarioTests: XCTestCase, ReadsTheSample {
     #if os(macOS)
     /// The Mac window is titled as the root says (`AppRoot.windowTitle(in:)`,
     /// the starter's the item beside the list), and by the list with nil; its toolbar holds the same items in every scenario, the +
-    /// among them: none comes or goes as loading ends.
+    /// among them: none comes or goes as loading ends, but for the way back
+    /// from a drawing's opened part (`uneven(_:)`).
     @MainActor
     func testEveryScenariosWindowIsTitledByWhatItShowsUnderOneToolbar() {
         let shown = TideStarter.scenarios.map { ($0.id, $0.finish.state) }
-        var toolbars: [String: Int] = [:]
+        var toolbars: [Toolbar] = []
         for (id, state) in shown {
             // Derived from what the scenario ends on, not from its id, by the
             // root's own notion of the window's title: a scenario an app adds
@@ -158,10 +159,48 @@ final class ScenarioTests: XCTestCase, ReadsTheSample {
                 window.layoutIfNeeded()
             }
             XCTAssertEqual(window.title, title, id)
-            toolbars[id] = window.toolbar?.items.count
+            toolbars.append(Toolbar(id: id, opened: !state.path.isEmpty, leading: window.toolbar?.items.map(\.isNavigational) ?? []))
         }
-        XCTAssertEqual(toolbars.count, shown.count)
-        XCTAssertEqual(Set(toolbars.values).count, 1, "\(toolbars)")
+        XCTAssertNil(Self.uneven(toolbars))
+    }
+
+    /// A scenario's toolbar: whether an item is opened in it, and for each
+    /// of its items, in order, whether it stands at the leading end, before
+    /// the title (`.navigation`).
+    struct Toolbar {
+        let id: String, opened: Bool, leading: [Bool]
+    }
+
+    /// How `toolbars` differ, or nil where they are one. Those with an item
+    /// opened may all hold one more than the rest, first at the leading end:
+    /// the way back from a part opened in its drawing (`tide-xcode help
+    /// screens`, The opened part of a drawing). Never the only one: a window
+    /// with no item has no toolbar, and its title bar grows as one comes.
+    static func uneven(_ toolbars: [Toolbar]) -> String? {
+        let opened = Set(toolbars.filter(\.opened).map(\.leading)), rest = Set(toolbars.filter { !$0.opened }.map(\.leading))
+        let back = Set(rest.map { [true] + $0 })
+        if opened.union(rest).count == 1 || rest.count == 1 && rest != [[]] && opened == back { return nil }
+        return "a toolbar item comes or goes between scenarios: \(toolbars.map { "\($0.id) \($0.leading.count)" })"
+    }
+
+    /// The way back comes with the opened part; nothing else comes or goes.
+    func testOnlyTheWayBackFromAnOpenedPartComesAndGoes() {
+        func differ(_ first: [Bool], _ loading: [Bool], _ opened: [Bool], _ other: [Bool]) -> Bool {
+            Self.uneven([
+                Toolbar(id: "list-loaded", opened: false, leading: first), Toolbar(id: "list-loading", opened: false, leading: loading),
+                Toolbar(id: "detail", opened: true, leading: opened), Toolbar(id: "detail-other", opened: true, leading: other),
+            ]) != nil
+        }
+        XCTAssertFalse(differ([false], [false], [false], [false]), "Hide Inspector, in every state")
+        XCTAssertFalse(differ([false], [false], [true, false], [true, false]), "the way back")
+        XCTAssertFalse(differ([], [], [], []), "no toolbar at all")
+        XCTAssertTrue(differ([], [], [true], [true]), "the bar grows as the way back comes")
+        XCTAssertTrue(differ([false], [], [true, false], [true, false]), "+ comes as loading ends")
+        XCTAssertTrue(differ([false], [false], [true], [true]), "+ goes as the way back comes")
+        XCTAssertTrue(differ([false], [false], [false, false], [false, false]), "another item comes with the part")
+        XCTAssertTrue(differ([false], [false], [true, true, false], [true, true, false]), "one beside the way back")
+        XCTAssertTrue(differ([false], [false], [true, false], [false]), "a part without its way back")
+        XCTAssertTrue(differ([true, false], [true, false], [false], [false]), "a way back with nothing open")
     }
 
     /// The window cannot be made smaller than the root's least size, below
