@@ -2826,6 +2826,27 @@ why = "the signals that write an account are listed in one array, those four not
 why_forever = true
 
 [[promise]]
+name = "a-drawings-states-keep-its-size-over-the-free-room"
+says = "For the empty, loading and failed states of such a screen AD-194 leads over AD-164."
+source = "docs/adr/0162-a-drawings-states-keep-its-size-over-the-free-room.md:7"
+check = ["test the reviewer is told a drawing's empty, loading and failed states keep its loaded size and place, over AD-164, and asks for no picture larger in one state alone"]
+why = "No concurrency: it is a sentence the reviewer is told, read off the instructions, which no order of events changes."
+
+[[promise]]
+name = "bare-rooms-fix-holds-in-every-state"
+says = "Where the bare room is worth a remark, its fix holds in every state: a larger picture in the loaded screen too, or the scene's ground carried down to the window's foot."
+source = "docs/adr/0162-a-drawings-states-keep-its-size-over-the-free-room.md:9"
+check = ["test the reviewer is told a drawing's empty, loading and failed states keep its loaded size and place, over AD-164, and asks for no picture larger in one state alone"]
+why = "No concurrency: it is a sentence the reviewer is told, read off the instructions, which no order of events changes."
+
+[[promise]]
+name = "with-no-loaded-capture-only-a-small-picture-is-raised"
+says = "A review split in parts may hold no loaded capture of a variant: the reviewer then raises only a small picture in the middle of a blank window."
+source = "docs/adr/0162-a-drawings-states-keep-its-size-over-the-free-room.md:33"
+check = ["test the reviewer is told a drawing's empty, loading and failed states keep its loaded size and place, over AD-164, and asks for no picture larger in one state alone"]
+why = "No concurrency: it is a sentence the reviewer is told, read off the instructions, which no order of events changes."
+
+[[promise]]
 name = "ad-231-opens-a-long-drawing-at-the-place-its-words-name"
 says = "where a drawing is longer than the window and the screen's words speak of one place in it, it opens with that place in view, the words and the act with it, and comes back when the place moves on; or it is drawn whole, smaller."
 source = "docs/adr/0160-a-long-drawing-opens-at-the-place-its-words-name.md:9"

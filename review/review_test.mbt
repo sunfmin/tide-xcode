@@ -3387,6 +3387,22 @@ test "the reviewer is told the chevron after a drawing's part is the sign help s
 }
 
 ///|
+test "the reviewer is told a drawing's empty, loading and failed states keep its loaded size and place, over AD-164, and asks for no picture larger in one state alone" {
+  let told = @review.instructions
+  assert_true(told.contains(@review.drawing_states_rule))
+  for
+    line in [
+      "AD-194 leads there, over AD-164", "no fault of either entry, however much of the window it is",
+      "No `fix` makes the picture larger, or moves it, in one of these states alone",
+      "a larger picture in the loaded screen too", "the ground of the scene carried down to the window's foot",
+      "a small picture in the middle of a blank window where the loaded one is large, is still AD-194's",
+      "With no loaded capture of that variant in scope, raise only a small picture in the middle of a blank window",
+    ] {
+    assert_true(@review.drawing_states_rule.contains(line), msg=line)
+  }
+}
+
+///|
 test "the reviewer is told iPhone Duo keeps an 84 pt column for its bars, empty on a top-level screen, as help layout gives it" {
   let told = @review.instructions
   assert_true(told.contains(@review.duo_column_rule))
