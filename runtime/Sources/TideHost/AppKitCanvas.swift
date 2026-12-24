@@ -829,6 +829,7 @@ final class Canvas {
                 let own = mapped == "text" ? Drawings.rendered(in: around, joining: typeset.words.map { Evidence.pieces(of: $0).count } ?? 1, of: drawn) : (layers: [], box: nil)
                 rendered += own.layers
                 let set = AppLanguage.asDrawn(typeset.words, in: locale, by: texts.filter { !Evidence.own([$0.frame], in: around).isEmpty }.map(\.layer) + own.layers)
+                let title = mapped == "text" ? Canvas.cutTitle(element, typeset.words) : (ended: false, edge: nil)
                 let misfit = Evidence.misfit(role: mapped, set.words, prompt: false, in: CGSize(width: frame.width, height: own.box?.height ?? frame.height))
                 found.append(Found(
                     id: mapped == "back" ? nil : Accessibility.string(element, "Identifier"), role: mapped,
@@ -837,14 +838,14 @@ final class Canvas {
                     enabled: !acted || Canvas.enabled(element, of: control), heading: role == "AXHeading",
                     selected: acted && Accessibility.selected(element), part: control != nil || Canvas.ofTable(element),
                     multiline: mapped == "text_field" && Canvas.multiline(element),
-                    cut: mapped == "text" ? Canvas.cutTitle(element, typeset.words) : nil,
+                    cut: title.edge,
                     // Broken inside a word, as on iOS (`Evidence.misfit`).
                     broken: misfit.broken,
                     // The sidebar sets each text of a row to one line. Of a
                     // label joining texts of several fonts (a question, its
                     // year and its wrapped answer, combined), which line
                     // each draws is not said: none is held to the widest's.
-                    overflows: misfit.overflows, drawnCut: set.cut, needs: Canvas.oneFont(typeset.words) ? misfit.needs : nil, wraps: misfit.wraps, drawnTexts: misfit.drawnTexts, joined: set.words.map(Evidence.pieces) ?? [],
+                    overflows: misfit.overflows || title.ended, drawnCut: set.cut || title.ended, needs: Canvas.oneFont(typeset.words) ? misfit.needs : nil, wraps: misfit.wraps, drawnTexts: misfit.drawnTexts, joined: set.words.map(Evidence.pieces) ?? [],
                     rowOfLines: mapped != "text" && Accessibility.fillsARow(element),
                     hit: acted ? Accessibility.selectingRow(element).map(inScene) : nil,
                     symbol: mapped == "button" && control == nil ? Accessibility.frame(element).flatMap { Drawings.symbol(in: $0, of: drawn) }.map(inScene) : nil,
@@ -882,21 +883,24 @@ final class Canvas {
         return Evidence.titled(found)
     }
 
-    /// The edge past which a view of the title bar cuts the glyphs of
-    /// `words`, those of the window's title `element`, by more than a point:
+    /// Whether AppKit ends the window's title `element` in an ellipsis, as
+    /// its field says: its accessibility frame is as tall as the bar, in
+    /// which no one line is told. And the edge past which a view of the
+    /// title bar cuts the glyphs of `words`, its own, by more than a point:
     /// AppKit gives a title the line of the app's language, lower than the
     /// letters of some others (Burmese in an English app), and no room past
     /// the line's ends, where Nastaliq's first گ has its stroke (macOS
-    /// 27.3). Nil for any other element.
-    private static func cutTitle(_ element: NSObject, _ words: NSAttributedString?) -> String? {
-        guard let words, let field = (Accessibility.real(element) as? NSCell)?.controlView as? NSTextField else { return nil }
+    /// 27.3). Neither for any other element.
+    private static func cutTitle(_ element: NSObject, _ words: NSAttributedString?) -> (ended: Bool, edge: String?) {
+        guard let words, let field = (Accessibility.real(element) as? NSCell)?.controlView as? NSTextField else { return (false, nil) }
         let line = CTLineCreateWithAttributedString(words)
         let glyphs = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds), width = CTLineGetTypographicBounds(line, nil, nil, nil)
         let baseline = field.firstBaselineOffsetFromTop
-        // The field is as wide as its line, or ends it in an ellipsis: these
-        // are not then the glyphs drawn.
-        let whole = width <= field.bounds.width, start = field.bounds.midX - width / 2
-        return sequence(first: field, next: \.superview).filter(\.clipsToBounds).lazy.compactMap { room in
+        // The field is as wide as its line and its insets, or ends the line in
+        // an ellipsis: these are not then the glyphs drawn.
+        let whole = field.cell?.expansionFrame(withFrame: field.bounds, in: field).isEmpty != false, start = field.bounds.midX - width / 2
+        let ended = !whole && [.byTruncatingHead, .byTruncatingMiddle, .byTruncatingTail].contains(field.lineBreakMode)
+        let edge: String? = sequence(first: field, next: \.superview).filter(\.clipsToBounds).lazy.compactMap { room in
             // The field is flipped: down is more.
             let shown = field.convert(room.bounds, from: room)
             if baseline - glyphs.minY > shown.maxY + 1 { return "bottom" }
@@ -905,6 +909,7 @@ final class Canvas {
             if start + glyphs.minX < shown.minX - 1 { return "left" }
             return start + glyphs.maxX > shown.maxX + 1 ? "right" : nil
         }.first
+        return (ended, edge)
     }
 
     /// The screen frame the scroll area `element` shows its content in: its

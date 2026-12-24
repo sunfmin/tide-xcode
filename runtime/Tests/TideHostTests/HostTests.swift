@@ -1626,8 +1626,8 @@ final class HostTests: XCTestCase {
     /// AppKit clips a title at the end of its line. Right to left, the
     /// stroke of a first گ that rises past it is cut and گیا reads لیا, in
     /// a running app as in the capture (a probe, macOS 27.3), which says so;
-    /// an en space before the letter gives the stroke its room. One
-    /// ended in an ellipsis is cut at no edge.
+    /// an en space before the letter gives the stroke its room. One too
+    /// long for its bar is ended in an ellipsis: truncated, cut at no edge.
     func testAMacTitleWhoseFirstStrokePassesItsLinesEndIsCutThere() throws {
         for (title, cut) in [("گیا کام", "right"), ("\u{2002}گیا کام", nil)] as [(String, String?)] {
             let drawn = try windowTitle(title, in: "ur")
@@ -1635,8 +1635,11 @@ final class HostTests: XCTestCase {
             XCTAssertEqual(drawn.read.cut, cut, title)
             XCTAssertEqual(drawn.read.truncated, cut != nil, title)
         }
-        let long = Array(repeating: "گیا کام", count: 40).joined(separator: " ")
-        XCTAssertNil(try windowTitle(long, in: "ur").read.cut, "ended in an ellipsis")
+        for (locale, words) in [("en", "Renew it"), ("ar", "تجديد جواز"), ("ur", "گیا کام"), ("ur", "Renew it")] {
+            let long = try windowTitle(Array(repeating: words, count: 40).joined(separator: " "), in: locale).read
+            XCTAssertNil(long.cut, "\(locale) \(words): ended in an ellipsis")
+            XCTAssertTrue(long.truncated, "\(locale) \(words): \(long)")
+        }
     }
 
     /// `title` as a Mac window's in `locale`: the height of its line, the

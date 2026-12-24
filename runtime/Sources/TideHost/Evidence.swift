@@ -180,7 +180,7 @@ struct Found {
     /// cut, if the pixels where it draws them show an ellipsis.
     var overflows = false
     /// Drawn with an ellipsis its words do not hold, where the canvas tells
-    /// it (`AppLanguage.asDrawn`).
+    /// it (`AppLanguage.asDrawn`, `Canvas.cutTitle`).
     var drawnCut = false
     /// The width a button's, a link's or a toggle's widest text needs on one
     /// line (`Evidence.misfit`): cut, if a line of words it draws is
