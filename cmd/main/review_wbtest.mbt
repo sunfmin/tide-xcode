@@ -3004,7 +3004,7 @@ async test "help scripts says why what a person wrote is drawn in another langua
       "Urdu, Kashmiri and Punjabi in Pakistan write the Arabic script in Nastaliq",
       "Bulgarian, Serbian, Bashkir and Yakut", "`Text(verbatim:)`, what a person wrote, carries none",
       "End the root view with `.typesetInItsLocale()`", "an app that already exists adds that line after its `upgrade`",
-      "`.typesettingLanguage(locale.language)`",
+      "`.typesettingLanguage(locale.language)`", "For Punjabi in Pakistan declare `pa-Aran`, not `pa-Arab`",
     ] {
     assert_true(said.contains(line), msg=line)
   }
