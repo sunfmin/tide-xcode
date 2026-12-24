@@ -26,6 +26,13 @@ public protocol Hosting: AnyObject {
     /// Launches the app again once it has `stopped`, with no session open,
     /// a hung one ended first; a launch that fails throws.
     func relaunch() throws
+    /// The language the app is started in to draw `variant`; nil for the one
+    /// it starts in unasked, and where the host does not start it by language.
+    func language(for variant: Variant) -> String?
+}
+
+extension Hosting {
+    public func language(for variant: Variant) -> String? { nil }
 }
 
 /// Why a host's app answers no more (`Hosting.stopped`).
@@ -102,6 +109,10 @@ public final class IOSHost: Hosting {
     /// need not declare (`HostCommand.store`).
     private var stores: [String: Variant] = [:]
     private var loads = 0
+    /// Whether each variant is drawn in an app started in its language, and
+    /// the one the app was started in; none, the system's.
+    private let byLanguage: Bool
+    private var language: String?
     private var watcher: SourceWatcher?
 
     /// Builds, signs and launches the iOS host's app on the prototype
@@ -114,14 +125,18 @@ public final class IOSHost: Hosting {
     /// With `simulator`, the app runs in that leased simulator: built for
     /// the simulator, unsigned, installed and launched by `simctl`; it
     /// needs no signing credentials and no session on the console.
-    /// With `named`, the app runs under that process name.
-    public init(package: URL, product: String, arguments: [String] = [], scratch: URL, device: Device? = nil, simulator: Simulator? = nil, pool: Pool = .host,
+    /// With `named`, the app runs under that process name. `byLanguage`
+    /// starts the app again, its sessions gone, for a variant whose language
+    /// gives a text another line (docs/adr/0161): for captures, not for
+    /// sessions open side by side, which one app holds; a device's never is.
+    public init(package: URL, product: String, arguments: [String] = [], scratch: URL, device: Device? = nil, simulator: Simulator? = nil, pool: Pool = .host, byLanguage: Bool = false,
                 named: String? = nil, environment: [String: String] = ProcessInfo.processInfo.environment) throws {
         try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
         self.scratch = scratch
         self.device = device
         self.simulator = simulator
         self.pool = pool
+        self.byLanguage = byLanguage && device == nil
         signing = simulator == nil ? try IOSHost.signing(environment, for: device, pool: pool, scratch: scratch) : nil
         // Before the build, not after it: launched with no session on the
         // console, the app writes nothing until a watchdog ends it.
@@ -209,7 +224,8 @@ public final class IOSHost: Hosting {
     /// it: it is one host's at a time.
     /// A simulator runs one app of the iOS host at a time, the first, as
     /// its window is the one it shows: its lease makes it this run's alone.
-    static func launch(_ candidates: [String], of pool: Pool = .host, first: (app: URL, seconds: Double)? = nil, on device: Device?, simulator: Simulator? = nil, in directory: URL,
+    /// `speaking` are the arguments of the language it starts in.
+    static func launch(_ candidates: [String], of pool: Pool = .host, speaking: [String] = [], first: (app: URL, seconds: Double)? = nil, on device: Device?, simulator: Simulator? = nil, in directory: URL,
                        claims: Claims = .shared, assemble: (String) throws -> (app: URL, seconds: Double)) throws -> (Launched, String, Double) {
         if let device {
             let bundle = try first ?? assemble(candidates[0])
@@ -218,7 +234,7 @@ public final class IOSHost: Hosting {
         if let simulator {
             let bundle = try first ?? assemble(candidates[0])
             Mark(.draw).say()
-            return (try Launched.start(bundle.app, bundleID: candidates[0], simulator: simulator, in: directory), candidates[0], bundle.seconds)
+            return (try Launched.start(bundle.app, bundleID: candidates[0], simulator: simulator, speaking: speaking, in: directory), candidates[0], bundle.seconds)
         }
         if let refusal = Console.refusal() { throw HostError.refused(refusal) }
         _ = Claims.endOnExit
@@ -237,7 +253,7 @@ public final class IOSHost: Hosting {
             left.removeAll { $0 == candidate }
             do {
                 let bundle = try candidate == candidates[0] ? first ?? assemble(candidate) : assemble(candidate)
-                let launched = try Launched.start(bundle.app, bundleID: candidate, on: nil, in: directory)
+                let launched = try Launched.start(bundle.app, bundleID: candidate, on: nil, speaking: speaking, in: directory)
                 claims.launched(candidate, app: launched.runtime.pid)
                 return (launched, candidate, bundle.seconds)
             } catch {
@@ -260,6 +276,14 @@ public final class IOSHost: Hosting {
         var reply: HostReply
         if command.command == .reload {
             reply = HostReply(reload: reload())
+        } else if let wanted = command.drawn(in: catalog.variants).map(language(for:)), wanted != language {
+            language = wanted
+            sessions = [:]
+            if let error = reload().error {
+                reply = HostReply(error: "the iOS host's app did not start in \(wanted ?? "the system's language"): \(error)")
+            } else {
+                return handle(command)
+            }
         } else if let running {
             reply = running.ask(command, doing: doing(command))
             if command.command == .catalog { reply.runtime = runtime }
@@ -279,6 +303,15 @@ public final class IOSHost: Hosting {
         reply.ms = Monotonic.since(start)
         reply.id = command.id
         return reply
+    }
+
+    /// The languages the app's system is set to, the first the one it
+    /// starts in.
+    private var languages: [String] { simulator == nil ? Locale.preferredLanguages : [Simulator.language] }
+
+    public func language(for variant: Variant) -> String? {
+        guard byLanguage, let own = languages.first else { return language }
+        return AppLanguage.toStart(in: Locale(identifier: variant.locale), besides: Locale.Language(identifier: own))
     }
 
     /// What `command` asks the app, as its error names it: the command, its
@@ -319,7 +352,7 @@ public final class IOSHost: Hosting {
         let before = bundleID
         defer { if bundleID != before, simulator == nil { Claims.shared.release(before) } }
         do {
-            (launched, bundleID, _) = try IOSHost.launch([bundleID] + pool.bundleIDs.filter { $0 != bundleID }, of: pool, first: bundle, on: device, simulator: simulator, in: directory) {
+            (launched, bundleID, _) = try IOSHost.launch([bundleID] + pool.bundleIDs.filter { $0 != bundleID }, of: pool, speaking: AppLanguage.arguments(language, after: languages), first: bundle, on: device, simulator: simulator, in: directory) {
                 try IOSHost.assemble(self.builder, self.app, self.signing, bundleID: $0, revision: revision, in: directory)
             }
         } catch {
@@ -657,12 +690,12 @@ final class Launched {
     /// at launch, saying so on stderr: on a loaded Mac its first write of a
     /// preference has hung in cfprefsd for 20 minutes, while the next
     /// launch started at once (docs/adr/0021-captures.md).
-    static func start(_ app: URL, bundleID: String, on device: Device? = nil, simulator: Simulator? = nil, in directory: URL) throws -> Launched {
+    static func start(_ app: URL, bundleID: String, on device: Device? = nil, simulator: Simulator? = nil, speaking: [String] = [], in directory: URL) throws -> Launched {
         do {
-            return try Launched(app, bundleID: bundleID, on: device, simulator: simulator, in: directory)
+            return try Launched(app, bundleID: bundleID, on: device, simulator: simulator, speaking: speaking, in: directory)
         } catch let error where "\(error)".contains(silent) {
             FileHandle.standardError.write(Data("tide-host: \(error); launching it again, once\n".utf8))
-            return try Launched(app, bundleID: bundleID, on: device, simulator: simulator, in: directory)
+            return try Launched(app, bundleID: bundleID, on: device, simulator: simulator, speaking: speaking, in: directory)
         }
     }
 
@@ -691,7 +724,7 @@ final class Launched {
     /// Launches `app` as a new instance, on `device`, in `simulator` or on
     /// this Mac, its stdio's files in `directory`, and reads its runtime
     /// and catalog.
-    init(_ app: URL, bundleID: String, on device: Device?, simulator: Simulator? = nil, in directory: URL) throws {
+    init(_ app: URL, bundleID: String, on device: Device?, simulator: Simulator? = nil, speaking: [String] = [], in directory: URL) throws {
         let errors = directory.appendingPathComponent("stderr.log")
         let launched = Date(), name = Launched.process(of: app)
         let send: (Data) throws -> Void, close: () -> Void, lines: Lines, alive: () -> Bool, stop: () -> Void
@@ -736,9 +769,9 @@ final class Launched {
                 // The app opens the pipes itself; it ends at the end of its
                 // input, which ends with this process however it ends.
                 try simulator.install(app, bundleID: bundleID)
-                pid = try simulator.launch(bundleID, stdio: directory, errors: errors)
+                pid = try simulator.launch(bundleID, speaking, stdio: directory, errors: errors)
             } else {
-                let opened = try Command.run(Launched.open(app, in: directory))
+                let opened = try Command.run(Launched.open(app, in: directory) + speaking)
                 guard opened.status == 0 else {
                     throw HostError.load("the iOS host's app did not launch: \(opened.output.trimmingCharacters(in: .whitespacesAndNewlines)) (an iOS app runs only on a Mac with Apple silicon, signed for it)")
                 }

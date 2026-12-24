@@ -78,17 +78,14 @@ public enum Captures {
         var unread: [Uncovered] = []
         let total = catalog.scenarios.count * (drawable.count - unscaled.count)
         log(Mark(.draw, drawn: 0, total: total).line)
-        // One device class after another, each scenario in it: the iOS
-        // host leases one simulator at a time, of the class it draws
-        // (docs/adr/0074-simulators-from-simhangar.md). A Mac's are one.
-        var classes: [String] = []
-        for variant in drawable where !classes.contains(variant.platform) { classes.append(variant.platform) }
+        // Each scenario in one run of the host's app, then in the next.
+        let runs = runs(of: host, drawing: drawable).map { $0.map { drawable[$0] } }
         // The scenarios that crashed the app, none drawn again, and the crashes.
         var ended: Set<String> = []
         var crashes: [CrashReport] = []
-        devices: for (at, device) in classes.enumerated() {
+        runs: for (at, run) in runs.enumerated() {
             scenarios: for scenario in catalog.scenarios where !ended.contains(scenario.id) {
-                for variant in drawable where variant.platform == device && !unscaled.contains(variant) && !unread.contains(where: { $0.variant == variant.id }) {
+                for variant in run where !unscaled.contains(variant) && !unread.contains(where: { $0.variant == variant.id }) {
                     let path = out.appendingPathComponent("\(scenario.id)/\(variant.id).png").path
                     let (named, store): (String?, Variant?) = given == nil ? (variant.id, nil) : (nil, variant)
                     let said = "tide-host: session \(session(scenario.id, named, store)): scenario \(scenario.id), variant \(variant.id), device \(variant.platform)"
@@ -125,12 +122,12 @@ public enum Captures {
                             }
                             do { try host.relaunch() } catch let launch {
                                 guard !captures.isEmpty else { throw launch }
-                                // Those before it lack the classes after this one.
-                                let left = at + 1 < classes.count ? catalog.scenarios[...] : catalog.scenarios.drop(while: { $0.id != scenario.id })
+                                // Those before it lack the runs after this one.
+                                let left = at + 1 < runs.count ? catalog.scenarios[...] : catalog.scenarios.drop(while: { $0.id != scenario.id })
                                 for left in left where crashed[left.id] == nil {
                                     crashed[left.id] = "\(left.id == scenario.id ? "\(said): \(fault); " : "")not drawn: \(launch)"
                                 }
-                                break devices
+                                break runs
                             }
                             if again {
                                 retried = true
@@ -149,12 +146,40 @@ public enum Captures {
                 }
             }
         }
+        // In whichever run each was drawn, a device class's scenario after
+        // scenario, its variants as they are listed.
+        let places = parted(Array(drawable.indices), by: { drawable[$0].platform }).flatMap { device in
+            catalog.scenarios.flatMap { scenario in device.map { "\(scenario.id)/\(drawable[$0].id)" } }
+        }
+        let place = Dictionary(zip(places, places.indices)) { first, _ in first }
+        func at(_ capture: Capture) -> Int { place["\(capture.scenario)/\(capture.variant)"] ?? places.count }
+        captures.sort { at($0) < at($1) }
         let manifest = Manifest(prototype: catalog.prototype, revision: host.revision, host: host.platform.rawValue, captures: captures,
                                 uncovered: refused + unscaled.map(Captures.unscaled) + unread, failing: failing(catalog, captures), crashed: crashed)
         // No picture made it where every scenario crashed.
         try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         try encoder.encode(Stamped(manifest, by: hostBuild)).write(to: out.appendingPathComponent("manifest.json"))
         return manifest
+    }
+
+    /// The places in `variants` of those that each run of `host`'s app
+    /// draws: one device class after another, as the iOS host leases one
+    /// simulator at a time (docs/adr/0074-simulators-from-simhangar.md), a
+    /// Mac's being one, and in each a language the app is started in after
+    /// another.
+    @MainActor
+    static func runs(of host: any Hosting, drawing variants: [Variant]) -> [[Int]] {
+        parted(Array(variants.indices), by: { variants[$0].platform }).flatMap { parted($0, by: { host.language(for: variants[$0]) }) }
+    }
+
+    /// `places` in parts of one `key` each, in the order each key comes.
+    private static func parted<Key: Equatable>(_ places: [Int], by key: (Int) -> Key) -> [[Int]] {
+        var parts: [(key: Key, places: [Int])] = []
+        for at in places {
+            let key = key(at)
+            if let part = parts.firstIndex(where: { $0.key == key }) { parts[part].places.append(at) } else { parts.append((key, [at])) }
+        }
+        return parts.map(\.places)
     }
 
     /// `scenario`'s finished frame, in `variant` or as the store screenshot
@@ -377,19 +402,18 @@ public enum Screenshots {
         for shot in plan.shots where !declared.contains(shot.scenario) && !unknown.contains(shot.scenario) {
             unknown.append(shot.scenario)
         }
-        var captures: [Capture] = []
-        var uncovered: [Refused] = []
+        var captures: [Int: Capture] = [:]
+        let uncovered = unknown.isEmpty ? plan.shots.compactMap { shot in shot.variant.refusal(on: host.platform).map { Refused(path: shot.path, reason: $0) } } : []
         if unknown.isEmpty {
-            for shot in plan.shots {
-                if let why = shot.variant.refusal(on: host.platform) {
-                    uncovered.append(Refused(path: shot.path, reason: why))
-                    continue
-                }
-                captures.append(try Captures.capture(host, shot.scenario, store: shot.variant, scale: shot.scale, to: shot.path))
+            for at in Captures.runs(of: host, drawing: plan.shots.map(\.variant)).joined() {
+                let shot = plan.shots[at]
+                if shot.variant.refusal(on: host.platform) != nil { continue }
+                captures[at] = try Captures.capture(host, shot.scenario, store: shot.variant, scale: shot.scale, to: shot.path)
             }
         }
+        let taken = plan.shots.indices.compactMap { captures[$0] }
         return Taken(prototype: catalog.prototype, revision: host.revision, unknown: unknown, declared: declared,
-                     captures: captures, uncovered: uncovered, failing: Captures.failing(catalog, captures))
+                     captures: taken, uncovered: uncovered, failing: Captures.failing(catalog, taken))
     }
 }
 #endif

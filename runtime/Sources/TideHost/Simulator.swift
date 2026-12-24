@@ -110,12 +110,15 @@ public struct Simulator: Equatable, Sendable {
         _ = try Simulator.simctl(["install", udid, app.path])
     }
 
-    /// Launches `bundleID`, ending the one running, its stdio the pipes in
-    /// `stdio` and its stderr `errors`; answers its pid on this Mac.
-    func launch(_ bundleID: String, stdio: URL, errors: URL) throws -> Int32 {
+    /// The language every simulator leased is set to.
+    static let language = "en"
+
+    /// Launches `bundleID` with `arguments`, ending the one running, its stdio
+    /// the pipes in `stdio` and its stderr `errors`; answers its pid on this Mac.
+    func launch(_ bundleID: String, _ arguments: [String] = [], stdio: URL, errors: URL) throws -> Int32 {
         var environment = ProcessInfo.processInfo.environment
         environment["SIMCTL_CHILD_" + CommandLoop.stdioVariable] = stdio.path
-        let said = try Command.simulate(["launch", "--terminate-running-process", "--stderr=\(errors.path)", udid, bundleID], environment: environment)
+        let said = try Command.simulate(["launch", "--terminate-running-process", "--stderr=\(errors.path)", udid, bundleID] + arguments, environment: environment)
         // "dev.tidexcode.host: 92204".
         guard said.status == 0, let pid = said.output.split(separator: ":").last.flatMap({ Int32($0.trimmingCharacters(in: .whitespacesAndNewlines)) }) else {
             throw HostError.load("the iOS host's app did not launch in the \(family) simulator \(udid): \(said.output.trimmingCharacters(in: .whitespacesAndNewlines))")
@@ -192,7 +195,7 @@ public final class SimulatorHosts: Hosting {
     /// when it names none or one no simulator draws, which that host refuses.
     static func deviceClass(of command: HostCommand, opened: Set<String>, variants: [Variant], current: String) -> String {
         if let session = command.session, opened.contains(session) { return current }
-        let platform = command.store?.platform ?? command.variant.flatMap { id in variants.first { $0.id == id }?.platform }
+        let platform = command.drawn(in: variants)?.platform
         return platform.flatMap { Variant.devices[$0]?.host == .iOS ? $0 : nil } ?? current
     }
 
@@ -239,6 +242,8 @@ public final class SimulatorHosts: Hosting {
         self.changed = changed
         host?.watch(changed)
     }
+
+    public func language(for variant: Variant) -> String? { host?.language(for: variant) }
 
     public var stopped: Stop? { host?.stopped }
 

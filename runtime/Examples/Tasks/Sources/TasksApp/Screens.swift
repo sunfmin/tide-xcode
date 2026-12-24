@@ -15,7 +15,7 @@ struct TasksRoot: View {
             NavigationStack {
                 Form {
                     LabeledContent {
-                        Text(Date(timeIntervalSince1970: 1_800_000_000), format: .dateTime.month(.wide)).semantic(TasksID.due)
+                        Text(Date(timeIntervalSince1970: 1_800_000_000), format: .dateTime.month(.wide)).font(.body).semantic(TasksID.due)
                     } label: {
                         Text("Due", bundle: .module)
                     }

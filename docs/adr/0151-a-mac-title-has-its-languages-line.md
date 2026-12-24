@@ -25,7 +25,7 @@ A title bar clips a title where its line ends too, in AppKit's `NSToolbarPrimary
 
 The title drawn by the host itself, past its line: it would hide the cut an English app does make.
 
-The process's language changed for each variant: a process reads it once, as it starts.
+The process's language changed for each variant: a process reads it once, as it starts. Captures are since drawn by a process started in it ([ADR 0161](0161-a-capture-is-drawn-by-an-app-started-in-its-language.md)); `serve` still needs this.
 
 ## Limits
 
