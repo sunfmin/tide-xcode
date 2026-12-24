@@ -659,7 +659,9 @@ async test "inspect, upgrade and check tell of a plural form a locale never draw
 /// of those it names and lists or is given, any whose dates or direction are
 /// not the fallback's. Then `nearest <code>` for each `<code>=<locale>` it is
 /// given whose locale it has, in the script and region it takes the code to
-/// be of.
+/// be of. And `astray <code>-<script> <locale>` for each
+/// `<code>-<script>=<locale>` whose locale it lacks, or has in another
+/// script, where it has that locale's language in the script named.
 let served_codes : String =
   #|import Foundation
   #|
@@ -668,7 +670,8 @@ let served_codes : String =
   #|    day.formatted(Date.FormatStyle(date: .complete, time: .omitted, locale: Locale(identifier: id)))
   #|}
   #|func full(_ id: String) -> [Substring] { Locale.Language(identifier: id).maximalIdentifier.split(separator: "-") }
-  #|let pairs = CommandLine.arguments.dropFirst().map { $0.split(separator: "=").map(String.init) }
+  #|let given = CommandLine.arguments.dropFirst().map { $0.split(separator: "=").map(String.init) }
+  #|let pairs = given.filter { !$0[0].contains("-") }
   #|let ids = Locale.availableIdentifiers
   #|let listed = Set(ids.compactMap { Locale(identifier: $0).language.languageCode?.identifier })
   #|let letters = "abcdefghijklmnopqrstuvwxyz".map(String.init)
@@ -684,6 +687,14 @@ let served_codes : String =
   #|let locales = Set(ids.map(full))
   #|for pair in pairs where locales.contains(full(pair[1])) && full(pair[0]).dropFirst() == full(pair[1]).dropFirst() {
   #|    print("nearest \(pair[0])")
+  #|}
+  #|let written = Set(locales.map { $0.prefix(2) })
+  #|for pair in given where pair[0].contains("-") {
+  #|    let near = full(pair[1])
+  #|    let wanted = [near[0], full(pair[0])[1]]
+  #|    if written.contains(wanted[...]) && !(locales.contains(near) && near.prefix(2) == wanted[...]) {
+  #|        print("astray \(pair[0]) \(pair[1])")
+  #|    }
   #|}
 
 ///|
@@ -707,14 +718,28 @@ async test "locale_warnings names every language Foundation has no data for, and
   @scratch.with_dir("served", async fn(root) {
     let codes = every_code()
     // The locale each warning names, then the nearest, where it names one.
-    let warned = @project.locale_warnings(FixedArray::from_array(codes)).map(w => {
-      w.split("`").map(p => p.to_owned()).to_array()
-    })
+    let warnings = (locales : Array[String]) => {
+      @project.locale_warnings(FixedArray::from_array(locales)).map(w => {
+        w.split("`").map(p => p.to_owned()).to_array()
+      })
+    }
+    let warned = warnings(codes)
     let near = warned.filter(w => w.length() > 3)
+    // Each of those in each script the platform has two of for a language.
+    let named = []
+    for w in near {
+      for script in ["Adlm", "Arab", "Cyrl", "Hans", "Hant", "Latn"] {
+        named.push("\{w[1]}-\{script}")
+      }
+    }
+    let scripted = warnings(named)
     put("\{root}/served.swift", served_codes)
     let ran = @process.run(
       "swift",
-      ["\{root}/served.swift", ..near.map(w => "\{w[1]}=\{w[3]}")],
+      [
+        "\{root}/served.swift",
+        ..[..near, ..scripted].map(w => "\{w[1]}=\{w[3]}"),
+      ],
       stdout=Collect,
     )
     let lines = ran
@@ -723,7 +748,7 @@ async test "locale_warnings names every language Foundation has no data for, and
       .split("\n")
       .map(l => l.to_owned())
       .to_array()
-    let served = lines.filter(l => !l.has_prefix("nearest "))
+    let served = lines.filter(l => !l.contains(" "))
     // The cause: Egyptian Arabic, whose nearest is Arabic's.
     assert_true(served.contains("ar") && !served.contains("arz"))
     // Each code that differs, not two lists of hundreds.
@@ -738,6 +763,7 @@ async test "locale_warnings names every language Foundation has no data for, and
       near.map(w => w[1]).filter(c => !lines.contains("nearest \{c}")),
       [],
     )
+    assert_eq(lines.filter(l => l.has_prefix("astray ")), [])
   })
 }
 
