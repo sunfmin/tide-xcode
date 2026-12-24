@@ -1,4 +1,4 @@
-# 0149 · The system's bar over an app's own ground is `mac_title_bar`
+# 0150 · The system's bar over an app's own ground is `mac_title_bar`
 
 Accepted 2026-12-24, Claude for Felix, from the QA trial of 0.1.223 (Kuein, a floured table drawn to the window's edges). The Mac's title bar lay on it as a pale band with a hard edge, the one artificial line on the screen. `help layout` had the fix, the author did not find it, and one review of two said so, as an item nothing had to be done about. It adds to [ADR 0127](0127-a-mac-windows-title-bar-is-its-contents.md).
 
