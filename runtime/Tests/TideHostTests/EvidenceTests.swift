@@ -386,6 +386,46 @@ final class EvidenceTests: XCTestCase {
         XCTAssertFalse(broken(name, [], CGSize(width: narrow, height: height), shown: 8))
     }
 
+    /// A name whose last word is joined to a chevron (U+2060, U+00A0, an
+    /// image) is measured as it is drawn, not with the image's name iOS says
+    /// there, "Parwan Forward": a kite fight's name drawn whole on seven
+    /// lines, and one in Dari on two, whose letters do not read back, are
+    /// not broken (a 2026-12-24 QA trial of 0.1.220, iPhone Duo's outer
+    /// display and iPhone, at large); a word itself too wide is. The boxes
+    /// and lines are those iOS 27.2 draws, the Dari one a point taller, as
+    /// macOS sets its lines.
+    func testANameJoinedToASymbolIsBrokenOnlyWhereAWordOfItIs() {
+        func broken(_ name: String, frame: CGSize, drawn box: CGSize, _ lines: [String]) -> Bool {
+            let rest = ["Jan 8", "cut at 240 m"], font: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 11, weight: .semibold)]
+            let said = Evidence.joined(([name + "\u{2060}\u{A0}Forward"] + rest).map { NSAttributedString(string: $0, attributes: font) })
+            let label = ([name + "\u{2060}\u{A0}\u{FFFC}"] + rest).joined(separator: ", ")
+            let misfit = Evidence.misfit(role: "button", Evidence.symbolsAsDrawn(said, label: label), prompt: false, in: frame)
+            let found = [Found(id: "long-name", role: "button", label: label, frame: CGRect(origin: CGPoint(x: 10, y: 196), size: frame), broken: misfit.broken, needs: misfit.needs, drawnTexts: misfit.drawnTexts, font: TextFont(name: ".SFUI-Semibold", points: 11))]
+            let at = CGRect(origin: CGPoint(x: 12, y: 240), size: box), under = CGRect(x: 60, y: at.maxY, width: 33.5, height: 15.5)
+            let texts = [Drawings.Words(shown: at, whole: at, lines: lines)] + Drawings(words: [under, under.offsetBy(dx: -30, dy: 15.5)]).texts
+            return Evidence.elements(found, png: Data(), scale: 1, window: CGSize(width: 466, height: 678), drawings: Drawings(texts: texts))[0].broken == true
+        }
+        let outer = CGSize(width: 114.5, height: 207.5)
+        XCTAssertFalse(broken("Haji Abdul Rahman’s youngest son and his two cousins from Kart-e Parwan", frame: outer, drawn: CGSize(width: 85, height: 123.5),
+                              ["Haji Abdul", "Rahman’s", "youngest son", "and his two", "cousins from", "Kart-e", "Parwan \u{FFFC}"]))
+        XCTAssertFalse(broken("حبیب · ۲۷ قوس", frame: CGSize(width: 114.5, height: 96.5), drawn: CGSize(width: 64.5, height: 40.5), ["ﺣٮ$ٮ\"ﺐ ·", "۲۷ ڡ(ﻮس"]))
+        XCTAssertTrue(broken("Haji Parwanzada", frame: outer, drawn: CGSize(width: 45.5, height: 69.5), ["Haji", "Par--", "wan--", "zada \u{FFFC}"]))
+    }
+
+    /// Each image a label's texts hold is one U+FFFC, whatever it is named,
+    /// in the font it was said in; a label the attributed one does not
+    /// follow, or that holds none, leaves it as said.
+    func testAnImageInALabelIsItsSymbolNotItsName() {
+        func drawn(_ said: String, _ label: String) -> String { Evidence.symbolsAsDrawn(NSAttributedString(string: said), label: label).string }
+        XCTAssertEqual(drawn("Go Back, then (Forward)", "Go \u{FFFC}, then (\u{FFFC})"), "Go \u{FFFC}, then (\u{FFFC})")
+        XCTAssertEqual(drawn("Forward", "Backward \u{FFFC}"), "Forward")
+        XCTAssertEqual(drawn("Move Forward", "Move Forward"), "Move Forward")
+        // A line cut of the symbol's width alone is still short of its need.
+        let font: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 17)], frame = CGSize(width: 100, height: 40)
+        let needs = ["Nasir", "Nasir\u{FFFC}"].compactMap { Evidence.misfit(role: "button", NSAttributedString(string: $0, attributes: font), prompt: false, in: frame).needs }
+        XCTAssertEqual(needs[1] - needs[0], Evidence.lineHeight(17), accuracy: 0.5)
+    }
+
     /// The lines of a drawing, matched to the words said: a blank or a mark
     /// that draws nothing is passed over, and a hyphen the words lack is
     /// the system's; other words, or not all of them, match none.
@@ -2094,6 +2134,13 @@ final class MacCanvasInkTests: XCTestCase {
         try LitButtons.check(elements(LitButtons(), height: 700), "Mac")
     }
 
+    /// A text that runs onto another ground is read on the one it shows
+    /// least on, and has no color where its words may be lost in it; a
+    /// shape clear of its words, or a sky that runs, changes nothing.
+    func testWordsThatRunOntoADrawingAreReadOnIt() throws {
+        try KiteNotes.check(elements(KiteNotes(), height: 400), "Mac")
+    }
+
     /// A button's words are read for an ellipsis where their letters are
     /// drawn, never in what it draws under them, whole or scrolled under the
     /// head of its list; one a line limit cuts still is `truncated`.
@@ -2295,6 +2342,26 @@ final class MacCanvasInkTests: XCTestCase {
         XCTAssertTrue(drawn.contains { $0.id == "pa" }, "\(drawn)")
         XCTAssertEqual(drawn.first { $0.id == "ma" }?.overlaps, [Overlap(words: "Ma", over: "Ga", element: "ga")], "\(overlaps)")
         XCTAssertEqual(drawn.filter { $0.overlaps != nil }.map(\.id), ["ma"], "\(overlaps)")
+    }
+
+    /// Texts drawn over each other are of the smallest element that shows
+    /// them as its own words: none a Mac sheet hides, no stock control's
+    /// part and nothing that holds no words, however small.
+    func testOverlapsAreOfNoHiddenElementNorAPartNorAPicture() {
+        let box = CGRect(x: 10, y: 10, width: 40, height: 20)
+        let first = Drawings.Words(shown: box, whole: box, said: "Pa")
+        let second = Drawings.Words(shown: box.offsetBy(dx: 100, dy: 0), whole: box.offsetBy(dx: 100, dy: 0), said: "Ma")
+        var drawings = Drawings()
+        drawings.texts = [first, second]
+        drawings.overlaps = [Drawings.Overlap(first: first, second: second)]
+        let shown = [
+            Found(id: "pa", role: "text", text: "Pa", frame: box.insetBy(dx: -5, dy: -5)),
+            Found(id: "under-a-sheet", role: "text", text: "Pa", frame: box, hidden: true),
+            Found(id: "a-part", role: "button", label: "Pa", frame: box, part: true),
+            Found(id: "a-picture", role: "image", label: "Pa", frame: box),
+        ]
+        let overlaps = Evidence.overlaps(shown, ids: shown.compactMap(\.id), in: drawings).texts
+        XCTAssertEqual(overlaps, [0: [Overlap(words: "Pa", over: "Ma", element: nil)]])
     }
 
     /// The ink of a layer is the box of what it draws, to the half point the

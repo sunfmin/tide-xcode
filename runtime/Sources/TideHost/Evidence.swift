@@ -325,8 +325,9 @@ enum Evidence {
     /// bezel, are read inside it, on it, what its round corners show left out: their layer runs past it, 2 points on a Mac, and the row
     /// it shows there was read as their ink, an iPhone row at 1.05:1 in a
     /// 2026-12-18 QA trial. Each line of a text of `written` is read on
-    /// the ground beside it.
-    private static func ink(_ item: Found, among shown: [Found], pixels: Pixels?, scene: CGRect, bars: [CGRect], faded: [CGRect], parts: [CGRect], grounds: [CGRect], lettering: [CGRect], written: [Drawings.Words] = [], clip: CGRect? = nil) -> (text: String, on: String)? {
+    /// the ground beside it, and the part of a line that lies on another, as
+    /// a shape of a `Canvas` of `drawings` under its last word, on that.
+    private static func ink(_ item: Found, among shown: [Found], pixels: Pixels?, scene: CGRect, bars: [CGRect], faded: [CGRect], parts: [CGRect], grounds: [CGRect], lettering: [CGRect], drawings: Drawings, clip: CGRect? = nil) -> (text: String, on: String)? {
         let words = texts.contains(item.role) ? item.prompt ?? item.text : (labelled.contains(item.role) ? item.label : nil)
         // Not one partly under a bar, nor one that scrolls under a bar or its
         // fade, wholly or partly, which the bar blurs and veils (a bubble
@@ -344,6 +345,20 @@ enum Evidence {
             texts.union(labelled).contains(over.role) && !over.scrolls.starts(with: item.scrolls) && over.shown(over.frame).intersects(drawn) && !over.shown(over.frame).contains(drawn)
         }) else { return nil }
         let label = labelled.contains(item.role), others = parts.filter(item.frame.intersects) + [item.indicator].compactMap { $0 }
+        // The text whose words these are: the least that holds them.
+        func lines(_ words: CGRect) -> [CGRect] {
+            drawings.texts.filter { $0.shown.contains(words) }.min { $0.shown.width * $0.shown.height < $1.shown.width * $1.shown.height }?.rows ?? []
+        }
+        // The parts of the lines of `words` a drawing reaches: all of one a
+        // picture holds, whose shapes no layer tells, and of one a shape or a
+        // fill reaches, where it holds less than the line.
+        func onDrawings(_ words: CGRect) -> [CGRect] {
+            let rows = lines(words)
+            return (rows.isEmpty ? [words] : rows.map(words.intersection)).flatMap { row in
+                (drawings.pictures + (drawings.shapes + drawings.fills.map(\.frame)).filter { !$0.contains(row) }).map(row.intersection)
+                    .filter { $0.height * 2 >= row.height && $0.width * 2 >= row.height }
+            }
+        }
         let inks = label && item.words == nil && !lettering.isEmpty
             ? lettering.map { $0.intersection(drawn) }.compactMap { words in
                 let ground = grounds.filter { !own([words], in: $0).isEmpty }.min { $0.width * $0.height < $1.width * $1.height }
@@ -351,12 +366,10 @@ enum Evidence {
                 // Cut at the ground's edge, the rect's top or foot is its
                 // outline, where the row shows.
                 let outlined = ground.map { !$0.contains(words) } ?? false
-                // The text whose words these are: the least that holds them.
-                let lines = written.filter { $0.shown.contains(words) }.min { $0.shown.width * $0.shown.height < $1.shown.width * $1.shown.height }?.rows ?? []
-                return pixels.ink(in: rect, lines: lines, excluding: beside, label: true, outlined: outlined, on: ground)
-                    ?? pixels.faint(in: rect, lines: lines, excluding: beside, on: ground)
+                return pixels.ink(in: rect, lines: lines(words), excluding: beside, label: true, outlined: outlined, on: ground, over: onDrawings(words))
+                    ?? pixels.faint(in: rect, lines: lines(words), excluding: beside, on: ground)
             }
-            : (message ? lettering : [drawn]).compactMap { pixels.ink(in: $0, excluding: others, label: label) }
+            : (message ? lettering : [drawn]).compactMap { pixels.ink(in: $0, excluding: others, label: label, over: lettering.flatMap(onDrawings)) }
         return inks.min { $0.contrast < $1.contrast }.map { ($0.text, $0.on) }
     }
 
@@ -747,7 +760,7 @@ enum Evidence {
             let ink = covered || unlettered && item.words == nil ? nil
                 : ink(item, among: shown, pixels: pixels, scene: scene, bars: bars, faded: faded, parts: parts + own + icons + hung,
                       grounds: shapes + own + Evidence.own(drawings.bezels.map(\.frame), in: drawn),
-                      lettering: clear, written: drawings.texts, clip: clear == lettering ? nil : clear.reduce(CGRect.null) { $0.union($1) })
+                      lettering: clear, drawings: drawings, clip: clear == lettering ? nil : clear.reduce(CGRect.null) { $0.union($1) })
             // An ellipsis is read only in lines shown whole: past the edge of
             // the window or of a scroll view, the dots over letters cut off
             // are three alike. So are those of what scrolls under a bar or
@@ -935,7 +948,7 @@ enum Evidence {
         // An ellipsis of its own reads as a cut: its frame may be rounded to
         // the pixel under its width.
         let slack: CGFloat = ["…", "..."].contains(where: words.string.contains) ? 1 : 0
-        return (broken, (role == "text" || prompt) && overflows(words, in: size, slack: slack), brokenControls.contains(role) ? texts.map { line($0).width }.max() : nil,
+        return (broken, (role == "text" || prompt) && overflows(words, in: size, slack: slack), brokenControls.contains(role) ? texts.map(needed).max() : nil,
                 said && broken ? wrapped(words, in: size.width) : nil,
                 drawsThem ? (said ? [words] : texts) : [])
     }
@@ -1108,6 +1121,13 @@ enum Evidence {
         return CGSize(width: width, height: ascent + descent)
     }
 
+    /// The width `text` needs on one line, a line's height for each symbol
+    /// in it (U+FFFC), which no font tells the width of.
+    private static func needed(_ text: NSAttributedString) -> CGFloat {
+        let line = line(text)
+        return line.width + line.height * CGFloat(text.string.unicodeScalars.count { $0 == "\u{FFFC}" })
+    }
+
     /// The height of a line of the system font at `points`, as `line` sets it.
     static func lineHeight(_ points: Double) -> CGFloat {
         let font = CTFontCreateUIFontForLanguage(.system, points, nil) ?? CTFontCreateWithName("Helvetica" as CFString, points, nil)
@@ -1138,6 +1158,20 @@ enum Evidence {
             pieces[pieces.count - 1].append(label.attributedSubstring(from: range))
         }
         return pieces.isEmpty ? [label] : pieces
+    }
+
+    /// The attributed label `said` with each image inline in a text as it
+    /// is drawn, one U+FFFC, as the plain `label` has it: iOS says there the
+    /// image's name, "Parwan" joined to a chevron as "Parwan Forward", a word
+    /// no line draws (iOS 27.2). `said` itself where the two differ in more.
+    static func symbolsAsDrawn(_ said: NSAttributedString, label: String) -> NSAttributedString {
+        let symbol = "\u{FFFC}", texts = label.components(separatedBy: symbol)
+        guard texts.count > 1, said.string != label,
+              let named = try? NSRegularExpression(pattern: "\\A" + texts.map(NSRegularExpression.escapedPattern).joined(separator: "(.+?)") + "\\z", options: .dotMatchesLineSeparators),
+              let match = named.firstMatch(in: said.string, range: NSRange(location: 0, length: said.length)) else { return said }
+        let drawn = NSMutableAttributedString(attributedString: said)
+        for index in (1..<match.numberOfRanges).reversed() { drawn.replaceCharacters(in: match.range(at: index), with: symbol) }
+        return drawn
     }
 
     /// What a `progress`'s `label` says but its `indicator`'s own words.
@@ -1372,24 +1406,31 @@ struct Pixels {
     /// the rect's top or bottom is the control's own outline, where the rect
     /// is `outlined`: a text's own is not, and a comma ends at its foot.
     /// What the corners of `shape`, the one it is drawn on, show is no ink.
-    /// `lines` are where its lines lie, each read on its own ground.
-    func ink(in rect: CGRect, lines: [CGRect] = [], excluding: [CGRect], label: Bool, outlined: Bool = true, on shape: CGRect? = nil) -> (text: String, on: String, contrast: Double)? {
+    /// `lines` are where its lines lie, each read on its own ground. A
+    /// stretch of one of `over`, the parts of its lines a drawing reaches,
+    /// that stands on another ground is no ink, and where the text runs onto
+    /// it, the one it shows least on is answered: a white line whose last
+    /// word lay on a kite's pale paper was read on the sky alone (a QA trial
+    /// of 0.1.220, iPhone Duo unfolded, fa-AF). Nil where such a ground is
+    /// the text's own color: whether words are lost there, no pixel tells.
+    func ink(in rect: CGRect, lines: [CGRect] = [], excluding: [CGRect], label: Bool, outlined: Bool = true, on shape: CGRect? = nil, over: [CGRect] = []) -> (text: String, on: String, contrast: Double)? {
         guard let drawn = contrasts(in: rect, lines: lines, excluding: excluding, on: shape) else { return nil }
         let s = Double(scale)
         let (x0, y0, columns, rows, contrast, grounds) = (drawn.x, drawn.y, drawn.columns, drawn.rows, drawn.contrast, drawn.grounds)
         func inked(_ x: Int, _ y: Int) -> Bool { contrast[y * columns + x] > Pixels.inked }
-        /// The strongest pixel of a part of the rect, when ink covers no
-        /// more of it than text does.
+        let elsewhere = over.flatMap { offGround(drawn, in: $0) }
+        /// The strongest pixel of a part of the rect on its own ground, when
+        /// ink covers no more of it than text does.
         func strongest(_ xs: Range<Int>, _ ys: Range<Int>) -> (contrast: Double, color: UInt32, on: UInt32)? {
             var best = (contrast: 1.0, color: grounds[0], on: grounds[0])
             var count = 0
             for y in ys {
                 for x in xs where inked(x, y) {
                     count += 1
-                    if contrast[y * columns + x] > best.contrast { best = (contrast[y * columns + x], color(x0 + x, y0 + y), grounds[y * columns + x]) }
+                    if contrast[y * columns + x] > best.contrast, !elsewhere.contains(where: { $0.xs.contains(x) && $0.ys.contains(y) }) { best = (contrast[y * columns + x], color(x0 + x, y0 + y), grounds[y * columns + x]) }
                 }
             }
-            return count > 0 && Double(count) <= Pixels.inkedMost * Double(xs.count * ys.count) ? best : nil
+            return best.contrast > 1 && Double(count) <= Pixels.inkedMost * Double(xs.count * ys.count) ? best : nil
         }
         /// The runs of ink of the part of the rect, each one line: cut into
         /// lines, each line where a gap is over 0.6 of its height, as
@@ -1412,7 +1453,33 @@ struct Pixels {
         } else {
             found = strongest(0..<columns, 0..<rows)
         }
-        return found.map { (String(format: "#%06X", $0.color), String(format: "#%06X", $0.on), $0.contrast) }
+        guard var least = found else { return nil }
+        for part in elsewhere {
+            let box = CGRect(x: Double(x0 + part.xs.lowerBound) / s, y: Double(y0 + part.ys.lowerBound) / s, width: Double(part.xs.count) / s, height: Double(part.ys.count) / s)
+            guard let on = dominant(in: box, excluding: excluding).flatMap({ UInt32($0.dropFirst(), radix: 16) }) else { continue }
+            if Pixels.near(on, least.color) { return nil }
+            let against = Pixels.contrast(least.color, on)
+            if against < least.contrast, part.ys.contains(where: { y in part.xs.contains { Pixels.near(color(x0 + $0, y0 + y), least.color) } }) {
+                least = (against, least.color, on)
+            }
+        }
+        return (String(format: "#%06X", least.color), String(format: "#%06X", least.on), least.contrast)
+    }
+
+    /// The stretches of `line`, a line of text or a part of one, that stand
+    /// on another ground than the one `drawn` has for them: those where, half
+    /// as wide as the line is tall, more is ink than letters cover. A ground
+    /// that runs from color to color is followed, and none.
+    private func offGround(_ drawn: Contrasts, in line: CGRect) -> [(xs: Range<Int>, ys: Range<Int>)] {
+        let (across, down) = box(line)
+        let xs = across.clamped(to: drawn.x..<drawn.x + drawn.columns), ys = down.clamped(to: drawn.y..<drawn.y + drawn.rows)
+        guard !xs.isEmpty, !ys.isEmpty else { return [] }
+        let inks = xs.map { x in ys.count { y in drawn.contrast[(y - drawn.y) * drawn.columns + x - drawn.x] > Pixels.inked } }
+        let reach = max(1, ys.count / 4)
+        return Pixels.spans(inks.indices, gap: 0) { i in
+            let near = inks[max(0, i - reach)..<min(inks.count, i + reach + 1)]
+            return Double(near.reduce(0, +)) > Pixels.inkedMost * Double(near.count * ys.count)
+        }.map { ($0.lowerBound + xs.lowerBound - drawn.x..<$0.upperBound + xs.lowerBound - drawn.x, ys.lowerBound - drawn.y..<ys.upperBound - drawn.y) }
     }
 
     /// Of `rect`, where a text is told drawn, outside `excluding`: when no
@@ -1587,6 +1654,14 @@ struct Pixels {
     /// over 5 pixels: an edge of the faintest ink changes one by 14 or more.
     static let slope: Int32 = 6
 
+    private static func channels(_ rgb: UInt32) -> SIMD3<Int32> { SIMD3(Int32(rgb >> 16 & 0xFF), Int32(rgb >> 8 & 0xFF), Int32(rgb & 0xFF)) }
+
+    /// Whether no channel of `a` and `b` is more than `slope` apart.
+    private static func near(_ a: UInt32, _ b: UInt32) -> Bool {
+        let apart = channels(a) &- channels(b)
+        return apart.max() <= slope && apart.min() >= -slope
+    }
+
     /// The `grounds` of a rect `columns` wide from the pixel `x`, `y`, each
     /// followed where it runs smoothly to other colors, as a gradient does:
     /// from the pixels of a ground's own color over every one the color
@@ -1599,16 +1674,11 @@ struct Pixels {
     private func followed(_ grounds: [UInt32], x: Int, y: Int, columns: Int, inked: [Int]) -> [UInt32]? {
         let rows = grounds.count / columns
         func own(_ i: Int) -> UInt32 { color(x + i % columns, y + i / columns) }
-        func channels(_ rgb: UInt32) -> SIMD3<Int32> { SIMD3(Int32(rgb >> 16 & 0xFF), Int32(rgb >> 8 & 0xFF), Int32(rgb & 0xFF)) }
-        func near(_ a: UInt32, _ b: UInt32) -> Bool {
-            let apart = channels(a) &- channels(b)
-            return apart.max() <= Pixels.slope && apart.min() >= -Pixels.slope
-        }
         func smooth(_ i: Int) -> Bool {
-            var (least, most) = (channels(own(i)), channels(own(i)))
+            var (least, most) = (Pixels.channels(own(i)), Pixels.channels(own(i)))
             for row in max(0, i / columns - 2)...min(rows - 1, i / columns + 2) {
                 for column in max(0, i % columns - 2)...min(columns - 1, i % columns + 2) {
-                    let level = channels(own(row * columns + column))
+                    let level = Pixels.channels(own(row * columns + column))
                     least = pointwiseMin(least, level)
                     most = pointwiseMax(most, level)
                 }
@@ -1619,7 +1689,7 @@ struct Pixels {
         guard inked.contains(where: smooth) else { return nil }
         var found = grounds
         // The smooth pixels to go on from, before those passed over.
-        var ground = grounds.indices.filter { near(own($0), grounds[$0]) && smooth($0) }, passed: [Int] = [], next = 0
+        var ground = grounds.indices.filter { Pixels.near(own($0), grounds[$0]) && smooth($0) }, passed: [Int] = [], next = 0
         var reached = [Bool](repeating: false, count: grounds.count), isGround = reached
         for i in ground { (found[i], reached[i], isGround[i]) = (own(i), true, true) }
         while true {
@@ -1627,7 +1697,7 @@ struct Pixels {
             if let last = ground.popLast() { i = last } else if next < passed.count { (i, next) = (passed[next], next + 1) } else { return found }
             for beside in [i % columns > 0 ? i - 1 : i, i % columns < columns - 1 ? i + 1 : i, i - columns, i + columns]
                 where found.indices.contains(beside) && !isGround[beside] {
-                if near(own(beside), found[i]) && smooth(beside) {
+                if Pixels.near(own(beside), found[i]) && smooth(beside) {
                     (found[beside], reached[beside], isGround[beside]) = (own(beside), true, true)
                     ground.append(beside)
                 } else if !reached[beside] {
