@@ -2800,3 +2800,24 @@ source = "docs/adr/0154-the-mac-host-accounts-for-its-own-crash.md:13"
 check = ["test MacHostTests/testASessionThatNeverAnswersCostsItselfAndAnEndedProcessNothing"]
 why = "the signals that write an account are listed in one array, those four not among them, and the host reads how the process ended once it has: a test ends a real host by SIGTERM"
 why_forever = true
+
+[[promise]]
+name = "a-drawings-states-keep-its-size-over-the-free-room"
+says = "For the empty, loading and failed states of such a screen AD-194 leads over AD-164."
+source = "docs/adr/0162-a-drawings-states-keep-its-size-over-the-free-room.md:7"
+check = ["test the reviewer is told a drawing's empty, loading and failed states keep its loaded size and place, over AD-164, and asks for no picture larger in one state alone"]
+why = "No concurrency: it is a sentence the reviewer is told, read off the instructions, which no order of events changes."
+
+[[promise]]
+name = "bare-rooms-fix-holds-in-every-state"
+says = "Where the bare room is worth a remark, its fix holds in every state: a larger picture in the loaded screen too, or the scene's ground carried down to the window's foot."
+source = "docs/adr/0162-a-drawings-states-keep-its-size-over-the-free-room.md:9"
+check = ["test the reviewer is told a drawing's empty, loading and failed states keep its loaded size and place, over AD-164, and asks for no picture larger in one state alone"]
+why = "No concurrency: it is a sentence the reviewer is told, read off the instructions, which no order of events changes."
+
+[[promise]]
+name = "with-no-loaded-capture-only-a-small-picture-is-raised"
+says = "A review split in parts may hold no loaded capture of a variant: the reviewer then raises only a small picture in the middle of a blank window."
+source = "docs/adr/0162-a-drawings-states-keep-its-size-over-the-free-room.md:33"
+check = ["test the reviewer is told a drawing's empty, loading and failed states keep its loaded size and place, over AD-164, and asks for no picture larger in one state alone"]
+why = "No concurrency: it is a sentence the reviewer is told, read off the instructions, which no order of events changes."
