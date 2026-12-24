@@ -113,7 +113,7 @@ final class IOSHostSetupTests: XCTestCase {
     }
 
     func testTheAppIsAnIOSAppForIPhoneAndIPadNamingItsLibraryAndRevision() {
-        let info = IOSHost.info(bundleID: "dev.tidexcode.host.2", library: "libTasksScenes.dylib", revision: "abc123")
+        let info = IOSHost.info(executable: "tide-ios-host", bundleID: "dev.tidexcode.host.2", library: "libTasksScenes.dylib", revision: "abc123")
         XCTAssertEqual(info["CFBundleIdentifier"] as? String, "dev.tidexcode.host.2")
         XCTAssertEqual(info["CFBundleSupportedPlatforms"] as? [String], ["iPhoneOS"])
         XCTAssertEqual(info["UIDeviceFamily"] as? [Int], [1, 2])
@@ -287,6 +287,9 @@ final class IOSHostSetupTests: XCTestCase {
 final class IOSHostTests: XCTestCase {
     static var shared: IOSHost?
     static var tasks: URL?
+    /// The name its app runs under, no run's before: macOS writes 25 crash
+    /// reports of one process name and then none.
+    static let named = "tide-ios-host.\(UUID().uuidString.prefix(6).lowercased())"
     static let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("tide-ios-host-tests-\(UUID().uuidString)")
     var out: URL!
 
@@ -302,7 +305,7 @@ final class IOSHostTests: XCTestCase {
             IOSHostTests.tasks = copy
             // TIDE_IOS_DEVICE=<udid>[@<ssh host>] runs them on that device.
             let device = try environment["TIDE_IOS_DEVICE"].map(Device.init)
-            IOSHostTests.shared = try IOSHost(package: copy, product: "TasksScenes", scratch: IOSHostTests.scratch.appendingPathComponent("host"), device: device)
+            IOSHostTests.shared = try IOSHost(package: copy, product: "TasksScenes", scratch: IOSHostTests.scratch.appendingPathComponent("host"), device: device, named: IOSHostTests.named)
         }
         out = FileManager.default.temporaryDirectory.appendingPathComponent("tide-ios-test-\(UUID().uuidString)")
     }
@@ -316,6 +319,7 @@ final class IOSHostTests: XCTestCase {
         MainActor.assumeIsolated {
             shared?.close()
             shared = nil
+            CrashReport.remove(of: named)
         }
         try? FileManager.default.removeItem(at: scratch)
     }
@@ -790,7 +794,7 @@ final class IOSHostTests: XCTestCase {
         XCTAssertTrue(error.hasPrefix("the iOS host's app has ended in `open`, of session a, scenario detail, variant iphone-light: EXC_"), error)
         XCTAssertTrue(error.contains("crashed thread: "), error)
         XCTAssertTrue(error.contains("TaskDetailScreen"), "its own frame named: \(error)")
-        XCTAssertTrue(error.contains("report: \(CrashReport.directory.path)/tide-ios-host-"), error)
+        XCTAssertTrue(error.contains("report: \(CrashReport.directory.path)/\(IOSHostTests.named)-"), error)
     }
 
     /// A scenario whose drawing crashes the app costs `captures` only
@@ -803,7 +807,7 @@ final class IOSHostTests: XCTestCase {
         XCTAssertEqual(Array(manifest.crashed.keys), ["detail"])
         let crash = manifest.crashed["detail"] ?? ""
         XCTAssertTrue(crash.contains("scenario detail"), crash)
-        XCTAssertTrue(crash.contains("report: \(CrashReport.directory.path)/tide-ios-host-"), crash)
+        XCTAssertTrue(crash.contains("report: \(CrashReport.directory.path)/\(IOSHostTests.named)-"), crash)
         XCTAssertFalse(manifest.captures.contains { $0.scenario == "detail" })
         XCTAssertEqual(Set(manifest.captures.map(\.scenario)), Set(host.catalog.scenarios.map(\.id).filter { $0 != "detail" }))
     }
