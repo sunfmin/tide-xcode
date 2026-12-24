@@ -121,15 +121,47 @@ async fn overrun(body : String) -> (String, String) {
 ///|
 async test "a reviewer ended at its limit is refused with the bytes it printed, and nothing it started is left, one that ignores TERM too" {
   let held = "sleep 1000 &\necho $$ $! >\"$dir/pids\"\n"
-  let (message, left) = overrun(held + "printf '{\"a\": \"half'\nwait")
+  // Cut inside a character, as a limit may cut it: still refused as late, not
+  // as no UTF-8.
+  let (message, left) = overrun(held + "printf '{\"a\": \"half\\342'\nwait")
   assert_true(
-    message.contains("11 bytes, no whole JSON object, within 2 s"),
+    message.contains("12 bytes, no whole JSON object, within 2 s"),
     msg=message,
   )
   assert_eq(left, "")
   let (message, left) = overrun("trap '' TERM\n" + held + "wait")
   assert_true(message.contains("answered nothing within 2 s"), msg=message)
   assert_eq(left, "")
+}
+
+///|
+test "a reviewer's output holds its answer once the object is whole, and not while it ends inside a character" {
+  let out = Buffer()
+  out.write_bytesview(b"{\"a\":1}\n")
+  assert_true(holds_answer(out))
+  out.write_bytesview(b"That\xe2\x80")
+  assert_false(holds_answer(out))
+}
+
+///|
+async test "end_tree lets a process end by itself on TERM" {
+  let child = @process.spawn_orphan(
+    "/bin/sh",
+    [
+      "-c", "trap 'kill $!; echo ended; exit' TERM; sleep 1000 & echo ready; wait",
+    ],
+    stdout=Collect,
+  )
+  defer {
+    child.stdout.close()
+    child.close()
+  }
+  // Its trap is set once it says so.
+  assert_true(child.stdout.read() is Some(_))
+  end_tree(child.pid)
+  let last = Buffer()
+  collect(child.stdout, last)
+  assert_eq(@utf8.decode(last.contents()), "ended\n")
 }
 
 ///|
