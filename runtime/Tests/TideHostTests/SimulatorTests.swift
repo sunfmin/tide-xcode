@@ -1590,6 +1590,44 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual(drawn.filter(\.misfits).map(\.id), ["whole", "cut"].flatMap { place in ["hyphenated", "hyphens", "letters"].map { "\($0).\(place)" } }, "\(drawn)")
     }
 
+    /// On an iPhone a button's name whose last word is joined to a chevron
+    /// (U+2060, U+00A0, an image) is broken inside a word only where one of
+    /// its words is: neither "Parwan ›" nor "قوس ›" drawn whole on a line
+    /// of its own (a 2026-12-24 QA trial of 0.1.220, the iPhone Duo's outer
+    /// display, en and fa-AF) is, and a word wider than the line, the
+    /// chevron joined to it, is. Opt in as the tests above.
+    func testANamesLastWordJoinedToAChevronIsBrokenOnlyWhereItIsDrawnBroken() throws {
+        try optIn()
+        let copy = try IOSHostTests.copyOfTasks()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let screens = copy.appendingPathComponent("Sources/TasksApp/Screens.swift")
+        let text = try String(contentsOf: screens, encoding: .utf8)
+        let title = "            Text(item.title).font(.title2).accessibilityAddTraits(.isHeader).semantic(TasksID.detailTitle)\n"
+        XCTAssertTrue(text.contains(title))
+        let names = [("long", "Haji Abdul Rahman’s youngest son and his two cousins from Kart-e Parwan", 85), ("dari", "حبیب · ۲۷ قوس", 60), ("broken", "Haji Parwanzada", 50)]
+        try text.replacingOccurrences(of: title, with: names.map { id, name, width in
+            """
+                        Button {} label: {
+                            VStack(alignment: .trailing, spacing: 0) {
+                                (Text(verbatim: "\(name)\\u{2060}\\u{00A0}") + Text(Image(systemName: "chevron.forward")).font(.caption2.weight(.semibold))).fontWeight(.semibold)
+                                Text(verbatim: "Jan 8")
+                                Text(verbatim: "cut 9 m")
+                            }
+                            .font(.footnote).multilineTextAlignment(.trailing).frame(width: \(width)).fixedSize(horizontal: false, vertical: true)
+                        }.buttonStyle(.plain).semantic("\(id)")
+
+            """
+        }.joined()).write(to: screens, atomically: true, encoding: .utf8)
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try leased(copy, scratch)
+        defer { hosts.close() }
+        let variant = Variant("iphone-large", platform: "iPhone", width: 402, height: 874, textSize: "large")
+        let elements = try Captures.capture(hosts, "detail", store: variant, to: scratch.appendingPathComponent("large.png").path).elements
+        let buttons = elements.filter { element in names.contains { $0.0 == element.id } }
+        XCTAssertEqual(buttons.count, 3, "\(elements)")
+        XCTAssertEqual(buttons.filter { $0.broken == true }.map(\.id), ["broken"], "\(buttons)")
+    }
+
     /// On an iPhone at accessibility3 a button whose label is drawn on one
     /// line shorter than its words, "Take Off the S…", says so, prominent,
     /// bordered or plain, as a 2026-12-18 QA trial saw it say nothing; the

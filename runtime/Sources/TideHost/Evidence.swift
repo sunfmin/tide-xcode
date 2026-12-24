@@ -933,7 +933,7 @@ enum Evidence {
         // An ellipsis of its own reads as a cut: its frame may be rounded to
         // the pixel under its width.
         let slack: CGFloat = ["…", "..."].contains(where: words.string.contains) ? 1 : 0
-        return (broken, (role == "text" || prompt) && overflows(words, in: size, slack: slack), brokenControls.contains(role) ? texts.map { line($0).width }.max() : nil,
+        return (broken, (role == "text" || prompt) && overflows(words, in: size, slack: slack), brokenControls.contains(role) ? texts.map(needed).max() : nil,
                 said && broken ? wrapped(words, in: size.width) : nil,
                 drawsThem ? (said ? [words] : texts) : [])
     }
@@ -1106,6 +1106,13 @@ enum Evidence {
         return CGSize(width: width, height: ascent + descent)
     }
 
+    /// The width `text` needs on one line, a line's height for each symbol
+    /// in it (U+FFFC), which no font tells the width of.
+    private static func needed(_ text: NSAttributedString) -> CGFloat {
+        let line = line(text)
+        return line.width + line.height * CGFloat(text.string.unicodeScalars.count { $0 == "\u{FFFC}" })
+    }
+
     /// The height of a line of the system font at `points`, as `line` sets it.
     static func lineHeight(_ points: Double) -> CGFloat {
         let font = CTFontCreateUIFontForLanguage(.system, points, nil) ?? CTFontCreateWithName("Helvetica" as CFString, points, nil)
@@ -1136,6 +1143,20 @@ enum Evidence {
             pieces[pieces.count - 1].append(label.attributedSubstring(from: range))
         }
         return pieces.isEmpty ? [label] : pieces
+    }
+
+    /// The attributed label `said` with each image inline in a text as it
+    /// is drawn, one U+FFFC, as the plain `label` has it: iOS says there the
+    /// image's name, "Parwan" joined to a chevron as "Parwan Forward", a word
+    /// no line draws (iOS 27.2). `said` itself where the two differ in more.
+    static func symbolsAsDrawn(_ said: NSAttributedString, label: String) -> NSAttributedString {
+        let symbol = "\u{FFFC}", texts = label.components(separatedBy: symbol)
+        guard texts.count > 1, said.string != label,
+              let named = try? NSRegularExpression(pattern: "\\A" + texts.map(NSRegularExpression.escapedPattern).joined(separator: "(.+?)") + "\\z", options: .dotMatchesLineSeparators),
+              let match = named.firstMatch(in: said.string, range: NSRange(location: 0, length: said.length)) else { return said }
+        let drawn = NSMutableAttributedString(attributedString: said)
+        for index in (1..<match.numberOfRanges).reversed() { drawn.replaceCharacters(in: match.range(at: index), with: symbol) }
+        return drawn
     }
 
     /// What a `progress`'s `label` says but its `indicator`'s own words.
