@@ -331,7 +331,8 @@ enum Evidence {
         // Not one partly under a bar, nor one that scrolls under a bar or its
         // fade, wholly or partly, which the bar blurs and veils (a bubble
         // under an iPhone's status bar read 1.09:1, a 2026-12-19 QA trial):
-        // the bar's own words, which scroll in nothing, are read.
+        // the bar's own words, which scroll in nothing, are read. So with
+        // what the status bar's scroll edge blurs (`Drawings.edges`).
         let message = item.role == "progress" && !lettering.isEmpty
         let place = message ? lettering.reduce(CGRect.null) { $0.union($1) } : item.frame
         guard let pixels, let words, !words.isEmpty, !item.part, scene.intersection(item.port).insetBy(dx: -1, dy: -1).contains(place),
@@ -588,8 +589,9 @@ enum Evidence {
         // effect runs from the bar to the nearer edge of the window (ADR
         // 0039), or of the sheet it is in: the smallest container around it,
         // half a point aside, as a half-height sheet, drawn scaled, starts
-        // 1e-14 inside its bar right to left (iOS 27.2).
-        let fades = bars.map { bar in
+        // 1e-14 inside its bar right to left (iOS 27.2). With no bar of the
+        // app's, iOS blurs what scrolls under the status bar.
+        let fades = (bars + drawings.edges).map { bar in
             let plane = shown.filter { $0.role == "container" }.map(seen).filter { $0.insetBy(dx: -0.5, dy: -0.5).contains(bar) }.min { $0.width * $0.height < $1.width * $1.height } ?? scene
             let up = bar.midY < plane.midY
             return (rect: bar.union(CGRect(x: bar.minX, y: up ? plane.minY : plane.maxY, width: bar.width, height: 0)), up: up)
