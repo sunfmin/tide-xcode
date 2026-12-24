@@ -3026,6 +3026,51 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual(try drawn("ur").sha256, urdu.sha256, "Urdu after English")
     }
 
+    /// Words drawn as they are take the room a string catalog's same words
+    /// do in Urdu and Kashmiri, in Nastaliq, where the view is typeset in its
+    /// locale; and more, in the Arabic face, where it is not. In an app
+    /// launched in English: one launched in Urdu, as the host does for a
+    /// variant in it, draws them in Nastaliq by itself. Opt in as the tests
+    /// above.
+    func testWordsAsTheyAreAreInNastaliqAsTheCatalogsAreInUrduAndKashmiri() throws {
+        try capture("TwoHands()", declared: """
+
+            private struct TwoHands: View {
+                private static let catalog: Bundle = {
+                    let strings = FileManager.default.temporaryDirectory.appendingPathComponent("two-hands.bundle")
+                    for locale in ["ur", "ks"] {
+                        let table = strings.appendingPathComponent(locale + ".lproj")
+                        try! FileManager.default.createDirectory(at: table, withIntermediateDirectories: true)
+                        try! "\\"words\\" = \\"پتنگ کی ڈور\\";".write(to: table.appendingPathComponent("Localizable.strings"), atomically: true, encoding: .utf8)
+                    }
+                    return Bundle(url: strings)!
+                }()
+
+                var body: some View {
+                    VStack {
+                        ForEach(["ur", "ks"], id: \\.self) { locale in
+                            Group {
+                                Text("words", bundle: Self.catalog).fixedSize().accessibilityIdentifier(locale + ".catalog")
+                                Text(verbatim: "پتنگ کی ڈور").fixedSize().accessibilityIdentifier(locale + ".typeset").typesetInItsLocale()
+                                Text(verbatim: "پتنگ کی ڈور").fixedSize().accessibilityIdentifier(locale + ".plain")
+                            }
+                            .environment(\\.locale, Locale(identifier: locale))
+                        }
+                    }
+                    .font(.system(size: 40))
+                }
+            }
+            """, whole: true) { elements, variant, file, line in
+            for locale in ["ur", "ks"] {
+                let widths = try ["catalog", "typeset", "plain"].map { id in
+                    try XCTUnwrap(elements.first { $0.id == "\(locale).\(id)" }, "\(variant), \(locale).\(id): \(elements)", file: file, line: line).frame[2]
+                }
+                XCTAssertEqual(widths[1], widths[0], accuracy: 0.5, "\(variant), \(locale): \(widths)", file: file, line: line)
+                XCTAssertGreaterThan(widths[2], widths[0] * 1.1, "\(variant), \(locale): \(widths)", file: file, line: line)
+            }
+        }
+    }
+
     /// The composer `tide-xcode help screens` gives a conversation, its code
     /// read from the help itself (`IOSHostTests.copyWithHelpsComposer`), is
     /// a `text_field` and a button, 44 pt or more each way on iPhone and

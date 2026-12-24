@@ -100,7 +100,7 @@ let design_topic : @help.Topic = @help.Topic::new(
     #|
     #|{table:token_rule}
     #|
-    #|A locale whose script reads small (Tibetan) or has no bold (Khmer, Thaana, Tifinagh …) takes larger sizes, and one whose script has no serif (Armenian, Arabic, Thai …, and Chinese and Korean on iOS and iPadOS) loses a voice told apart by the serif alone; in a Chinese, Japanese or Korean one the root says the language what a person wrote is drawn in: `tide-xcode help scripts`.
+    #|A locale whose script reads small (Tibetan) or has no bold (Khmer, Thaana, Tifinagh …) takes larger sizes, and one whose script has no serif (Armenian, Arabic, Thai …, and Chinese and Korean on iOS and iPadOS) loses a voice told apart by the serif alone; in one whose language draws a shared script its own way (Chinese, Japanese, Korean, Urdu, Bulgarian …) the root says the language what a person wrote is drawn in: `tide-xcode help scripts`.
     #|
     #|## Evidence
     #|
@@ -624,7 +624,7 @@ let scripts_topic : @help.Topic = @help.Topic::new(
     #|
     #|## Scripts that share characters
     #|
-    #|Chinese, Japanese and Korean share characters and marks that each language draws its own way: "，。" stand in the middle of their squares in Taiwan and at the lower left on the mainland. A `Text` of the string catalog carries its language; `Text(verbatim:)`, what a person wrote, carries none, and is drawn in the face the process's languages choose, so two neighbouring lines look set in different fonts (AD-028). End the root view with `.typesetInItsLocale()`, `TideScene`'s, as the starter's does; an app that already exists adds that line after its `upgrade`. It is SwiftUI's `.typesettingLanguage(locale.language)`, said only where the locale is written in these scripts, so that in any other the person's own languages choose. Name the view's locale, not a neighbour of it (`zh-Hant-TW` in `nan-Hant`): on the Mac the catalog's words keep their own language's face, and the two would differ again.
+    #|Chinese, Japanese and Korean share characters and marks that each language draws its own way: "，。" stand in the middle of their squares in Taiwan and at the lower left on the mainland. Urdu, Kashmiri and Punjabi in Pakistan write the Arabic script in Nastaliq, which slopes and is narrower and taller, where Arabic and Persian use Naskh; Bulgarian, Serbian, Bashkir and Yakut draw some Cyrillic letters their own way, and Marathi some Devanagari ones. A `Text` of the string catalog carries its language; `Text(verbatim:)`, what a person wrote, carries none, and is drawn in the face the process's languages choose, so two neighbouring lines look set in different fonts (AD-028). End the root view with `.typesetInItsLocale()`, `TideScene`'s, as the starter's does; an app that already exists adds that line after its `upgrade`. It is SwiftUI's `.typesettingLanguage(locale.language)`, said only where the locale's language is one of these, so that in any other the person's own languages choose. Name the view's locale, not a neighbour of it (`zh-Hant-TW` in `nan-Hant`): on the Mac the catalog's words keep their own language's face, and the two would differ again.
   ),
 )
 
