@@ -100,7 +100,7 @@ let design_topic : @help.Topic = @help.Topic::new(
     #|
     #|{table:token_rule}
     #|
-    #|A locale whose script reads small (Tibetan) or has no bold (Khmer, Thaana, Tifinagh …) takes larger sizes, and one whose script has no serif (Armenian, Arabic, Thai …, and Chinese and Korean on iOS and iPadOS) loses a voice told apart by the serif alone: `tide-xcode help scripts`.
+    #|A locale whose script reads small (Tibetan) or has no bold (Khmer, Thaana, Tifinagh …) takes larger sizes, and one whose script has no serif (Armenian, Arabic, Thai …, and Chinese and Korean on iOS and iPadOS) loses a voice told apart by the serif alone; in a Chinese, Japanese or Korean one the root says the language what a person wrote is drawn in: `tide-xcode help scripts`.
     #|
     #|## Evidence
     #|
@@ -490,8 +490,8 @@ fn rule_topic(topic : @review.RuleTopic) -> @help.Topic {
 
 ///|
 /// The help's topic on the locales whose script the system's text styles
-/// do not suit: one they draw too small, one they draw in one weight, and
-/// one they have no serif for.
+/// do not suit: one they draw too small, one they draw in one weight, one
+/// they have no serif for, and those that share characters.
 let scripts_topic : @help.Topic = @help.Topic::new(
   "scripts",
   (
@@ -619,6 +619,10 @@ let scripts_topic : @help.Topic = @help.Topic::new(
     #|- No serif on any platform: {const:no_serif}.
     #|
     #|So a second voice set in the serif, a person's words among the app's facts, is lost in such a locale, and a concept or a capture in English does not show it. Where the manifest names one, tell the voice apart by size, weight or place as well, in every locale: a text style larger, a lighter or heavier weight where the script has it (above), an indent, or a line of its own under the speaker's name. Then look at that locale's capture. A bundled font that has the script's serif, a `typography` token's `family`, keeps the voice by its face. `new` and `upgrade` name such locales in `warnings`.
+    #|
+    #|## Scripts that share characters
+    #|
+    #|Chinese, Japanese and Korean share characters and marks that each language draws its own way: "，。" stand in the middle of their squares in Taiwan and at the lower left on the mainland. A `Text` of the string catalog carries its language; `Text(verbatim:)`, what a person wrote, carries none, and is drawn in the face the process's languages choose, so two neighbouring lines look set in different fonts (AD-028). End the root view with `.typesetInItsLocale()`, `TideScene`'s, as the starter's does; an app that already exists adds that line after its `upgrade`. It is SwiftUI's `.typesettingLanguage(locale.language)`, said only where the locale is written in these scripts, so that in any other the person's own languages choose. Name the view's locale, not a neighbour of it (`zh-Hant-TW` in `nan-Hant`): on the Mac the catalog's words keep their own language's face, and the two would differ again.
   ),
 )
 
