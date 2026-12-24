@@ -145,13 +145,13 @@ final class SimulatorTests: XCTestCase {
             ReloadReport(revision: "r2", buildSeconds: 2, loadMs: 1, sessions: [.init(session: device, kept: true)],
                          error: device == "iPhone" ? "the iPhone's does not build" : nil)
         }
-        /// What its watcher was given, the relaunch it answers next, and
-        /// whether it was closed.
+        /// What its watcher was given, why it stopped until it is launched
+        /// again, and whether it was closed.
         var watched: (@MainActor (ReloadReport) -> Void)?
-        var relaunch: Relaunch?
+        var stopped: Stop?
         var closed = false
         func watch(_ changed: @escaping @MainActor (ReloadReport) -> Void) { watched = changed }
-        func relaunched() throws -> Relaunch? { defer { relaunch = nil }; return relaunch }
+        func relaunch() throws { stopped = nil }
         func close() { closed = true }
     }
 
@@ -180,9 +180,11 @@ final class SimulatorTests: XCTestCase {
         XCTAssertTrue(started[1].closed)
         _ = hosts.handle(HostCommand(.inspect, session: "a"))
         XCTAssertEqual(started[2].asked, [.open, .inspect], "a's went with the iPad's: the one running refuses it")
-        XCTAssertNil(try hosts.relaunched())
-        started[2].relaunch = .ended
-        XCTAssertEqual(try hosts.relaunched(), .ended)
+        XCTAssertNil(hosts.stopped)
+        started[2].stopped = .ended(nil)
+        XCTAssertEqual(hosts.stopped, .ended(nil))
+        try hosts.relaunch()
+        XCTAssertNil(hosts.stopped)
         _ = hosts.handle(HostCommand(.inspect, session: "b"))
         XCTAssertEqual(started.count, 3, "a session gone with the app names no class")
         let reload = try XCTUnwrap(hosts.handle(HostCommand(.reload)).reload)
@@ -1062,6 +1064,12 @@ final class SimulatorTests: XCTestCase {
     /// above.
     func testWordsOverALightAreNeverReadAsTheLight() throws {
         try capture("LitButtons()", declared: LitButtons.source, whole: true, LitButtons.check)
+    }
+
+    /// A button's words over a blurred patch are read as they are drawn on
+    /// iPhone and iPad, never as the patch. Opt in as the tests above.
+    func testWordsOverABlurredPatchAreNeverReadAsThePatch() throws {
+        try capture("HaloButtons()", declared: HaloButtons.source, whole: true, HaloButtons.check)
     }
 
     /// A text that runs onto another ground is read on the one it shows

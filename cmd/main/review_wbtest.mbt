@@ -2995,6 +2995,26 @@ async test "help scripts names the scripts with no serif, those with one on the 
 }
 
 ///|
+async test "help scripts says why what a person wrote is drawn in another language's face, and the line an app that exists adds, which help design leads to" {
+  let (code, out, err) = run(["help", "scripts"])
+  assert_eq((code, err), (0, ""))
+  let said = out[out.find("## Scripts that share characters").unwrap():]
+  for
+    line in [
+      "`Text(verbatim:)`, what a person wrote, carries none", "End the root view with `.typesetInItsLocale()`",
+      "an app that already exists adds that line after its `upgrade`", "`.typesettingLanguage(locale.language)`",
+    ] {
+    assert_true(said.contains(line), msg=line)
+  }
+  let (_, design, _) = run(["help", "design"])
+  assert_true(
+    design.contains(
+      "in a Chinese, Japanese or Korean one the root says the language what a person wrote is drawn in: `tide-xcode help scripts`",
+    ),
+  )
+}
+
+///|
 async test "help screens says the starter's EditorTests find an added item wherever the app puts it, so a log's newest first passes unedited" {
   let (code, out, err) = run(["help", "screens"])
   assert_eq((code, err), (0, ""))

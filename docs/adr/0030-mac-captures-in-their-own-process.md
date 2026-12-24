@@ -6,9 +6,15 @@ Accepted 2026-12-15. Claude, for Felix, from the tea-shelf trial of 2026-12-15: 
 
 `tide-host captures` on the macOS host builds the library once, then draws through `tide-host draw`, a process of its own, as the iOS host draws through its app. The run itself loads no prototype and stays small, so what ends or hangs the drawing leaves the run, and the captures written, whole. On the reference prototype's 30 captures the drawing peaks at 237 MB, where the one process reached 1016 MB, the PNGs the same byte for byte.
 
-A command the host does not answer within 60 s, or during which another process ends it, has its session drawn once more in a host launched anew. Failing again, the session costs itself alone, on either host: its scenario is `uncovered`, with the session's log line, and the scenario's other variants are drawn. Before, a second hang failed the run. A crash still costs the scenario the rest of its variants, as drawing it again crashes again.
+A command the host does not answer within 60 s, or during which another process ends it, has its session drawn once more in a host launched anew. Failing again, the session costs itself alone, on either host: its scenario is `uncovered`, with the session's log line, and the scenario's other variants are drawn. Before, a second hang failed the run. A crash costs the scenario the rest of its variants once it has come again (amended below).
 
 A host that does not launch again keeps what it drew, and names each scenario left `uncovered`.
+
+## Amended 2026-12-24: a crash is said as it comes, and drawn once more
+
+Claude, for Felix, from the QA trial of v0.1.223: a `ViewThatFits` crashed both hosts at every drawing, and for two minutes `evidence` said only "0 of 15 captures drawn". The host now marks each crash in its log as macOS reports it, and `evidence` prints it at once. A session that crashed is drawn once more; a second crash, or one with the top frames of an earlier scenario's, is the app's, named by the first frame that is not the system's, and the scenario is drawn no more. A crash that does not come again costs nothing.
+
+The iOS host waited 60 s for each command to an app that had ended, as its pipe does not end with it; it now asks whether the app runs.
 
 ## Limits
 

@@ -1015,6 +1015,28 @@ check = [
     "test MacHostTests/testASessionThatNeverAnswersCostsItselfAndAnEndedProcessNothing",
 ]
 
+[[promise]]
+name = "crash-said-as-it-comes"
+says = "The host now marks each crash in its log as macOS reports it, and `evidence` prints it at once."
+source = "docs/adr/0030-mac-captures-in-their-own-process.md:15"
+check = [
+    "test MacHostTests/testASceneThatCrashesIsMarkedAtOnceAndDrawnOnceMore",
+    "test a crash is told at once, whatever was told of the captures last",
+]
+why = "one run draws one session at a time and writes each mark as one line of its own log, which evidence reads in order: nothing interleaves, and a test crashes a real host"
+why_forever = true
+
+[[promise]]
+name = "crashed-session-drawn-once-more"
+says = "A session that crashed is drawn once more; a second crash, or one with the top frames of an earlier scenario's, is the app's, named by the first frame that is not the system's, and the scenario is drawn no more."
+source = "docs/adr/0030-mac-captures-in-their-own-process.md:15"
+check = [
+    "test CapturesTests/testACrashIsDrawnOnceMoreUnlessItIsKnown",
+    "test MacHostTests/testASceneThatCrashesIsMarkedAtOnceAndDrawnOnceMore",
+]
+why = "captures draws one session at a time on the main actor: the crash ends the host between two commands of one run, and a test crashes a real host mid-captures, so no interleaving is left to search"
+why_forever = true
+
 # A run of the iOS host and the app it launches, every order of its steps,
 # a signal and SIGKILL among them (docs/adr/0022-ios-host-lifecycle.md).
 [[model]]
@@ -2600,3 +2622,21 @@ name = "ad-229-names-what-is-no-sign-and-what-it-is-not-for"
 says = "It names what is no such sign (the chevron of a name that opens, a symbol without a word, a hover, VoiceOver's label) and what it is not for: a stock control, a gesture that repeats a visible control, a part that only opens."
 source = "docs/adr/0148-what-a-press-on-a-drawing-changes-is-said-in-words.md:7"
 check = ["test AD-229 names the words that say what a press on a drawing's part changes, how long they stay and what it is not for, on every platform, and asks no rubric question, whose no is a review"]
+
+[[promise]]
+name = "what-a-person-wrote-is-in-the-face-of-the-apps-language"
+says = "The starter's root ends `.typesetInItsLocale()`, a modifier of `TideScene`: in a locale written in Chinese characters, Japanese or Korean, SwiftUI's `typesettingLanguage` is the view's locale's language."
+source = "docs/adr/0149-what-a-person-wrote-is-in-the-apps-language.md:7"
+check = ["test StarterListTests/testWhatAPersonWroteIsDrawnInTheFaceOfTheAppsLanguage", "test TypesettingTests/testWordsAsTheyAreAreInTheFaceOfTheCatalogsBesideThem"]
+
+[[promise]]
+name = "another-scripts-locale-says-no-typesetting-language"
+says = "In a locale of any other script nothing is said, and the person's own languages choose the face."
+source = "docs/adr/0149-what-a-person-wrote-is-in-the-apps-language.md:7"
+check = ["test TypesettingTests/testAnotherScriptsLocaleSaysNoLanguage"]
+
+[[promise]]
+name = "help-scripts-says-the-line-that-typesets-in-the-locale"
+says = "`help scripts` says why, and the line an app that already exists adds."
+source = "docs/adr/0149-what-a-person-wrote-is-in-the-apps-language.md:9"
+check = ["test help scripts says why what a person wrote is drawn in another language's face, and the line an app that exists adds, which help design leads to"]

@@ -1030,6 +1030,37 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(elements.filter(\.misfits).map(\.id), ["name", "bed", "joined"], "\(elements.filter { ids.contains($0.id) })")
     }
 
+    /// A text combining others is broken by a word of one of them, never by
+    /// the comma its label puts between two, which it does not draw: a label
+    /// over a shorter value, "Inside" over "None", each whole in a frame as
+    /// wide as the wider (a 2026-12-24 QA trial of 0.1.223), is not. One
+    /// whose "Strawberries" is drawn "Strawb/erries" is, over its value or
+    /// under its label, close to it or far.
+    func testAMacTextCombiningTextsIsBrokenOnlyInsideAWordOfOne() throws {
+        Accessibility.enable()
+        let canvas = Canvas(Variant("mac", platform: "Mac", width: 600, height: 500), whole: false)
+        defer { canvas.close() }
+        func fact(_ label: String, _ value: String, spacing: CGFloat = 2) -> some View {
+            VStack(alignment: .leading, spacing: spacing) {
+                Text(verbatim: label).font(.subheadline)
+                Text(verbatim: value).font(.body)
+            }.fixedSize(horizontal: false, vertical: true).accessibilityElement(children: .combine)
+        }
+        canvas.place(NSHostingView(rootView: VStack(alignment: .leading, spacing: 12) {
+            fact("Inside", "None").accessibilityIdentifier("inside")
+            fact("For", "Us").accessibilityIdentifier("for")
+            fact("Size", "M").accessibilityIdentifier("size")
+            fact("Inside", "Strawberries").frame(width: 60, alignment: .leading).accessibilityIdentifier("value")
+            fact("Strawberries", "None").frame(width: 50, alignment: .leading).accessibilityIdentifier("label")
+            fact("Inside", "Strawberries", spacing: 40).frame(width: 60, alignment: .leading).accessibilityIdentifier("apart")
+        }.frame(width: 600, height: 500)))
+        for _ in 0..<5 { canvas.turn() }
+        let ids = ["inside", "for", "size", "value", "label", "apart"]
+        let elements = Evidence.elements(canvas.found(), png: try canvas.png(opaque: true).png, scale: 2, window: CGSize(width: 600, height: 500), drawings: canvas.drawings).filter { ids.contains($0.id) }
+        XCTAssertEqual(elements.map(\.id), ids, "\(elements)")
+        XCTAssertEqual(elements.filter { $0.broken == true }.map(\.id), ["value", "label", "apart"], "\(elements)")
+    }
+
     /// A button labelled by `.accessibilityLabel` is judged in the font it
     /// draws, which the Mac does not say: it says such a label in its
     /// system's 13 pt regular, as Peenar's bed `item-11` of a QA trial of

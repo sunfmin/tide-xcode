@@ -49,6 +49,30 @@ final class CrashReportTests: XCTestCase {
         return url
     }
 
+    /// Whose a crash that came again is, by its first frame that is not the
+    /// system's: a simulator's system is on a volume of its own.
+    func testTheFirstFrameThatIsNotTheSystemsSaysWhoseTheCrashIs() throws {
+        func report(_ frames: [(String, String)], in simulator: Bool = false) throws -> CrashReport {
+            let images = frames.map { ["name": URL(fileURLWithPath: $0.1).lastPathComponent, "path": $0.1] } + (simulator ? [["name": "dyld_sim", "path": "/Volumes/VOLUME/*/dyld_sim"]] : [])
+            let body: [String: Any] = ["pid": 1, "usedImages": images, "faultingThread": 0,
+                                       "threads": [["frames": frames.enumerated().map { ["symbol": $1.0, "imageIndex": $0] }]]]
+            let text = "{}\n" + String(decoding: try JSONSerialization.data(withJSONObject: body), as: UTF8.self)
+            return try XCTUnwrap(CrashReport.parse(text, path: "/r.ips")).report
+        }
+        let swiftUI = ("SizeFittingState.applyChildren", "/Volumes/VOLUME/*/SwiftUI.framework/SwiftUI")
+        let app = ("Table.body.getter", "/Users/USER/TideHost.app/KueinScenes"), host = ("Canvas.draw", "/Users/USER/TideHost.app/tide-ios-host")
+        let own = try report([swiftUI, app, host], in: true)
+        XCTAssertEqual(own.own, ["Table.body.getter (KueinScenes)", "Canvas.draw (tide-ios-host)"])
+        XCTAssertEqual(own.blame, "the crash is the app's, at `Table.body.getter (KueinScenes)`, the first frame that is not the system's")
+        // On a Mac, an app built on another volume is there too.
+        XCTAssertEqual(try report([("Table.body.getter", "/Volumes/VOLUME/*/KueinScenes")]).own, ["Table.body.getter (KueinScenes)"])
+        // A view the system lays out leaves no frame of the app's: the trial's crash.
+        let laidOut = try report(Array(repeating: swiftUI, count: 7) + [host], in: true).blame
+        XCTAssertTrue(laidOut.hasPrefix("the crash is the app's, in a view the system was drawing") && laidOut.contains("`Canvas.draw (tide-ios-host)`"), laidOut)
+        XCTAssertTrue(try report([swiftUI, host], in: true).blame.hasPrefix("the crash is tide-xcode's own, at `Canvas.draw"))
+        XCTAssertEqual(try report([swiftUI], in: true).blame, "the crash is the app's, every frame of the crashed thread the system's")
+    }
+
     func newest(pid: Int32?, bundleID: String? = nil, since: Date) -> CrashReport? {
         CrashReport.newest(of: "tide-ios-host", pid: pid, bundleID: bundleID, since: since, in: reports, patience: 0)
     }
@@ -68,6 +92,21 @@ final class CrashReportTests: XCTestCase {
         XCTAssertEqual(report.summary, "EXC_BREAKPOINT (SIGTRAP) at 0x1; Trace/BPT trap: 5; "
             + "crashed thread: _assertionFailure (libswiftCore.dylib) < TaskDetailScreen.body.getter (TasksScenes); "
             + "its first own frames: TaskDetailScreen.body.getter (TasksScenes); report: \(report.path)")
+    }
+
+    /// An app that ends while asked is not waited for: its pipe, held open
+    /// here, does not end with it, and what it said before is taken first.
+    @MainActor
+    func testAnAppThatEndedIsNotWaitedFor() throws {
+        let pipe = Pipe()
+        let lines = Lines(pipe.fileHandleForReading)
+        pipe.fileHandleForWriting.write(Data("devicectl\n{}\n".utf8))
+        var skipped: [String] = []
+        XCTAssertEqual(Launched.next(lines, skipped: &skipped, while: { false }), "{}")
+        let asked = Date()
+        XCTAssertNil(Launched.next(lines, skipped: &skipped, while: { Date().timeIntervalSince(asked) < 0.5 }))
+        XCTAssertLessThan(Date().timeIntervalSince(asked), 10)
+        XCTAssertEqual(skipped, ["devicectl"])
     }
 
     /// Without a pid, the newest report of the bundle; another process's

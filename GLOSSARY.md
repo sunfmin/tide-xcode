@@ -26,7 +26,7 @@
 - A **leased simulator** is an iOS simulator the iOS host's captures draw in, leased from simhangar's pool for one device class, one lease a run at a time, and released as its host closes (ADR 0074). Its captures count for its own family's screens (ADR 0017).
 - The **runtime** is what draws a host's sessions, as the iOS host's app measures it at launch: its system, idiom, screen, and whether its text grows with the text size.
 - An **uncovered** variant is one another host owes: named, never drawn by the host at hand.
-- An **uncovered** scenario is one whose drawing ended its host's app: named in the evidence with the crash, none of it drawn from there on.
+- An **uncovered** scenario is one that crashed its host again: named in the evidence with the crash, none of it drawn from there on.
 - A **failed** platform is one whose host captured nothing at an `evidence` run: named in the evidence with the host's failure, none of it drawn, the others' captures kept, and the last captures its host completed kept apart.
 - **Partial** evidence names each platform **left out**: no change passes on it.
 - A **draft** captures named scenarios and variants, to confirm a fix: no review reads it.

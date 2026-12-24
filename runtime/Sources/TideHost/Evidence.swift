@@ -182,7 +182,7 @@ struct Found {
     var needs: CGFloat?
     /// The height a text's or a progress's words broken inside a word
     /// (`broken`) take, wrapped in its width (`Evidence.misfit`): drawn
-    /// taller, it draws other words than it says.
+    /// taller, it draws other words than it says. Nil of several texts joined.
     var wraps: CGFloat?
     /// The texts a text, a progress or a control's label draws as it says
     /// them (`Evidence.misfit`): one drawn in lines narrower than its
@@ -929,29 +929,29 @@ enum Evidence {
     }
 
     /// How `words`, those said for an element of `role` or an empty field's
-    /// `prompt`, do not fit `size`: a text's or a progress's message, or any
-    /// of the texts a button's, a link's or a toggle's label joins (`pieces`),
-    /// each drawn in the frame's width, may be broken inside a word, and a
+    /// `prompt`, do not fit `size`: any of the texts the label of a text, a
+    /// progress, a button, a link or a toggle joins (`pieces`), each drawn in
+    /// the frame's width, may be broken inside a word, and a
     /// text or a prompt overflow its line; and the width a control's
     /// widest text needs on one line, which a line it draws narrower and
     /// ending in an ellipsis is cut of ("Take Off the S…"; `Found.needs`). No
     /// other role's label is drawn as said, nor is overflow told of a
     /// control's, whose label may hold more than it draws; nor is a
     /// control's label it does not draw (`drawn`) broken. Of a text or a
-    /// progress broken, the height its words take wrapped (`Found.wraps`);
+    /// progress broken, the height its words take wrapped (`Found.wraps`),
+    /// but where it joins several, how far apart they stand being unsaid;
     /// and the texts it draws as said (`Found.drawnTexts`).
     static func misfit(role: String, _ words: NSAttributedString?, prompt: Bool, in size: CGSize) -> (broken: Bool, overflows: Bool, needs: CGFloat?, wraps: CGFloat?, drawnTexts: [NSAttributedString]) {
         guard let words else { return (false, false, nil, nil, []) }
         let texts = pieces(of: words), said = ["text", "progress"].contains(role)
         let drawsThem = said || (brokenControls.contains(role) && drawn(texts, in: size))
-        let broken = said ? breaksAWord(words, in: size)
-            : drawsThem && texts.contains { breaksAWord($0, in: size) }
+        let broken = drawsThem && texts.contains { breaksAWord($0, in: size) }
         // An ellipsis of its own reads as a cut: its frame may be rounded to
         // the pixel under its width.
         let slack: CGFloat = ["…", "..."].contains(where: words.string.contains) ? 1 : 0
         return (broken, (role == "text" || prompt) && overflows(words, in: size, slack: slack), brokenControls.contains(role) ? texts.map(needed).max() : nil,
-                said && broken ? wrapped(words, in: size.width) : nil,
-                drawsThem ? (said ? [words] : texts) : [])
+                said && broken && texts.count == 1 ? wrapped(words, in: size.width) : nil,
+                drawsThem ? texts : [])
     }
 
     /// Whether one of `texts` is seen broken inside a word in one of
@@ -1497,10 +1497,13 @@ struct Pixels {
     /// of 1.02:1 on a selected row's fill) is read at what it shows and not
     /// as its ground, where the row was passed on its white words (a QA
     /// trial of 0.1.87, an iPad List). Nil where any pixel is ink, or none
-    /// differs from the ground: nothing of the text shows. `lines` and `shape`
-    /// as `ink`'s.
+    /// differs from the ground: nothing of the text shows; and where
+    /// `excluding` hides most of the rect: what is left may be the ground
+    /// under its letters alone, a blurred patch's fade read as the words.
+    /// `lines` and `shape` as `ink`'s.
     func faint(in rect: CGRect, lines: [CGRect] = [], excluding: [CGRect], on shape: CGRect?) -> (text: String, on: String, contrast: Double)? {
-        guard let drawn = contrasts(in: rect, lines: lines, excluding: excluding, on: shape),
+        guard sample(rect, excluding: excluding, { _ in }) * 2 >= sample(rect, excluding: [], { _ in }),
+              let drawn = contrasts(in: rect, lines: lines, excluding: excluding, on: shape),
               let most = drawn.contrast.indices.max(by: { drawn.contrast[$0] < drawn.contrast[$1] }),
               drawn.contrast[most] > 1, drawn.contrast[most] <= Pixels.inked else { return nil }
         let rgb = color(drawn.x + most % drawn.columns, drawn.y + most / drawn.columns)
@@ -1731,15 +1734,20 @@ struct Pixels {
 
     /// The pixels in the box of `shape`, filled with `fill` at each, that
     /// show what it stands on, each as its place in the frame: those that are ink on
-    /// the fill and that ink joins to a corner of the box. Words inside the
-    /// shape touch none, whatever their color.
+    /// the fill and that ink joins to a corner of the box, none of more
+    /// contrast than the box's border shows. Words inside the shape touch
+    /// none, whatever their color; those on a blurred one, whose fade joins
+    /// them to the corners, are told by their contrast.
     private func outside(_ shape: CGRect, of fill: (Int, Int) -> UInt32) -> Set<Int> {
         let (xs, ys) = box(shape)
         guard let right = xs.last, let foot = ys.last else { return [] }
+        func contrast(_ x: Int, _ y: Int) -> Double { Pixels.contrast(color(x, y), fill(x, y)) }
+        let border = xs.flatMap { [($0, ys.lowerBound), ($0, foot)] } + ys.flatMap { [(xs.lowerBound, $0), (right, $0)] }
+        let most = border.map(contrast).max() ?? 1
         var found: Set<Int> = []
         var next = [(xs.lowerBound, ys.lowerBound), (right, ys.lowerBound), (xs.lowerBound, foot), (right, foot)]
         while let (x, y) = next.popLast() {
-            guard xs.contains(x), ys.contains(y), !found.contains(y * width + x), Pixels.contrast(color(x, y), fill(x, y)) > Pixels.inked else { continue }
+            guard xs.contains(x), ys.contains(y), !found.contains(y * width + x), case let ink = contrast(x, y), ink > Pixels.inked, ink <= most else { continue }
             found.insert(y * width + x)
             next += [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)]
         }
