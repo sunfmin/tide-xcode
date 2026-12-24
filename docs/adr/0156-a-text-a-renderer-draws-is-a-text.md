@@ -8,7 +8,7 @@ A `Text` drawn by a `TextRenderer` stays a `text`, its heading kept, and is judg
 
 Its color, its cut and its overlaps are read where those words are drawn, not in its frame, which takes in the renderer's `displayPadding` and the lines beside it.
 
-Only a drawing a text element stands on is looked into, so a screen of `Canvas` buttons costs no more.
+A drawing no text element stands on stays a picture unread: reading one took 2 to 4 ms, and a quilt has a hundred.
 
 ## Rejected
 
