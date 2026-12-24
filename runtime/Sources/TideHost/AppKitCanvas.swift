@@ -390,7 +390,8 @@ final class Canvas {
     /// then the frame laid out and drawn.
     func turn() { settle(waiting: 0.005) }
 
-    func png(_ rect: Rect? = nil, scale: Int = 2, opaque: Bool = false) throws -> (png: Data, width: Int, height: Int) {
+    /// The window as drawn, or the part of it `rect` covers.
+    func drawn(_ rect: Rect? = nil, scale: Int = 2, opaque: Bool = false) throws -> Picture {
         beApp()
         let frame = window.contentView?.superview ?? window.contentView!
         let whole = frame.bounds
@@ -440,10 +441,11 @@ final class Canvas {
             drawn.draw(in: NSRect(origin: .zero, size: bounds.size))
             NSGraphicsContext.restoreGraphicsState()
         }
-        guard let png = bitmap.representation(using: .png, properties: [:]) else {
-            throw HostError.refused("the frame does not encode as PNG")
-        }
-        return (png, bitmap.pixelsWide, bitmap.pixelsHigh)
+        guard let bytes = bitmap.bitmapData else { throw HostError.refused("the frame has no pixels to read") }
+        return Picture(
+            width: bitmap.pixelsWide, height: bitmap.pixelsHigh, pixels: Data(bytes: bytes, count: bitmap.bytesPerRow * bitmap.pixelsHigh),
+            encode: { bitmap.representation(using: .png, properties: [:]) }
+        )
     }
 
     /// The label each empty field shows its placeholder in. `cacheDisplay`

@@ -841,6 +841,36 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual(buttons.first?.frame[3], 30)
     }
 
+    /// Words an app's animation still moves as the screen is captured are
+    /// drawn where they are read, on iPhone and iPad: at its end, whole. On
+    /// their way, a frame 40 pt tall was read as 226. Opt in as the tests
+    /// above.
+    func testWordsOnTheirWayAreDrawnWhereTheyAreRead() throws {
+        try capture("Sliding()", declared: """
+
+            struct Sliding: View {
+                @State private var down = false
+                var body: some View {
+                    VStack(spacing: 0) {
+                        Color.clear.frame(height: down ? 200 : 0)
+                        Text("Words").foregroundStyle(.black).frame(width: 100, height: 40)
+                            .background(.black, ignoresSafeAreaEdges: []).accessibilityIdentifier("words")
+                        Spacer(minLength: 0)
+                    }
+                    .frame(maxWidth: .infinity).background(.white)
+                    .onAppear { withAnimation(.easeInOut(duration: 0.8)) { down = true } }
+                }
+            }
+
+            """, whole: true) { elements, variant, file, line in
+            let frame = try XCTUnwrap(elements.first { $0.id == "words" }, "\(variant): \(elements)", file: file, line: line).frame
+            let picture = try Pixels(IOSHostTests.scratch.appendingPathComponent("sim/\(variant).png").path)
+            XCTAssertEqual(frame[3], 40, accuracy: 0.5, variant, file: file, line: line)
+            let own = picture.within(x: frame[0] + 1, y: frame[1] + 1, width: frame[2] - 2, height: frame[3] - 2)
+            XCTAssertTrue(!own.isEmpty && own.allSatisfy { $0.red + $0.green + $0.blue < 0.3 }, "\(variant): drawn elsewhere than \(frame)", file: file, line: line)
+        }
+    }
+
     /// A `ProgressView` and a `Gauge` are each one `progress`, on iPhone and
     /// iPad: the app's message its text, without the words UIKit gives the
     /// indicator, in the font and the color it is drawn in, never the

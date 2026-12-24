@@ -2911,3 +2911,15 @@ name = "a-drawings-place-holds-as-a-person-acts"
 says = "The rule holds for every state a person moves between on that screen, by an act of theirs too."
 source = "docs/adr/0165-a-drawings-size-is-the-windows-not-its-words.md:9"
 check = ["test SimulatorTests/testTheHelpsDrawingStandsInOneFrameInEveryState", "test help screens keeps the states of a first screen that is a drawing in that drawing, for each kind it holds for"]
+
+[[promise]]
+name = "a-captures-picture-and-elements-are-of-one-moment"
+says = "A capture takes its elements and its picture again until two pictures in a row 50 ms apart, and the frames read before each, are the same, for at most 1 s."
+source = "docs/adr/0166-a-captures-picture-and-elements-are-of-one-settled-moment.md:7"
+check = ["test HostTests/testACapturesPictureAndItsElementsAreOfOneSettledMoment"]
+
+[[promise]]
+name = "a-screen-that-never-rests-is-captured"
+says = "A screen that never rests, as with a spinner, is captured as it is when the second ends."
+source = "docs/adr/0166-a-captures-picture-and-elements-are-of-one-settled-moment.md:9"
+check = ["test HostTests/testACapturesPictureAndItsElementsAreOfOneSettledMoment"]
