@@ -299,6 +299,7 @@ pub(all) enum Request {
   Inspect(dir~ : String, verdicts~ : String?, captures~ : Array[String], approved~ : Array[String])
   Upgrade(dir~ : String, verb~ : UpgradeVerb)
   Check(dir~ : String, no_build~ : Bool)
+  Starts(dir~ : String)
   Clean(dir~ : String)
   Evidence(dir~ : String, platforms~ : FixedArray[@design.Platform])
   Draft(dir~ : String, platforms~ : FixedArray[@design.Platform], scenarios~ : FixedArray[String], variants~ : FixedArray[String])

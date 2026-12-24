@@ -77,6 +77,7 @@ pub impl ToJson for Request with fn to_json(self) {
         "no_build": Json::boolean(no_build),
       }
     Clean(dir~) => { "command": "clean", "dir": Json::string(dir) }
+    Starts(dir~) => { "command": "starts", "dir": Json::string(dir) }
     Evidence(dir~, platforms~) =>
       {
         "command": "evidence",
@@ -312,6 +313,7 @@ pub impl @json.FromJson for Request with fn from_json(json, path) {
     ("upgrade", "rollback") =>
       Upgrade(dir=field(object, "dir", path), verb=Rollback)
     ("clean", _) => Clean(dir=field(object, "dir", path))
+    ("starts", _) => Starts(dir=field(object, "dir", path))
     ("check", _) =>
       Check(
         dir=field(object, "dir", path),

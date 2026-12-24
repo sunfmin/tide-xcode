@@ -1895,6 +1895,30 @@ source = "docs/adr/0082-the-subjects-own-tasks-are-its-scenarios.md:13"
 check = ["test the starter's plan names its to-do's tasks, each a core flow's scenario of the manifest"]
 
 [[promise]]
+name = "check-refuses-a-plan-whose-starting-points-have-no-end"
+says = "`tide-xcode check` refuses with `bad_project`, before it builds anything, a plan with no such section, a core task with no end from a start, or an end naming a scenario no source declares, the task and the start named."
+source = "docs/adr/0163-the-plan-names-where-people-start.md:9"
+check = ["test a plan with no starting points, a task with no end from one, and an end in no scenario are each refused by a fault of their own", "test check reads the starting points of a directory with no manifest, building nothing, and refuses each lack by its own fault"]
+
+[[promise]]
+name = "the-fresh-call-is-told-the-brief-and-tasks-alone"
+says = "It refuses until the plan's own are whole, so the author has not seen the call's list."
+source = "docs/adr/0163-the-plan-names-where-people-start.md:11"
+check = ["test starts tells its first call the brief and the tasks alone, answers what the plan leaves open, and asks nobody before the plan's own are whole"]
+
+[[promise]]
+name = "a-directory-with-no-manifest-is-checked"
+says = "A directory with no manifest is checked for its core tasks and starting points alone; there an end may name a test or a picture."
+source = "docs/adr/0163-the-plan-names-where-people-start.md:13"
+check = ["test with no manifest an end and a core task may name a test or a picture, and one that is neither is refused", "test check reads the starting points of a directory with no manifest, building nothing, and refuses each lack by its own fault"]
+
+[[promise]]
+name = "a-start-joins-two-kinds-at-most"
+says = "A start joins two kinds at most, and a line says which pairs were left out."
+source = "docs/adr/0163-the-plan-names-where-people-start.md:7"
+check = ["test what the starting points say is held to its form: each kind placed, a pair at most, a reason, an end that says what is missing"]
+
+[[promise]]
 name = "check-refuses-a-plan-without-its-signature-interaction"
 says = "Once the Brief is the app's own, `tide-xcode check` refuses with `bad_project` a plan whose core tasks name no signature interaction, or name for it one of the starter's to-do flows (`list-loaded`, `detail`, `edit-item` and the rest), which perform no app's signature."
 source = "docs/adr/0091-the-signature-interaction-is-a-core-task.md:9"

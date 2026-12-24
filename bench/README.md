@@ -14,7 +14,7 @@ Beside each app, its explanations file (`bench/pantry/explanations.json`) explai
 
 Each step runs whatever the one before answered, so a newer tide-xcode measures an app an older one made. `upgrade` answers `conflict` on every app: its trial edited the sources `new` wrote, and nothing under `app/` is edited after, so they stay, the tool's text beside them as .tide-new, while the files tide-xcode alone writes are brought forward. Such a file names only what an older design system declares, or a token the tool supplies in its absence (`accent.fill`, the `caption` font).
 
-`check` may refuse what a newer tide-xcode asks of an app (the plan's `## Concepts` and `## Core tasks`, catalog keys naming one string symbol): the evidence is still drawn and reviewed, the refusal kept in `<record>/work/<app>/out/check.json`.
+`check` may refuse what a newer tide-xcode asks of an app (the plan's `## Concepts`, `## Core tasks` and `## Starting points`, catalog keys naming one string symbol): the evidence is still drawn and reviewed, the refusal kept in `<record>/work/<app>/out/check.json`.
 
 An app with a step slower than the version before is measured once more, each step's faster time kept. Each app's row is appended to the record, `~/.local/state/tide-xcode/bench/record.json`, with each capture's pixels against the last version's captures, kept beside it. A version already measured at its commit is not measured again.
 
