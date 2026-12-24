@@ -77,6 +77,51 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|
     #|Why: a fly box's empty places (QA trial of 0.1.225) were faint, so a review asked for 3:1. Drawn as whole bright hooks, they were then read as bare hooks still in the box, in 14 remarks of the next three reviews.
     #|
+    #|## Where a long drawing opens
+    #|
+    #|Where a drawing (a ring, a line, a day, a map) is longer than the window and the screen speaks of one place in it (now, the next one, the chosen one), it holds AD-231, in the words the reviewer is given: {const:drawing_opens_at}
+    #|
+    #|A place the words name and the first view lacks is a `warning`. `list-many` makes the drawing longer than its window, so look there first, on every display: a drawing whole on the iPhone may scroll sideways on the Mac.
+    #|
+    #|- First ask whether it can be drawn whole, smaller, its names still read and its parts still pressed. Then nothing scrolls.
+    #|- Else open it at the place, by the drawing's own geometry: the point `place`, in the drawing's coordinates, goes to the middle of the window, or as near as the ends let it. One anchor does both, the opening and the coming back when the place moves on, along either axis (iOS 17, macOS 14):
+    #|
+    #|```swift
+    #|/// A drawing longer than its window, opened with `place` in the middle.
+    #|struct Panned<Content: View>: View {
+    #|    let axis: Axis.Set
+    #|    let size: CGSize    // The drawing's.
+    #|    let window: CGSize  // From a `GeometryReader` round it.
+    #|    let place: CGPoint
+    #|    @ViewBuilder let content: Content
+    #|
+    #|    private func share(_ at: CGFloat, _ whole: CGFloat, _ room: CGFloat) -> CGFloat {
+    #|        whole > room ? min(max(0, (at - room / 2) / (whole - room)), 1) : 0
+    #|    }
+    #|
+    #|    private var anchor: UnitPoint {
+    #|        UnitPoint(x: share(place.x, size.width, window.width), y: share(place.y, size.height, window.height))
+    #|    }
+    #|
+    #|    var body: some View {
+    #|        ScrollViewReader { scroll in
+    #|            ScrollView(axis) { content.frame(width: size.width, height: size.height).id("drawing") }
+    #|                .defaultScrollAnchor(anchor)
+    #|                .onChange(of: place) { withAnimation { scroll.scrollTo("drawing", anchor: anchor) } }
+    #|        }
+    #|    }
+    #|}
+    #|```
+    #|
+    #|- The drawing is scrolled to, by its own `id`, never a mark on it: one placed by `.position` is found at the middle of the drawing.
+    #|- Where the screen speaks of two places, the one burning and the next, `place` is the point between them.
+    #|- The words and the act that speak of it are seen with it. Drawn on the scrolled drawing, they go where the place is, not to the drawing's start; else they stand outside the scroll, docked over or under it.
+    #|- `opens_scrolled` leaves such a screen alone when the place is a control whose label starts with the name the words say ("Neem Tree, 540°" for "Neem Tree is at 540°"), and it is in view whole (`tide-xcode help rules-reading`).
+    #|
+    #|A long list of like rows with nothing on the screen speaking of one further down opens at its top.
+    #|
+    #|Why: a kiln's ring of twenty-eight chambers (QA trial of 0.1.227) opened at its cold end, under words that named the burning chamber and the next, neither in the picture. Three reviews said so 7 times.
+    #|
     #|## The colours of a drawing in dark
     #|
     #|Choose a drawing's dark colours part by part, by what each part is for. Taken down alike, what leads in light sinks into its ground, and no rule says so, as the words stay readable.

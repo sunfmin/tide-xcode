@@ -663,15 +663,21 @@ fn opens_scrolled(
 ///|
 /// A screen whose scroll view rests 49 pt down: its first button 48.5 of its
 /// 50 pt above the view's top, the next in it, as the iOS host read a line
-/// of shafts under two lines of text on an unfolded iPhone Duo.
+/// of shafts under a line of text on an unfolded iPhone Duo. The text names a
+/// shaft in view, which was in view from the top too.
 fn shafts() -> Array[Map[String, Json]] {
+  let words = framed("line.reach", [32, 90, 364, 33.5], role="text")
+  words["text"] = "The water stops at Fig Shaft"
+  let fig = framed("shaft-fig", [293, 303.5, 236.5, 50])
+  fig["label"] = "Fig Shaft, Blocked at 27 m"
   [
     framed("container", [0, 0, 951, 669], role="container"),
-    framed("line.first", [32, 127.5, 312.5, 20.5], role="text"),
+    words,
     framed("container-2", [0, 152, 951, 517], role="container"),
     framed("shaft-mother", [89.5, 103.5, 201.5, 50]),
     framed("shaft-hoja", [140.5, 153.5, 201.5, 50]),
     framed("navigation-bar", [0, 24, 951, 58], role="toolbar"),
+    fig,
   ]
 }
 
@@ -743,6 +749,83 @@ test "opens_scrolled: at its top, scrolled by its scenario, to its selected row 
   thread.push(framed("reply", [16, 609, 860, 44], role="text_field"))
   thread.push(framed("send", [884, 609, 44, 44]))
   assert_eq(opens_scrolled(thread), [])
+}
+
+///|
+/// A kiln's ring drawn longer than its view and opened at its fire, as the
+/// iOS host read it on a folded iPhone Duo: the first chamber out of sight
+/// above, the burning one and the next in view, and the words that name them
+/// over the docked button.
+fn ring() -> Array[Map[String, Json]] {
+  let chamber = (id, frame, label : String) => {
+    let e = framed(id, frame)
+    e["label"] = Json::string(label)
+    e
+  }
+  let words = framed("text", [16, 535.5, 321.5, 42.5], role="text")
+  words["text"] = "Neem Tree is at 540°. It can take the fire."
+  [
+    framed("container", [0, 0, 466, 678], role="container"),
+    framed("container-2", [0, 82, 466, 445.5], role="container"),
+    chamber("chamber-1", [204.5, 50, 88, 44], "Road Gate, 130°"),
+    chamber("chamber-5", [273.5, 245, 84.5, 44], "Tube Well, Burning"),
+    chamber("chamber-6", [270.5, 321, 91, 44], "Neem Tree, 540°"),
+    words,
+    framed("navigation-bar", [0, 24, 466, 58], role="toolbar"),
+  ]
+}
+
+///|
+test "opens_scrolled: a drawing opened at the place its words name is not found, resting short of its end, or at its end where the place was out of view" {
+  let at = (screen, above : Double, below : Double) => {
+    opens_scrolled(screen, fields={
+      "beyond": { "above": Json::number(above), "below": Json::number(below) },
+    }).length()
+  }
+  assert_eq(at(ring(), 152, 456), 0)
+  // At its end, the way a `.bottom` anchor rests by accident: the next
+  // chamber was in view from the top, so the scroll was not for it.
+  assert_eq(at(ring(), 152, 0), 1)
+  // It was not: the scroll brought it into view.
+  assert_eq(at(ring(), 300, 0), 0)
+  // What VoiceOver says of a picture is no word on the screen.
+  let drawn = ring()
+  drawn[5]["role"] = "image"
+  drawn[5]["label"] = "Neem Tree is at 540°."
+  assert_eq(at(drawn, 152, 456), 1)
+}
+
+///|
+test "opens_scrolled: a scroll that leaves the place its words name out of view, or whose words name none, stays found" {
+  let at = screen => {
+    opens_scrolled(screen, fields={ "beyond": { "above": 152, "below": 456 } }).length()
+  }
+  // The words name no chamber.
+  let silent = ring()
+  silent[5]["text"] = "The fire can go on."
+  assert_eq(at(silent), 1)
+  // They name the one out of sight.
+  let away = ring()
+  away[5]["text"] = "Road Gate is at 130°."
+  assert_eq(at(away), 1)
+  // The place is cut at the view's foot.
+  let cut = ring()
+  cut[4]["frame"] = [270.5, 505, 91, 44]
+  assert_eq(at(cut), 1)
+  // The name is the caption on the place itself, or the bar's title.
+  let caption = ring()
+  caption[5]["frame"] = [280, 325, 60, 20]
+  assert_eq(at(caption), 1)
+  let title = ring()
+  title[5]["frame"] = [16, 40, 321.5, 20]
+  assert_eq(at(title), 1)
+  // A number is no name, nor is a control with none.
+  let number = ring()
+  number[4]["label"] = "540, Neem"
+  assert_eq(at(number), 1)
+  let nameless = ring()
+  nameless[4]["label"] = ""
+  assert_eq(at(nameless), 1)
 }
 
 ///|
@@ -2973,6 +3056,7 @@ test "the reviewer is told that what lies beyond a capture is no finding, on any
     line in [
       "or that you could not judge the rest, is no finding by itself", "neither is a wish for another capture",
       "What a capture does show is judged in full, and so is what its first view leaves a person to scroll for",
+      "a place on a drawing its words speak of", "cite AD-231 first",
     ] {
     assert_true(told.contains(line), msg=line)
   }

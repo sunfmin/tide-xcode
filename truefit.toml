@@ -2821,3 +2821,27 @@ says = "A review split in parts may hold no loaded capture of a variant: the rev
 source = "docs/adr/0162-a-drawings-states-keep-its-size-over-the-free-room.md:33"
 check = ["test the reviewer is told a drawing's empty, loading and failed states keep its loaded size and place, over AD-164, and asks for no picture larger in one state alone"]
 why = "No concurrency: it is a sentence the reviewer is told, read off the instructions, which no order of events changes."
+
+[[promise]]
+name = "ad-231-opens-a-long-drawing-at-the-place-its-words-name"
+says = "where a drawing is longer than the window and the screen's words speak of one place in it, it opens with that place in view, the words and the act with it, and comes back when the place moves on; or it is drawn whole, smaller."
+source = "docs/adr/0160-a-long-drawing-opens-at-the-place-its-words-name.md:9"
+check = ["test AD-231 has a drawing longer than its window open with the place its words speak of in view, or be drawn whole, says what it is not for, on every platform, and asks no rubric question, whose no is a review", "test help screens says where a drawing longer than its window opens, in the words the reviewer is given, with the code for both axes, and help design names it"]
+
+[[promise]]
+name = "ad-231-names-what-it-is-not-for"
+says = "It names what it is not for: a long list that opens at its top with no word on a row further down."
+source = "docs/adr/0160-a-long-drawing-opens-at-the-place-its-words-name.md:9"
+check = ["test AD-231 has a drawing longer than its window open with the place its words speak of in view, or be drawn whole, says what it is not for, on every platform, and asks no rubric question, whose no is a review"]
+
+[[promise]]
+name = "the-reviewers-instructions-name-ad-231"
+says = "The reviewer's instructions name AD-231 where they say a first view must not leave out what a person came for."
+source = "docs/adr/0160-a-long-drawing-opens-at-the-place-its-words-name.md:11"
+check = ["test the reviewer is told that what lies beyond a capture is no finding, on any screen, and that a fault in what it shows is"]
+
+[[promise]]
+name = "opens-scrolled-leaves-alone-a-view-at-the-place-its-words-name"
+says = "`opens_scrolled` leaves alone a view opened at the place its words name: a control in it whole, whose label up to the first comma a text elsewhere on the screen holds. The view must rest short of its content's end, or the place have been out of view from the top."
+source = "docs/adr/0160-a-long-drawing-opens-at-the-place-its-words-name.md:13"
+check = ["test opens_scrolled: a drawing opened at the place its words name is not found, resting short of its end, or at its end where the place was out of view", "test opens_scrolled: a scroll that leaves the place its words name out of view, or whose words name none, stays found"]
