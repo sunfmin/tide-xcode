@@ -179,6 +179,9 @@ struct Found {
     /// One line narrower than its words or its prompt (`Evidence.overflows`):
     /// cut, if the pixels where it draws them show an ellipsis.
     var overflows = false
+    /// Drawn with an ellipsis its words do not hold, where the canvas tells
+    /// it (`AppLanguage.asDrawn`).
+    var drawnCut = false
     /// The width a button's, a link's or a toggle's widest text needs on one
     /// line (`Evidence.misfit`): cut, if a line of words it draws is
     /// narrower and ends in an ellipsis its label does not hold, as "Take
@@ -193,6 +196,9 @@ struct Found {
     /// widest word is broken inside a word, whatever the frame
     /// (`Evidence.drawnBroken`, `broken`).
     var drawnTexts: [NSAttributedString] = []
+    /// The texts its label joins, set in their fonts, whether or not it is
+    /// judged by them: what an overlap of its words quotes.
+    var joined: [NSAttributedString] = []
     /// A Mac List row's one element, whose texts the row sets each to one
     /// line: cut, if a line it draws ends in an ellipsis its `label` does
     /// not hold (`Pixels.ellipsisOnALine`).
@@ -837,7 +843,7 @@ enum Evidence {
                     return inView(line).map { pixels?.ellipsisOnALine(in: $0.rect, cutAbove: $0.above, cutBelow: $0.below, lastHeld: under) == true } ?? false
                 }
             }
-            let cut = (item.overflows && whole(line) && pixels?.ellipsis(in: line) == true)
+            let cut = (item.overflows && whole(line) && (item.drawnCut || pixels?.ellipsis(in: line) == true))
                 || item.needs.map { needs in endsCut(judged.filter { $0.width + 1 < needs }) } == true
                 || (item.rowOfLines && endsCut(lettering.isEmpty ? [line] : judged))
             // Words a view that clips them cuts where no scroll shows the
@@ -906,12 +912,21 @@ enum Evidence {
             indices.min { shown[$0].frame.width * shown[$0].frame.height < shown[$1].frame.width * shown[$1].frame.height }
         }
         func holding(_ words: Drawings.Words) -> [Int] { holders.filter { $0.lettering.contains(words.shown) }.map(\.index) }
+        // What a text is quoted by: its words as drawn, or, where its
+        // letters do not read back, the app's own, the element's text as
+        // wide as it is drawn, or its whole label.
+        func quoted(_ words: Drawings.Words, of element: Int?) -> String {
+            let said = words.said ?? ""
+            guard let item = element.map({ shown[$0] }), let label = item.label ?? item.text, said.isEmpty || !label.contains(said), !readsBack(label) else { return said }
+            let width = words.whole.width * CGFloat(max(1, words.lines.count))
+            return item.joined.min { abs(line($0).width - width) < abs(line($1).width - width) }?.string ?? label
+        }
         for pair in drawings.overlaps {
             let (first, second) = (smallest(holding(pair.first)), smallest(holding(pair.second)))
             if let first {
-                found[first, default: []].append(Overlap(words: pair.first.said ?? "", over: pair.second.said ?? "", element: second.map { ids[$0] }))
+                found[first, default: []].append(Overlap(words: quoted(pair.first, of: first), over: quoted(pair.second, of: second), element: second.map { ids[$0] }))
             } else if let second {
-                found[second, default: []].append(Overlap(words: pair.second.said ?? "", over: pair.first.said ?? "", element: nil))
+                found[second, default: []].append(Overlap(words: quoted(pair.second, of: second), over: pair.first.said ?? "", element: nil))
             }
         }
         for (words, cover) in drawings.under {
@@ -919,7 +934,7 @@ enum Evidence {
             guard let control = smallest(holders.map(\.index).filter { labelled.contains(shown[$0].role) && !Evidence.own([cover], in: shown[$0].shown(shown[$0].frame)).isEmpty }),
                   !own.contains(control) else { continue }
             let text = smallest(own)
-            let pair = Overlap(words: words.said ?? "", over: shown[control].label ?? "", element: text.map { _ in ids[control] })
+            let pair = Overlap(words: quoted(words, of: text), over: shown[control].label ?? "", element: text.map { _ in ids[control] })
             // A control may draw its fill in several layers.
             if under[text ?? control]?.contains(pair) != true { under[text ?? control, default: []].append(pair) }
         }
@@ -1022,8 +1037,7 @@ enum Evidence {
     /// Whether `lines`, those a text is drawn in, break no word of `said`,
     /// its label: there is one (a figure "66" labelled "67-manta 66", a QA
     /// trial of 0.1.186, macOS), or one of several holds words the label
-    /// does not. Letters from Hebrew's to Georgian's, joined or stacked, do
-    /// not all read back as said (`DrawnFonts.lines`), and tell nothing.
+    /// does not. Letters that do not read back (`readsBack`) tell nothing.
     static func drawsUnbroken(_ lines: [String], saying said: String) -> Bool {
         func letters(_ text: some StringProtocol) -> String {
             String(String.UnicodeScalarView(String(text).precomposedStringWithCompatibilityMapping.lowercased().unicodeScalars.filter {
@@ -1032,9 +1046,14 @@ enum Evidence {
         }
         guard lines.count > 1 else { return lines.count == 1 }
         let label = letters(said)
-        guard !label.unicodeScalars.contains(where: { (0x590..<0x1100).contains($0.value) }) else { return false }
+        guard readsBack(label) else { return false }
         return lines.flatMap { $0.split(separator: "…") }.map(letters).contains { !$0.isEmpty && !label.contains($0) }
     }
+
+    /// Whether `text` reads back from what is drawn as it is said: letters
+    /// from Hebrew's to Georgian's, joined or stacked, do not all
+    /// (`DrawnFonts.lines`).
+    private static func readsBack(_ text: String) -> Bool { !text.unicodeScalars.contains { (0x590..<0x1100).contains($0.value) } }
 
     /// Whether each of `texts` is read in a box of `lettering`, its lines
     /// that text's words (`starts(of:in:)`): what it draws tells where its
