@@ -336,7 +336,7 @@ pub impl @help.Table for Rule with fn help(self) {
     Spacing =>
       "Warning, taste. The gaps and edges the app sets between its own elements, judged as a stack's spacing sets them. Under a Mac sheet only what the sheet holds is judged: the window's text it hides or leaves beside it is judged in the captures without it. Its elements are those the system does not place: no `container` (a List's or Form's section or header, a scroll view, a column), no stock control's `part` (a Stepper's half, a Table's cell, a scroll bar), nothing in a bar or the sidebar, no row or section header as wide as a stock section (in an inspector at regular width, an iPad's or the unfolded iPhone Duo's, a grouped Form's section on its glass, a `container` the host reads no `background` of), no label or control in a row of a Mac `.formStyle(.columns)` Form (two rows or more, each a control its label names, \{form_column_gap} pt after it), none a sibling (in the same innermost container) partly covers, no mark of a drawing (as `mac_sizing` reads one: a plan's paths between its beds are at its scale, as are its marks of varied widths \{ios_target} pt tall at one display's scale and a plan of a place's marks set where each lies, where a keypad's keys, all of one size, and a stack's buttons, of one edge or centre, are judged). Each, with its nearest sibling below and its nearest after it on its row: a gap wider than a \{seam} pt seam and up to the scale's largest step, off the design system's `spacing`, and not the one macOS sets between the radio buttons of a `Picker` (\{radio_gap_down} pt down the group, \{radio_gap_along} along a horizontal one), warns when it is a constant: the same gap, within half a point, as between another such pair in the capture, and within \{steady_within} pt in every variant of the screen that shows both, as what a `Spacer()` or a scroll position leaves is not. So does a leading edge \{edge_least} to \{edge_most} pt off the one stacked within that step above it, where neither is centred on the other nor shares its trailing edge, and the offset holds in every variant (AD-151, AD-183)."
     TypeScale =>
-      "Warning, taste. More than \{sizes_most} distinct sizes among a capture's text, whatever their weights, the sizes the system gives a bar's title (`navigation-title`, large or inline) and buttons left out and content scrolled under a bar counted, an element that joins several texts by its `points` (its smallest) and its `largest` alone, or a `heading` smaller than other text, each told by its `largest`; on iOS and iPadOS the header of a `List`'s or `Form`'s section (text in a `container` read as a `heading`) is its section's heading, compared with that section's rows alone, but no `text_field`, which it labels; on macOS so is the `heading` over a grouped `Form`'s section, drawn at \{form_header} pt over rows at \{mac_body} in an inspector, and a `List`'s section header (text in its stock cell, a `container` that is a `part`), drawn at \{form_header} pt too, compared with its section's rows alone: either at that size or larger is not judged against rows no larger than \{mac_body} pt. On every platform, a section's header is not judged against a figure in its own rows, text no heading at title 3 or larger (\{section_figure_least(false).unwrap_or(0.0)} pt on iOS, \{section_figure_least(true).unwrap_or(0.0)} pt on macOS), its hero. A `heading` of the app's own, outside the bars, with content under it (in the capture or `beyond` its foot) is a section's too under such a figure in its column or sheet, or in a side column: text stands wholly before it, on the leading side, nothing runs across both, and no text of the column is above its first heading. It is compared with what is under it alone (in a side column, there alone), up to the next heading, and on macOS as a section's header is. Any other is the screen's, compared with all its text, a Mac sheet's and its window's apart; one in an inspector, with the inspector's text alone. Where the design plan's `## Reference` follows `a tool of one value`, its readout (a capture's largest text that is no heading, at \{readout_range.0} pt or larger) is not compared with a heading: it is the screen's hero (`tide-xcode help screens`) (AD-151, AD-144)."
+      "Warning, taste. More than \{sizes_most} distinct sizes among a capture's text, whatever their weights, the sizes the system gives a bar's title (`navigation-title`, large or inline) and buttons left out and content scrolled under a bar counted, an element that joins several texts by its `points` (its smallest) and its `largest` alone, or a `heading` smaller than other text, each told by its `largest`; on iOS and iPadOS the header of a `List`'s or `Form`'s section (text in a `container` read as a `heading`) is its section's heading, compared with that section's rows alone, but no `text_field`, which it labels; on macOS so is the `heading` over a grouped `Form`'s section, drawn at \{form_header} pt over rows at \{mac_body} in an inspector, and a `List`'s section header (text in its stock cell, a `container` that is a `part`), drawn at \{form_header} pt too, compared with its section's rows alone: either at that size or larger is not judged against rows no larger than \{mac_body} pt. On every platform, a section's header is not judged against a figure in its own rows, text no heading at title 3 or larger (\{section_figure_least(false).unwrap_or(0.0)} pt on iOS, \{section_figure_least(true).unwrap_or(0.0)} pt on macOS), its hero. A `heading` of the app's own, outside the bars, with content under it (in the capture or `beyond` its foot) is a section's too under such a figure in its column or sheet, a button's label drawn so large counting as one, or in a side column: text stands wholly before it, on the leading side, nothing runs across both, and no text of the column is above its first heading. It is compared with what is under it alone (in a side column, there alone), up to the next heading or the screen's next line (text set in the size and weight of one above the first heading, further from the row over it than the section's rows are apart), and on macOS as a section's header is. Any other is the screen's, compared with all its text, a Mac sheet's and its window's apart; one in an inspector, with the inspector's text alone. Where the design plan's `## Reference` follows `a tool of one value`, its readout (a capture's largest text that is no heading, at \{readout_range.0} pt or larger) is not compared with a heading: it is the screen's hero (`tide-xcode help screens`) (AD-151, AD-144)."
     ScriptSize =>
       "Warning. Text in a script that reads small at the system's sizes (\{small_scripts.map(s => s.0).join(", ")}) drawn at less than \{script_scale} times, short of it by more than \{script_within * 100.0}%, the size of the same screen's text in a locale that writes none of it, each the smallest size of the visible texts whose size the host told, a Mac window's title, always 15 pt, left out, in captures of the same state and variant but the locale, on every platform; not where that other locale's is \{script_largest} pt or more (AD-072, AD-073, AD-027). Its letters' core is as tall as a Latin x-height at the same size and as wide, but it stacks its vowel signs and subjoined letters into it, its strokes closer than Latin's: the Mac's 13 pt body and the iPhone's 15 and 17 pt read small in it, its 28 pt and larger titles as Latin. A locale with no capture of the other locale's to compare is not judged. Draw the locale's text larger as `ScriptSized` does (`tide-xcode help scripts`)."
     Sample =>
@@ -731,11 +731,67 @@ fn Capture::side_column(
 }
 
 ///|
+/// The y a section headed at `b` ends at, among the elements `under` it: the
+/// first text there that is the screen's again, set as a text of its column
+/// above every heading of `beside` is (its points and weight) and further
+/// from what is over it than the section's rows are from each other and
+/// their heading. None where the section runs on.
+fn section_foot(
+  b : Box,
+  under : Array[Element],
+  beside : Array[Element],
+) -> Double? {
+  let framed = (all : Array[Element]) => {
+    all.filter_map(e => {
+      if e.text is Some(_) && e.box() is Some(f) {
+        Some((e, f))
+      } else {
+        None
+      }
+    })
+  }
+  let first = beside
+    .iter()
+    .filter(o => o.heading)
+    .filter_map(o => o.y)
+    .fold(init=b.y, (first, y) => @cmp.minimum(first, y))
+  let own = framed(beside).filter(o => {
+    !o.0.heading && o.1.y + o.1.h <= first + 0.5
+  })
+  let rows = framed(under)
+  rows.sort_by((o, p) => o.1.y.compare(p.1.y))
+  let mut foot = b.y + b.h
+  // The widest gap over a row so far: none before the section's first.
+  let mut apart : Double? = None
+  for row in rows {
+    let (e, f) = row
+    let gap = f.y - foot
+    // Frames are rounded to half a point.
+    if apart is Some(most) &&
+      gap > most + 0.5 &&
+      own
+      .iter()
+      .any(o => {
+        o.0.points == e.points &&
+        o.0.weight == e.weight &&
+        o.1.x < f.x + f.w &&
+        f.x < o.1.x + o.1.w
+      }) {
+      return Some(f.y)
+    }
+    apart = Some(@cmp.maximum(apart.unwrap_or(gap), gap))
+    foot = @cmp.maximum(foot, f.y + f.h)
+  }
+  None
+}
+
+///|
 /// The elements under `e`, a heading of the app's own that heads them and
 /// not the screen: those of `among`, the capture's content, from its foot to
-/// the next heading, in its own place (a split view's column, the Mac's
-/// sheet), and there in its side column, where it stands in one, else under
-/// a figure of the screen's (text no heading at title 3 or larger). None
+/// the next heading or the screen's next line (`section_foot`), in its own
+/// place (a split view's column, the Mac's sheet), and there in its side
+/// column, where it stands in one, else under a figure of the screen's (text
+/// no heading, or a button's label, at title 3 or larger). None
 /// with neither, or nothing under it, in the capture or scrolled below it:
 /// the screen's heading.
 fn Capture::section_headed(
@@ -764,7 +820,8 @@ fn Capture::section_headed(
     .iter()
     .any(o => {
       !o.heading &&
-      o.role == "text" &&
+      o.role is ("text" | "button") &&
+      o.words() is Some(_) &&
       o.largest_points() is Some(p) &&
       p >= least &&
       o.box() is Some(f) &&
@@ -787,7 +844,10 @@ fn Capture::section_headed(
   guard (side is Some(_) || figured) && (cut || !under.is_empty()) else {
     return None
   }
-  Some(under)
+  match section_foot(b, under, beside) {
+    Some(foot) => Some(under.filter(o => o.y is Some(y) && y < foot))
+    None => Some(under)
+  }
 }
 
 ///|

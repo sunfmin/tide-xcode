@@ -121,7 +121,8 @@ enum Accessibility {
     }
 
     /// `element`'s `text` as it is drawn: the font most of it is set in
-    /// (`TextFont.most`), the points of the largest, and its words set in their fonts, nil where a
+    /// (`TextFont.most`), the points of the largest it is set in or its control
+    /// draws, which a label of its own does not say, and its words set in their fonts, nil where a
     /// run's font is not named or is none this process can make. A run of
     /// no attributes parts the texts a control's label joins, as on iOS
     /// (`Evidence.pieces`), and is kept so. Its AppKit control's font, or
@@ -149,7 +150,8 @@ enum Accessibility {
             let name = own?.fontName ?? font?["AXFontName"] as? String, size = own.map { Double($0.pointSize) } ?? (font?["AXFontSize"] as? NSNumber)?.doubleValue
             runs.append((range, name.flatMap { name in size.map { (name, $0) } }))
         }
-        if labelled, let fonts = DrawnFonts.drawing(said: runs.map(\.font), shown: drawn()) {
+        let shown = labelled ? drawn() : []
+        if let fonts = DrawnFonts.drawing(said: runs.map(\.font), shown: shown) {
             runs = zip(runs, fonts).map { ($0.range, $1) }
         }
         let words = NSMutableAttributedString(string: said.string)
@@ -159,7 +161,7 @@ enum Accessibility {
             words.addAttribute(.font, value: made, range: run.range)
         }
         let set = runs.compactMap { run in run.font.map { (font: TextFont(name: $0.name, points: $0.points), length: run.range.length) } }
-        return (TextFont.most(set), set.map(\.font.points).max(), known ? words : nil)
+        return (TextFont.most(set), (set.map(\.font.points) + shown.map(\.points)).max(), known ? words : nil)
     }
 
     /// `element`'s `text` as accessibility gives it attributed: the value's

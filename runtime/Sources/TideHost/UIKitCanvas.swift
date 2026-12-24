@@ -539,12 +539,11 @@ final class Canvas {
                     // A control's drawn texts, not a container's, which may
                     // hold every one of the window.
                     let named = element.accessibilityAttributedLabel.map { Evidence.symbolsAsDrawn($0, label: label ?? "") }
+                    let drawn = Evidence.brokenControls.contains(role)
+                        ? texts.filter { frame.insetBy(dx: -1, dy: -1).contains($0.frame) }.flatMap { DrawnFonts.of($0.layer) } : []
                     let said = role == "progress"
                         ? named.map { Evidence.message($0, indicator: indicator?.view.accessibilityLabel) }
-                        : !Evidence.brokenControls.contains(role) ? named
-                        : Canvas.relabelled(named) {
-                            texts.filter { frame.insetBy(dx: -1, dy: -1).contains($0.frame) }.flatMap { DrawnFonts.of($0.layer) }
-                        }
+                        : Canvas.relabelled(named, drawn: drawn)
                     let text = Evidence.text(
                         role: role, input: (input as? UITextField)?.text ?? (input as? UITextView)?.text,
                         label: role == "progress" ? said.flatMap { $0.length > 0 ? $0.string : nil } : label
@@ -582,7 +581,7 @@ final class Canvas {
                             weights: (element as? UIView).map(Canvas.labelWeights)
                                 ?? barItems.first { $0.frame.contains(CGPoint(x: frame.midX, y: frame.midY)) }?.weights ?? []
                         ),
-                        font: TextFont.least(fonts)?.drawing(words), largest: fonts.map(\.points).max(),
+                        font: TextFont.least(fonts)?.drawing(words), largest: (fonts.map(\.points) + drawn.map(\.points)).max(),
                         indicator: indicator?.frame,
                         // UIKit draws a segment's in a label of its own, which
                         // `Drawings` places nowhere: off its frame, its
@@ -660,7 +659,7 @@ final class Canvas {
     /// label's, each of its runs is named the font `DrawnFonts.drawing`
     /// gives it; a run of no attributes, parting the texts it joins
     /// (`Evidence.pieces`), stays so.
-    private static func relabelled(_ label: NSAttributedString?, drawn: () -> [(name: String, points: Double)]) -> NSAttributedString? {
+    private static func relabelled(_ label: NSAttributedString?, drawn: [(name: String, points: Double)]) -> NSAttributedString? {
         guard let label, label.length > 0 else { return label }
         let name = NSAttributedString.Key("UIAccessibilityTokenFontName"), size = NSAttributedString.Key("UIAccessibilityTokenFontSize")
         var runs: [(range: NSRange, font: (name: String, points: Double)?)] = []
@@ -668,7 +667,7 @@ final class Canvas {
             if tokens.isEmpty { return }
             runs.append((range, (tokens[name] as? String).flatMap { font in (tokens[size] as? Double).map { (font, $0) } }))
         }
-        guard let fonts = DrawnFonts.drawing(said: runs.map(\.font), shown: drawn()) else { return label }
+        guard let fonts = DrawnFonts.drawing(said: runs.map(\.font), shown: drawn) else { return label }
         let relabelled = NSMutableAttributedString(attributedString: label)
         for (run, font) in zip(runs, fonts) { relabelled.addAttributes([name: font.name, size: font.points], range: run.range) }
         return relabelled
