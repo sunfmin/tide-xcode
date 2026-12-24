@@ -2952,14 +2952,8 @@ async test "help screens keeps the states of a first screen that is a drawing in
       "minHeight: height", "a tool of one value whose figure is the thing itself",
       "in the frame it has loaded", "a tool that is a figure and controls alone",
       "- Empty:", "- Loading:", "- Failed:", "A list of rows or words", "its ground stays",
-    ] {
-    assert_true(states.contains(line), msg=line)
-  }
-  // Its size and place are the window's and the text size's, in every state
-  // a person moves between, an act's among them (ADR 0165).
-  for
-    line in [
-      "come from the window and the text size alone: never from the words, how many lines they run to, or the state",
+      // The window's and the text size's, in every state (ADR 0165).
+       "come from the window and the text size alone: never from the words, how many lines they run to, or the state",
       "by an act of theirs too: an answer kept", "One call draws it in every state",
       "Words longer than their room take more where the page scrolls", "At the accessibility sizes the drawing goes first and the words under it",
       "drawing.frame(height: window.whole * 0.3)",
