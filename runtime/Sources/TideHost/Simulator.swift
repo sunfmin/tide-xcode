@@ -240,12 +240,12 @@ public final class SimulatorHosts: Hosting {
         host?.watch(changed)
     }
 
-    /// Whether the last command's simulator app ended or hung and was
-    /// launched again, and which: its sessions are gone with it.
-    public func relaunched() throws -> Relaunch? {
-        guard let why = try host?.relaunched() else { return nil }
+    public var stopped: Stop? { host?.stopped }
+
+    /// The simulator's app launched again: its sessions are gone with it.
+    public func relaunch() throws {
+        try host?.relaunch()
         sessions = []
-        return why
     }
 
     /// Ends the app and gives its simulator back.

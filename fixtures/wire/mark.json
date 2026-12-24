@@ -1,5 +1,6 @@
 {
   "at" : 1.5,
+  "crash" : "scenario detail, variant mac, Mac: crashed the macOS host",
   "drawn" : 3,
   "of" : "iPhone",
   "phase" : "lease",

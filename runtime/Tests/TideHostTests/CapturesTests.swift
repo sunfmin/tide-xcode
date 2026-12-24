@@ -104,12 +104,16 @@ final class CapturesTests: XCTestCase {
 
         func watch(_ changed: @escaping @MainActor (ReloadReport) -> Void) {}
 
-        func relaunched() throws -> Relaunch? {
-            guard hung else { return nil }
+        /// A crash of its own each time, at the frame `crashes` gives.
+        var stopped: Stop? {
+            !hung ? nil : ends ? .ended(CrashReport(exception: "EXC_BREAKPOINT", frames: [crashes(opened)], own: [crashes(opened)], path: "/r\(opened).ips")) : .hung
+        }
+        var crashes: (Int) -> String = { "Screen\($0).body (TasksScenes)" }
+
+        func relaunch() throws {
             guard relaunches else { throw HostError.load("no launch") }
             hung = false
             launches += 1
-            return ends ? .ended : .hung
         }
     }
 
@@ -144,20 +148,40 @@ final class CapturesTests: XCTestCase {
 
     /// One device class after another, every scenario in each: the iOS host
     /// leases one simulator at a time (docs/adr/0074-simulators-from-simhangar.md).
-    /// A scenario whose drawing ended the app is drawn in no class after.
+    /// A scenario whose drawing crashed the app twice is drawn in no class after.
     func testEachDeviceClassIsDrawnWholeBeforeTheNext() throws {
         let iPad = Variant("ipad-light", platform: "iPad", width: 820, height: 1180)
         let manifest = try Captures.write(Hanging(hangs: [:], more: [iPad]), to: scratch(), log: { _ in })
         XCTAssertEqual(manifest.captures.map { "\($0.scenario)/\($0.variant)" },
                        ["list-empty/iphone-light", "list-empty/iphone-dark", "add-item/iphone-light", "add-item/iphone-dark",
                         "list-empty/ipad-light", "add-item/ipad-light"])
-        let ended = try Captures.write(Hanging(hangs: ["capture-list-empty-iphone-dark": 1], ends: true, more: [iPad]), to: scratch(), log: { _ in })
+        let ended = try Captures.write(Hanging(hangs: ["capture-list-empty-iphone-dark": 2], ends: true, more: [iPad]), to: scratch(), log: { _ in })
         XCTAssertEqual(ended.captures.map { "\($0.scenario)/\($0.variant)" },
                        ["list-empty/iphone-light", "add-item/iphone-light", "add-item/iphone-dark", "add-item/ipad-light"])
         XCTAssertEqual(Array(ended.crashed.keys), ["list-empty"])
         let unlaunched = try Captures.write(Hanging(hangs: ["capture-add-item-iphone-light": 1], relaunches: false, more: [iPad]), to: scratch(), log: { _ in })
         XCTAssertEqual(unlaunched.captures.map(\.variant), ["iphone-light", "iphone-dark"])
         XCTAssertEqual(unlaunched.crashed.keys.sorted(), ["add-item", "list-empty"], "list-empty lacks its iPad capture")
+    }
+
+    /// A crash that does not come again costs nothing, and is told; one that
+    /// another scenario's crash repeats is the app's at once, not drawn again.
+    func testACrashIsDrawnOnceMoreUnlessItIsKnown() throws {
+        func crashes(_ host: Hanging) throws -> (Captures.Manifest, [String]) {
+            var log: [String] = []
+            let manifest = try Captures.write(host, to: scratch(), log: { log.append($0) })
+            return (manifest, log.compactMap { try? JSONDecoder().decode(Mark.self, from: Data($0.utf8)) }.compactMap(\.crash))
+        }
+        let (once, told) = try crashes(Hanging(hangs: ["capture-add-item-iphone-light": 1], ends: true))
+        XCTAssertEqual([once.captures.count, once.crashed.count], [4, 0])
+        XCTAssertEqual(told, ["scenario add-item, variant iphone-light, iPhone: crashed the iOS host, drawing it once more: "
+            + "EXC_BREAKPOINT; crashed thread: Screen3.body (TasksScenes); report: /r3.ips"])
+        let host = Hanging(hangs: ["capture-list-empty-iphone-light": 9, "capture-add-item-iphone-light": 9], ends: true)
+        host.crashes = { _ in "Row.body (TasksScenes)" }
+        let (alike, said) = try crashes(host)
+        XCTAssertEqual(host.opened, 3, "list-empty twice, add-item once: \(said)")
+        XCTAssertEqual(alike.crashed.keys.sorted(), ["add-item", "list-empty"])
+        XCTAssertEqual(said.map { $0.contains("again: the crash is the app's, at `Row.body (TasksScenes)`") }, [false, true, true], "\(said)")
     }
 
     /// With scenarios named, only those are drawn and counted; one the

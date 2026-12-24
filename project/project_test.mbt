@@ -2095,7 +2095,14 @@ test "the package's own workspace, the one Xcode writes, is the project's and ke
 ///|
 test "a run's phases add up to its seconds, each from its mark to the next" {
   let mark = (phase : @hostwire.Phase, at : Double) => {
-    let m : @hostwire.Mark = { phase, of: None, at, drawn: None, total: None, }
+    let m : @hostwire.Mark = {
+      phase,
+      of: None,
+      at,
+      drawn: None,
+      total: None,
+      crash: None,
+    }
     m
   }
   let run = [
