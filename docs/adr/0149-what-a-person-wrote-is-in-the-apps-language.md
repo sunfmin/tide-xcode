@@ -6,6 +6,8 @@ Accepted 2026-12-24, Claude for Felix, from the QA trial of 0.1.223 (an app in `
 
 The starter's root ends `.typesetInItsLocale()`, a modifier of `TideScene`: in a locale whose language draws a script it shares its own way, SwiftUI's `typesettingLanguage` is the view's locale's language. A sheet inherits it. In any other locale nothing is said, and the person's own languages choose the face.
 
+The language is said whole in its code: `pa-PK` as the code, not `pa` with a region beside it. UIKit keeps the code alone: iOS rows and titles drew `pa-Aran` Naskh.
+
 Those languages are the ones the system's fonts draw apart, not a choice: Chinese, Japanese and Korean; those written in Nastaliq (Urdu, Kashmiri, Punjabi in Pakistan); Bashkir, Bulgarian, Serbian and Yakut in Cyrillic; Marathi. A test compares them with every locale the system has, and is red when an update adds or drops one.
 
 `help scripts` says why, and the line an app that already exists adds. The modifier is in `TideScene`, not in the starter's screens, so that an `upgrade` brings it to an app that edited them.

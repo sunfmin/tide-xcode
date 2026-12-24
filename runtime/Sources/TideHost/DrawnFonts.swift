@@ -71,6 +71,19 @@ enum DrawnFonts {
         return scan.found
     }
 
+    /// Whether `layer` sets words and draws nothing else: its page fills and
+    /// strokes no path, and holds no image and no shading.
+    @MainActor
+    static func setsWordsAlone(_ layer: CALayer) -> Bool {
+        guard !of(layer).isEmpty, let page = drawing(of: layer)?.documentRef?.page(at: 1), let table = CGPDFOperatorTableCreate() else { return false }
+        var paints = false
+        for painting in ["f", "F", "f*", "S", "s", "B", "B*", "b", "b*", "sh", "Do", "BI"] {
+            CGPDFOperatorTableSetCallback(table, painting) { _, info in info!.assumingMemoryBound(to: Bool.self).pointee = true }
+        }
+        CGPDFScannerScan(CGPDFScannerCreate(CGPDFContentStreamCreateWithPage(page), table, &paints))
+        return !paints
+    }
+
     /// The lines `layer` draws its words in, top to bottom, each as its PDF
     /// reads: a word the system hyphenates ends its line in hyphens it is
     /// not said with ("Us--", "tad"). Arabic and Indic letters, drawn
@@ -93,7 +106,7 @@ enum DrawnFonts {
             context.translateBy(x: 0, y: box.minY + box.maxY)
             context.scaleBy(x: 1, y: -1)
         }
-        layer.draw(in: context)
+        Drawings.draw(layer, in: context)
         context.endPDFPage()
         context.closePDF()
         return PDFDocument(data: data as Data)

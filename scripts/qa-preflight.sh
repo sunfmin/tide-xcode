@@ -34,7 +34,8 @@ language=$(sed -n 's/.*swiftLanguageModes: \[\.v\([0-9]*\)\].*/\1/p' Package.swi
 minimum() { sed -n "s/^ *$1: \"\([0-9.]*\)\"$/\1/p" project.yml; }
 
 # Diagnoses module $1, the sources of directory $2, with the flags after
-# them, and leaves its module for those that import it.
+# them, and leaves its module for those that import it. In one package with
+# the rest, as SwiftPM builds them: TideScene has `package` declarations.
 module() {
     module=$1 sources=$2
     shift 2
@@ -42,7 +43,7 @@ module() {
         -emit-sil -o /dev/null -wmo -parse-as-library -suppress-warnings \
         -swift-version "$language" -target "$target" -enable-testing \
         -D DEBUG -module-cache-path "${PREFLIGHT_MODULE_CACHE:-$out/cache}" -I "$out" \
-        -module-name "$module" -emit-module-path "$out/$module.swiftmodule" \
+        -module-name "$module" -package-name "$name" -emit-module-path "$out/$module.swiftmodule" \
         "$@" {} +
 }
 

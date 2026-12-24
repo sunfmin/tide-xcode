@@ -51,6 +51,8 @@ struct Covering {
 
     /// The layer whose points every box here is in.
     let root: CALayer
+    /// The layers that draw words though of a picture's kind (`Drawings.rendered`).
+    private let rendered: [CALayer]
     private var words: [Words] = []
     /// Each layer that hides `leastHidden` or more of a line of words it
     /// scrolls with, and which words, counted in the order drawn.
@@ -61,7 +63,7 @@ struct Covering {
     /// of it, one that meets only a tail or two below them 0.031 or less.
     private static let leastHidden = 0.05
 
-    init(root: CALayer) { self.root = root }
+    init(root: CALayer, rendered: [CALayer] = []) { (self.root, self.rendered) = (root, rendered) }
 
     /// The boxes of the words hidden by more than half.
     var covered: [CGRect] { words.filter(Covering.isCovered).map(\.box) }
@@ -117,7 +119,7 @@ struct Covering {
     /// `covered` by it, as a scroll shows them, but are `behind` it.
     mutating func draw(_ layer: CALayer, shown: CGRect, in place: Place) {
         guard !shown.isEmpty else { return }
-        if Drawings.drawsWords(layer) {
+        if Drawings.drawsWords(layer) || rendered.contains(where: { $0 === layer }) {
             let points = stride(from: shown.minY + 1, to: shown.maxY, by: 2).flatMap { y in
                 stride(from: shown.minX + 1, to: shown.maxX, by: 2).map { CGPoint(x: $0, y: y) }
             }
