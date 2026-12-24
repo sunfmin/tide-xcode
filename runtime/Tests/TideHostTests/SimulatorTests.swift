@@ -1137,10 +1137,33 @@ final class SimulatorTests: XCTestCase {
         try capture("ValuedTexts()", declared: ValuedTexts.source, ValuedTexts.check)
     }
 
+    /// A value the app draws, a drawing one adjusts and a slider are read
+    /// with the values the app gives them on iPhone and iPad, as on the Mac.
+    /// Opt in as the tests above.
+    func testASliderAndADrawnControlHaveTheValuesTheAppGivesThem() throws {
+        try capture("DrawnDials()", declared: DrawnDials.source, whole: true, DrawnDials.check)
+    }
+
     /// Words a `.clipped()` room cuts are `truncated` on iPhone and iPad, as
     /// on the Mac. Opt in as the tests above.
     func testWordsAClippedRoomCutsAreTruncated() throws {
         try capture("ClippedWords()", declared: ClippedWords.source, ClippedWords.check)
+    }
+
+    /// A line in Nastaliq is `truncated` on iPhone and iPad only where it is
+    /// cut, and `overlaps` quote such texts as the app wrote them, as on the
+    /// Mac. Opt in as the tests above.
+    func testWordsInNastaliqAreMeasuredAndQuotedAsTheAppWroteThem() throws {
+        let nastaliq = [("iPhone", 393.0, 852.0), ("iPad", 1032, 1376)].flatMap { platform, width, height in
+            ["ur", "pa-Aran"].map { Variant("\(platform)-\($0)", platform: platform, width: width, height: height, locale: $0) }
+        }
+        try capture("NastaliqWords()", declared: NastaliqWords.source, besides: nastaliq, NastaliqWords.check)
+    }
+
+    /// A text a `TextRenderer` draws is a `text`, judged, on iPhone and iPad,
+    /// as on the Mac. Opt in as the tests above.
+    func testATextARendererDrawsIsATextAndAPictureWithANameIsNone() throws {
+        try capture("RenderedTexts()", declared: RenderedTexts.source, whole: true, RenderedTexts.check)
     }
 
     /// Beside an open inspector on iPhone Duo's inner display, a sideways
@@ -2996,7 +3019,7 @@ final class SimulatorTests: XCTestCase {
     /// launched with `-AppleLanguages (ur)` (a probe, iOS 27.2): the back
     /// button of a list with no title and a compact date picker are named in it, and the large title
     /// is in its face, Nastaliq in Urdu, narrower than the Arabic one of the
-    /// same words. An English or Arabic session opened before is as it was
+    /// same words, its first گ whole to the tip of its stroke. An English or Arabic session opened before is as it was
     /// after. Opt in as the tests above.
     func testUIKitsWordsAndFaceAreTheVariantsLanguages() throws {
         try optIn()
@@ -3006,7 +3029,7 @@ final class SimulatorTests: XCTestCase {
         var text = try String(contentsOf: screens, encoding: .utf8)
         for (from, to) in [
             ("        .navigationTitle(\"Tasks\")\n", ""),
-            ("        .navigationTitle(item.title)\n", "        .navigationTitle(Text(verbatim: \"دیکھ بھال\")).navigationBarTitleDisplayMode(.large)\n"),
+            ("        .navigationTitle(item.title)\n", "        .navigationTitle(Text(verbatim: \"گیا دیکھ بھال\")).navigationBarTitleDisplayMode(.large)\n"),
             ("            Text(item.title).font(.title2)", "            DatePicker(selection: .constant(Date(timeIntervalSince1970: 1_700_000_000)), displayedComponents: .date) { Text(verbatim: \"x\") }.accessibilityIdentifier(\"on\")\n            Text(item.title).font(.title2)"),
         ] {
             XCTAssertTrue(text.contains(from), from)
@@ -3018,67 +3041,140 @@ final class SimulatorTests: XCTestCase {
         let hosts = try leased(copy, IOSHostTests.scratch)
         defer { hosts.close() }
         /// The frame's digest, the back button's name and the date picker's,
-        /// and the width of the title's ink in points.
-        func drawn(_ locale: String) throws -> (sha256: String, names: [String?], title: Double) {
+        /// the width of the title's ink in points, and the height of that in
+        /// its last point: a stroke's tip, or the flat of one cut.
+        func drawn(_ locale: String) throws -> (sha256: String, names: [String?], title: Double, tip: Double) {
             let path = out.appendingPathComponent("\(locale).png").path
             let capture = try Captures.capture(hosts, "detail", store: Variant("iphone-\(locale)", platform: "iPhone", width: 393, height: 852, locale: locale), to: path)
             let title = try XCTUnwrap(capture.elements.first { $0.id == "navigation-title" }, "\(capture.elements)").frame
             let pixels = try Pixels(path)
-            let inked = stride(from: 0.0, to: 393, by: 1).filter { x in
-                pixels.within(x: x, y: title[1], width: 1, height: title[3]).contains { max($0.red, $0.green, $0.blue) < 0.4 }
-            }
+            let ink = try XCTUnwrap(IOSHostTests.ink(pixels, title))
             return (capture.sha256, [capture.elements.first { $0.role == "back" }?.label, capture.elements.first { $0.id == "on" }?.label],
-                    try XCTUnwrap(inked.last) - XCTUnwrap(inked.first))
+                    ink.width, ink.tip)
         }
-        let english = try drawn("en"), arabic = try drawn("ar"), urdu = try drawn("ur")
+        let english = try drawn("en"), arabic = try drawn("ar"), urdu = try drawn("ur"), punjabi = try drawn("pa-Aran")
         XCTAssertEqual([english, arabic, urdu].map(\.names), [["Back", "Date Picker"], ["رجوع", "منتقي التاريخ"], ["پیچھے", "تاریخ چننے والا"]])
         XCTAssertLessThan(urdu.title, arabic.title * 0.9, "Nastaliq")
+        XCTAssertEqual(punjabi.title, urdu.title, accuracy: 1, "Nastaliq in Pakistan's Punjabi too")
+        XCTAssertLessThan(urdu.tip, 4, "a flat edge: گ cut at the title's side")
+        XCTAssertLessThan(punjabi.tip, 4, "a flat edge: گ cut at the title's side")
         XCTAssertEqual(try drawn("ar").sha256, arabic.sha256, "Arabic after Urdu")
         XCTAssertEqual(try drawn("en").sha256, english.sha256, "English after Urdu")
         XCTAssertEqual(try drawn("ur").sha256, urdu.sha256, "Urdu after English")
     }
 
     /// Words drawn as they are take the room a string catalog's same words
-    /// do in Urdu and Kashmiri, in Nastaliq, where the view is typeset in its
-    /// locale; and more, in the Arabic face, where it is not. In an app
-    /// launched in English: one launched in Urdu, as the host does for a
-    /// variant in it, draws them in Nastaliq by itself. Opt in as the tests
-    /// above.
-    func testWordsAsTheyAreAreInNastaliqAsTheCatalogsAreInUrduAndKashmiri() throws {
-        try capture("TwoHands()", declared: """
+    /// do in each language written in Nastaliq, where the root is typeset in
+    /// its locale; and more, in the Arabic face, where it is not. In a bare
+    /// view, in a `List`'s row and in the navigation title: UIKit hosts the
+    /// last two, and tells them the language itself. In an English session,
+    /// whose window the host gives no language. Opt in as the tests above.
+    func testWordsAsTheyAreAreInNastaliqAsTheCatalogsAre() throws {
+        try optIn()
+        let locales = ["ur", "ks", "ks-Aran", "pa-Aran"], words = "پتنگ کی ڈور"
+        let copy = try IOSHostTests.copyOfTasks()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let screens = copy.appendingPathComponent("Sources/TasksApp/Screens.swift")
+        let text = try String(contentsOf: screens, encoding: .utf8)
+        // In the root's place: a stack inside the app's own is not drawn.
+        let root = "        screens.sheet("
+        XCTAssertTrue(text.contains(root))
+        try (text.replacingOccurrences(of: root, with: "        Hands().sheet(") + """
 
-            private struct TwoHands: View {
+            private struct Hands: View {
+                private static let words = "\(words)"
                 private static let catalog: Bundle = {
-                    let strings = FileManager.default.temporaryDirectory.appendingPathComponent("two-hands.bundle")
-                    for locale in ["ur", "ks"] {
+                    let strings = FileManager.default.temporaryDirectory.appendingPathComponent("hands.bundle")
+                    for locale in \(locales) {
                         let table = strings.appendingPathComponent(locale + ".lproj")
                         try! FileManager.default.createDirectory(at: table, withIntermediateDirectories: true)
-                        try! "\\"words\\" = \\"پتنگ کی ڈور\\";".write(to: table.appendingPathComponent("Localizable.strings"), atomically: true, encoding: .utf8)
+                        try! "\\"words\\" = \\"\\(words)\\";".write(to: table.appendingPathComponent("Localizable.strings"), atomically: true, encoding: .utf8)
                     }
                     return Bundle(url: strings)!
                 }()
 
                 var body: some View {
-                    VStack {
-                        ForEach(["ur", "ks"], id: \\.self) { locale in
-                            Group {
-                                Text("words", bundle: Self.catalog).fixedSize().accessibilityIdentifier(locale + ".catalog")
-                                Text(verbatim: "پتنگ کی ڈور").fixedSize().accessibilityIdentifier(locale + ".typeset").typesetInItsLocale()
-                                Text(verbatim: "پتنگ کی ڈور").fixedSize().accessibilityIdentifier(locale + ".plain")
+                    VStack(spacing: 0) {
+                        ForEach(\(locales), id: \\.self) { locale in
+                            HStack(spacing: 0) {
+                                screen(locale + ".typeset").typesetInItsLocale()
+                                screen(locale + ".plain")
                             }
                             .environment(\\.locale, Locale(identifier: locale))
                         }
                     }
-                    .font(.system(size: 40))
+                }
+
+                private func screen(_ id: String) -> some View {
+                    VStack(spacing: 0) {
+                        Text("words", bundle: Self.catalog).fixedSize().accessibilityIdentifier(id + ".catalog")
+                        Text(verbatim: Self.words).fixedSize().accessibilityIdentifier(id + ".bare")
+                        NavigationStack {
+                            // Two texts: a row's only one is read as wide as the row.
+                            List {
+                                HStack {
+                                    Text(verbatim: Self.words).fixedSize().accessibilityIdentifier(id + ".row")
+                                    Text(verbatim: "1")
+                                }
+                            }
+                                .navigationTitle(Text(verbatim: Self.words)).navigationBarTitleDisplayMode(.inline)
+                        }
+                    }
+                    .font(.system(size: 17))
                 }
             }
-            """, whole: true) { elements, variant, file, line in
-            for locale in ["ur", "ks"] {
-                let widths = try ["catalog", "typeset", "plain"].map { id in
-                    try XCTUnwrap(elements.first { $0.id == "\(locale).\(id)" }, "\(variant), \(locale).\(id): \(elements)", file: file, line: line).frame[2]
+            """).write(to: screens, atomically: true, encoding: .utf8)
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try leased(copy, scratch)
+        defer { hosts.close() }
+        for (platform, size) in [("iPhone", CGSize(width: 393, height: 852)), ("iPad", CGSize(width: 1032, height: 1376))] {
+            let variant = Variant("\(platform)-en", platform: platform, width: size.width, height: size.height, locale: "en")
+            let elements = try Captures.capture(hosts, "detail", store: variant, to: scratch.appendingPathComponent("\(platform).png").path).elements
+            // The bars' titles, from the top, the typeset one on the left.
+            let titles = elements.filter { $0.id.hasPrefix("navigation-title") && $0.text == words }.map(\.frame)
+            let typeset = titles.filter { $0[0] < size.width / 2 }.sorted { $0[1] < $1[1] }, plain = titles.filter { $0[0] >= size.width / 2 }.sorted { $0[1] < $1[1] }
+            XCTAssertEqual([typeset.count, plain.count], [locales.count, locales.count], "\(platform): \(elements)")
+            guard typeset.count == locales.count, plain.count == locales.count else { continue }
+            for (at, locale) in locales.enumerated() {
+                func width(_ id: String) throws -> Double {
+                    try XCTUnwrap(elements.first { $0.id == "\(locale).\(id)" }, "\(platform), \(locale).\(id): \(elements)").frame[2]
                 }
-                XCTAssertEqual(widths[1], widths[0], accuracy: 0.5, "\(variant), \(locale): \(widths)", file: file, line: line)
-                XCTAssertGreaterThan(widths[2], widths[0] * 1.1, "\(variant), \(locale): \(widths)", file: file, line: line)
+                let catalog = try width("typeset.catalog")
+                XCTAssertGreaterThan(try width("plain.bare"), catalog * 1.1, "\(platform), \(locale): the Arabic face is wider")
+                XCTAssertEqual(try width("typeset.bare"), catalog, accuracy: 0.5, "\(platform), \(locale), bare")
+                XCTAssertEqual(try width("typeset.row"), catalog, accuracy: 0.5, "\(platform), \(locale), a row")
+                XCTAssertLessThan(typeset[at][2], plain[at][2] * 0.95, "\(platform), \(locale), the title")
+            }
+        }
+    }
+
+    /// Nastaliq's strokes rise and hang past the system's line: in the
+    /// starter in Urdu, and in Punjabi of Pakistan, whose language UIKit
+    /// hears by its code alone, each word's are in its own box, a button's
+    /// and the large title's too, at each text size. Opt in as the tests above.
+    func testNastaliqsStrokesAreInTheirWordsBoxesOnAnIPhone() throws {
+        try nastaliq("iPhone", width: 393, height: 852)
+    }
+
+    func testNastaliqsStrokesAreInTheirWordsBoxesOnAnIPad() throws {
+        try nastaliq("iPad", width: 1032, height: 1376)
+    }
+
+    private func nastaliq(_ platform: String, width: Double, height: Double) throws {
+        try optIn()
+        let copy = try IOSHostTests.copyInNastaliq()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let hosts = try leased(copy, IOSHostTests.scratch.appendingPathComponent("sim"), product: "TideStarterScenes")
+        defer { hosts.close() }
+        let out = URL(fileURLWithPath: ProcessInfo.processInfo.environment["TIDE_KEEP_FRAMES"] ?? IOSHostTests.scratch.path)
+        for (size, locale) in [("large", "ur"), ("accessibility3", "ur"), ("large", "pa-Aran")] {
+            for scenario in ["list-loaded", "list-failure", "detail", "new-item"] {
+                let variant = Variant("\(platform)-\(size)-\(locale)", platform: platform, width: width, height: height, textSize: size, locale: locale)
+                let capture = try Captures.capture(hosts, scenario, store: variant, to: out.appendingPathComponent("\(variant.id)-\(scenario).png").path)
+                XCTAssertEqual(try IOSHostTests.crossed(capture), [])
+                for title in capture.elements where title.id == "navigation-title" {
+                    XCTAssertLessThan(try XCTUnwrap(IOSHostTests.ink(Pixels(capture.path), title.frame)).tip, 4, "\(variant.id) \(scenario): گ cut at the title's side")
+                }
             }
         }
     }

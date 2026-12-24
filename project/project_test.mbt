@@ -1404,6 +1404,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
     mapless: None,
     sideways: None,
     bar_cleared: None,
+    bar_foot: None,
     roleless: None,
     past: None,
   }
@@ -1522,6 +1523,7 @@ test "evidence: the hosts' captures manifests read as the evidence `review reque
           mapless: Some(true),
           sideways: Some([[0, 600, 880, 152]]),
           bar_cleared: Some(true),
+          bar_foot: Some(32),
           presentation: { focus: None, scroll: Some("add"), },
         },
       ]),
@@ -1541,6 +1543,7 @@ test "evidence: the hosts' captures manifests read as the evidence `review reque
         c.sideways.length(),
         c.scroll,
         c.bar_cleared,
+        c.bar_foot,
       )
     }),
     [
@@ -1551,8 +1554,9 @@ test "evidence: the hosts' captures manifests read as the evidence `review reque
         1,
         Some("add"),
         Some(true),
+        Some(32.0),
       ),
-      (false, None, false, 0, None, None),
+      (false, None, false, 0, None, None, None),
     ],
   )
   let bare = @hostwire.Capture::{

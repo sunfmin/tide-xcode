@@ -1,5 +1,6 @@
 import CoreText
 import SwiftUI
+import TideScene
 #if os(macOS)
 import AppKit
 #else
@@ -46,7 +47,7 @@ enum AppLanguage {
     #if os(macOS)
     private static let faceLeft = "text SwiftUI draws from no string catalog, such as a formatted date, is in the typeface of the host's language, not the variant's"
     #else
-    private static let faceLeft = "a formatted date SwiftUI draws, and a toolbar button's text, may be in the typeface of the host's language, not the variant's; a bar's title and a picker's value are in the style of the variant's language, and may be of another cut than an app set to it shows"
+    private static let faceLeft = "a formatted date SwiftUI draws, and a toolbar button's text, may be in the typeface of the host's language, not the variant's; a picker's value is in the style of the variant's language, and may be of another cut than an app set to it shows"
     #endif
 
     /// Set on the main thread; a word looked up off it reads it too.
@@ -87,6 +88,34 @@ enum AppLanguage {
 
     private static var faces: [String: Bool] = [:]
 
+    /// `words` in the language `layers`, what is drawn where they are, draw
+    /// them in, and whether they are drawn cut: `locale`'s, where it gives
+    /// them another face than this process and a layer draws that face, or
+    /// none is told. Nastaliq is narrower than the Arabic face, 125 pt for
+    /// 165 (macOS 27.3). A cut is read there from the ellipsis drawn, which
+    /// has a character of its own where joined letters have none: in the
+    /// picture ۰۰۰ is three dots alike too, and a small one's dots are one.
+    static func asDrawn(_ words: NSAttributedString?, in locale: Locale, by layers: @autoclosure () -> [CALayer]) -> (words: NSAttributedString?, cut: Bool) {
+        guard let words, hasFaceOfItsOwn(locale) else { return (words, false) }
+        let set = NSMutableAttributedString(attributedString: words)
+        words.enumerateAttributes(in: NSRange(location: 0, length: words.length)) { attributes, range, _ in
+            // A run of no attributes parts two texts (`Evidence.pieces`).
+            if attributes.isEmpty { return }
+            set.addAttribute(NSAttributedString.Key(kCTLanguageAttributeName as String), value: locale.language.minimalIdentifier, range: range)
+        }
+        let layers = layers(), own = faces(of: set).subtracting(faces(of: words))
+        guard !own.isEmpty, layers.isEmpty || layers.contains(where: { layer in DrawnFonts.of(layer).contains { own.contains($0.name) } }) else { return (words, false) }
+        return (set, !words.string.contains("…") && layers.contains { layer in DrawnFonts.lines(of: layer).contains { $0.contains("…") } })
+    }
+
+    /// The names of the fonts `words` are set in, those they fall back to.
+    private static func faces(of words: NSAttributedString) -> Set<String> {
+        let runs = CTLineGetGlyphRuns(CTLineCreateWithAttributedString(words)) as? [CTRun] ?? []
+        return Set(runs.compactMap { run in
+            (CTRunGetAttributes(run) as NSDictionary)[kCTFontAttributeName].map { CTFontCopyPostScriptName($0 as! CTFont) as String }
+        })
+    }
+
     #if os(macOS)
     /// Answers `locale`'s words while `body` runs, as `AppDirection.using`.
     static func using(_ locale: Locale, _ body: () -> Void) {
@@ -125,9 +154,21 @@ enum AppLanguage {
     /// in no header: a text style's is its process's without it (macOS 27.3).
     private static let spoken = NSFontDescriptor.AttributeName("CTFontDescriptorLanguageAttribute")
     #else
-    /// Gives what `window` draws the face of `locale`'s language.
+    /// Gives what `window` draws the face of `locale`'s language. By the
+    /// trait alone UIKit sets a bar's title in another cut of Nastaliq than
+    /// an app run in Urdu does, its first گ cut flat at the label's side;
+    /// by the language said on the words, in the app's own (iOS 27.3).
     static func give(_ window: UIWindow, _ locale: Locale) {
-        window.traitOverrides.typesettingLanguage = hasFaceOfItsOwn(locale) ? locale.language : nil
+        let own = hasFaceOfItsOwn(locale) ? locale.language.inItsCode : nil
+        window.traitOverrides.typesettingLanguage = own
+        guard let own else { return }
+        let every = UINavigationBar.appearance(), bars = UINavigationBar.appearance(for: UITraitCollection { $0.typesettingLanguage = own })
+        /// What the app gives every bar's, and has given this language's.
+        func said(_ every: [NSAttributedString.Key: Any]?, _ given: [NSAttributedString.Key: Any]?) -> [NSAttributedString.Key: Any] {
+            (every ?? [:]).merging(given ?? [:]) { $1 }.merging([.languageIdentifier: own.minimalIdentifier]) { $1 }
+        }
+        bars.largeTitleTextAttributes = said(every.largeTitleTextAttributes, bars.largeTitleTextAttributes)
+        bars.titleTextAttributes = said(every.titleTextAttributes, bars.titleTextAttributes)
     }
     #endif
 }

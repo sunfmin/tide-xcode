@@ -159,6 +159,7 @@ pub fn evidence(
         sideways: c.sideways.unwrap_or([]),
         scroll: c.presentation.scroll,
         bar_cleared: c.bar_cleared,
+        bar_foot: c.bar_foot.map(foot => foot.to_double()),
         elements: elements.map(e => {
           let passed_over = match
             e.text.bind(t => strings.passed_over_within(v.locale, t)) {

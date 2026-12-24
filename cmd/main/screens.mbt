@@ -39,18 +39,7 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|- The Mac's pointer and a hover state add to it, never the only sign: a person who has not moved the pointer sees neither.
     #|- Parts with no name in words: one line in the subject's own words where the drawing is bare ("Press the mark you see"), gone after the first press.
     #|
-    #|```swift
-    #|/// The name of a part that opens, its chevron right after its last word.
-    #|struct OpeningName: View {
-    #|    let name: String
-    #|
-    #|    var body: some View {
-    #|        // Joined to the last word, so it never starts a line of its own.
-    #|        (Text(verbatim: name + "\u{2060}\u{00A0}") + Text(Image(systemName: "chevron.forward")).font(.caption2.weight(.semibold)))
-    #|            .accessibilityLabel(Text(verbatim: name))
-    #|    }
-    #|}
-    #|```
+    #|`OpeningName(name: mark.name)`, `TideScene`'s, is that name: its chevron joined to its last word, so that it never starts a line of its own, in the font and the colour around it, VoiceOver reading the name alone, and the name in the face of the app's language. An app that already exists has it after its `upgrade`, and deletes an `OpeningName` of its own, which hides it. A join written by hand, `Text(…) + Text(Image(…))`, loses that face: `tide-xcode help scripts`.
     #|
     #|A part keeps its place, as on the real thing: a person finds it again by where it is, so a press that deals the parts into new rows loses the one they were about to press next.
     #|
@@ -74,6 +63,19 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|- The Mac's pointer, a hover state and VoiceOver's label add to the words, never stand in for them.
     #|
     #|Why: Fresko's nine bottles, which pour when pressed, over names that open (QA trial of 0.1.222), redrawn with each sign on the iPhone and the Mac and shown to fresh reviewers asked what a press on a bottle does, ten a sign. The line and the word were "sure", and right, in all ten. The bare bottles were "maybe" in all ten, each guessing that they might open as the names do; so were they once a cup was poured and only Put It Back was left. A paper cup with a drop, on each bottle, was guessed right and still "maybe" in all ten. With the button, what a press on another bottle does was "maybe" in all ten.
+    #|
+    #|## What is gone from a drawing
+    #|
+    #|Where a mark stands for what is not there (a place kept, a piece lost, a day missed, a seat free), it holds AD-230, in the words the reviewer is given: {const:drawing_of_gaps}
+    #|
+    #|A whole thing drawn there with no such word is a `warning`. Two needs meet in one mark, to be seen and not to be taken for a thing, and brightness serves the first at the cost of the second. So the mark is a lack, and the words carry it:
+    #|
+    #|- Draw what the thing left: the hole it was hooked in, the pale shape the soot spared, its outline broken. Not its hook, its stand or its box whole, which could lie there themselves, whatever the plan calls it.
+    #|- It lacks what the things beside it have: their inner detail, their shine, the shadow they cast. A flat shape may be paler than they are, as a key's place on a sooted wall is.
+    #|- Where the screen is about what is left and what is gone, each group says it in words at rest, by its name ("1 of 4 here", "None left"), the count VoiceOver's label already has. A total for the whole screen does not say which.
+    #|- Called too faint, it is not made brighter or thicker, nor its outline clearer: make the hole itself plain, and say the count.
+    #|
+    #|Why: a fly box's empty places (QA trial of 0.1.225) were faint, so a review asked for 3:1. Drawn as whole bright hooks, they were then read as bare hooks still in the box, in 14 remarks of the next three reviews.
     #|
     #|## The colours of a drawing in dark
     #|

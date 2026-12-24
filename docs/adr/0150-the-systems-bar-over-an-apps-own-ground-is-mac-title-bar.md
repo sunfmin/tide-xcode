@@ -6,7 +6,7 @@ Accepted 2026-12-24, Claude for Felix, from the QA trial of 0.1.223 (Kuein, a fl
 
 A warning, `mac_title_bar`, one for the state, where the picture 2 pt above the bar's foot and 2 pt below differ along 60 % of the window's width or more, and what is below is no background of the system's. Its fix names `ClearTitlebar` and `DarkTitlebar`.
 
-The macOS host says on each capture whether the content cleared the bar or gave it a color, `bar_cleared`. Where it did, an edge there is the app's drawing's, and nothing is judged. Where the host cannot tell, and in older evidence, the bar is the system's only when it is as grey as that: a chroma of 28 of 255 at most.
+The macOS host says on each capture whether the content cleared the bar or gave it a color, `bar_cleared`. Where it did, an edge there is the app's drawing's, and nothing is judged. Where the host cannot tell, and in older evidence, the bar is the system's only when it is as grey as that: a chroma of 28 of 255 at most. It says too where the bar ends, `bar_foot`, whether the window has a toolbar item or none: a bare view on its own ground, as a concept's sketch is, has the bar and no toolbar element. Only in evidence without it is the foot the toolbar element's.
 
 A capture that rests scrolled, or has a sheet over it, is not judged: what scrolled under the bar is no ground.
 
@@ -20,6 +20,7 @@ A capture that rests scrolled, or has a sheet over it, is not judged: what scrol
 ## Rejected
 
 - Pixels alone: a pale ground of the app's under a cleared bar, over a frame it draws, looks as the system's bar does.
+- The toolbar element's foot alone: three concept sketches of a trial, bare views 1120 × 720, each showed the band at 32 pt and brought nothing.
 - The host's word alone: the bar is the system's in every stock window, where it is no fault.
 
 ## Limits

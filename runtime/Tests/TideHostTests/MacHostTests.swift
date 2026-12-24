@@ -289,6 +289,23 @@ final class MacHostTests: XCTestCase {
         XCTAssertTrue(said.contains("ended by signal 15"), said)
     }
 
+    /// Nastaliq's strokes rise and hang past the system's line: in the
+    /// starter in Urdu each word's are in its own box, a button's too.
+    func testNastaliqsStrokesAreInTheirWordsBoxesInTheStarterOnTheMac() throws {
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let copy = try Self.built(IOSHostTests.copyInNastaliq())
+        let executable = Bundle(for: MacHostTests.self).bundleURL.deletingLastPathComponent().appendingPathComponent("tide-host")
+        let host = try MacHost(Builder(package: copy, product: "TideStarterScenes"), executable: executable,
+                               scratch: IOSHostTests.scratch.appendingPathComponent("scratch"))
+        defer { host.close() }
+        let out = URL(fileURLWithPath: ProcessInfo.processInfo.environment["TIDE_KEEP_FRAMES"] ?? IOSHostTests.scratch.path)
+        for scenario in ["list-loaded", "list-failure", "detail", "new-item"] {
+            let mac = Variant("mac", platform: "Mac", width: 880, height: 560, locale: "ur")
+            let capture = try Captures.capture(host, scenario, store: mac, to: out.appendingPathComponent("mac-\(scenario).png").path)
+            XCTAssertEqual(try IOSHostTests.crossed(capture), [])
+        }
+    }
+
     /// `tide-host captures`, as tide-xcode runs it, draws in a `tide-host
     /// draw` of its own: that process ended mid-run costs no capture. Its
     /// stderr marks the build, then the drawing to the last capture.

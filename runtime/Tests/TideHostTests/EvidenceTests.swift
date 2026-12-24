@@ -1736,10 +1736,10 @@ final class MacCanvasInkTests: XCTestCase {
     /// The elements of a capture of `view`, its buttons' labels each needing
     /// `needs` on one line, as iOS alone reads them.
     /// Of `turned`, once a step has turned `view` into it, where one is given.
-    func elements<Drawn: View>(_ view: Drawn, turned: Drawn? = nil, dark: Bool = false, height: Double = 300, needs: CGFloat? = nil) throws -> [Element] {
+    func elements<Drawn: View>(_ view: Drawn, turned: Drawn? = nil, dark: Bool = false, height: Double = 300, needs: CGFloat? = nil, locale: String = "en_US") throws -> [Element] {
         _ = NSApplication.shared
         Accessibility.enable()
-        let variant = Variant("mac", platform: "Mac", width: 400, height: height, dark: dark)
+        let variant = Variant("mac", platform: "Mac", width: 400, height: height, dark: dark, locale: locale)
         let canvas = Canvas(variant, whole: false)
         defer { canvas.close() }
         func root(_ view: Drawn) -> some View {
@@ -2340,6 +2340,22 @@ final class MacCanvasInkTests: XCTestCase {
     /// page or a row past a scroll view's edge, is.
     func testWordsAClippedRoomCutsAreTruncated() throws {
         try ClippedWords.check(elements(ClippedWords(), height: 600), "Mac")
+    }
+
+    /// A line in Nastaliq, or in the Arabic face, is `truncated` only where
+    /// it is cut, and `overlaps` quote such texts as the app wrote them,
+    /// though their words do not read back from what is drawn.
+    func testWordsInNastaliqAreMeasuredAndQuotedAsTheAppWroteThem() throws {
+        for locale in ["ur", "pa-Aran", "ar"] {
+            try NastaliqWords.check(elements(NastaliqWords(), height: 500, locale: locale), "Mac \(locale)")
+        }
+    }
+
+    /// A text a `TextRenderer` draws, in the layer a `Canvas` is drawn in,
+    /// keeps its role and its heading, and is judged; a picture with a name
+    /// is an `image` still.
+    func testATextARendererDrawsIsATextAndAPictureWithANameIsNone() throws {
+        try RenderedTexts.check(elements(RenderedTexts(), height: 500), "Mac")
     }
 
     /// The title bar's height is an inset of the page that scrolls under it:

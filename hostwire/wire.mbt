@@ -213,7 +213,7 @@ pub(all) struct HostRuntime {
 ///|
 /// A frame written to a file, with everything it is evidence of
 /// (`Capture`): the one type every capture the host writes is read into.
-#derive(Eq, Debug, ToJson(fields(right_to_left(rename="rightToLeft"), bar_cleared(rename="barCleared"))), FromJson(fields(right_to_left(rename="rightToLeft"), bar_cleared(rename="barCleared"))))
+#derive(Eq, Debug, ToJson(fields(right_to_left(rename="rightToLeft"), bar_cleared(rename="barCleared"), bar_foot(rename="barFoot"))), FromJson(fields(right_to_left(rename="rightToLeft"), bar_cleared(rename="barCleared"), bar_foot(rename="barFoot"))))
 pub(all) struct Capture {
   path : String
   sha256 : String
@@ -258,6 +258,9 @@ pub(all) struct Capture {
   /// none on iOS, where the host cannot tell, or in a capture recorded before
   /// captures carried it.
   bar_cleared : Bool?
+  /// Where its Mac window's title bar ends, in points from the window's top;
+  /// none on iOS, or in a capture recorded before captures carried it.
+  bar_foot : Int32?
   /// The IDs of the elements the frame draws with a label and neither a
   /// role nor a value, which `elements` leaves out; none where the host
   /// cannot tell, or in a capture recorded before captures carried it.

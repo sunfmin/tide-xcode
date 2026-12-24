@@ -33,6 +33,21 @@ enum Accessibility {
         return (value as? String ?? titled).flatMap { $0.isEmpty ? nil : $0 }
     }
 
+    /// The words `element` has as its value: a field's or a text's own, or
+    /// those the app gives it (`accessibilityValue(_:)`), which SwiftUI
+    /// answers as the value's description, a slider's own being a number
+    /// (macOS 27.3). Nil where it has none.
+    static func value(_ element: NSObject) -> String? {
+        attribute(element, "Value") as? String ?? string(element, "ValueDescription")
+    }
+
+    /// Whether one adjusts `element` step by step, as VoiceOver does: a
+    /// slider, or what the app gives `accessibilityAdjustableAction(_:)`,
+    /// to which SwiftUI gives no role (macOS 27.3).
+    static func adjusts(_ element: NSObject) -> Bool {
+        (element as AnyObject).isAccessibilitySelectorAllowed?(NSSelectorFromString("accessibilityPerformIncrement")) == true
+    }
+
     static func flag(_ element: NSObject, _ name: String) -> Bool? {
         let selector = NSSelectorFromString("isAccessibility" + name)
         if element.responds(to: selector) { return element.value(forKey: "accessibility" + name) as? Bool }
@@ -626,9 +641,16 @@ final class Canvas {
     /// role, which SwiftUI may make a group, from one it leaves out.
     var roleless: [String]? { nil }
 
+    /// The layers a `TextRenderer` draws the texts last `found` in.
+    private var rendered: [CALayer] = []
+
     /// Whether the window's title bar is clear, or in a color the content gave
     /// it; nil where this macOS's SwiftUI does not tell what was asked.
     var barCleared: Bool? { window.titlebarAppearsTransparent ? true : toolbar.told ? false : nil }
+
+    /// Where the window's title bar ends, in points from the window's top,
+    /// its toolbar in it where it has one.
+    var barFoot: Int? { Int((window.frame.height - window.contentLayoutRect.maxY).rounded()) }
 
     /// Where `sheet`'s content is drawn, in the window's points from its
     /// bottom left: as the Mac attaches a sheet, centered, its top at the
@@ -717,16 +739,13 @@ final class Canvas {
         return drawnWindows.flatMap { _, elements, inScene in elements.flatMap { Accessibility.identified(under: $0) }.map { ($0.id, $0.element, inScene) } }.map { id, element, inScene in
             let role = Accessibility.string(element, "Role") ?? ""
             let field = role == "AXTextField" || role == "AXTextArea"
-            // SwiftUI answers `accessibilityValue(_:)` as the value's
-            // description; a field's text is its value.
-            let shown = Accessibility.attribute(element, "Value").flatMap { $0 as? String } ?? Accessibility.string(element, "ValueDescription")
             // Screen points, from the bottom left, made the scene's.
             let frame = Accessibility.frame(element).map(inScene)
             return Reading(
                 id: id, element: element, button: role == "AXButton", field: field,
                 secure: Accessibility.string(element, "Subrole") == "AXSecureTextField",
                 disabled: Accessibility.flag(element, "Enabled") == false, selected: Accessibility.selected(element),
-                label: Accessibility.label(element), shown: shown, frame: frame
+                label: Accessibility.label(element), shown: Accessibility.value(element), frame: frame
             )
         }
     }
@@ -751,6 +770,7 @@ final class Canvas {
         beApp()
         let scene = window.frame
         var found: [Found] = []
+        rendered = []
         // What SwiftUI draws in the window being walked, in screen points,
         // and its texts.
         var drawn: [(frame: NSRect, layer: CALayer)] = [], texts = drawn
@@ -774,15 +794,18 @@ final class Canvas {
                 ))
                 return
             }
-            // SwiftUI gives a `Gauge` a value and no role (macOS 27.2).
-            let valued = role == "AXUnknown" && Accessibility.attribute(element, "Value") != nil
-            if var mapped = Canvas.roles[role] ?? (valued ? "progress" : nil), let frame = Canvas.drawnFrame(element).map(inScene) {
+            // SwiftUI gives a `Gauge`, and a drawing the app gives a value,
+            // no role (macOS 27.2), nor one that is adjusted, which is read
+            // as iOS reads its trait.
+            let unsaidRole = role != "AXUnknown" ? nil : Accessibility.adjusts(element) ? "slider"
+                : Accessibility.attribute(element, "Value") != nil || Accessibility.value(element) != nil ? "progress" : nil
+            if var mapped = Canvas.roles[role] ?? unsaidRole, let frame = Canvas.drawnFrame(element).map(inScene) {
                 if mapped == "button", Canvas.isBack(element) { mapped = "back" }
                 // AppKit's radio buttons too, told by their subrole: a
                 // `TabView`'s tab and a segmented control's segment (macOS
                 // 27.2).
                 if mapped == "radio", ["AXTabButton", "AXSegment"].contains(Accessibility.string(element, "Subrole")) { mapped = "tab" }
-                let value = Canvas.date(element) ?? Accessibility.attribute(element, "Value") as? String
+                let value = Canvas.date(element) ?? Accessibility.value(element)
                     ?? (mapped == "progress" && role != "AXBusyIndicator" ? share(element) : nil)
                 // A text is named by itself: the label titling a
                 // `LabeledContent`'s value is a text of its own. A part is
@@ -802,7 +825,11 @@ final class Canvas {
                     guard acted, let frame = Accessibility.frame(element)?.insetBy(dx: -1, dy: -1) else { return [] }
                     return texts.filter { frame.contains($0.frame) }.flatMap { DrawnFonts.of($0.layer) }
                 }
-                let misfit = Evidence.misfit(role: mapped, typeset.words, prompt: false, in: frame.size)
+                let around = Accessibility.frame(element) ?? .null
+                let own = mapped == "text" ? Drawings.rendered(in: around, joining: typeset.words.map { Evidence.pieces(of: $0).count } ?? 1, of: drawn) : (layers: [], box: nil)
+                rendered += own.layers
+                let set = AppLanguage.asDrawn(typeset.words, in: locale, by: texts.filter { !Evidence.own([$0.frame], in: around).isEmpty }.map(\.layer) + own.layers)
+                let misfit = Evidence.misfit(role: mapped, set.words, prompt: false, in: CGSize(width: frame.width, height: own.box?.height ?? frame.height))
                 found.append(Found(
                     id: mapped == "back" ? nil : Accessibility.string(element, "Identifier"), role: mapped,
                     label: label ?? (mapped == "text" ? text : nil), text: text,
@@ -817,13 +844,13 @@ final class Canvas {
                     // label joining texts of several fonts (a question, its
                     // year and its wrapped answer, combined), which line
                     // each draws is not said: none is held to the widest's.
-                    overflows: misfit.overflows, needs: Canvas.oneFont(typeset.words) ? misfit.needs : nil, wraps: misfit.wraps, drawnTexts: misfit.drawnTexts,
+                    overflows: misfit.overflows, drawnCut: set.cut, needs: Canvas.oneFont(typeset.words) ? misfit.needs : nil, wraps: misfit.wraps, drawnTexts: misfit.drawnTexts, joined: set.words.map(Evidence.pieces) ?? [],
                     rowOfLines: mapped != "text" && Accessibility.fillsARow(element),
                     hit: acted ? Accessibility.selectingRow(element).map(inScene) : nil,
                     symbol: mapped == "button" && control == nil ? Accessibility.frame(element).flatMap { Drawings.symbol(in: $0, of: drawn) }.map(inScene) : nil,
                     font: typeset.font?.drawing(typeset.words), largest: typeset.largest,
                     indicator: mapped == "progress" ? indicators.map(inScene).first { Evidence.holds(frame, $0) } : nil,
-                    words: Canvas.words(of: element, in: frame), scrolls: scrolls, port: port
+                    words: own.box.map(inScene) ?? Canvas.words(of: element, in: frame), scrolls: scrolls, port: port
                 ))
                 if role == "AXGroup", let section = Accessibility.frame(element) {
                     found += Canvas.rows(of: section, among: rows).map { Found(id: nil, role: "container", frame: inScene($0), row: true, port: port) }
@@ -855,20 +882,28 @@ final class Canvas {
         return Evidence.titled(found)
     }
 
-    /// The edge, `top` or `bottom`, past which a view of the title bar cuts
-    /// the glyphs of `words`, those of the window's title `element`, by more
-    /// than a point: AppKit gives a title the line of the app's language,
-    /// lower than the letters of some others (Burmese in an English app,
-    /// macOS 27.3). Nil for any other element.
+    /// The edge past which a view of the title bar cuts the glyphs of
+    /// `words`, those of the window's title `element`, by more than a point:
+    /// AppKit gives a title the line of the app's language, lower than the
+    /// letters of some others (Burmese in an English app), and no room past
+    /// the line's ends, where Nastaliq's first گ has its stroke (macOS
+    /// 27.3). Nil for any other element.
     private static func cutTitle(_ element: NSObject, _ words: NSAttributedString?) -> String? {
         guard let words, let field = (Accessibility.real(element) as? NSCell)?.controlView as? NSTextField else { return nil }
-        let glyphs = CTLineGetBoundsWithOptions(CTLineCreateWithAttributedString(words), .useGlyphPathBounds)
+        let line = CTLineCreateWithAttributedString(words)
+        let glyphs = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds), width = CTLineGetTypographicBounds(line, nil, nil, nil)
         let baseline = field.firstBaselineOffsetFromTop
+        // The field is as wide as its line, or ends it in an ellipsis: these
+        // are not then the glyphs drawn.
+        let whole = width <= field.bounds.width, start = field.bounds.midX - width / 2
         return sequence(first: field, next: \.superview).filter(\.clipsToBounds).lazy.compactMap { room in
             // The field is flipped: down is more.
             let shown = field.convert(room.bounds, from: room)
             if baseline - glyphs.minY > shown.maxY + 1 { return "bottom" }
-            return baseline - glyphs.maxY < shown.minY - 1 ? "top" : nil
+            if baseline - glyphs.maxY < shown.minY - 1 { return "top" }
+            guard whole else { return nil }
+            if start + glyphs.minX < shown.minX - 1 { return "left" }
+            return start + glyphs.maxX > shown.maxX + 1 ? "right" : nil
         }.first
     }
 
@@ -916,7 +951,7 @@ final class Canvas {
             guard let content = window.contentView else { return }
             let frame = content.superview ?? content
             guard let layer = frame.layer else { return }
-            let own = Drawings(under: layer) { inScene(window.convertToScreen(frame.convert(frame.convertFromLayer($0), to: nil))) }
+            let own = Drawings(under: layer, rendered: rendered) { inScene(window.convertToScreen(frame.convert(frame.convertFromLayer($0), to: nil))) }
             let area = inScene(window.convertToScreen(content.convert(content.bounds, to: nil)))
             all.texts = all.texts.filter { !area.intersects($0.shown) }
             all.covered = all.covered.filter { !area.intersects($0) }

@@ -369,6 +369,26 @@ test "truncated: words a clipped room cuts are a warning naming its edge; whole 
   assert_eq(warned([capture("detail", "detail", [title])]).map(f => f.1), [
     "`navigation-title` runs past the bottom edge of the view that clips it: its words there are cut off",
   ])
+  // One whose first letter has a stroke past its line's end.
+  let stroke = text("navigation-title", label="گیا کام")
+  stroke["truncated"] = true
+  stroke["cut"] = "right"
+  assert_eq(
+    warned([
+      capture(
+        "detail",
+        "detail",
+        [stroke],
+        platform="macOS",
+        host="macOS",
+        size="880x560",
+        right_to_left=true,
+      ),
+    ]).map(f => f.1),
+    [
+      "`navigation-title`, the window's title, has a stroke past the leading end of the line macOS clips it to: the stroke is cut off, and the letter may read as another",
+    ],
+  )
   // The same words whole inside it, a row scrolled under a bar and a page
   // of a sideways row past the window's edge: its host marks none cut.
   let whole = text("detail#pipe", label="The black pipe trap")
@@ -2847,6 +2867,17 @@ test "contrast: a chart's own text is in no element, and the chart is counted un
 }
 
 ///|
+test "the reviewer is told to cite first the entry that names a fault itself, before a general one" {
+  let told = @review.instructions
+  for
+    line in [
+      "look through `guidance` for one that names this very fault: cite that one first",
+    ] {
+    assert_true(told.contains(line), msg=line)
+  }
+}
+
+///|
 test "the reviewer is told a fix never caps Dynamic Type, which AD-074 makes the next reviewer's warning" {
   let told = @review.instructions
   for
@@ -4868,7 +4899,8 @@ test "the reviewer is told what the elements leave out and what a progress with 
   assert_true(told.contains(@review.elements_limits))
   for
     line in [
-      "an element the app gives a value and no role reads as a `progress` too", "an element the app makes with a label and neither a role nor a value",
+      "an element the app gives a value and no role reads as a `progress` too", "`.accessibilityAdjustableAction`, which is a `slider`",
+      "has no `value`, though VoiceOver reads its number", "an element the app makes with a label and neither a role nor a value",
       "it is no sign that VoiceOver misses it", "never from an element's absence",
     ] {
     assert_true(told.contains(line), msg=line)
