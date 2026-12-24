@@ -21,17 +21,17 @@ extension Drawings {
 final class EvidenceTests: XCTestCase {
     /// A PNG of `colors`, a square of `side` points each in a row, at scale
     /// 1; nil is clear.
-    static func png(_ colors: [UInt32?], side: Int = 1, height: Int? = nil) throws -> Data {
+    static func png(_ colors: [UInt32?], side: Int = 1) throws -> Data {
         let space = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
         let context = try XCTUnwrap(CGContext(
-            data: nil, width: colors.count * side, height: height ?? side, bitsPerComponent: 8, bytesPerRow: colors.count * side * 4,
+            data: nil, width: colors.count * side, height: side, bitsPerComponent: 8, bytesPerRow: colors.count * side * 4,
             space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
         ))
         for (x, rgb) in colors.enumerated() {
             guard let rgb else { continue }
             context.setFillColor(red: CGFloat(rgb >> 16 & 0xFF) / 255, green: CGFloat(rgb >> 8 & 0xFF) / 255,
                                  blue: CGFloat(rgb & 0xFF) / 255, alpha: 1)
-            context.fill(CGRect(x: x * side, y: 0, width: side, height: height ?? side))
+            context.fill(CGRect(x: x * side, y: 0, width: side, height: side))
         }
         let image = try XCTUnwrap(context.makeImage())
         let data = NSMutableData()
@@ -829,15 +829,16 @@ final class EvidenceTests: XCTestCase {
 
     /// A line of white strokes 20 pixels tall, at scale 2, runs onto pale
     /// paper: 8 pixels of it are a ground, and the strokes are read on it;
-    /// 7, less than a line's ground takes, are ink like a letter's.
+    /// 7, less than a line's ground takes, are ink like a letter's. The
+    /// stroke on it leaves it bare at the line's top and foot, as a letter
+    /// does and a ground is told by.
     func testALineIsReadOnPaperAsWideAsAGroundIsAndNoNarrower() throws {
-        let sky: UInt32 = 0x30496D, paper: UInt32 = 0x8FB4E4, white: UInt32 = 0xFFFFFF
+        func color(_ rgb: UInt32) -> CGColor { CGColor(srgbRed: CGFloat(rgb >> 16) / 255, green: CGFloat(rgb >> 8 & 0xFF) / 255, blue: CGFloat(rgb & 0xFF) / 255, alpha: 1) }
+        let (sky, paper, white) = (color(0x30496D), color(0x8FB4E4), color(0xFFFFFF))
         for (wide, on) in [(8, "#8FB4E4"), (7, "#30496D")] {
-            var columns = [UInt32?](repeating: sky, count: 300)
-            for stroke in [100, 116, 132, 164, 180] { columns.replaceSubrange(stroke..<stroke + 3, with: repeatElement(white, count: 3)) }
-            columns.replaceSubrange(140..<140 + wide, with: repeatElement(paper, count: wide))
-            columns[143] = white
-            let pixels = try XCTUnwrap(TideHost.Pixels(try EvidenceTests.png(columns, height: 20), scale: 2))
+            let strokes = [100, 116, 132, 164, 180].map { (white, CGRect(x: $0, y: 0, width: 3, height: 20)) }
+            let runs = strokes + [(paper, CGRect(x: 140, y: 0, width: wide, height: 20)), (white, CGRect(x: 143, y: 4, width: 1, height: 12))]
+            let pixels = try XCTUnwrap(TideHost.Pixels(try EvidenceTests.png(width: 300, height: 20, runs: runs, on: sky), scale: 2))
             let line = CGRect(x: 50, y: 0, width: 50, height: 10)
             let read = try XCTUnwrap(pixels.ink(in: line, excluding: [], label: false, over: [line]), "\(wide)")
             XCTAssertEqual([read.text, read.on], ["#FFFFFF", on], "\(wide)")
@@ -1431,14 +1432,21 @@ final class EvidenceTests: XCTestCase {
 
     /// `ink` filling `run` on `ground`, a frame of `width` by `height` pixels.
     static func png(width: Int, height: Int, ink: CGColor, in run: CGRect, on ground: CGColor) throws -> Data {
+        try png(width: width, height: height, runs: [(ink, run)], on: ground)
+    }
+
+    /// Each of `runs` filled with its color, in their order, on `ground`.
+    static func png(width: Int, height: Int, runs: [(CGColor, CGRect)], on ground: CGColor) throws -> Data {
         let context = try XCTUnwrap(CGContext(
             data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
             space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
         ))
         context.setFillColor(ground)
         context.fill(CGRect(x: 0, y: 0, width: width, height: height))
-        context.setFillColor(ink)
-        context.fill(run)
+        for (ink, run) in runs {
+            context.setFillColor(ink)
+            context.fill(run)
+        }
         let data = NSMutableData()
         let destination = try XCTUnwrap(CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil))
         CGImageDestinationAddImage(destination, try XCTUnwrap(context.makeImage()), nil)
