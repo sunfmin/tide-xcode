@@ -906,6 +906,18 @@ final class HostTests: XCTestCase {
         try ValuedTexts.check(Evidence.elements(canvas.found(), png: try canvas.png(opaque: true).png, scale: 2, window: CGSize(width: 600, height: 500)), "macOS")
     }
 
+    /// A value the app draws, a drawing one adjusts and a slider are read
+    /// with the values the app gives them, as on iPhone and iPad
+    /// (`SimulatorTests`).
+    func testAMacSliderAndADrawnControlHaveTheValuesTheAppGivesThem() throws {
+        Accessibility.enable()
+        let canvas = Canvas(Variant("mac", platform: "Mac", width: 600, height: 500), whole: false)
+        defer { canvas.close() }
+        canvas.place(NSHostingView(rootView: DrawnDials().background(.white)))
+        for _ in 0..<5 { canvas.turn() }
+        try DrawnDials.check(Evidence.elements(canvas.found(), png: try canvas.png(opaque: true).png, scale: 2, window: CGSize(width: 600, height: 500)), "macOS")
+    }
+
     /// The sidebar sets each text of a row to one line: one whose words are
     /// wider than its frame, drawn with an ellipsis, is `truncated`, as on
     /// iOS (a wear line cut in a QA trial of 0.1.90), on the selected row's
@@ -2630,7 +2642,7 @@ final class HostTests: XCTestCase {
         untold.variant = "mac-light"
         untold.roleless = nil
         let failing = Captures.failing(host.catalog, [drawn, hidden, untold])["detail"] ?? []
-        let role = "`detail.toggle` is drawn but has no role: give it one (`.accessibilityAddTraits(.isImage)` for a drawing, `.isButton`, …), as `tide-xcode help captures` says an element with a label and no role is in no evidence"
+        let role = "`detail.toggle` is drawn but has no role: give it one (`.accessibilityAddTraits(.isImage)` for a drawing, `.isButton`, …, or `.accessibilityRepresentation { Slider(…) }` for a drawn control), as `tide-xcode help captures` says an element with a label and no role is in no evidence"
         XCTAssertEqual(failing, [
             "detail expects detail.toggle shown, which its capture in \(drawn.variant) does not show: \(role)",
             "detail expects detail.toggle shown, which its capture in ipad-light does not show: \(Captures.unshownMend)",
