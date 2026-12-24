@@ -768,6 +768,57 @@ async test "locale_warnings names every language Foundation has no data for, and
 }
 
 ///|
+/// Prints each language the system offers a person in one writing, which a
+/// locale naming `Arab` for it draws in another face: that locale, the
+/// language offered, and the one of `en` and that locale an app opens in for
+/// a person who chose the language offered.
+let naskh_codes : String =
+  #|import AppKit
+  #|let list = URL(fileURLWithPath: "/System/Library/PrivateFrameworks/IntlPreferences.framework/Resources/RenderableUILanguages.plist")
+  #|let offered = try PropertyListSerialization.propertyList(from: Data(contentsOf: list), format: nil) as! [String]
+  #|func face(_ language: String) -> String {
+  #|    let words = NSAttributedString(string: "\u{628}", attributes: [
+  #|        .font: NSFont.systemFont(ofSize: 17), NSAttributedString.Key(kCTLanguageAttributeName as String): language,
+  #|    ])
+  #|    let run = (CTLineGetGlyphRuns(CTLineCreateWithAttributedString(words)) as! [CTRun])[0]
+  #|    return CTFontCopyPostScriptName((CTRunGetAttributes(run) as! [String: Any])[kCTFontAttributeName as String] as! CTFont) as String
+  #|}
+  #|for language in offered.sorted() {
+  #|    let written = Locale.Language(identifier: language)
+  #|    guard let code = written.languageCode?.identifier, ["Arab", "Aran"].contains(written.script?.identifier) else { continue }
+  #|    let named = code + "-Arab"
+  #|    if offered.contains(named) || face(named) == face(language) { continue }
+  #|    print(named, language, Bundle.preferredLocalizations(from: ["en", named], forPreferences: [language])[0])
+  #|}
+
+///|
+async test "locale_warnings names every language the system offers in Nastaliq and draws in Naskh where a locale names Arab" {
+  @scratch.with_dir("naskh", async fn(root) {
+    put("\{root}/naskh.swift", naskh_codes)
+    let ran = @process.run("swift", ["\{root}/naskh.swift"], stdout=Collect)
+    let said = ran
+      .stdout_text()
+      .trim()
+      .split("\n")
+      .map(l => l.to_owned())
+      .to_array()
+    // The cause: Punjabi in Pakistan, whose app opened in English.
+    assert_true(said.contains("pa-Arab pa-Aran en"), msg=said.join("\n"))
+    // Each language the platform has data for, as its warning reads.
+    let warned = every_code().filter_map(code => {
+      let named = "\{code}-Arab"
+      guard @project.locale_warnings([code]).is_empty() &&
+        @project.locale_warnings([named]) is [w] else {
+        return None
+      }
+      let opens = if w.contains("opens in English") { "en" } else { named }
+      Some("\{named} \{w.split("`").to_array()[3]} \{opens}")
+    })
+    assert_eq(warned, said)
+  })
+}
+
+///|
 /// Prints each of the languages it is given whose script the Mac draws in
 /// one face, with the system's serif asked for and without. One Foundation
 /// names no script of (an old code, `per`) it prints as `unknown`.
@@ -845,6 +896,11 @@ async test "new warns of a locale the platform has no data for, and of one its s
     }
     assert_true(w.contains("`arz`") && w.contains("`ar-EG`"), msg=w)
     assert_eq(warned("Known", ["en", "el", "de"]), [])
+    guard warned("Bhatta", ["en", "pa-Arab"]).filter(w => w.contains("Naskh"))
+      is [w] else {
+      fail("not one warning of `pa-Arab`'s Naskh")
+    }
+    assert_true(w.contains("`pa-Aran`"), msg=w)
     guard warned("Badvasd", ["en", "hyw"]).filter(w => w.contains("serif"))
       is [w] else {
       fail("not one warning of `hyw`'s serif")

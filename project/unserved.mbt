@@ -156,10 +156,43 @@ fn nearest(locale : String) -> String? {
 }
 
 ///|
+/// The languages the system offers a person in Nastaliq, the script `Aran`,
+/// and draws in Naskh in a locale that names `Arab`: each, the language as
+/// offered, and whether an app in that locale opens in it for a person who
+/// chose the one offered, or in English. A test asks the system.
+let nastaliq_languages : Array[(String, String, Bool)] = [
+  ("ks", "ks", true),
+  ("pa", "pa-Aran", false),
+  ("ur", "ur", true),
+]
+
+///|
+/// The warning for `locale` where it names in `Arab` one of
+/// `nastaliq_languages`, and none of `locales` is the language as offered.
+fn naskh_warning(locale : String, locales : FixedArray[String]) -> String? {
+  guard script_of(locale) is Some("Arab") else { None }
+  let language = language_of(locale)
+  guard nastaliq_languages.iter().find_first(n => n.0 == language)
+    is Some((_, offered, opens)) else {
+    None
+  }
+  guard !locales.any(l => {
+    language_of(l) == language && script_of(l) == script_of(offered)
+  }) else {
+    None
+  }
+  let english = if opens { "" } else { "the app opens in English, and " }
+  Some(
+    "the system offers no language `\{locale}`, but `\{offered}`, the same language and writing: for a person who chose that, \{english}the words of `\{locale}` are drawn in Naskh, not in the Nastaliq they read; name `\{offered}` in place of `\{locale}` (`tide-xcode help scripts`)",
+  )
+}
+
+///|
 /// A warning for each of `locales` whose language the platform has no data
 /// for, whatever the script and region it names: what falls back in it, and
 /// the platform's nearest locale, when its language is a variety of one the
-/// platform has.
+/// platform has. And one for each in Naskh whose language the system offers
+/// in Nastaliq.
 pub fn locale_warnings(locales : FixedArray[String]) -> Array[String] {
   let found = []
   for locale in locales {
@@ -174,6 +207,9 @@ pub fn locale_warnings(locales : FixedArray[String]) -> Array[String] {
       found.push(
         "the platform has no data for the locale `\{locale}`: its dates and numbers are written as English and its screens laid out left to right, whatever its script; \{instead}",
       )
+    }
+    if naskh_warning(locale, locales) is Some(warning) {
+      found.push(warning)
     }
   }
   found

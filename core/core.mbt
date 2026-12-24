@@ -726,7 +726,8 @@ pub(all) enum Answer {
     untranslated~ : FixedArray[@project.Untranslated],
     /// Each string with a plural form a locale never draws.
     undrawn~ : FixedArray[@project.Undrawn],
-    /// What falls back in each locale the platform has no data for.
+    /// What is lost in each locale the platform has no data, no serif or
+    /// no language on offer for.
     warnings~ : FixedArray[String],
     /// `new`'s only: what it did with Git.
     git~ : Git?,
