@@ -538,10 +538,11 @@ final class Canvas {
                     let indicator = role == "progress" ? indicators.first { Evidence.holds(frame, $0.frame) } : nil
                     // A control's drawn texts, not a container's, which may
                     // hold every one of the window.
+                    let named = element.accessibilityAttributedLabel.map { Evidence.symbolsAsDrawn($0, label: label ?? "") }
                     let said = role == "progress"
-                        ? element.accessibilityAttributedLabel.map { Evidence.message($0, indicator: indicator?.view.accessibilityLabel) }
-                        : !Evidence.brokenControls.contains(role) ? element.accessibilityAttributedLabel
-                        : Canvas.relabelled(element.accessibilityAttributedLabel) {
+                        ? named.map { Evidence.message($0, indicator: indicator?.view.accessibilityLabel) }
+                        : !Evidence.brokenControls.contains(role) ? named
+                        : Canvas.relabelled(named) {
                             texts.filter { frame.insetBy(dx: -1, dy: -1).contains($0.frame) }.flatMap { DrawnFonts.of($0.layer) }
                         }
                     let text = Evidence.text(
