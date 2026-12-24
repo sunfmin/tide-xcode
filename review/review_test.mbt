@@ -365,6 +365,10 @@ test "truncated: words a clipped room cuts are a warning naming its edge; whole 
       "`navigation-title`, the window's title, is taller than the line macOS gives it: its letters are cut off at the bottom",
     ],
   )
+  // An iPhone's is cut by no line of macOS's: the general words name it.
+  assert_eq(warned([capture("detail", "detail", [title])]).map(f => f.1), [
+    "`navigation-title` runs past the bottom edge of the view that clips it: its words there are cut off",
+  ])
   // The same words whole inside it, a row scrolled under a bar and a page
   // of a sideways row past the window's edge: its host marks none cut.
   let whole = text("detail#pipe", label="The black pipe trap")
