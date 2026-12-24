@@ -6,7 +6,7 @@
 # raises a warning instead; `elsewhere` raises that warning on no element;
 # `uneven` raises it in part 2 of a request in parts, a review item in the
 # others; `misread` one on `help`'s label, `unlabelled` one on `submit`'s;
-# `undoes` one by AD-173 on `submit`; `objects` a review item on no element;
+# `undoes` one by AD-173 on `submit`; `objects` a warning on no element;
 # `partial` examines the first capture alone, and `noted` says so in a
 # field of its own, `note`;
 # `other` answers another request; `garbage` answers no JSON; `fail` exits 3;
@@ -121,7 +121,7 @@ case $mode in
     noted) examined=$first note=',"note":"I opened one capture."' ;;
     warning) severity=warning ;;
     elsewhere) severity=warning element=null ;;
-    objects) guidance=AD-145 element=null ;;
+    objects) severity=warning guidance=AD-145 element=null ;;
     uneven) case $request in *'"part":{"number":2,'*) severity=warning ;; esac ;;
     misread) severity=warning guidance=AD-082 element='"help"' ;;
     unlabelled) severity=warning guidance=AD-082 ;;

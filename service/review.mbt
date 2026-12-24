@@ -778,7 +778,7 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
             ).unwrap_or([])
             for r in reconciled {
               say(
-                "review run: \{answer.findings[r.finding].key()} objects to what an earlier review asked for, «\{r.asked}», and is given one fix that meets both: \{r.why}",
+                "review run: \{answer.findings[r.finding].key()} objects to what an earlier review asked for, «\{r.asked}», so it is a `review`, given one fix that meets both: \{r.why}",
               )
             }
           }
