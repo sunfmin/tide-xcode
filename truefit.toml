@@ -2515,3 +2515,9 @@ name = "a-fix-an-earlier-review-asked-for-is-no-fault"
 says = "A warning that calls a fault what one of these fixes asked for is let go: the record's `refuted` names it, `by` `asked`, with the fixes."
 source = "docs/adr/0141-a-fix-an-earlier-review-asked-for-is-no-fault.md:11"
 check = ["test a warning on an element an earlier review asked to change is asked of beside that fix, two reviews back too, and one the fix asked for is let go", "test review run --last: a review item called a warning on a capture redrawn elsewhere stays one, and blocks where its element was redrawn, unless it is what that item asked for"]
+
+[[promise]]
+name = "ad-228-holds-a-drawing-to-its-numbers"
+says = "on one screen, where a mark's place, length or size stands for a number written there, a larger number is never drawn smaller, clearly different numbers are not drawn alike, and where labels collide the label moves."
+source = "docs/adr/0146-a-drawing-is-true-to-its-numbers.md:7"
+check = ["test AD-228 names what a drawing of numbers must hold and what it is not for, on every platform, and asks no rubric question, whose no is a review"]

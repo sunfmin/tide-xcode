@@ -331,8 +331,9 @@ test "AD-228 names what a drawing of numbers must hold and what it is not for, o
   assert_eq(entry.question(), None)
   for
     words in [
-      "较大的绝不画得比较小的低、短或小", "明显不同的数不画成一样",
-      "标签相撞时挪标签", "记号留在它的数上", "差别小到画不出的数不算",
+      "同一屏的同一种数里", "较大的绝不画得比较小的低、短或小",
+      "明显不同的数不画成一样", "标签相撞时挪标签", "记号留在它的数上",
+      "差别小到画不出的数不算",
     ] {
     assert_true(entry.guidance().contains(words), msg=words)
   }
