@@ -10,6 +10,7 @@ extension View {
     /// beside the catalog's. In any other locale nothing is said: the
     /// person's own languages choose the face. A `Text` joined with another
     /// or with an image loses what a view says: `Text.typeset(in:)`.
+    /// Nastaliq has the room its strokes need above and under each line too.
     public func typesetInItsLocale() -> some View {
         modifier(LocaleTypesetting())
     }
@@ -27,9 +28,45 @@ extension Text {
 private struct LocaleTypesetting: ViewModifier {
     @Environment(\.locale) private var locale
 
+    /// Nastaliq's strokes rise and hang past the system's line for it, and
+    /// are cut there. The line is this many times as tall, all of it above
+    /// the letters: 1.56 em, where the system's Urdu words reach 1.49.
+    private static let nastaliqLine: CGFloat = 1.2
+    /// And this much more under them, in points at the body size: 0.23 em
+    /// and more, for the tail of a م under a letter that stands high. A
+    /// symbol beside the words stands as much lower than they do, so no more.
+    #if os(macOS)
+    @ScaledMetric(relativeTo: .body) private var nastaliqFoot: CGFloat = 3
+    #else
+    @ScaledMetric(relativeTo: .body) private var nastaliqFoot: CGFloat = 5
+    @ScaledMetric(relativeTo: .largeTitle) private var nastaliqTitleFoot: CGFloat = 10
+    #endif
+
     func body(content: Content) -> some View {
+        let nastaliq = locale.language.script == .arabicNastaliq
+        #if os(iOS)
+        let _ = nastaliq ? giveTitlesRoom(in: locale.language.inItsCode) : ()
+        #endif
         content.typesettingLanguage(locale.language.inItsCode, isEnabled: locale.language.drawsItsOwnWay)
+            .transformEnvironment(\._lineHeightMultiple) { if nastaliq { $0 = Self.nastaliqLine } }
+            .baselineOffset(nastaliq ? nastaliqFoot : 0)
     }
+
+    #if os(iOS)
+    /// The same room for the titles UIKit draws, which no modifier reaches:
+    /// in the bars made from now on in `language`, and no other's.
+    private func giveTitlesRoom(in language: Locale.Language) {
+        let line = NSMutableParagraphStyle()
+        line.lineHeightMultiple = Self.nastaliqLine
+        func room(_ own: [NSAttributedString.Key: Any]?, foot: CGFloat) -> [NSAttributedString.Key: Any] {
+            (own ?? [:]).merging([.paragraphStyle: line, .baselineOffset: foot]) { $1 }
+        }
+        let every = UINavigationBar.appearance()
+        let own = UINavigationBar.appearance(for: UITraitCollection { $0.typesettingLanguage = language })
+        own.largeTitleTextAttributes = room(every.largeTitleTextAttributes, foot: nastaliqTitleFoot)
+        own.titleTextAttributes = room(every.titleTextAttributes, foot: nastaliqFoot)
+    }
+    #endif
 }
 
 extension Locale.Language {
