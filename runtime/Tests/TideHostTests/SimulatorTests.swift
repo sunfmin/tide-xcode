@@ -3052,4 +3052,69 @@ final class SimulatorTests: XCTestCase {
             XCTAssertEqual([bare.truncated, bare.multiline], [true, false], "\(variant.id): one line, cut: \(bare)")
         }
     }
+
+    /// Lines scrolled up under the status bar, no bar of the app's over
+    /// them, are blurred by the scroll edge iOS draws there (black on
+    /// white read #F8F8F7 on #CFCFCF, 1.46:1, a QA trial of 0.1.220): they
+    /// carry no color, in either appearance. A line at rest there in no
+    /// scroll view, or scrolled there with the effect hidden, is drawn sharp
+    /// and has its colors, as every line below the edge has. Opt in as the tests above.
+    func testWordsTheStatusBarsScrollEdgeBlursCarryNoColor() throws {
+        try optIn()
+        let copy = try IOSHostTests.copyOfTasks()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        func edit(_ file: String, _ old: String, _ new: String) throws {
+            let url = copy.appendingPathComponent("Sources/TasksApp/\(file)")
+            let text = try String(contentsOf: url, encoding: .utf8)
+            XCTAssertTrue(text.contains(old), old)
+            try text.replacingOccurrences(of: old, with: new).write(to: url, atomically: true, encoding: .utf8)
+        }
+        try edit("Screens.swift", "    var body: some View {\n        // A new task, its due day", """
+            var body: some View {
+                switch state.path.last {
+                case .detail("scrolled")?: Letter().defaultScrollAnchor(.bottom)
+                case .detail("unblurred")?: if #available(iOS 26, *) { Letter().defaultScrollAnchor(.bottom).scrollEdgeEffectHidden(true, for: .all) }
+                case .detail("over")?: Text(verbatim: "Line at rest").frame(maxHeight: .infinity, alignment: .top).ignoresSafeArea()
+                default: app
+                }
+            }
+
+            struct Letter: View {
+                var body: some View {
+                    ScrollView {
+                        VStack(spacing: 24) {
+                            ForEach(0..<60, id: \\.self) { Text(verbatim: "Line \\($0) of a long letter") }
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                }
+            }
+
+            private var app: some View {
+                // A new task, its due day
+        """)
+        try edit("Scenarios.swift", "        Scenario(\n            \"complete-task\",", ["scrolled", "unblurred", "over"].map {
+            "        Scenario(\"\($0)\", \"A letter\", state: TasksState(path: [.detail(\"\($0)\")], list: .loaded(sample)), fixtures: loadsSample, expect: []),\n"
+        }.joined() + "        Scenario(\n            \"complete-task\",")
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try leased(copy, scratch)
+        defer { hosts.close() }
+        for (platform, width, height) in [("iPhone", 393.0, 852.0), ("iPad", 1032, 1376)] {
+            for dark in [false, true] {
+                let (ink, ground) = dark ? ("#FFFFFF", "#000000") : ("#000000", "#FFFFFF")
+                for (scenario, blurred) in [("scrolled", true), ("unblurred", false), ("over", false)] {
+                    let variant = Variant("\(platform)-\(dark)", platform: platform, width: width, height: height, dark: dark, locale: "en")
+                    let drawn = try Captures.capture(hosts, scenario, store: variant, to: scratch.appendingPathComponent("\(scenario)-\(variant.id).png").path)
+                    let texts = drawn.elements.filter { $0.role == "text" }, said = "\(scenario), \(variant.id): \(texts.prefix(4))"
+                    // Under the status bar: 62 pt high on this iPhone, 32 on this iPad.
+                    let edge = platform == "iPhone" ? 62.0 : 32, top = texts.filter { $0.frame[1] < edge && $0.frame[1] >= 0 }
+                    XCTAssertFalse(top.isEmpty, said)
+                    for text in top { XCTAssertEqual([text.foreground, text.background], blurred ? [nil, nil] : [ink, ground], said) }
+                    for text in texts where text.frame[1] >= edge && text.frame[1] + text.frame[3] <= height {
+                        XCTAssertEqual([text.foreground, text.background], [ink, ground], said)
+                    }
+                }
+            }
+        }
+    }
 }
