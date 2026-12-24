@@ -1,0 +1,42 @@
+{
+  "tree": "cee6a7f00a770bdccec79284b96faaa6b15c98af+10850c02376f661b",
+  "picker": "grok:01a2a52e-5d98-75d1-bf54-e60e399c7242:grok-4.7-build",
+  "author": "claude-code:f4811bc0-ee87-5f82-8a5b-6fb0b2f5eb19:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "service/review.mbt:255:63: replace false with true in holds_answer [m-1049f5dc20f1c356]",
+        "why": "Only the UTF-8 failure arm changes, and a quiet poll of a real answer decodes, so the break stays on the same complete objects.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "service/review.mbt:309:15: replace < with > in whole_objects [m-dede5f44ade52120]",
+        "why": "first stays 0, so both attempts are the whole text, which objects() already accepts when the lines above the JSON hold no brace.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "service/review.mbt:221:17: replace exited is None with false in ask [m-fec26936b67f7483]",
+        "why": "A finished answer is valid UTF-8, so the strict decode yields the same text as the lossy one on every path that reaches a verdict.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "review/rules.mbt:787:38: replace && with || in Capture::section_headed [m-8fd0a99bc8d5299d]",
+        "why": "Figure and side-column headings already satisfy both sides, so || still treats them as section heads where another column's rows were left out of the fixture.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ],
+    "runtime": [
+      {
+        "name": "Sources/TideHost/Evidence.swift:662:59: replace && with || in Evidence.elements",
+        "why": "The elements these captures keep already meet both comparisons this joins, so || still keeps them.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 361
+}

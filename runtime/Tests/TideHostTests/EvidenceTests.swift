@@ -2304,6 +2304,26 @@ final class MacCanvasInkTests: XCTestCase {
         XCTAssertEqual(drawn.filter { $0.overlaps != nil }.map(\.id), ["ma"], "\(overlaps)")
     }
 
+    /// Texts drawn over each other are of the smallest element that shows
+    /// them as its own words: none a Mac sheet hides, no stock control's
+    /// part and nothing that holds no words, however small.
+    func testOverlapsAreOfNoHiddenElementNorAPartNorAPicture() {
+        let box = CGRect(x: 10, y: 10, width: 40, height: 20)
+        let first = Drawings.Words(shown: box, whole: box, said: "Pa")
+        let second = Drawings.Words(shown: box.offsetBy(dx: 100, dy: 0), whole: box.offsetBy(dx: 100, dy: 0), said: "Ma")
+        var drawings = Drawings()
+        drawings.texts = [first, second]
+        drawings.overlaps = [Drawings.Overlap(first: first, second: second)]
+        let shown = [
+            Found(id: "pa", role: "text", text: "Pa", frame: box.insetBy(dx: -5, dy: -5)),
+            Found(id: "under-a-sheet", role: "text", text: "Pa", frame: box, hidden: true),
+            Found(id: "a-part", role: "button", label: "Pa", frame: box, part: true),
+            Found(id: "a-picture", role: "image", label: "Pa", frame: box),
+        ]
+        let overlaps = Evidence.overlaps(shown, ids: shown.compactMap(\.id), in: drawings).texts
+        XCTAssertEqual(overlaps, [0: [Overlap(words: "Pa", over: "Ma", element: nil)]])
+    }
+
     /// The ink of a layer is the box of what it draws, to the half point the
     /// bitmap holds, every row and column of it: two texts a point apart are
     /// told from two that meet.
