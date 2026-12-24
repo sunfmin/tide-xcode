@@ -1020,6 +1020,17 @@ final class SimulatorTests: XCTestCase {
         try capture("TiledScrolls()", declared: TiledScrolls.source, whole: true, besides: [inner], TiledScrolls.check)
     }
 
+    /// Nor has one whose drawing ends short of its foot, under its cards'
+    /// shadows, and one the app fills over a drawing of its size has its
+    /// fill, on iPhone and iPad. Opt in as the tests above.
+    func testAScrollViewOnADrawingShortOfItsFootHasNoBackground() throws {
+        for filled in [false, true] {
+            try capture("TableSlips(filled: \(filled))", declared: TableSlips.source, whole: true) {
+                try TableSlips.check($0, filled: filled, "\($1), filled \(filled)", file: $2, line: $3)
+            }
+        }
+    }
+
     /// A button's words over a bar of shapes are as faint as they are drawn,
     /// whichever covers more, on iPhone and iPad, as words alone and words in
     /// a fill are. Opt in as the tests above.

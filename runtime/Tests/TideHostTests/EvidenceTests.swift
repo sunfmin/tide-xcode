@@ -1392,6 +1392,23 @@ final class EvidenceTests: XCTestCase {
         XCTAssertNil(read(over, CGRect(x: 1, y: 5, width: 4, height: 10)), "a card")
     }
 
+    /// What shows past the end of a drawing the container stands on, from
+    /// side to side over most of it with words on it, is no fill; past a
+    /// picture over its caption, or a lower one, it is the card's.
+    func testWhatShowsPastTheDrawingAContainerStandsOnIsNoFill() throws {
+        let png = try EvidenceTests.png(width: 10, height: 20, red: .zero)
+        func read(_ picture: CGRect, words: CGRect) -> String? {
+            Evidence.elements([Found(role: "container", frame: CGRect(x: 0, y: 0, width: 10, height: 20))], png: png, scale: 1,
+                              window: CGSize(width: 10, height: 20), drawings: Drawings(pictures: [picture], words: [words]))[0].background
+        }
+        let most = CGRect(x: 0, y: 0, width: 10, height: 14), on = CGRect(x: 2, y: 2, width: 6, height: 3)
+        XCTAssertNil(read(most, words: on), "words on it")
+        XCTAssertNil(read(most.insetBy(dx: -4, dy: 0), words: on), "it runs past the sides")
+        XCTAssertEqual(read(most, words: CGRect(x: 2, y: 15, width: 6, height: 3)), "#FFFFFF", "a caption under it")
+        XCTAssertEqual(read(CGRect(x: 0, y: 0, width: 10, height: 9), words: on), "#FFFFFF", "over less than half")
+        XCTAssertEqual(read(CGRect(x: 0, y: 0, width: 9, height: 14), words: on), "#FFFFFF", "short of a side")
+    }
+
     /// A container with less than 3 points left in the open carries no fill:
     /// what is left may be all separator, drawn here in red, as under a row
     /// whose foot is 0.5 pt past the bar's at 2x. One with a row's height
@@ -2144,6 +2161,15 @@ final class MacCanvasInkTests: XCTestCase {
     /// drawing larger than it; one it fills has its fill.
     func testAScrollViewOverADrawingHasABackgroundOnlyWhereTheAppFillsIt() throws {
         try TiledScrolls.check(elements(TiledScrolls(), height: 400), "Mac")
+    }
+
+    /// Nor has one a background whose drawing ends short of its foot, where
+    /// its cards' shadows darken the app's ground; one the app fills over a
+    /// drawing of its size has that fill.
+    func testAScrollViewOnADrawingShortOfItsFootHasNoBackground() throws {
+        for filled in [false, true] {
+            try TableSlips.check(elements(TableSlips(filled: filled), height: 400), filled: filled, "Mac, filled \(filled)")
+        }
     }
 
     /// Nor is one whose drawing is composited, its fill the first of two shapes

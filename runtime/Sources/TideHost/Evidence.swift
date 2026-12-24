@@ -558,19 +558,34 @@ enum Evidence {
         return drawings.pictures.enumerated().filter { index, _ in !filled.contains { $0.over > index } }.map(\.element)
     }
 
-    /// The pictures of `drawings` a container shown in `frame` stands on,
-    /// each running past it, whose colors are none of its fill: but one most
-    /// of which, there, an opaque fill drawn after it hides from side to
-    /// side of the container. A narrower fill is a card on it.
-    private static func grounds(_ drawings: Drawings, of frame: CGRect) -> [CGRect] {
+    /// The pictures of `drawings` a container shown in `frame` shows, whose
+    /// colors are none of its fill: but one most of which, there, an opaque
+    /// fill drawn after it hides from side to side of the container. A
+    /// narrower fill is a card on it.
+    private static func bared(_ drawings: Drawings, in frame: CGRect) -> [CGRect] {
         drawings.pictures.enumerated().filter { index, picture in
             let seen = picture.intersection(frame)
-            return !seen.isEmpty && !frame.contains(picture) && !drawings.fills.contains { fill in
+            return !seen.isEmpty && !drawings.fills.contains { fill in
                 let hidden = fill.frame.intersection(seen)
-                return fill.opaque && fill.over > index && fill.frame.minX <= frame.minX + 0.5 && fill.frame.maxX >= frame.maxX - 0.5
+                return fill.opaque && fill.over > index && spans(fill.frame, frame)
                     && hidden.width * hidden.height * 2 >= seen.width * seen.height
             }
         }.map(\.element)
+    }
+
+    /// Whether `ground`, a picture a container shown in `frame` shows, is
+    /// what it stands on: from side to side, over most of it, with words on
+    /// it. What shows past its end is no fill to judge: the color a drawing
+    /// runs out into, under the shadows of what stands there. A picture over
+    /// a caption, with no words on it, leaves the card its fill.
+    private static func carries(_ ground: CGRect, _ frame: CGRect, words: [CGRect]) -> Bool {
+        let seen = ground.intersection(frame)
+        return spans(ground, frame) && seen.height * 2 >= frame.height && words.contains(where: seen.contains)
+    }
+
+    /// Whether `rect` reaches both sides of `frame`.
+    private static func spans(_ rect: CGRect, _ frame: CGRect) -> Bool {
+        rect.minX <= frame.minX + 0.5 && rect.maxX >= frame.maxX - 0.5
     }
 
     /// The fills of `drawings` a control drawn in `frame` draws as its own:
@@ -678,14 +693,15 @@ enum Evidence {
                 // drawing, no fill of the app's (a saree's dye, a 2026-12-19
                 // QA trial); a container of its frame is its twin.
                 let planesIn = shown.filter { !$0.row && planes.contains($0.role) }.map(seen).filter { $0 != own }
-                let picturesIn = shown.filter { !$0.row && $0.role == "image" }.map(seen) + drawings.pictures.map { $0.intersection(scene) }
-                let inside = item.role == "sidebar" ? [] : (planesIn + picturesIn + onIt).filter { !$0.isEmpty && own.contains($0) } + grounds(drawings, of: own)
-                let covered = inside + faded + columns.filter { !$0.contains(own) }
+                let picturesIn = shown.filter { !$0.row && $0.role == "image" }.map(seen)
+                let inside = item.role == "sidebar" ? [] : (planesIn + picturesIn + onIt).filter { !$0.isEmpty && own.contains($0) }
+                let pictures = bared(drawings, in: own).filter { item.role != "sidebar" || !own.contains($0) }
+                let covered = inside + pictures + faded + columns.filter { !$0.contains(own) }
                 // On a column's glass only what the app draws is read: the
                 // glass around it is the system's, however little is left.
                 let glassy = columns.contains { $0.contains(own) } ? onGlass : nil
                 let system = glassy?.clear(in: own, excluding: covered) == true
-                if !system, open(own, outside: covered) {
+                if !system, open(own, outside: covered), !pictures.contains(where: { carries($0, own, words: drawings.words) }) {
                     background = pixels?.dominant(in: own, excluding: covered) { Evidence.rounded(item.frame, item.radius, holds: $0) && glassy?.drawn(at: $0) ?? true }
                 }
             }
