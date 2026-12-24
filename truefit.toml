@@ -1413,6 +1413,12 @@ source = "docs/adr/0053-a-picture-in-a-control.md:21"
 check = ["test EvidenceTests/testAContainersFillIsNoneOfThePicturesInIt, EvidenceTests/testAContainersFillIsNoneOfAPictureBehindIt, MacCanvasInkTests/testAScrollViewOverADrawingHasABackgroundOnlyWhereTheAppFillsIt, SimulatorTests/testAScrollViewOverADrawingHasABackgroundOnlyWhereTheAppFillsIt"]
 
 [[promise]]
+name = "a-strip-past-a-drawings-end-is-no-fill"
+says = "A container that stands on a drawing which ends short of it has no `background`"
+source = "docs/adr/0164-a-strip-past-a-drawings-end-is-no-fill.md:7"
+check = ["test EvidenceTests/testWhatShowsPastTheDrawingAContainerStandsOnIsNoFill, MacCanvasInkTests/testAScrollViewOnADrawingShortOfItsFootHasNoBackground, SimulatorTests/testAScrollViewOnADrawingShortOfItsFootHasNoBackground"]
+
+[[promise]]
 name = "a-button-is-prominent-by-its-own-fill"
 says = "A button is prominent by a fill of its own, never by the ground it stands on, a color as well as a picture"
 source = "docs/adr/0053-a-picture-in-a-control.md:19"
