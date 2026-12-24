@@ -754,19 +754,25 @@ check = ["test spacing: a gap off the scale warns where a constant sets it, betw
 [[promise]]
 name = "spacing-leaves-two-grounds"
 says = "A gap between two texts on two grounds is not judged: one stands on a shape the other is not on (a step's digit in its disc), whose edge the evidence does not hold."
-source = "docs/adr/0063-spacing-judges-what-it-can-know.md:7"
+source = "docs/adr/0063-spacing-judges-what-it-can-know.md:9"
 check = ["test spacing: the gap from a text on a shape of its own to one that is not on it is the shape's inset too, not judged"]
+
+[[promise]]
+name = "spacing-leaves-rows-by-a-shape"
+says = "Nor is a gap between two rows that each hold such a pair, digit to digit or words to words: the disc may make the row's height."
+source = "docs/adr/0063-spacing-judges-what-it-can-know.md:9"
+check = ["test spacing: the gap between two rows that each hold a text on a shape of its own is not judged, digit to digit or words to words"]
 
 [[promise]]
 name = "spacing-edge-holds-in-every-variant"
 says = "An edge 1 to 4 pt off the one stacked above it warns where the offset holds in every variant."
-source = "docs/adr/0063-spacing-judges-what-it-can-know.md:9"
+source = "docs/adr/0063-spacing-judges-what-it-can-know.md:11"
 check = ["test spacing: a leading edge a few points off the one stacked above it warns, where it holds in every variant"]
 
 [[promise]]
 name = "spacing-edge-starts-a-row"
 says = "Each is the first of its row: a control in the middle of a row is placed by the row, so its offset to a text above is chance"
-source = "docs/adr/0063-spacing-judges-what-it-can-know.md:9"
+source = "docs/adr/0063-spacing-judges-what-it-can-know.md:11"
 check = ["test spacing: a leading edge is judged against what starts a row, not a control in the middle of one"]
 
 [[promise]]
@@ -2588,6 +2594,12 @@ source = "docs/adr/0145-a-text-is-read-on-each-ground-it-runs-onto.md:11"
 check = ["test MacCanvasInkTests/testWordsThatRunOntoADrawingAreReadOnIt, SimulatorTests/testWordsThatRunOntoADrawingAreReadOnIt"]
 
 [[promise]]
+name = "a-joined-text-is-read-on-its-own-ground"
+says = "A text on a shape or picture that holds only some of the texts an element joins is read on that ground alone, and the rest clear of it."
+source = "docs/adr/0145-a-text-is-read-on-each-ground-it-runs-onto.md:37"
+check = ["test MacCanvasInkTests/testAJoinedSentenceIsNeverReadOnItsNumbersDisc, SimulatorTests/testAJoinedSentenceIsNeverReadOnItsNumbersDisc, EvidenceTests/testAStepOverDrawnCorkIsReadOnTheCorkAndNotOnItsDisc"]
+
+[[promise]]
 name = "a-text-measured-too-faint-is-a-reviewers-warning"
 says = "The reviewer is told that a text, or any part of one, it measures under what AD-075 asks is a warning"
 source = "docs/adr/0145-a-text-is-read-on-each-ground-it-runs-onto.md:15"
@@ -2670,3 +2682,21 @@ name = "a-mac-bar-over-scrolled-content-is-not-judged"
 says = "A screen that always opens scrolled is never judged."
 source = "docs/adr/0150-the-systems-bar-over-an-apps-own-ground-is-mac-title-bar.md:27"
 check = ["test mac_title_bar: a bar the app cleared, the drawing's own edge, a window on the system's ground and a band of half the window do not"]
+
+[[promise]]
+name = "the-app-declares-its-manifests-locales"
+says = "tide-xcode writes `App/Info.plist`, `CFBundleLocalizations` with each of the manifest's locales, and every app target names it as its `INFOPLIST_FILE`."
+source = "docs/adr/0153-the-app-declares-its-manifests-locales.md:7"
+check = ["test every app target declares each of the manifest's locales as the app's own"]
+
+[[promise]]
+name = "an-upgrade-brings-the-apps-locales"
+says = "The file is tide-xcode's until edited, so `upgrade` brings it to an existing project, and rewrites it when the manifest's locales change."
+source = "docs/adr/0153-the-app-declares-its-manifests-locales.md:7"
+check = ["test an upgrade after a manifest change rewrites what it owns and keeps every local edit"]
+
+[[promise]]
+name = "a-right-to-left-mac-capture-says-what-turns-the-window"
+says = "The capture keeps running right to left in a right-to-left locale, and on a Mac its approximations say what turns the app's window: `AppleTextDirection`."
+source = "docs/adr/0153-the-app-declares-its-manifests-locales.md:9"
+check = ["test HostTests/testARightToLeftMacCaptureSaysWhatTurnsTheAppsWindow"]

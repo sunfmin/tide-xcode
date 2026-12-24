@@ -494,6 +494,30 @@ test "project.yml has a target per edition and platform, iPhone and iPad in one"
 }
 
 ///|
+test "every app target declares each of the manifest's locales as the app's own" {
+  let m = @project.Manifest::{
+    ..manifest(),
+    locales: ["en", "ur", "pt-BR"],
+    editions: ["main", "cn"],
+  }
+  let files = @project.files(m, system())
+  guard files.iter().find_first(f => f.path == "App/Info.plist") is Some(info) else {
+    fail("no App/Info.plist")
+  }
+  let declared = info.content
+    .split("<string>")
+    .drop(1)
+    .map(s => s.split("</string>").head().unwrap().to_owned())
+    .collect()
+  assert_eq(declared, ["en", "ur", "pt-BR"])
+  let named = @project.project_yaml(m)
+    .split("INFOPLIST_FILE: App/Info.plist\n")
+    .count() -
+    1
+  assert_eq(named, @project.targets(m).length())
+}
+
+///|
 test "the template's DesignTokens.swift and its test are what its design system writes" {
   let system = @tokens.read(
     @json.parse(@project.template_text(@project.design_system_path)),

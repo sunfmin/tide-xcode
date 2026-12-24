@@ -69,6 +69,8 @@ final class CrashReportTests: XCTestCase {
         // A view the system lays out leaves no frame of the app's: the trial's crash.
         let laidOut = try report(Array(repeating: swiftUI, count: 7) + [host], in: true).blame
         XCTAssertTrue(laidOut.hasPrefix("the crash is the app's, in a view the system was drawing") && laidOut.contains("`Canvas.draw (tide-ios-host)`"), laidOut)
+        let copy = ("Canvas.draw", "/Users/USER/TideHost.app/tide-ios-host.a1b2c3")
+        XCTAssertTrue(try report([swiftUI, copy], in: true).blame.hasPrefix("the crash is tide-xcode's own"), "a copy under a name of its own is the host too")
         XCTAssertTrue(try report([swiftUI, host], in: true).blame.hasPrefix("the crash is tide-xcode's own, at `Canvas.draw"))
         XCTAssertEqual(try report([swiftUI], in: true).blame, "the crash is the app's, every frame of the crashed thread the system's")
     }
@@ -124,6 +126,18 @@ final class CrashReportTests: XCTestCase {
         XCTAssertNil(newest(pid: nil, bundleID: "app.tide.host", since: launched))
         let ours = try write("tide-ios-host-ours.ips", pid: 9)
         XCTAssertEqual(newest(pid: nil, bundleID: "app.tide.host", since: launched).map { URL(fileURLWithPath: $0.path).lastPathComponent }, ours.lastPathComponent)
+    }
+
+    /// With no report of a crash, the error says macOS stops at 25 of one
+    /// process name once the directory holds them, those of other names
+    /// (a copy's, `HostCopy`) uncounted.
+    func testACrashWithNoReportSaysMacOSStopsAt25OfOneNameOnceItHoldsThem() throws {
+        for n in 1...24 { try write("tide-ios-host-\(n).ips", pid: n) }
+        for n in 1...3 { try write("tide-ios-host.a1b2c3-\(n).ips", pid: n) }
+        XCTAssertEqual(CrashReport.missing(of: "tide-ios-host", in: reports), "macOS wrote no crash report of it within 40 s")
+        try write("tide-ios-host-25.ips", pid: 25)
+        let said = CrashReport.missing(of: "tide-ios-host", in: reports)
+        XCTAssertTrue(said.hasPrefix("macOS wrote no crash report of it within 40 s: it stops at 25 for one process name, and \(reports.path) holds 25 of `tide-ios-host`"), said)
     }
 }
 #endif

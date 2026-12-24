@@ -27,9 +27,9 @@ public enum Scratch {
         }
     }
 
-    /// Whether a program of this name is a tide-host: `tide-host`, or a copy
-    /// of it under a name of its own, `tide-host.<tag>`.
-    static func isHost(named name: String) -> Bool { name == "tide-host" || name.hasPrefix("tide-host.") }
+    /// Whether a program of this name is `product`, a tide-host when not
+    /// given, or a copy of it under a name of its own, `<product>.<tag>`.
+    static func isHost(named name: String, of product: String = "tide-host") -> Bool { name == product || name.hasPrefix(product + ".") }
 
     /// Whether `pid` is a running tide-host's.
     private static func isHost(_ pid: Int32) -> Bool {
