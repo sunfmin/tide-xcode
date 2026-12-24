@@ -398,6 +398,7 @@ final class Canvas {
 
     /// iOS has no window title bar to clear.
     var barCleared: Bool? { nil }
+    var barFoot: Int? { nil }
 
     /// The maps the window draws live, in sight.
     var maps: [UIView] {
