@@ -760,11 +760,9 @@ let starts_topic : @help.Topic = @help.Topic::new(
     #|
     #|A shortcut keyboard with an app beside it: `- Start: keyboard not switched on [installed, allowed]: only the app is there.`, and `- From keyboard not switched on, `type-phrase`: refused, "Turn on the keyboard in Settings, General, Keyboard, Keyboards.", `keyboard-off`.`
     #|
-    #|A log of dives kept on the device: `- Start: back after an earlier version [return]: dives were kept without a depth.`, and `- From back after an earlier version, `see-depths`: another way, the dive asks for its depth where the figure stands, `depth-missing`.`
-    #|
     #|## The fresh call
     #|
-    #|Once the section is written, before the screens are built, `tide-xcode starts <dir>` asks a fresh reviewer call, told the Brief and the core tasks alone, for the starting points it sees; a second finds which of them the plan does not answer. It refuses while the section is not whole, so you have not read the call's list when you write yours. Take each finding as a start with its ends, or as a kind that does not matter with a truer reason, and read `named` too, as the second call may hold one answered that is not. Once is enough: another run names others, fewer of them worth having.
+    #|Once the section is written, before the screens are built, `tide-xcode starts <dir>` names those a fresh reviewer sees and yours do not answer (`tide-xcode starts --help`). It refuses while the section is not whole, so you have not read its list when you write yours. Take each finding as a start with its ends, or as a kind that does not matter with a truer reason. Once is enough: another run names others, fewer of them worth having.
     #|
     #|## What `check` refuses
     #|

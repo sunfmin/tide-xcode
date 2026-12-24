@@ -112,23 +112,18 @@ fn declared_tests(text : String) -> Array[String] {
 }
 
 ///|
-let picture_suffixes : Array[String] = [
-  ".png", ".jpg", ".jpeg", ".heic", ".gif", ".webp",
-]
-
-///|
 /// Each picture the plan's core tasks and starting points name, by the path
 /// it is named by, each once: what a caller looks for on disk.
 pub fn named_pictures(plan : String) -> Array[String] {
   let found = []
   for heading in ["## Core tasks", starts_heading] {
     for line in section(plan, heading).unwrap_or([]) {
-      if line.contains("`") {
-        for name in backticked(line) {
-          if picture_suffixes.iter().any(s => name.to_lower().has_suffix(s)) &&
-            !found.contains(name) {
-            found.push(name)
-          }
+      for name in backticked(line) {
+        if [".png", ".jpg", ".jpeg", ".heic", ".gif", ".webp"].any(s => {
+            name.to_lower().has_suffix(s)
+          }) &&
+          !found.contains(name) {
+          found.push(name)
         }
       }
     }

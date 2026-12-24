@@ -25,4 +25,4 @@ Two sample plans, each dismissing on purpose a start that matters, asked once, t
 
 ## Limits
 
-An end's scenario is known to exist, not to show what the line says: that is the review's to see. No file shows that `starts` was run. The second call can let a start go: of the score board's, an umpire with one device alone was named and held to be answered, though its plan says nothing of it, so the author reads `named` too.
+An end's scenario is known to exist, not to show what the line says: that is the review's to see. No file shows that `starts` was run. The second call is a model's judgment: `named` keeps the whole list beside its findings.

@@ -186,7 +186,7 @@ pub let tracking_plan_kind : String
 
 pub let tracking_plan_path : String
 
-pub fn unanswered(@json.Json, Array[NamedStart]) -> Array[Unanswered]?
+pub fn unanswered(@json.Json, Array[NamedStart]) -> Array[@json.Json]?
 
 pub fn unanswered_question(String, Array[NamedStart]) -> @json.Json
 
@@ -479,14 +479,6 @@ pub(all) struct Target {
   edition : String
   bundle_id : String
   family : String?
-}
-
-#derive(Eq, @debug.Debug, @json.ToJson)
-pub(all) struct Unanswered {
-  start : String
-  task : String
-  meets : String
-  why : String
 }
 
 #derive(Eq, @debug.Debug, @json.ToJson)

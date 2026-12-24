@@ -1,0 +1,10 @@
+{
+  "tree": "2bc6dad8886dbfab814188c2849a286ccaed7151+8bdc6a4e287313e8",
+  "lines": 558,
+  "serves": "tide-xcode#928",
+  "considered": "the concepts' recipe by tide-xcode reviewer in place of a command, which cannot hold the author to writing first; section, core_tasks, task_scenario, backticked, words and declared_scenarios of project/, all reused; swift_under, which follows links and enters build directories, so not for a directory of any layout",
+  "reviewer": "agy:d1ccb0c6-1dff-4b95-a08e-526864c63eaa:gemini-4-neon-high",
+  "author": "claude-code:4d85c3d1-8798-5652-adf8-201c7c4b4839:opus",
+  "cut": "project/fresh_starts.mbt: delete the single-use Unanswered struct (it only duplicates NamedStart fields for immediate ToJson serialization in service/starts.mbt) and have unanswered return Array[Json]?; project/starts.mbt: in named_pictures drop the redundant backtick guard before backticked and inline single-use picture_suffixes, and inline single-use kinds_line into start_problems; cmd/main/main.mbt: shorten starts_topic by dropping the three extra inline examples after the photo-frame block (which already shows every line and end form) and cutting prose in The fresh call and A project new did not write that repeats Starts and Check command help.",
+  "answer": "Made: Unanswered is gone, unanswered answers Json; the guard and picture_suffixes are gone; one of the three examples and the fresh call's repeated prose are gone. Kept: kinds_line, as inlining a parser of three parts into start_problems saves few lines and lengthens the longest function; two examples, as the issue asks for more than one kind of app and names a second part not installed; what a project without a manifest needs, which the topic alone says in full."
+}

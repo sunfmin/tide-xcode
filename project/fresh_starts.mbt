@@ -9,16 +9,6 @@ pub(all) struct NamedStart {
 }
 
 ///|
-/// A named start the plan does not answer, and why.
-#derive(Eq, Debug, ToJson)
-pub(all) struct Unanswered {
-  start : String
-  task : String
-  meets : String
-  why : String
-}
-
-///|
 /// The question a fresh call is asked for the starting points of the app
 /// `plan` is of: its Brief and core tasks, and nothing of what the plan says
 /// of them. None when the plan lacks either.
@@ -77,27 +67,20 @@ pub fn named_starts(answer : Json) -> Array[NamedStart]? {
 }
 
 ///|
-/// Those of `named` the second call's `answer` says are left unanswered;
-/// none when it is not of the shape asked for, or numbers one never named.
-pub fn unanswered(
-  answer : Json,
-  named : Array[NamedStart],
-) -> Array[Unanswered]? {
+/// Those of `named` the second call's `answer` says are left unanswered, each
+/// as it was named with its `why`; none when it is not of the shape asked
+/// for, or numbers one never named.
+pub fn unanswered(answer : Json, named : Array[NamedStart]) -> Array[Json]? {
   guard answer is { "unanswered": Array(items), .. } else { return None }
   let found = []
   for item in items {
     guard item is { "number": Number(n, ..), "why": String(why), .. } &&
-      n.to_int() >= 1 &&
-      n.to_int() <= named.length() else {
+      named.get(n.to_int() - 1) is Some(start) &&
+      ToJson::to_json(start) is Object(fields) else {
       return None
     }
-    let start = named[n.to_int() - 1]
-    found.push({
-      start: start.start,
-      task: start.task,
-      meets: start.meets,
-      why,
-    })
+    fields["why"] = Json::string(why)
+    found.push(Json::object(fields))
   }
   Some(found)
 }
