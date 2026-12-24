@@ -168,8 +168,9 @@ final class MacHostTests: XCTestCase {
         XCTAssertTrue(text.contains(row), row)
         try text.replacingOccurrences(of: row, with: "                let _: Int = { () -> Int in fatalError(\"drawn to crash\") }()\n" + row)
             .write(to: screens, atomically: true, encoding: .utf8)
-        let executable = Bundle(for: MacHostTests.self).bundleURL.deletingLastPathComponent().appendingPathComponent("tide-host")
-        let host = try MacHost(Builder(package: copy, product: "TideStarterScenes"), executable: executable,
+        let renamed = try HostCopy()
+        defer { renamed.remove() }
+        let host = try MacHost(Builder(package: copy, product: "TideStarterScenes"), executable: renamed.executable,
                                scratch: out.appendingPathComponent("scratch"))
         defer { host.close() }
         let mac = Variant("mac", platform: "Mac", width: 880, height: 560)
@@ -183,7 +184,7 @@ final class MacHostTests: XCTestCase {
         guard crashes.count == 3 else { return }
         for (crash, scenario) in zip(crashes, ["detail", "detail", "detail-end"]) {
             XCTAssertTrue(crash.hasPrefix("scenario \(scenario), variant mac, Mac: crashed the macOS host"), crash)
-            XCTAssertTrue(crash.contains("EXC_") && crash.contains("report: \(CrashReport.directory.path)/tide-host-"), crash)
+            XCTAssertTrue(crash.contains("EXC_") && crash.contains("report: \(CrashReport.directory.path)/\(renamed.executable.lastPathComponent)-"), crash)
         }
         XCTAssertTrue(crashes[0].contains("drawing it once more"), crashes[0])
         for blamed in [crashes[1], crashes[2], manifest.crashed["detail"] ?? ""] {

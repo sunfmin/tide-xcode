@@ -2639,3 +2639,14 @@ name = "a-title-its-line-cuts-is-truncated"
 says = "A title whose glyphs still run more than a point past a view of the title bar that clips them is `truncated`, `cut` at `top` or `bottom`"
 source = "docs/adr/0151-a-mac-title-has-its-languages-line.md:9"
 check = ["test HostTests/testAMacTitleIsDrawnInItsLanguagesLineAndSaysWhereThatCutsIt", "test truncated: words a clipped room cuts are a warning naming its edge; whole inside it, or scrolled, none", "test help scripts says when a Mac cuts a window's title, and what an app does with a name taller than its line"]
+
+name = "a-mac-bar-nobody-told-of-is-the-systems-by-its-grey"
+says = "Where the host cannot tell, and in older evidence, the bar is the system's only when it is as grey as that: a chroma of 28 of 255 at most."
+source = "docs/adr/0150-the-systems-bar-over-an-apps-own-ground-is-mac-title-bar.md:9"
+check = ["test mac_title_bar: a bar the app cleared, the drawing's own edge, a window on the system's ground and a band of half the window do not"]
+
+[[promise]]
+name = "a-mac-bar-over-scrolled-content-is-not-judged"
+says = "A screen that always opens scrolled is never judged."
+source = "docs/adr/0150-the-systems-bar-over-an-apps-own-ground-is-mac-title-bar.md:27"
+check = ["test mac_title_bar: a bar the app cleared, the drawing's own edge, a window on the system's ground and a band of half the window do not"]

@@ -97,7 +97,8 @@ fn window_width(size : String) -> Double {
 /// Each capture whose picture the rules read: one that shows a chart, for
 /// `chart_empty`, one whose rows `image`s lead, whose fills
 /// `leading_marks` compares, and one of the first screen holding content
-/// at the base text size, whose rows and texts `reference` measures.
+/// at the base text size, whose rows and texts `reference` measures, and a
+/// Mac's whose title bar `mac_title_bar` judges.
 pub fn Evidence::pictured(self : Evidence) -> Array[Capture] {
   self.captures
   .iter()
@@ -106,6 +107,7 @@ pub fn Evidence::pictured(self : Evidence) -> Array[Capture] {
     (
       c.elements.iter().any(e => e.role == "chart" && !e.hidden) ||
       c.measured() ||
+      c.bar_foot() is Some(_) ||
       (c.leading_marks() is Some(run) && run[0].role == "image")
     )
   })
@@ -124,7 +126,8 @@ fn Capture::measured(self : Capture) -> Bool {
 /// uncompressed bitmap (BMP): each chart that draws nothing but its axes,
 /// grid and text is `blank`; each `image` leading a row gets its `fill`;
 /// on the first screen holding content, each `container` and `text` gets
-/// its `ink`, and a wide window its `grounds`. A picture that is no bitmap leaves it unread.
+/// its `ink`, and a wide window its `grounds`; a Mac's title bar is `banded`
+/// or not. A picture that is no bitmap leaves it unread.
 pub fn Capture::read_off(self : Capture, bitmap : Bytes) -> Capture {
   guard Bitmap::read(bitmap) is Some(bitmap) else { self }
   let window = window_width(self.variant.size)
@@ -132,6 +135,7 @@ pub fn Capture::read_off(self : Capture, bitmap : Bytes) -> Capture {
   let leading = self.leading_marks().unwrap_or([])
   {
     ..self,
+    banded: self.bar_foot() is Some(foot) && self.banded(bitmap, foot),
     grounds: if measured && self.wide() {
       bitmap.grounds(window)
     } else {

@@ -612,10 +612,15 @@ final class HostTests: XCTestCase {
         canvas.place(view)
         show(Bar())
         XCTAssertFalse(canvas.window.titlebarAppearsTransparent)
+        XCTAssertEqual(canvas.barCleared, false)
         show(Bar(visibility: .hidden))
         XCTAssertTrue(canvas.window.titlebarAppearsTransparent)
+        XCTAssertEqual(canvas.barCleared, true)
+        show(Bar(color: .blue))
+        XCTAssertEqual(canvas.barCleared, true, "a color of its own")
         show(Bar())
         XCTAssertFalse(canvas.window.titlebarAppearsTransparent)
+        XCTAssertEqual(canvas.barCleared, false)
         canvas.window.titlebarAppearsTransparent = true
         show(Bar())
         XCTAssertTrue(canvas.window.titlebarAppearsTransparent, "set by the content itself")
@@ -628,6 +633,7 @@ final class HostTests: XCTestCase {
             let canvas = Canvas(variant, whole: false)
             defer { canvas.close() }
             canvas.place(view)
+            XCTAssertEqual(canvas.barCleared, view is NSHostingView<Text> ? false : nil)
             return Canvas.approximations(of: variant).contains { $0.contains("toolbarBackground") }
         }
         XCTAssertTrue(told(NSView()))

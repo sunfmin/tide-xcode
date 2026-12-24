@@ -193,7 +193,7 @@ public struct Measure {
 
     /// New host processes, each timed from its start to its first PNG.
     func coldStarts(_ copy: URL, frame: String) throws -> Stats {
-        guard let executable = Bundle.main.executableURL, executable.lastPathComponent == "tide-host" else {
+        guard let executable = Bundle.main.executableURL, Scratch.isHost(named: executable.lastPathComponent) else {
             return Stats([], failures: 0)
         }
         var times: [Double] = []
