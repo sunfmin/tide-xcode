@@ -3088,6 +3088,11 @@ final class SimulatorTests: XCTestCase {
             XCTAssertEqual(due.frame[3], line, accuracy: 0.5, locale)
         }
         XCTAssertEqual(try drawn("detail", "en").sha256, first.sha256)
+        // Sources that do not build leave English's app running: it draws
+        // no Khmer, however often asked.
+        let broken = copy.appendingPathComponent("Sources/TasksApp/Broken.swift")
+        try Data("let broken: Int = \"\"\n".utf8).write(to: broken)
+        for _ in 1...2 { XCTAssertThrowsError(try drawn("compose", "km")) }
     }
 
     /// Words drawn as they are take the room a string catalog's same words

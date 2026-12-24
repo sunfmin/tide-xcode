@@ -277,9 +277,12 @@ public final class IOSHost: Hosting {
         if command.command == .reload {
             reply = HostReply(reload: reload())
         } else if let wanted = command.drawn(in: catalog.variants).map(language(for:)), wanted != language {
+            let before = language
             language = wanted
             sessions = [:]
             if let error = reload().error {
+                // The app before it may still run: the next command asks again.
+                language = before
                 reply = HostReply(error: "the iOS host's app did not start in \(wanted ?? "the system's language"): \(error)")
             } else {
                 return handle(command)
