@@ -477,3 +477,40 @@ test "spacing: a plan of a place's marks, placed where each lies, are its drawin
   // Where the plan follows no plan of a place, its marks are judged.
   assert_true(mac(traps(), None).length() > 0)
 }
+
+///|
+/// Four of Fresko's numbered steps, on an iPhone: a digit centred in a
+/// drawn disc 22 pt wide, filled `disc`, and its words 8 pt after the disc
+/// on the tray, whose ground is `tray`. The disc itself is no element.
+fn steps(
+  disc : String,
+  tray : String,
+  every~ : Double = 58.0,
+) -> Array[Map[String, Json]] {
+  let on = (e : Map[String, Json], ground : String) => {
+    e["background"] = Json::string(ground)
+    e["measured"] = true
+    e
+  }
+  Array::makei(4, i => {
+    let y = 500.0 + i.to_double() * every
+    [
+      on(line("digit-\{i}", "\{i + 1}", [22.5, y + 4, 8.5, 15.5]), disc),
+      on(line("step-\{i}", "Wet the wall", [46, y, 294.5, 42.5]), tray),
+    ]
+  }).flatten()
+}
+
+///|
+test "spacing: the gap from a text on a shape of its own to one that is not on it is the shape's inset too, not judged" {
+  assert_eq(spaced(_ => steps("#FFFBF0", "#F6DFB4")), [])
+  // On one ground the 15 pt are the app's, also where a picture reads its
+  // one color a shade apart.
+  let judged = [0, 1, 2, 3].map(i => "spacing:S/s#step-\{i}")
+  assert_eq(spaced(_ => steps("#F6DFB4", "#F6DFB4")), judged)
+  assert_eq(spaced(_ => steps("#F4E0B6", "#F6DFB4")), judged)
+  // The steps' words, all on the tray, 13 pt apart, are still judged.
+  assert_eq(spaced(_ => steps("#FFFBF0", "#F6DFB4", every=55.5)), [
+    "spacing:S/s#step-1", "spacing:S/s#step-2", "spacing:S/s#step-3",
+  ])
+}

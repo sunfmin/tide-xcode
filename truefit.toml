@@ -752,6 +752,12 @@ source = "docs/adr/0063-spacing-judges-what-it-can-know.md:7"
 check = ["test spacing: a gap off the scale warns where a constant sets it, between two pairs or more and in every variant", "test spacing: a gap that changes between variants is what a Spacer() or the width leaves, not judged"]
 
 [[promise]]
+name = "spacing-leaves-two-grounds"
+says = "A gap between two texts on two grounds is not judged: one stands on a shape the other is not on (a step's digit in its disc), whose edge the evidence does not hold."
+source = "docs/adr/0063-spacing-judges-what-it-can-know.md:7"
+check = ["test spacing: the gap from a text on a shape of its own to one that is not on it is the shape's inset too, not judged"]
+
+[[promise]]
 name = "spacing-edge-holds-in-every-variant"
 says = "An edge 1 to 4 pt off the one stacked above it warns where the offset holds in every variant."
 source = "docs/adr/0063-spacing-judges-what-it-can-know.md:9"

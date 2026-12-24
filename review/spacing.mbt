@@ -32,6 +32,22 @@ fn within_radio_group(
 }
 
 ///|
+/// Whether the texts `a` and `b` stand on two grounds: one is on a shape the
+/// other is not on (a step's digit in its disc), and the gap between them is
+/// that shape's inset too, whose edge no evidence holds. A ground the host
+/// did not read says nothing.
+fn on_two_grounds(a : Element, b : Element) -> Bool {
+  let ground = (e : Element) => {
+    e.background.bind(@tokens.Rgb::parse).map(c => (c.r, c.g, c.b))
+  }
+  a.role == "text" &&
+  b.role == "text" &&
+  ground(a) is Some(on) &&
+  ground(b) is Some(other) &&
+  apart(on, other) > ground_apart
+}
+
+///|
 /// The most a gap is, in points, that joins two elements as a seam (a
 /// List's rows, a segmented control's segments, a Stepper's halves) rather
 /// than spacing them.
@@ -314,9 +330,11 @@ fn spacing(
       _ => None
     }
   }
-  // The gaps the app sets: none macOS does inside a radio group.
+  // The gaps the app sets: none macOS does inside a radio group, and none
+  // measured past the edge of a shape a text stands on.
   let set_by_app = (g : (Int32, Int32, Double, Bool)) => {
-    !within_radio_group(c, boxes[g.0], boxes[g.1], g.2, g.3)
+    !within_radio_group(c, boxes[g.0], boxes[g.1], g.2, g.3) &&
+    !on_two_grounds(boxes[g.0], boxes[g.1])
   }
   for g in gaps {
     let (i, j, gap, down) = g
