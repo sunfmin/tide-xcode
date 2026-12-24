@@ -3034,6 +3034,8 @@ async test "help scripts says why what a person wrote is drawn in another langua
       "Bulgarian, Serbian, Bashkir and Yakut", "`Text(verbatim:)`, what a person wrote, carries none",
       "End the root view with `.typesetInItsLocale()`", "an app that already exists adds that line after its `upgrade`",
       "`.typesettingLanguage(locale.language)`", "For Punjabi in Pakistan declare `pa-Aran`, not `pa-Arab`",
+      "It gives Nastaliq its room too", "each line is 1.2 times as tall", "add no `.lineHeight`",
+      "hold no Nastaliq text to a fixed height",
     ] {
     assert_true(said.contains(line), msg=line)
   }

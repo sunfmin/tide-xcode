@@ -3083,6 +3083,33 @@ final class SimulatorTests: XCTestCase {
         }
     }
 
+    /// Nastaliq's strokes rise and hang past the system's line: in the
+    /// starter in Urdu each word's are in its own box, a button's and the
+    /// large title's too, at each text size. Opt in as the tests above.
+    func testNastaliqsStrokesAreInTheirWordsBoxesOnAnIPhone() throws {
+        try nastaliq("iPhone", width: 393, height: 852)
+    }
+
+    func testNastaliqsStrokesAreInTheirWordsBoxesOnAnIPad() throws {
+        try nastaliq("iPad", width: 1032, height: 1376)
+    }
+
+    private func nastaliq(_ platform: String, width: Double, height: Double) throws {
+        try optIn()
+        let copy = try IOSHostTests.copyInNastaliq()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let hosts = try leased(copy, IOSHostTests.scratch.appendingPathComponent("sim"), product: "TideStarterScenes")
+        defer { hosts.close() }
+        let out = URL(fileURLWithPath: ProcessInfo.processInfo.environment["TIDE_KEEP_FRAMES"] ?? IOSHostTests.scratch.path)
+        for size in ["large", "accessibility3"] {
+            for scenario in ["list-loaded", "list-failure", "detail", "new-item"] {
+                let variant = Variant("\(platform)-\(size)", platform: platform, width: width, height: height, textSize: size, locale: "ur")
+                let capture = try Captures.capture(hosts, scenario, store: variant, to: out.appendingPathComponent("\(variant.id)-\(scenario).png").path)
+                XCTAssertEqual(try IOSHostTests.crossed(capture), [])
+            }
+        }
+    }
+
     /// The composer `tide-xcode help screens` gives a conversation, its code
     /// read from the help itself (`IOSHostTests.copyWithHelpsComposer`), is
     /// a `text_field` and a button, 44 pt or more each way on iPhone and

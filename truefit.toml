@@ -2654,6 +2654,12 @@ source = "docs/adr/0149-what-a-person-wrote-is-in-the-apps-language.md:9"
 check = ["test TypesettingTests/testTheLanguagesSaidAreThoseTheSystemDrawsTheirOwnWay"]
 
 [[promise]]
+name = "nastaliq-has-the-room-its-strokes-need"
+says = "In a locale read in Nastaliq `.typesetInItsLocale()` gives each line 1.2 times the system's height, all of it above the words, and room under them, so that their strokes are in the text's own box."
+source = "docs/adr/0156-nastaliq-has-the-room-its-strokes-need.md:7"
+check = ["test TypesettingTests/testNastaliqsStrokesAreInTheTextsBox", "test MacHostTests/testNastaliqsStrokesAreInTheirWordsBoxesInTheStarterOnTheMac"]
+
+[[promise]]
 name = "help-scripts-says-the-line-that-typesets-in-the-locale"
 says = "`help scripts` says why, and the line an app that already exists adds."
 source = "docs/adr/0149-what-a-person-wrote-is-in-the-apps-language.md:11"

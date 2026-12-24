@@ -335,6 +335,36 @@ final class IOSHostTests: XCTestCase {
         return copy
     }
 
+    /// The starter with every word of its own and its sample's in Urdu a
+    /// Nastaliq one with a tall stroke and one with a deep tail.
+    static func copyInNastaliq() throws -> URL {
+        let copy = try Self.copy(of: IOSHost.runtimePackage.deletingLastPathComponent().appendingPathComponent("templates/app"))
+        for name in ["Localizable", "Sample"] {
+            let catalog = copy.appendingPathComponent("Sources/TideStarterApp/\(name).xcstrings")
+            var table = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: catalog)) as? [String: Any])
+            table["strings"] = try XCTUnwrap(table["strings"] as? [String: Any]).mapValues { _ in
+                ["localizations": ["ur": ["stringUnit": ["state": "translated", "value": "گیا کام"]]]]
+            }
+            try JSONSerialization.data(withJSONObject: table).write(to: catalog)
+        }
+        return copy
+    }
+
+    /// The elements of `capture` with words whose ink crosses the top or the
+    /// foot of their own box: a dark pixel in the row next to it. Not the
+    /// heading of a state with nothing to show, taller than wide, whose frame
+    /// is its symbol's and its letters' without the line's room:
+    /// `TypesettingTests` holds its style.
+    static func crossed(_ capture: Capture) throws -> [String] {
+        let pixels = try Pixels(capture.path)
+        return capture.elements.filter { ($0.text ?? $0.label)?.contains("گیا") == true && $0.frame[3] < $0.frame[2] }.flatMap { element in
+            let (x, y, width, height) = (element.frame[0], element.frame[1], element.frame[2], element.frame[3])
+            return [("top", y - 0.5), ("foot", y + height)].filter { edge in
+                pixels.within(x: x, y: edge.1, width: width, height: 0.5).contains { max($0.red, $0.green, $0.blue) < 0.5 }
+            }.map { "\(capture.path) \(element.id) \($0.0) \(element.frame)" }
+        }
+    }
+
     /// The starter with the opened item in an inspector, as in `help design`'s wide layout.
     static func copyWithDetailInspector() throws -> URL {
         let starter = IOSHost.runtimePackage.deletingLastPathComponent().appendingPathComponent("templates/app")
