@@ -97,6 +97,23 @@ let regional_forms : Array[(String, String)] = [
 ]
 
 ///|
+/// Where Foundation has the language of one of `regional_forms` in another
+/// script too: that form, the script, and Foundation's nearest locale in it.
+/// The same test asks it.
+let other_scripts : Array[(String, String, String)] = [
+  ("ff-GN", "Adlm", "ff-Adlm-GN"),
+  ("ff-NE", "Adlm", "ff-Adlm-NE"),
+  ("ff-NG", "Adlm", "ff-Adlm-NG"),
+  ("ms-BN", "Arab", "ms-Arab-BN"),
+  ("ms-ID", "Arab", "ms-Arab-MY"),
+  ("ms-MY", "Arab", "ms-Arab-MY"),
+  ("uz-AF", "Cyrl", "uz-Cyrl-UZ"),
+  ("uz-AF", "Latn", "uz-UZ"),
+  ("zh-CN", "Hant", "zh-Hant"),
+  ("zh-Hant-CN", "Hans", "zh-CN"),
+]
+
+///|
 /// Whether `words`, joined by spaces, hold `word`.
 fn holds(words : String, word : String) -> Bool {
   words.split(" ").any(w => w == word)
@@ -109,10 +126,33 @@ fn language_of(locale : String) -> String {
 }
 
 ///|
-/// The platform's nearest locale to a language it has no data for, when that
-/// is a variety of one it has.
-fn nearest(language : String) -> String? {
-  regional_forms.iter().find_first(f => holds(f.1, language)).map(f => f.0)
+/// The script `locale` names.
+fn script_of(locale : String) -> String? {
+  match locale.split("-").to_array() {
+    [_, script, ..] if script.length() == 4 => Some(script.to_owned())
+    _ => None
+  }
+}
+
+///|
+/// The platform's nearest locale to one whose language it has no data for,
+/// when that is a variety of one it has: in the script `locale` names, or
+/// the traditional Chinese of its region, where the platform has it.
+fn nearest(locale : String) -> String? {
+  let language = language_of(locale)
+  guard regional_forms.iter().find_first(f => holds(f.1, language))
+    is Some((form, _)) else {
+    None
+  }
+  let script = match script_of(locale) {
+    None if locale.split("-").any(p => p is ("HK" | "MO" | "TW")) =>
+      Some("Hant")
+    named => named
+  }
+  let other = other_scripts
+    .iter()
+    .find_first(o => o.0 == form && Some(o.1) == script)
+  Some(other.map(o => o.2).unwrap_or(form))
 }
 
 ///|
@@ -125,7 +165,7 @@ pub fn locale_warnings(locales : FixedArray[String]) -> Array[String] {
   for locale in locales {
     let language = language_of(locale)
     if !holds(served_languages, language) {
-      let instead = match nearest(language) {
+      let instead = match nearest(locale) {
         Some(nearest) =>
           "`\{nearest}` is the nearest the platform has data for: name it in place of `\{locale}` for its dates, numbers and direction"
         None =>

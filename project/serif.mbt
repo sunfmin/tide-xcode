@@ -70,16 +70,13 @@ pub fn serif_warning(
 ) -> String? {
   let mobile = platforms.any(p => p != MacOS)
   let lost = Array::from_fixed_array(locales).filter(locale => {
-    let written = locale.split("-").map(p => p.to_owned()).to_array()
-    let language = match nearest(written[0]) {
-      Some(form) => language_of(form)
-      None => written[0]
-    }
+    let script = script_of(locale)
+    let language = language_of(nearest(locale).unwrap_or(locale))
     sans_scripts.any(s => {
       (mobile || !s.2) &&
-      (match written {
-        [_, script, ..] if script.length() == 4 => s.0 == script
-        _ => holds(s.3, language)
+      (match script {
+        Some(script) => s.0 == script
+        None => holds(s.3, language)
       })
     })
   })
