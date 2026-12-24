@@ -2126,6 +2126,18 @@ source = "docs/adr/0101-a-heading-under-the-screens-figure-is-its-sections.md:15
 check = ["test type_scale: a heading under a screen's figure is its section's, judged against what is under it", "test HostTests/testAMacReadoutCombinedWithItsWordsKeepsItsFiguresSize, SimulatorTests/testAReadoutCombinedWithItsWordsKeepsItsFiguresSize"]
 
 [[promise]]
+name = "a-buttons-label-is-a-figure-over-a-heading"
+says = "A button's label is a figure too, where its words are drawn: its `largest` is the largest text the control draws, which a label set by `.accessibilityLabel` does not say."
+source = "docs/adr/0101-a-heading-under-the-screens-figure-is-its-sections.md:21"
+check = ["test type_scale: a button's label is a figure over a heading, whose section ends at the screen's next line", "test HostTests/testAMacReadoutCombinedWithItsWordsKeepsItsFiguresSize, SimulatorTests/testAReadoutCombinedWithItsWordsKeepsItsFiguresSize"]
+
+[[promise]]
+name = "a-section-ends-at-the-screens-next-line"
+says = "The section under it ends at the screen's next line, text set as one above the first heading and further from the row over it than the section's rows are apart."
+source = "docs/adr/0101-a-heading-under-the-screens-figure-is-its-sections.md:21"
+check = ["test type_scale: a button's label is a figure over a heading, whose section ends at the screen's next line"]
+
+[[promise]]
 name = "a-broken-word-is-read-in-the-lines-in-view"
 says = "The text is broken where its widest word is wider than the box and a line in view, whole but for what hangs under its letters, ends inside a word."
 source = "docs/adr/0104-a-broken-word-is-read-in-the-lines-in-view.md:9"

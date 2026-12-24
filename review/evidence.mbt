@@ -126,6 +126,22 @@ pub struct Element {
 }
 
 ///|
+/// The words it shows: its text, or a button's label where its words are
+/// drawn, their color read off the capture. A label no pixel shows (a
+/// drawing's for VoiceOver, "Cell 1") is none.
+fn Element::words(self : Element) -> String? {
+  match self.text {
+    Some(_) => self.text
+    None =>
+      if self.role == "button" && self.foreground is Some(_) {
+        self.label
+      } else {
+        None
+      }
+  }
+}
+
+///|
 /// The size of its largest text, which a hierarchy of sizes is read by;
 /// its `points`, the smallest's, are what contrast is asked by.
 fn Element::largest_points(self : Element) -> Double? {

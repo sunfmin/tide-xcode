@@ -1102,7 +1102,9 @@ final class HostTests: XCTestCase {
 
     /// A readout combined with its words for VoiceOver keeps its figure's
     /// size beside its words' (Kapoaka's 96 pt numeral over lines of 17 and
-    /// 15 pt, a QA trial of 0.1.197); a text of one size says it once.
+    /// 15 pt, a QA trial of 0.1.197); a text of one size says it once. So
+    /// does a button under a label of its own: its name's size, over a
+    /// smaller line or alone, never that of the chevron joined to it.
     func testAMacReadoutCombinedWithItsWordsKeepsItsFiguresSize() throws {
         Accessibility.enable()
         let canvas = Canvas(Variant("mac", platform: "Mac", width: 600, height: 400), whole: false)
@@ -1114,12 +1116,20 @@ final class HostTests: XCTestCase {
                 Text(verbatim: "7 of 12 in the pot").font(.system(size: 15))
             }.accessibilityElement(children: .combine).accessibilityIdentifier("readout")
             Text(verbatim: "Other Pots").font(.system(size: 15)).accessibilityIdentifier("plain")
+            ForEach(["lined", "named"], id: \.self) { id in
+                Button {} label: {
+                    VStack(alignment: .leading) {
+                        Text(verbatim: "Grenadine\u{2060}\u{00A0}").font(.system(size: 34, weight: .semibold)) + Text(Image(systemName: "chevron.forward")).font(.system(size: 20))
+                        if id == "lined" { Text(verbatim: "3 cups left").font(.system(size: 15)) }
+                    }
+                }.buttonStyle(.plain).accessibilityLabel(Text(verbatim: "Grenadine")).accessibilityIdentifier(id)
+            }
         }.frame(width: 600, height: 400)))
         for _ in 0..<5 { canvas.turn() }
         let elements = Evidence.elements(canvas.found(), png: try canvas.png(opaque: true).png, scale: 2, window: CGSize(width: 600, height: 400), drawings: canvas.drawings)
-        let texts = elements.filter { ["readout", "plain"].contains($0.id) }
-        XCTAssertEqual(texts.map(\.points), [15, 15], "\(elements)")
-        XCTAssertEqual(texts.map(\.largest), [96, nil], "\(elements)")
+        let texts = elements.filter { ["readout", "plain", "lined", "named"].contains($0.id) }
+        XCTAssertEqual(texts.map(\.points), [15, 15, 15, 34], "\(elements)")
+        XCTAssertEqual(texts.map(\.largest), [96, nil, 34, nil], "\(elements)")
     }
 
     /// A label's run said in a font its control draws keeps it, and one

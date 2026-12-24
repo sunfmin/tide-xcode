@@ -1521,7 +1521,8 @@ final class SimulatorTests: XCTestCase {
     }
 
     /// On an iPhone a readout combined with its words for VoiceOver keeps
-    /// its figure's size beside its words', as on the Mac
+    /// its figure's size beside its words', and a button under a label of its
+    /// own its name's, never its chevron's, as on the Mac
     /// (`testAMacReadoutCombinedWithItsWordsKeepsItsFiguresSize`). Opt in as
     /// the tests above.
     func testAReadoutCombinedWithItsWordsKeepsItsFiguresSize() throws {
@@ -1539,6 +1540,14 @@ final class SimulatorTests: XCTestCase {
                         Text(verbatim: "7 of 12 in the pot").font(.system(size: 15))
                     }.accessibilityElement(children: .combine).semantic("readout")
                     Text(verbatim: "Other Pots").font(.system(size: 15)).semantic("plain")
+                    ForEach(["lined", "named"], id: \\.self) { id in
+                        Button {} label: {
+                            VStack(alignment: .leading) {
+                                Text(verbatim: "Grenadine\\u{2060}\\u{00A0}").font(.system(size: 34, weight: .semibold)) + Text(Image(systemName: "chevron.forward")).font(.system(size: 20))
+                                if id == "lined" { Text(verbatim: "3 cups left").font(.system(size: 15)) }
+                            }
+                        }.buttonStyle(.plain).accessibilityLabel(Text(verbatim: "Grenadine")).semantic(id)
+                    }
 
         """).write(to: screens, atomically: true, encoding: .utf8)
         let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
@@ -1546,9 +1555,9 @@ final class SimulatorTests: XCTestCase {
         defer { hosts.close() }
         let variant = Variant("iphone-large", platform: "iPhone", width: 402, height: 874, textSize: "large")
         let elements = try Captures.capture(hosts, "detail", store: variant, to: scratch.appendingPathComponent("large.png").path).elements
-        let texts = elements.filter { ["readout", "plain"].contains($0.id) }
-        XCTAssertEqual(texts.map(\.points), [15, 15], "\(elements)")
-        XCTAssertEqual(texts.map(\.largest), [96, nil], "\(elements)")
+        let texts = elements.filter { ["readout", "plain", "lined", "named"].contains($0.id) }
+        XCTAssertEqual(texts.map(\.points), [15, 15, 15, 34], "\(elements)")
+        XCTAssertEqual(texts.map(\.largest), [96, nil, 34, nil], "\(elements)")
     }
 
     /// A grid's cell too narrow for its name, a `Button` combining the name,

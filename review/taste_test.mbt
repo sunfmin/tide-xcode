@@ -3018,6 +3018,63 @@ test "type_scale: a heading under a screen's figure is its section's, judged aga
 }
 
 ///|
+test "type_scale: a button's label is a figure over a heading, whose section ends at the screen's next line" {
+  // Fresko's cart on the unfolded iPhone Duo (iOS 27.2, 951x669): the
+  // syrup's name opens it, "Buy on the way" heads three lines, and the last
+  // line is of the screen's own, as the first.
+  let heading = line(
+    "text-2",
+    "Buy on the way",
+    [24, 162.5, 95.5, 15.5],
+    points=13.0,
+  )
+  heading["heading"] = true
+  let name = el("cart.first", "button", [24, 110.5, 186.5, 44], fields={
+    "label": "Grenadine",
+    "points": 20.0,
+    "largest": 34.0,
+    "foreground": "#9B001C",
+  })
+  let last = line("text-6", "Last day for Star Anise", [24, 245, 171.5, 20.5])
+  let cart = [
+    line("text", "Cook tonight", [24, 90, 98, 20.5]),
+    name,
+    heading,
+    line("text-3", "Two cups of sugar", [24, 182, 111.5, 15.5], points=13.0),
+    line(
+      "text-4",
+      "Six ripe pomegranates",
+      [24, 201.5, 135.5, 15.5],
+      points=13.0,
+    ),
+    line("text-5", "One green lime", [24, 221.5, 91.5, 15.5], points=13.0),
+    last,
+  ]
+  let scale = (elements : Array[Map[String, Json]]) => {
+    finds("type_scale", elements, size="951x669")
+  }
+  let warned = ["type_scale:S/s#text-2"]
+  assert_eq(scale(cart), [])
+  assert_eq(scale(cart.filter(e => e.get("id") != Some("cart.first"))), warned)
+  // A label no pixel shows is no figure.
+  name.remove("foreground")
+  assert_eq(scale(cart), warned)
+  name["foreground"] = "#9B001C"
+  // As close as the rows are to each other, in type no line above has, or
+  // first under the heading, the last line is the section's.
+  last["frame"] = [24, 241.5, 171.5, 20.5]
+  assert_eq(scale(cart), warned)
+  last["frame"] = [24, 245, 171.5, 20.5]
+  last["weight"] = "semibold"
+  assert_eq(scale(cart), warned)
+  last["weight"] = "regular"
+  let bare = cart.filter(e => {
+    !(e.get("id") is Some("text-3" | "text-4" | "text-5"))
+  })
+  assert_eq(scale(bare), warned)
+}
+
+///|
 test "type_scale: a Mac's heading under the screen's figure may be drawn as a section's header is, and a sheet's text is not under it" {
   // Potz's log on the Mac (macOS 27.3, 960x680), the tape's sheet over it.
   let header = line("text", "Evenings", [24, 490, 48, 14], points=11.0)

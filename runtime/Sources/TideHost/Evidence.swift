@@ -118,8 +118,8 @@ public struct Element: Codable, Equatable {
     /// sets several.
     public var points: Double?
     /// The size of its largest text, where that is more than `points`: a
-    /// readout's figure joined with its words for VoiceOver. Written only
-    /// when so.
+    /// readout's figure joined with its words for VoiceOver, or a button's
+    /// name drawn over a smaller line. Written only when so.
     public var largest: Double?
     public var weight: String?
     /// The color of its text, `#RRGGBB`, read off the frame's pixels
@@ -204,7 +204,8 @@ struct Found {
     var confirmation = false
     /// Its text's font, as its view says, at the weight it is drawn in.
     var font: TextFont?
-    /// The points of the largest font its texts are set in.
+    /// The points of the largest font its texts are set in, those a control
+    /// draws under a label of its own among them.
     var largest: Double?
     /// Where the system draws a `progress`'s spinner or bar, none of its
     /// text's ink; nil where no view says.
