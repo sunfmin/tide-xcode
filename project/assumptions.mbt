@@ -9,13 +9,6 @@ let assumptions_how : String = "`tide-xcode help assumptions`"
 let stakes : Array[String] = ["concept", "task", "screen"]
 
 ///|
-/// The fields every assumption names, each on a line of its own, beside
-/// `Rests on it:`.
-let assumption_fields : Array[String] = [
-  "Approach", "If false", "Trial", "Instead",
-]
-
-///|
 /// What came of an assumption, one line of the plan each, in order.
 priv enum Trace {
   /// A trial's result, on `basis`: the real thing, or what stands in for it.
@@ -36,19 +29,17 @@ priv struct Assumption {
   says : String
   /// Its place in `stakes`, past them all when it names none of them.
   stake : Int32
-  fields : Map[String, String]
+  /// The way the app does what this is of, which others may share.
+  approach : String
+  if_false : String
+  trial : String
+  instead : String
   /// The scenarios of the core tasks that rest on it.
-  mut tasks : Array[String]
+  tasks : Array[String]
   /// Each trace with its line, less its dash.
   traces : Array[(Trace, String)]
   /// The plan's line its last one is, counted from 0.
-  mut last : Int32
-}
-
-///|
-/// The way the app does what this assumption is of, which others may share.
-fn Assumption::approach(self : Assumption) -> String {
-  self.fields.get("Approach").unwrap_or("").trim_end(chars=".").to_owned()
+  last : Int32
 }
 
 ///|
@@ -197,7 +188,10 @@ fn assumptions(plan : String) -> Assumptions {
       list.push({
         says: rest.trim_end(chars=".").to_owned(),
         stake: stakes.search(stake).unwrap_or(stakes.length()),
-        fields: Map([]),
+        approach: "",
+        if_false: "",
+        trial: "",
+        instead: "",
         tasks: [],
         traces: [],
         last: from + i,
@@ -214,24 +208,30 @@ fn assumptions(plan : String) -> Assumptions {
       integrated.append(names)
       continue
     }
-    guard list.last() is Some(of_) else { continue }
-    if assumption_fields.contains(head) {
-      of_.fields[head] = rest
-    } else if head == "Rests on it" {
-      of_.tasks = if rest.contains("`") { backticked(rest) } else { [] }
-      known(of_.tasks)
-    } else if trace_forms.get(head) is Some(form) {
-      match trace(head, rest) {
-        Some(trace) => of_.traces.push((trace, line[2:].to_owned()))
-        None =>
-          problems.push(
-            "the assumption \"\{of_.says}\": its line \"\{line}\" is not read: write `- \{head}: \{form}`",
-          )
+    guard list.last() is Some(a) else { continue }
+    let read = match head {
+      "Approach" => { ..a, approach: rest.trim_end(chars=".").to_owned(), }
+      "If false" => { ..a, if_false: rest, }
+      "Trial" => { ..a, trial: rest, }
+      "Instead" => { ..a, instead: rest, }
+      "Rests on it" => {
+        let tasks = if rest.contains("`") { backticked(rest) } else { [] }
+        known(tasks)
+        { ..a, tasks, }
       }
-    } else {
-      continue
+      _ => {
+        guard trace_forms.get(head) is Some(form) else { continue }
+        match trace(head, rest) {
+          Some(trace) => a.traces.push((trace, line[2:].to_owned()))
+          None =>
+            problems.push(
+              "the assumption \"\{a.says}\": its line \"\{line}\" is not read: write `- \{head}: \{form}`",
+            )
+        }
+        a
+      }
     }
-    of_.last = from + i
+    list[list.length() - 1] = { ..read, last: from + i, }
   }
   if list.is_empty() && !nothing {
     problems.push(
@@ -239,8 +239,15 @@ fn assumptions(plan : String) -> Assumptions {
     )
   }
   for a in list {
-    for field in assumption_fields {
-      if words(a.fields.get(field).unwrap_or("")) < fewest_words {
+    for
+      named in [
+        ("Approach", a.approach),
+        ("If false", a.if_false),
+        ("Trial", a.trial),
+        ("Instead", a.instead),
+      ] {
+      let (field, said) = named
+      if words(said) < fewest_words {
         problems.push(
           "the assumption \"\{a.says}\" names no `\{field}:` in \{fewest_words} words or more (\{assumptions_how})",
         )
@@ -264,8 +271,8 @@ fn Assumptions::due(self : Assumptions) -> Array[String] {
   let met : Map[String, (Int32, Int32)] = Map([])
   for a in self.list {
     let (failures, faults) = a.unanswered()
-    let before = met.get(a.approach()).unwrap_or((0, 0))
-    met[a.approach()] = (before.0 + failures, before.1 + faults)
+    let before = met.get(a.approach).unwrap_or((0, 0))
+    met[a.approach] = (before.0 + failures, before.1 + faults)
   }
   met.iter().filter(m => m.1.0 > 0 || m.1.1 > 1).map(m => m.0).to_array()
 }
@@ -282,7 +289,7 @@ fn Assumptions::unproved(
       return None
     }
     Some(
-      "it rests on the open assumption \"\{a.says}\": \{why}. Try it on the real thing (\{a.fields.get("Trial").unwrap_or("")}) and keep the result, or keep the owner's words that accept it (\{assumptions_how})",
+      "it rests on the open assumption \"\{a.says}\": \{why}. Try it on the real thing (\{a.trial}) and keep the result, or keep the owner's words that accept it (\{assumptions_how})",
     )
   })
 }
@@ -355,7 +362,7 @@ pub fn built_too_soon(plan : String, proofs : Proofs) -> String? {
     return None
   }
   Some(
-    "\{built.map(t => "`\{t}`").join(", ")} stands on \"\{first.says}\", the open assumption that would change the design most: try it before building more on it (\{first.fields.get("Trial").unwrap_or("")})",
+    "\{built.map(t => "`\{t}`").join(", ")} stands on \"\{first.says}\", the open assumption that would change the design most: try it before building more on it (\{first.trial})",
   )
 }
 
@@ -366,7 +373,7 @@ fn Assumptions::seen(
   self : Assumptions,
   approach : String,
 ) -> (Array[String], Array[String]) {
-  let of_ = self.list.filter(a => a.approach() == approach)
+  let of_ = self.list.filter(a => a.approach == approach)
   (
     of_
     .iter()
@@ -377,7 +384,7 @@ fn Assumptions::seen(
       .map(e => e.1)
     })
     .to_array(),
-    of_.filter_map(a => a.fields.get("Instead")),
+    of_.map(a => a.instead),
   )
 }
 
@@ -391,19 +398,18 @@ pub fn assumptions_json(plan : String) -> Json {
   let open = read
     .to_try()
     .map(a => {
-      let one : Map[String, Json] = {
+      let one : Json = {
         "assumption": Json::string(a.says),
         "why": Json::string(a.open().unwrap_or("")),
         "changes": Json::string(stakes.get(a.stake).unwrap_or("")),
         "core_tasks": ToJson::to_json(a.tasks),
         "results": ToJson::to_json(a.traces.map(e => e.1)),
+        "approach": Json::string(a.approach),
+        "if_false": Json::string(a.if_false),
+        "trial": Json::string(a.trial),
+        "instead": Json::string(a.instead),
       }
-      for field in assumption_fields {
-        one[field.to_lower().replace(old=" ", new="_")] = Json::string(
-          a.fields.get(field).unwrap_or(""),
-        )
-      }
-      Json::object(one)
+      one
     })
   let choices : Array[Json] = []
   for a in read.list {
@@ -423,9 +429,9 @@ pub fn assumptions_json(plan : String) -> Json {
       }
     }
     if question is Some(question) {
-      let (results, instead) = read.seen(a.approach())
+      let (results, instead) = read.seen(a.approach)
       choices.push({
-        "approach": Json::string(a.approach()),
+        "approach": Json::string(a.approach),
         "question": Json::string(question),
         "results": ToJson::to_json(results),
         "instead": ToJson::to_json(instead),
@@ -452,7 +458,7 @@ pub fn reconsider_questions(plan : String) -> Array[(String, Json)] {
   read
   .due()
   .map(approach => {
-    let of_ = read.list.filter(a => a.approach() == approach)
+    let of_ = read.list.filter(a => a.approach == approach)
     let (results, instead) = read.seen(approach)
     let question : Json = {
       "instructions": Json::string(instructions),
@@ -471,7 +477,7 @@ pub fn reconsider_questions(plan : String) -> Array[(String, Json)] {
       "assumptions": Json::array(
         of_.map(a => {
           "assumption": Json::string(a.says),
-          "if_false": Json::string(a.fields.get("If false").unwrap_or("")),
+          "if_false": Json::string(a.if_false),
         }),
       ),
       "results": ToJson::to_json(results),
@@ -503,7 +509,7 @@ pub fn reconsidered(
     text.split("\n").map(l => l.trim().to_owned()).join(" ").trim().to_owned()
   }
   guard one_line(why) != "" else { return None }
-  let of_ = assumptions(plan).list.filter(a => a.approach() == approach)
+  let of_ = assumptions(plan).list.filter(a => a.approach == approach)
   let lines = plan.split("\n").map(l => l.to_owned()).to_array()
   // From the last, so each line's place holds.
   for i = of_.length() - 1; i >= 0; i = i - 1 {
