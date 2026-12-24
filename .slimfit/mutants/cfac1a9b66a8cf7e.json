@@ -1,0 +1,42 @@
+{
+  "tree": "645d3d21a1b08ac6d46fdd592a05ef8a2a73e357+a356c319bf81b619",
+  "picker": "grok:01a2a72c-f39e-7b03-b2aa-65f814452df9:grok-4.7-build",
+  "author": "claude-code:d88596e1-446c-5a07-9fbf-426bd071e950:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "review/rules.mbt:1638:72: replace && with || in run [m-dc993e03458276cc]",
+        "why": "The only top or bottom cut the review test adds is a navigation-title on macOS, and with both sides true the tall-title warning still wins.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ],
+    "runtime": [
+      {
+        "name": "Sources/TideHost/AppKitCanvas.swift:871:29: replace - with + in Canvas.cutTitle",
+        "why": "Adding the glyph top to the baseline keeps the top comparison false, and every title the tests draw is whole or cut at the bottom.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/TideHost/CrashAccount.swift:79:17: replace > with < in CrashAccount.putFrames",
+        "why": "A return address is never below 1, so the leaf-caller insert is skipped, and the frame-pointer walk still records ItemDetailScreen.body and endless.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/TideHost/CrashAccount.swift:75:76: replace - with + in CrashAccount.holds",
+        "why": "The saved frames of those crashes sit inside the stack and the chain ends on a zero or downward pointer, so sixteen bytes past the top adds no frame the log checks.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/TideHost/CrashAccount.swift:99:70: replace != with == in CrashAccount.symbolStart",
+        "why": "A resolved symbol makes both starts nil and lets the leaf line through, and that line is the same caller the tests already match in ItemDetailScreen.body and endless.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 192
+}

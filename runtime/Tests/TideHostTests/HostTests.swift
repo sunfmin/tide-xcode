@@ -1608,11 +1608,12 @@ final class HostTests: XCTestCase {
     /// lowest dot, as an app running in the variant's language draws it: at
     /// Latin's line پاسپورٹ lost its first letter's last dot, and read
     /// یاسپورٹ. One the app itself cuts, Burmese in an English app, is cut
-    /// in the capture too, and says so.
+    /// in the capture too, and says so, as one is whose accents stack past
+    /// the line's top.
     func testAMacTitleIsDrawnInItsLanguagesLineAndSaysWhereThatCutsIt() throws {
-        let urdu = "پاسپورٹ کی تجدید کریں", burmese = "နိုင်ငံကူးလက်မှတ်"
+        let urdu = "پاسپورٹ کی تجدید کریں", burmese = "နိုင်ငံကူးလက်မှတ်", stacked = "E" + String(repeating: "\u{302}", count: 4)
         for (locale, title, height, cut) in [
-            ("ur", urdu, 25.0, nil), ("my", burmese, 25, nil), ("en", burmese, 19, "bottom"), ("en", "Renew the passport", 19, nil), ("ar", "تجديد جواز السفر", 20, nil),
+            ("ur", urdu, 25.0, nil), ("my", burmese, 25, nil), ("en", burmese, 19, "bottom"), ("en", stacked, 19, "top"), ("en", "Renew the passport", 19, nil), ("ar", "تجديد جواز السفر", 20, nil),
         ] as [(String, String, Double, String?)] {
             let drawn = try windowTitle(title, in: locale)
             XCTAssertEqual(drawn.line, height, "\(locale) \(title)")

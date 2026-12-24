@@ -1,30 +1,30 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 31473,
-      "test_lines": 27864,
-      "tests": 841,
+      "prod_lines": 31911,
+      "test_lines": 28475,
+      "tests": 856,
       "failures": 0,
       "test_seconds": 0.948,
-      "covered_lines": 9332,
+      "covered_lines": 9476,
       "uncovered_lines": 195
     },
     "runtime": {
-      "prod_lines": 8102,
-      "test_lines": 10598,
-      "tests": 424,
+      "prod_lines": 8365,
+      "test_lines": 11197,
+      "tests": 444,
       "failures": 0,
       "test_seconds": 19.329,
-      "covered_lines": 4808,
+      "covered_lines": 4964,
       "uncovered_lines": 265
     },
     "starter": {
-      "prod_lines": 3712,
-      "test_lines": 1731,
-      "tests": 109,
+      "prod_lines": 3713,
+      "test_lines": 1764,
+      "tests": 110,
       "failures": 0,
       "test_seconds": 0.368,
-      "covered_lines": 1805,
+      "covered_lines": 1806,
       "uncovered_lines": 117
     },
     "tasks": {
@@ -538,15 +538,6 @@
       "reason": "tide-cli's skeleton writes this file and tests it in its own repo: the generator of a Request, which core/json.mbt's kept reason says why this manual does not use; cut or edited here, it is drift the next upgrade puts back"
     },
     {
-      "suite": "runtime",
-      "file": "runtime/Sources/TideHost/Measure.swift",
-      "start": 107,
-      "end": 292,
-      "function": "$s8TideHost7MeasureV3runAC6ReportVyKF",
-      "hash": "1e03a8a33ebc7d78",
-      "reason": "run through the built program by cmd/main/project_wbtest.mbt's 'measure times the budget on a fresh generated app with its samples and verdict; a deliberately slow screen is over budget': real builds, host processes and timed edits; its statistics, budget and edit plan are tested apart in HostTests"
-    },
-    {
       "suite": "moonbit",
       "file": "service/keeper.mbt",
       "start": 123,
@@ -631,24 +622,6 @@
       "reason": "tide-cli's skeleton's request reader (help/ is written by tide-cli, not edited here): run through the built program by every cmd/main test that starts tide with arguments (cmd/main/review_wbtest.mbt's tide(), project_wbtest.mbt), which assert the requests it reads"
     },
     {
-      "suite": "runtime",
-      "file": "runtime/Sources/TideHost/IOSHost.swift",
-      "start": 253,
-      "end": 380,
-      "function": "$s8TideHost7IOSHostC6handleyAA0B5ReplyVAA0B7CommandVF",
-      "hash": "274df902cbe99e48",
-      "reason": "runs only against a real iOS host: a device (devicectl, a signed build) or a leased simulator (simctl), which the runtime suite's macOS swift test does not start; the opt-in IOSHostTests and SimulatorTests (TIDE_SIMULATOR_TESTS=1) run it, so a fast test could only run it, not assert what it decides"
-    },
-    {
-      "suite": "runtime",
-      "file": "runtime/Sources/TideHost/IOSHost.swift",
-      "start": 208,
-      "end": 243,
-      "function": "$s8TideHost7IOSHostC6launch_2of5first2on9simulator2in6claims8assembleAA8LaunchedC_SSSdtSaySSG_AA4PoolO10Foundation3URLV3app_Sd7secondstSgAA6DeviceVSgAA9SimulatorVSgAsA6ClaimsVAsT_SdAUtSSKXEtKFZ",
-      "hash": "504797fef22f3ebf",
-      "reason": "runs only against a real iOS host: a device (devicectl, a signed build) or a leased simulator (simctl), which the runtime suite's macOS swift test does not start; the opt-in IOSHostTests and SimulatorTests (TIDE_SIMULATOR_TESTS=1) run it, so a fast test could only run it, not assert what it decides"
-    },
-    {
       "suite": "starter",
       "file": "templates/app/Sources/TideStarterApp/API/APIFlow.swift",
       "start": 78,
@@ -675,48 +648,12 @@
     },
     {
       "suite": "runtime",
-      "file": "runtime/Sources/TideHost/IOSHost.swift",
-      "start": 668,
-      "end": 809,
-      "function": "$s8TideHost8LaunchedC_8bundleID2on9simulator2inAC10Foundation3URLV_SSAA6DeviceVSgAA9SimulatorVSgAJtKcfc",
-      "hash": "46e0e621016f06d3",
-      "reason": "Launched.init: runs only against a real iOS host: a device (devicectl, a signed build) or a leased simulator (simctl), which the runtime suite's macOS swift test does not start; the opt-in IOSHostTests and SimulatorTests (TIDE_SIMULATOR_TESTS=1) run it, so a fast test could only run it, not assert what it decides"
-    },
-    {
-      "suite": "runtime",
-      "file": "runtime/Sources/TideHost/IOSHost.swift",
-      "start": 577,
-      "end": 649,
-      "function": "$s8TideHost6DeviceV6staged33_449FE8D4FD97F1B4C797DDDB691D662CLL_5localS2S_10Foundation3URLVtF",
-      "hash": "1f65d1b1f954d5d8",
-      "reason": "Device's staging, send and install over devicectl and the paired Mac's SSH: runs only against a real iOS host: a device (devicectl, a signed build) or a leased simulator (simctl), which the runtime suite's macOS swift test does not start; the opt-in IOSHostTests and SimulatorTests (TIDE_SIMULATOR_TESTS=1) run it, so a fast test could only run it, not assert what it decides"
-    },
-    {
-      "suite": "runtime",
-      "file": "runtime/Sources/TideHost/IOSHost.swift",
-      "start": 391,
-      "end": 419,
-      "function": "$s8TideHost7IOSHostC3pids5Int32VSgvg",
-      "hash": "67659a457e325b37",
-      "reason": "the running app's pid and assemble's build, signing and bundle for iOS: runs only against a real iOS host: a device (devicectl, a signed build) or a leased simulator (simctl), which the runtime suite's macOS swift test does not start; the opt-in IOSHostTests and SimulatorTests (TIDE_SIMULATOR_TESTS=1) run it, so a fast test could only run it, not assert what it decides"
-    },
-    {
-      "suite": "runtime",
       "file": "runtime/Sources/TideHost/Claims.swift",
       "start": 155,
       "end": 180,
       "function": "$s8TideHost6ClaimsV6endAppyys5Int32V_SStFZ",
       "hash": "780113a2e5c0ff2c",
       "reason": "Claims.endApp SIGKILLs a launched app and waits for LaunchServices to drop it: it runs only against a real app process the iOS host launched, so a fast test could only run it, not assert what it decides; the claims' bookkeeping around it is tested in ClaimsTests"
-    },
-    {
-      "suite": "starter",
-      "file": "templates/app/Sources/TideStarterApp/Screens.swift",
-      "start": 275,
-      "end": 299,
-      "function": "$s14TideStarterApp0aB0O8commands_4sendQrAA0C5StateV_yAA0C6ActionOctFZ",
-      "hash": "77964d201625cd0d",
-      "reason": "the Mac menu bar's CommandsBuilder: only the Mac app's scene (App/TideStarterApp.swift .commands) calls it, drawn by AppKit in a running app; a fast test could only build it, as Commands holds no readable buttons, while the actions it sends are AppAction's, asserted through the reducer in ScenarioTests"
     },
     {
       "suite": "starter",
@@ -819,20 +756,20 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 2672,
-      "test_seconds": 821.928
+      "uncovered_lines": 2681,
+      "test_seconds": 963.66
     },
     "runtime": {
-      "uncovered_lines": 799,
-      "test_seconds": 566.661
+      "uncovered_lines": 860,
+      "test_seconds": 628.714
     },
     "starter": {
       "uncovered_lines": 285,
-      "test_seconds": 17.921
+      "test_seconds": 15.613
     },
     "tasks": {
       "uncovered_lines": 186,
-      "test_seconds": 0.662
+      "test_seconds": 0.491
     }
   }
 }
