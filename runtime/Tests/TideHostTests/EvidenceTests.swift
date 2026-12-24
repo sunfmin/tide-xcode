@@ -827,6 +827,49 @@ final class EvidenceTests: XCTestCase {
         }
     }
 
+    /// A line of white strokes 20 pixels tall, at scale 2, runs onto pale
+    /// paper: 8 pixels of it are a ground, and the strokes are read on it;
+    /// 7, less than a line's ground takes, are ink like a letter's. The
+    /// stroke on it leaves it bare at the line's top and foot, as a letter
+    /// does and a ground is told by.
+    func testALineIsReadOnPaperAsWideAsAGroundIsAndNoNarrower() throws {
+        func color(_ rgb: UInt32) -> CGColor { CGColor(srgbRed: CGFloat(rgb >> 16) / 255, green: CGFloat(rgb >> 8 & 0xFF) / 255, blue: CGFloat(rgb & 0xFF) / 255, alpha: 1) }
+        let (sky, paper, white) = (color(0x30496D), color(0x8FB4E4), color(0xFFFFFF))
+        for (wide, on) in [(8, "#8FB4E4"), (7, "#30496D")] {
+            let strokes = [100, 116, 132, 164, 180].map { (white, CGRect(x: $0, y: 0, width: 3, height: 20)) }
+            let runs = strokes + [(paper, CGRect(x: 140, y: 0, width: wide, height: 20)), (white, CGRect(x: 143, y: 4, width: 1, height: 12))]
+            let pixels = try XCTUnwrap(TideHost.Pixels(try EvidenceTests.png(width: 300, height: 20, runs: runs, on: sky), scale: 2))
+            let line = CGRect(x: 50, y: 0, width: 50, height: 10)
+            let read = try XCTUnwrap(pixels.ink(in: line, excluding: [], label: false, over: [line]), "\(wide)")
+            XCTAssertEqual([read.text, read.on], ["#FFFFFF", on], "\(wide)")
+        }
+    }
+
+    /// A text's last letters on a kite are read on it: one narrower than its
+    /// line is tall, a shape's, and one under the second of its two lines in
+    /// a picture, though a larger text, of one line, is drawn around it.
+    func testATextIsReadOnANarrowShapeAndByItsOwnLines() throws {
+        let font: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 17), .foregroundColor: NSColor.white]
+        let sky = NSColor(srgbRed: 0x30 / 255, green: 0x49 / 255, blue: 0x6D / 255, alpha: 1), paper = NSColor(srgbRed: 0x8F / 255, green: 0xB4 / 255, blue: 0xE4 / 255, alpha: 1)
+        func contrast(_ lines: [String], kite: (CGRect) -> CGRect, _ drawings: (CGRect, CGRect) -> Drawings) throws -> Double {
+            let said = NSAttributedString(string: lines.joined(separator: "\n"), attributes: font)
+            let box = CGRect(origin: CGPoint(x: 40, y: 40), size: said.size()), at = kite(box)
+            var drawn = drawings(box, at)
+            drawn.texts.append(Drawings.Words(shown: box, whole: box, lines: lines))
+            let png = try EvidenceTests.png(drawing: [(said, box)], on: (paper, at), ground: sky)
+            let read = Evidence.elements([Found(role: "text", text: said.string, frame: box)], png: png, scale: 2, window: CGSize(width: 500, height: 200), drawings: drawn)[0]
+            func rgb(_ hex: String?) throws -> UInt32 { try XCTUnwrap(hex.flatMap { UInt32($0.dropFirst(), radix: 16) }, "\(read)") }
+            return TideHost.Pixels.contrast(try rgb(read.foreground), try rgb(read.background))
+        }
+        let narrow = try contrast(["The black glass held"], kite: { CGRect(x: $0.maxX - 16, y: $0.minY, width: 16, height: $0.height) }) { Drawings(shapes: [$1]) }
+        XCTAssertEqual(narrow, 2.1, accuracy: 0.3)
+        let around = CGRect(x: 0, y: 0, width: 500, height: 200)
+        let second = try contrast(["The black glass held", "until the very end"], kite: { CGRect(x: $0.minX + 90, y: $0.midY, width: 60, height: $0.height / 2) }) { _, _ in
+            Drawings(pictures: [around], texts: [Drawings.Words(shown: around, whole: around, lines: ["Kite"])])
+        }
+        XCTAssertEqual(second, 2.1, accuracy: 0.3)
+    }
+
     /// Three numbered steps over drawn cork, each its number on a disc and
     /// its sentence beside it, joined (`Fixtures/moscje-ios-steps.png`, a QA
     /// trial of 0.1.225, iPhone, light, at scale 2): every one reads on the
@@ -1411,14 +1454,21 @@ final class EvidenceTests: XCTestCase {
 
     /// `ink` filling `run` on `ground`, a frame of `width` by `height` pixels.
     static func png(width: Int, height: Int, ink: CGColor, in run: CGRect, on ground: CGColor) throws -> Data {
+        try png(width: width, height: height, runs: [(ink, run)], on: ground)
+    }
+
+    /// Each of `runs` filled with its color, in their order, on `ground`.
+    static func png(width: Int, height: Int, runs: [(CGColor, CGRect)], on ground: CGColor) throws -> Data {
         let context = try XCTUnwrap(CGContext(
             data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
             space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
         ))
         context.setFillColor(ground)
         context.fill(CGRect(x: 0, y: 0, width: width, height: height))
-        context.setFillColor(ink)
-        context.fill(run)
+        for (ink, run) in runs {
+            context.setFillColor(ink)
+            context.fill(run)
+        }
         let data = NSMutableData()
         let destination = try XCTUnwrap(CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil))
         CGImageDestinationAddImage(destination, try XCTUnwrap(context.makeImage()), nil)

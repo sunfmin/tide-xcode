@@ -1,0 +1,40 @@
+{
+  "tree": "dc9294d1603484579ec759ef08c024b161c25e69+03dc99241dfa6b86",
+  "picker": "agy:96e6f322-88eb-429b-b141-07e464a1cd2e:gemini-4-neon-high",
+  "author": "claude-code:bf7ba59d-412d-53ae-8faa-85d6fa8330e3:opus",
+  "picks": {
+    "runtime": [
+      {
+        "name": "Sources/TideHost/Evidence.swift:359:59: replace && with || in Evidence.onDrawings",
+        "why": "KiteNotes only places full-frame Canvas pictures over lines (meeting both dimensions) and non-overlapping shapes intersect to CGRect.null (0x0), so no test exercises a thin shape overlapping by half a line's height on only one axis.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:359:71: replace * with / in Evidence.onDrawings",
+        "why": "Every line in KiteNotes that hits a kite spans ~250pt over a full-width Canvas, easily clearing 2x line height, and no test checks a shape between 0.5x and 2x line height wide.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:1458:139: replace / with * in Pixels.ink",
+        "why": "Even at 2x scale, stretching the ~24pt kite overlap width to ~96pt from x=230 still stays inside the 110pt kite (x=230..340), so dominant reads the exact same kite color.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:1480:75: replace + with - in Pixels.offGround",
+        "why": "Shrinking the sliding window from 2*reach+1 to 2*reach-1 only trims two pixels off its right edge, leaving the detected stretch over KiteNotes's wide kite virtually unchanged.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:350:103: replace < with > in Evidence.lines",
+        "why": "Tests do not nest one Drawings.Words box inside a larger one with different rows that change measured contrast, so picking the largest containing text instead of the smallest goes unnoticed.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 72
+}
