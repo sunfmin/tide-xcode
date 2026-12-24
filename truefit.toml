@@ -2588,6 +2588,12 @@ source = "docs/adr/0145-a-text-is-read-on-each-ground-it-runs-onto.md:11"
 check = ["test MacCanvasInkTests/testWordsThatRunOntoADrawingAreReadOnIt, SimulatorTests/testWordsThatRunOntoADrawingAreReadOnIt"]
 
 [[promise]]
+name = "a-joined-text-is-read-on-its-own-ground"
+says = "A text on a shape or picture that holds only some of the texts an element joins is read on that ground alone, and the rest clear of it."
+source = "docs/adr/0145-a-text-is-read-on-each-ground-it-runs-onto.md:37"
+check = ["test MacCanvasInkTests/testAJoinedSentenceIsNeverReadOnItsNumbersDisc, SimulatorTests/testAJoinedSentenceIsNeverReadOnItsNumbersDisc, EvidenceTests/testAStepOverDrawnCorkIsReadOnTheCorkAndNotOnItsDisc"]
+
+[[promise]]
 name = "a-text-measured-too-faint-is-a-reviewers-warning"
 says = "The reviewer is told that a text, or any part of one, it measures under what AD-075 asks is a warning"
 source = "docs/adr/0145-a-text-is-read-on-each-ground-it-runs-onto.md:15"

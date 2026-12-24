@@ -1078,6 +1078,13 @@ final class SimulatorTests: XCTestCase {
         try capture("KiteNotes()", declared: KiteNotes.source, whole: true, KiteNotes.check)
     }
 
+    /// A step's sentence joined with its number is never read on the
+    /// number's disc on iPhone and iPad. Opt in as the tests above.
+    func testAJoinedSentenceIsNeverReadOnItsNumbersDisc() throws {
+        let dark = Variant("iphone-dark", platform: "iPhone", width: 393, height: 852, dark: true)
+        try capture("NumberedSteps()", declared: NumberedSteps.source, whole: true, besides: [dark], NumberedSteps.check)
+    }
+
     /// A button's words are read for an ellipsis where their letters are
     /// drawn on iPhone and iPad, never in the paper under them, whole or
     /// scrolled under the head of their list. Opt in as the tests above.
