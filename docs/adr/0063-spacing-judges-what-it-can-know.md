@@ -4,7 +4,9 @@ Accepted 2026-12-17, Claude for Felix. `spacing` had 18 issues for false finding
 
 ## Decision
 
-It judges what a stack's spacing sets between the app's own elements. Those are what the system does not place: no `container`, no stock `part`, nothing in a bar or the sidebar, no row as wide as a stock section, none a sibling partly covers. A gap off the scale warns only as a constant does: the same between two pairs or more, and within a point in every variant of its screen. A gap of a point is a seam. A gap between two texts on two grounds is not judged: one stands on a shape the other is not on (a step's digit in its disc), whose edge the evidence does not hold.
+It judges what a stack's spacing sets between the app's own elements. Those are what the system does not place: no `container`, no stock `part`, nothing in a bar or the sidebar, no row as wide as a stock section, none a sibling partly covers. A gap off the scale warns only as a constant does: the same between two pairs or more, and within a point in every variant of its screen. A gap of a point is a seam.
+
+A gap between two texts on two grounds is not judged: one stands on a shape the other is not on (a step's digit in its disc), whose edge the evidence does not hold. Nor is a gap between two rows that each hold such a pair, digit to digit or words to words: the disc may make the row's height.
 
 An edge 1 to 4 pt off the one stacked above it warns where the offset holds in every variant. Each is the first of its row: a control in the middle of a row is placed by the row, so its offset to a text above is chance (takt, 0.1.172). This replaces the exceptions of [ADR 0035](0035-form-rows-as-drawn.md) and [ADR 0057](0057-an-ipads-inspector.md) for `spacing`.
 

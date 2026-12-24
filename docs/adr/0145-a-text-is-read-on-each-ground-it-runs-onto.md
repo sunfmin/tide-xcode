@@ -29,3 +29,11 @@ Judging any stretch of ink wherever a text stands: an emoji in a line on a plain
 ## Limits
 
 A word's own highlight, drawn with the text and in no layer of its own, is not read as another ground. Nor is a shape under less of a line than half its height each way.
+
+## Texts joined into one element
+
+Added 2026-12-24, Claude for Felix, from the QA trial of 0.1.225 (Moscje, iPhone). A numbered step joined for VoiceOver was an error of 1.09:1: its sentence, on the page, was read on its number's disc, which the page's drawn grain had the host take for a ground the sentence ran onto.
+
+A text on a shape or picture that holds only some of the texts an element joins is read on that ground alone, and the rest clear of it. The faintest answers for the element, so a number lost on its disc is found too.
+
+It is judged by the element's one size, though a large number on a disc may need less.

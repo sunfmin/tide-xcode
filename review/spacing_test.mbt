@@ -509,8 +509,62 @@ test "spacing: the gap from a text on a shape of its own to one that is not on i
   let judged = [0, 1, 2, 3].map(i => "spacing:S/s#step-\{i}")
   assert_eq(spaced(_ => steps("#F6DFB4", "#F6DFB4")), judged)
   assert_eq(spaced(_ => steps("#F4E0B6", "#F6DFB4")), judged)
-  // The steps' words, all on the tray, 13 pt apart, are still judged.
-  assert_eq(spaced(_ => steps("#FFFBF0", "#F6DFB4", every=55.5)), [
-    "spacing:S/s#step-1", "spacing:S/s#step-2", "spacing:S/s#step-3",
-  ])
+  // Nor are the steps' words 13 pt apart, taller than their digits as they
+  // are: the disc may be taller still.
+  assert_eq(spaced(_ => steps("#FFFBF0", "#F6DFB4", every=55.5)), [])
+}
+
+///|
+/// Three rows of a list as a host measured them: the disc 24 pt wide and
+/// tall, a digit `digit` tall centred in it, the words `words` tall 8 pt
+/// after it, the rows 8 pt apart. `disc` is what the digit stands on.
+fn numbered(
+  digit : Double,
+  words : Double,
+  disc~ : String = "#000000",
+) -> Array[Map[String, Json]] {
+  let on = (e : Map[String, Json], ground : String) => {
+    e["background"] = Json::string(ground)
+    e["measured"] = true
+    e
+  }
+  Array::makei(3, i => {
+    let middle = 182.0 + i.to_double() * 32.0
+    [
+      on(
+        line("digit-\{i}", "\{i + 1}", [32.5, middle - digit / 2.0, 7, digit]),
+        disc,
+      ),
+      on(
+        line("step-\{i}", "Wind the silk", [
+          56,
+          middle - words / 2.0,
+          149,
+          words,
+        ]),
+        "#CCB38C",
+      ),
+    ]
+  }).flatten()
+}
+
+///|
+test "spacing: the gap between two rows that each hold a text on a shape of its own is not judged, digit to digit or words to words" {
+  // An iPad's: the words 11.5 pt apart, in rows the disc makes 24 tall.
+  assert_eq(spaced(_ => numbered(16, 20.5), platform="iPadOS"), [])
+  // A Mac's: the digits 19 pt apart.
+  assert_eq(spaced(_ => numbered(13, 16), platform="macOS"), [])
+  // Words with no shape on their rows, the same 11.5 pt apart, are judged.
+  let bare = numbered(16, 20.5).filter(e => {
+    !(e["id"] is String(id) && id.has_prefix("digit"))
+  })
+  let judged = ["spacing:S/s#step-1", "spacing:S/s#step-2"]
+  assert_eq(spaced(_ => bare, platform="iPadOS"), judged)
+  // So are rows whose digit stands on the words' own ground.
+  assert_eq(
+    spaced(_ => numbered(16, 20.5, disc="#CCB38C"), platform="iPadOS").filter(k => {
+      k.has_prefix("spacing:S/s#step")
+    }),
+    judged,
+  )
 }

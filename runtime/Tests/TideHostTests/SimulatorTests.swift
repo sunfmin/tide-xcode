@@ -82,6 +82,11 @@ final class SimulatorTests: XCTestCase {
             XCTAssertTrue(FileManager.default.fileExists(atPath: bundle.app.appendingPathComponent(file).path), file)
         }
         let mac = try IOSHost.bundle(library, executable, bundleID: "dev.tidexcode.host", revision: "r1", in: directory.appendingPathComponent("mac"))
+        XCTAssertEqual(Launched.process(of: bundle.app), "tide-ios-host")
+        let renamed = try IOSHost.bundle(library, executable, named: "tide-ios-host.a1b2c3", bundleID: "dev.tidexcode.host", revision: "r1", in: directory.appendingPathComponent("renamed"))
+        try FileManager.default.createSymbolicLink(atPath: directory.appendingPathComponent("renamed/TideHost.app/WrappedBundle").path, withDestinationPath: "Wrapper/TideHost.app")
+        XCTAssertEqual(Launched.process(of: directory.appendingPathComponent("renamed/TideHost.app")), "tide-ios-host.a1b2c3", "a crash's report is looked for under the name the app runs as")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: renamed.app.appendingPathComponent("tide-ios-host.a1b2c3").path))
         XCTAssertEqual(mac.app.path, directory.appendingPathComponent("mac/TideHost.app/Wrapper/TideHost.app").path)
         XCTAssertNil(NSDictionary(contentsOf: mac.app.appendingPathComponent("Info.plist"))?[IOSHost.buildKey], "on the Mac it is built anew each launch")
     }
@@ -1076,6 +1081,13 @@ final class SimulatorTests: XCTestCase {
     /// least on, on iOS too.
     func testWordsThatRunOntoADrawingAreReadOnIt() throws {
         try capture("KiteNotes()", declared: KiteNotes.source, whole: true, KiteNotes.check)
+    }
+
+    /// A step's sentence joined with its number is never read on the
+    /// number's disc on iPhone and iPad. Opt in as the tests above.
+    func testAJoinedSentenceIsNeverReadOnItsNumbersDisc() throws {
+        let dark = Variant("iphone-dark", platform: "iPhone", width: 393, height: 852, dark: true)
+        try capture("NumberedSteps()", declared: NumberedSteps.source, whole: true, besides: [dark], NumberedSteps.check)
     }
 
     /// A button's words are read for an ellipsis where their letters are

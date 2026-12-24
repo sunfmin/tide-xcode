@@ -37,9 +37,7 @@ public struct CrashReport: Equatable, Sendable {
                               patience: TimeInterval = patience) -> CrashReport? {
         let deadline = Date().addingTimeInterval(patience)
         repeat {
-            let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
-            let candidates = files
-                .filter { $0.lastPathComponent.hasPrefix(process + "-") && $0.pathExtension == "ips" }
+            let candidates = held(of: process, in: directory)
                 .compactMap { url -> (URL, Date)? in
                     guard let date = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
                           date >= since.addingTimeInterval(-1) else { return nil }
@@ -55,6 +53,28 @@ public struct CrashReport: Equatable, Sendable {
             if Date() >= deadline { return nil }
             usleep(250_000)
         } while true
+    }
+
+    /// The reports of the process name `process` in `directory`.
+    static func held(of process: String, in directory: URL) -> [URL] {
+        ((try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.contentModificationDateKey])) ?? [])
+            .filter { $0.lastPathComponent.hasPrefix(process + "-") && $0.pathExtension == "ips" }
+    }
+
+    /// How many reports macOS writes of one process name before it writes
+    /// none, a simulator's app's too: 30 crashes of one left 25 on
+    /// 2026-12-24. Removing some brings no more at once; when it writes
+    /// again was not measured.
+    private static let limit = 25
+
+    /// What an error says of a crash of `process` that `newest` found no
+    /// report of within `patience`: that macOS wrote none, and that its limit is why, once
+    /// `directory` holds that many.
+    static func missing(of process: String, in directory: URL = directory, within patience: TimeInterval = patience) -> String {
+        let none = "macOS wrote no crash report of it within \(Int(patience)) s"
+        let held = held(of: process, in: directory).count
+        guard held >= limit else { return none }
+        return "\(none): it stops at \(limit) for one process name, and \(directory.path) holds \(held) of `\(process)`, so its silence says nothing of the app"
     }
 
     /// The report `text`, macOS's `.ips`: a line of JSON, its header, then
@@ -97,7 +117,8 @@ public struct CrashReport: Equatable, Sendable {
     /// view SwiftUI lays out), unless the host's own code crashed.
     var blame: String {
         guard let first = own.first else { return "the crash is the app's, every frame of the crashed thread the system's" }
-        guard ["(tide-host)", "(tide-ios-host)"].contains(where: first.hasSuffix) else {
+        let image = String(first.dropLast().split(separator: "(").last ?? "")
+        guard ["tide-host", AppBuild.product].contains(where: { Scratch.isHost(named: image, of: $0) }) else {
             return "the crash is the app's, at `\(first)`, the first frame that is not the system's"
         }
         guard !frames.contains(first) else { return "the crash is tide-xcode's own, at `\(first)`, the first frame that is not the system's" }

@@ -268,6 +268,22 @@ fn spacing(
     }
     true
   })
+  // Shares its row with a text on another ground: a shape stands there, and
+  // whether it or the words make the row's height no evidence says.
+  let by_shape = boxes.mapi((i, a) => {
+    guard a.box() is Some(ab) else { return false }
+    for j, b in boxes {
+      if i != j &&
+        sibling(i, j) &&
+        on_two_grounds(a, b) &&
+        b.box() is Some(bb) &&
+        ab.y < bb.y + bb.h &&
+        bb.y < ab.y + ab.h {
+        return true
+      }
+    }
+    false
+  })
   let segment = segments(boxes)
   // Each of the app's elements and its nearest sibling below it and after
   // it on its row: the gaps a stack's spacing sets.
@@ -331,10 +347,12 @@ fn spacing(
     }
   }
   // The gaps the app sets: none macOS does inside a radio group, and none
-  // measured past the edge of a shape a text stands on.
+  // measured past the edge of a shape a text stands on, or between two rows
+  // that each hold one.
   let set_by_app = (g : (Int32, Int32, Double, Bool)) => {
     !within_radio_group(c, boxes[g.0], boxes[g.1], g.2, g.3) &&
-    !on_two_grounds(boxes[g.0], boxes[g.1])
+    !on_two_grounds(boxes[g.0], boxes[g.1]) &&
+    !(g.3 && by_shape[g.0] && by_shape[g.1])
   }
   for g in gaps {
     let (i, j, gap, down) = g

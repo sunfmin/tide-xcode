@@ -327,7 +327,11 @@ enum Evidence {
     /// it shows there was read as their ink, an iPhone row at 1.05:1 in a
     /// 2026-12-18 QA trial. Each line of a text of `written` is read on
     /// the ground beside it, and the part of a line that lies on another, as
-    /// a shape of a `Canvas` of `drawings` under its last word, on that.
+    /// a shape of a `Canvas` of `drawings` under its last word, on that. A
+    /// text that joins several, some on a ground of `grounds` that does not
+    /// hold them all (a step's number on its disc, its sentence beside it),
+    /// is read there on that ground, the rest clear of it, and the faintest
+    /// answered.
     private static func ink(_ item: Found, among shown: [Found], pixels: Pixels?, scene: CGRect, bars: [CGRect], faded: [CGRect], parts: [CGRect], grounds: [CGRect], lettering: [CGRect], drawings: Drawings, clip: CGRect? = nil) -> (text: String, on: String)? {
         let words = texts.contains(item.role) ? item.prompt ?? item.text : (labelled.contains(item.role) ? item.label : nil)
         // Not one partly under a bar, nor one that scrolls under a bar or its
@@ -360,17 +364,30 @@ enum Evidence {
                     .filter { $0.height * 2 >= row.height && $0.width * 2 >= row.height }
             }
         }
-        let inks = label && item.words == nil && !lettering.isEmpty
-            ? lettering.map { $0.intersection(drawn) }.compactMap { words in
-                let ground = grounds.filter { !own([words], in: $0).isEmpty }.min { $0.width * $0.height < $1.width * $1.height }
-                let (rect, beside) = ground.map { g in (words.intersection(g), others.filter { $0 != g }) } ?? (words, others)
-                // Cut at the ground's edge, the rect's top or foot is its
-                // outline, where the row shows.
-                let outlined = ground.map { !$0.contains(words) } ?? false
-                return pixels.ink(in: rect, lines: lines(words), excluding: beside, label: true, outlined: outlined, on: ground, over: onDrawings(words))
-                    ?? pixels.faint(in: rect, lines: lines(words), excluding: beside, on: ground)
-            }
-            : (message ? lettering : [drawn]).compactMap { pixels.ink(in: $0, excluding: others, label: label, over: lettering.flatMap(onDrawings)) }
+        // One of the element's texts where it is drawn, on the least of
+        // `grounds` that holds it.
+        func read(_ text: CGRect, on grounds: [CGRect]) -> (text: String, on: String, contrast: Double)? {
+            let words = text.intersection(drawn)
+            let ground = grounds.filter { !own([words], in: $0).isEmpty }.min { $0.width * $0.height < $1.width * $1.height }
+            let (rect, beside) = ground.map { g in (words.intersection(g), others.filter { $0 != g }) } ?? (words, others)
+            // Cut at the ground's edge, the rect's top or foot is its
+            // outline, where the row shows.
+            let outlined = ground.map { !$0.contains(words) } ?? false
+            return pixels.ink(in: rect, lines: lines(words), excluding: beside, label: label, outlined: outlined, on: ground, over: onDrawings(words))
+                ?? pixels.faint(in: rect, lines: lines(words), excluding: beside, on: ground)
+        }
+        // The grounds that hold some of the texts a text joins and not all.
+        let partial = item.role == "text" ? grounds.filter { (1..<max(lettering.count, 1)).contains(own(lettering, in: $0).count) } : []
+        let inks: [(text: String, on: String, contrast: Double)]
+        if label && item.words == nil && !lettering.isEmpty {
+            inks = lettering.compactMap { read($0, on: grounds) }
+        } else {
+            let apart = lettering.filter { words in partial.contains { !own([words], in: $0).isEmpty } }
+            let rest = lettering.filter { !apart.contains($0) }
+            let places = message ? lettering : !apart.isEmpty && rest.isEmpty ? [] : [drawn]
+            inks = apart.compactMap { read($0, on: partial) }
+                + places.compactMap { pixels.ink(in: $0, excluding: others + partial, label: label, over: rest.flatMap(onDrawings)) }
+        }
         return inks.min { $0.contrast < $1.contrast }.map { ($0.text, $0.on) }
     }
 
@@ -760,7 +777,7 @@ enum Evidence {
             } : []
             let ink = covered || unlettered && item.words == nil ? nil
                 : ink(item, among: shown, pixels: pixels, scene: scene, bars: bars, faded: faded, parts: parts + own + icons + hung,
-                      grounds: shapes + own + Evidence.own(drawings.bezels.map(\.frame), in: drawn),
+                      grounds: shapes + (item.role == "text" ? Evidence.own(drawings.pictures, in: drawn) : own) + Evidence.own(drawings.bezels.map(\.frame), in: drawn),
                       lettering: clear, drawings: drawings, clip: clear == lettering ? nil : clear.reduce(CGRect.null) { $0.union($1) })
             // An ellipsis is read only in lines shown whole: past the edge of
             // the window or of a scroll view, the dots over letters cut off

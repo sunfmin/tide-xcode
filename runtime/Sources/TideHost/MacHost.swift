@@ -138,14 +138,14 @@ private final class Drawing {
     /// words. A crash is as the process accounts for it itself; one that
     /// could not (a thread but the main one overflowed its stack) is as
     /// macOS reports it, which takes 0.3 s of a Mac's process, or never
-    /// comes: macOS writes 25 of a name.
+    /// comes (`CrashReport.missing`).
     func ending() -> (crash: CrashReport?, why: String) {
         let status = process.terminationStatus
         guard process.terminationReason == .uncaughtSignal else { return (nil, "it exited \(status)") }
-        let pid = process.processIdentifier
+        let (name, pid, patience) = (process.executableURL!.lastPathComponent, process.processIdentifier, 5.0)
         let crash = CrashAccount.read(of: pid, in: scratch)
-            ?? CrashReport.newest(of: process.executableURL!.lastPathComponent, pid: pid, bundleID: nil, since: launched, patience: 5)
-        return (crash, crash?.summary ?? "signal \(status) ended it, and neither it nor macOS wrote why")
+            ?? CrashReport.newest(of: name, pid: pid, bundleID: nil, since: launched, patience: patience)
+        return (crash, crash?.summary ?? "it was ended by signal \(status) and left no account, and \(CrashReport.missing(of: name, within: patience))")
     }
 
     func end() {
