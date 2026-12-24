@@ -324,6 +324,11 @@ public struct Capture: Codable, Equatable {
     /// past the window's edge at rest and scrolls into view. None when none
     /// does.
     public var sideways: [[Int]]? = nil
+    /// Whether the content cleared its Mac window's title bar or gave it a
+    /// color (`Canvas.barCleared`), its edge then the app's own. None on
+    /// iOS, where the host cannot tell, or in a capture recorded before
+    /// captures carried it.
+    public var barCleared: Bool? = nil
     /// The IDs of the elements the frame draws with a label and neither a
     /// role nor a value, which `elements` leaves out: an ID a scenario
     /// expects shown that is one of them is drawn, and wants a role

@@ -213,7 +213,7 @@ pub(all) struct HostRuntime {
 ///|
 /// A frame written to a file, with everything it is evidence of
 /// (`Capture`): the one type every capture the host writes is read into.
-#derive(Eq, Debug, ToJson(fields(right_to_left(rename="rightToLeft"))), FromJson(fields(right_to_left(rename="rightToLeft"))))
+#derive(Eq, Debug, ToJson(fields(right_to_left(rename="rightToLeft"), bar_cleared(rename="barCleared"))), FromJson(fields(right_to_left(rename="rightToLeft"), bar_cleared(rename="barCleared"))))
 pub(all) struct Capture {
   path : String
   sha256 : String
@@ -254,6 +254,10 @@ pub(all) struct Capture {
   /// Where each scroll view that scrolls sideways stands in the frame, each
   /// framed as an element is; none when none does.
   sideways : Array[Array[Double]]?
+  /// Whether the content cleared its Mac window's title bar or gave it a color;
+  /// none on iOS, where the host cannot tell, or in a capture recorded before
+  /// captures carried it.
+  bar_cleared : Bool?
   /// The IDs of the elements the frame draws with a label and neither a
   /// role nor a value, which `elements` leaves out; none where the host
   /// cannot tell, or in a capture recorded before captures carried it.
