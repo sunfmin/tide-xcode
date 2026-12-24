@@ -754,19 +754,25 @@ check = ["test spacing: a gap off the scale warns where a constant sets it, betw
 [[promise]]
 name = "spacing-leaves-two-grounds"
 says = "A gap between two texts on two grounds is not judged: one stands on a shape the other is not on (a step's digit in its disc), whose edge the evidence does not hold."
-source = "docs/adr/0063-spacing-judges-what-it-can-know.md:7"
+source = "docs/adr/0063-spacing-judges-what-it-can-know.md:9"
 check = ["test spacing: the gap from a text on a shape of its own to one that is not on it is the shape's inset too, not judged"]
+
+[[promise]]
+name = "spacing-leaves-rows-by-a-shape"
+says = "Nor is a gap between two rows that each hold such a pair, digit to digit or words to words: the disc may make the row's height."
+source = "docs/adr/0063-spacing-judges-what-it-can-know.md:9"
+check = ["test spacing: the gap between two rows that each hold a text on a shape of its own is not judged, digit to digit or words to words"]
 
 [[promise]]
 name = "spacing-edge-holds-in-every-variant"
 says = "An edge 1 to 4 pt off the one stacked above it warns where the offset holds in every variant."
-source = "docs/adr/0063-spacing-judges-what-it-can-know.md:9"
+source = "docs/adr/0063-spacing-judges-what-it-can-know.md:11"
 check = ["test spacing: a leading edge a few points off the one stacked above it warns, where it holds in every variant"]
 
 [[promise]]
 name = "spacing-edge-starts-a-row"
 says = "Each is the first of its row: a control in the middle of a row is placed by the row, so its offset to a text above is chance"
-source = "docs/adr/0063-spacing-judges-what-it-can-know.md:9"
+source = "docs/adr/0063-spacing-judges-what-it-can-know.md:11"
 check = ["test spacing: a leading edge is judged against what starts a row, not a control in the middle of one"]
 
 [[promise]]
