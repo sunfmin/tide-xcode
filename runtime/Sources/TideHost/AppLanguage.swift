@@ -97,22 +97,33 @@ enum AppLanguage {
     }
 
     /// Gives each text field under `view`, the window's title and a field's
-    /// prompt among them, the face of `locale`'s language, answering whether
-    /// that changed any: its font then falls back as an app's in that
-    /// language does. SwiftUI and AppKit set a font anew as they update, so
-    /// each turn gives it again.
+    /// prompt among them, the face of `locale`'s language and the line its
+    /// text styles have there, answering whether that changed any: its font
+    /// then falls back as an app's in that language does, and is as tall.
+    /// A title at Latin's line is cut in Urdu's Nastaliq, Burmese, Khmer
+    /// and Tibetan (docs/adr/0151-a-mac-title-has-its-languages-line.md).
+    /// SwiftUI and AppKit set a font anew as they update, so each turn
+    /// gives it again.
     static func give(_ view: NSView, _ locale: Locale) -> Bool {
-        guard hasFaceOfItsOwn(locale) else { return false }
-        let languages = [locale.language.minimalIdentifier] + Locale.preferredLanguages
+        let language = locale.language.minimalIdentifier, faced = hasFaceOfItsOwn(locale)
         var changed = false
         for field in Canvas.views(in: view).compactMap({ $0 as? NSTextField }) {
-            guard let font = field.font, font.fontDescriptor.object(forKey: .cascadeList) == nil,
-                  let list = CTFontCopyDefaultCascadeListForLanguages(font, languages as CFArray) else { continue }
-            field.font = NSFont(descriptor: font.fontDescriptor.addingAttributes([.cascadeList: list]), size: font.pointSize)
+            guard let font = field.font, font.fontDescriptor.object(forKey: spoken) == nil else { continue }
+            var descriptor = font.fontDescriptor.addingAttributes([spoken: language])
+            if faced, let list = CTFontCopyDefaultCascadeListForLanguages(font, [language] + Locale.preferredLanguages as CFArray) {
+                descriptor = descriptor.addingAttributes([.cascadeList: list])
+            }
+            guard let own = NSFont(descriptor: descriptor, size: font.pointSize),
+                  faced || own.ascender != font.ascender || own.descender != font.descender else { continue }
+            field.font = own
             changed = true
         }
         return changed
     }
+
+    /// The language a font's line is as tall as, Core Text's own attribute,
+    /// in no header: a text style's is its process's without it (macOS 27.3).
+    private static let spoken = NSFontDescriptor.AttributeName("CTFontDescriptorLanguageAttribute")
     #else
     /// Gives what `window` draws the face of `locale`'s language.
     static func give(_ window: UIWindow, _ locale: Locale) {

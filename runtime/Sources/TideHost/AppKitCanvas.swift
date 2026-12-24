@@ -120,6 +120,14 @@ enum Accessibility {
         }
     }
 
+    /// `element`, or the one it stands for: a window with a toolbar gives its
+    /// title's field cell by a proxy of another parent, which has neither
+    /// font nor attributed text (macOS 27.3).
+    static func real(_ element: NSObject) -> NSObject {
+        let real = NSSelectorFromString("realElement")
+        return element.responds(to: real) ? element.perform(real)?.takeUnretainedValue() as? NSObject ?? element : element
+    }
+
     /// `element`'s `text` as it is drawn: the font most of it is set in
     /// (`TextFont.most`), the points of the largest it is set in or its control
     /// draws, which a label of its own does not say, and its words set in their fonts, nil where a
@@ -135,10 +143,7 @@ enum Accessibility {
     /// frame is not the label's, each run is set in the one
     /// `DrawnFonts.drawing` gives it.
     static func typeset(_ element: NSObject, text: String?, drawn: () -> [(name: String, points: Double)] = { [] }) -> (font: TextFont?, largest: Double?, words: NSAttributedString?) {
-        // A window with a toolbar gives its title's field cell by a proxy of
-        // another parent, which has neither font nor attributed text (macOS 27.3).
-        let real = NSSelectorFromString("realElement")
-        let element = element.responds(to: real) ? element.perform(real)?.takeUnretainedValue() as? NSObject ?? element : element
+        let element = real(element)
         if let own = (element as? NSCell)?.font ?? (element as? NSTextView)?.font ?? (element as? NSControl)?.font {
             return (TextFont(name: own.fontName, points: own.pointSize), own.pointSize, text.flatMap { $0.isEmpty ? nil : NSAttributedString(string: $0, attributes: [.font: own]) })
         }
@@ -805,6 +810,7 @@ final class Canvas {
                     enabled: !acted || Canvas.enabled(element, of: control), heading: role == "AXHeading",
                     selected: acted && Accessibility.selected(element), part: control != nil || Canvas.ofTable(element),
                     multiline: mapped == "text_field" && Canvas.multiline(element),
+                    cut: mapped == "text" ? Canvas.cutTitle(element, typeset.words) : nil,
                     // Broken inside a word, as on iOS (`Evidence.misfit`).
                     broken: misfit.broken,
                     // The sidebar sets each text of a row to one line. Of a
@@ -847,6 +853,23 @@ final class Canvas {
             }
         }
         return Evidence.titled(found)
+    }
+
+    /// The edge, `top` or `bottom`, past which a view of the title bar cuts
+    /// the glyphs of `words`, those of the window's title `element`, by more
+    /// than a point: AppKit gives a title the line of the app's language,
+    /// lower than the letters of some others (Burmese in an English app,
+    /// macOS 27.3). Nil for any other element.
+    private static func cutTitle(_ element: NSObject, _ words: NSAttributedString?) -> String? {
+        guard let words, let field = (Accessibility.real(element) as? NSCell)?.controlView as? NSTextField else { return nil }
+        let glyphs = CTLineGetBoundsWithOptions(CTLineCreateWithAttributedString(words), .useGlyphPathBounds)
+        let baseline = field.firstBaselineOffsetFromTop
+        return sequence(first: field, next: \.superview).filter(\.clipsToBounds).lazy.compactMap { room in
+            // The field is flipped: down is more.
+            let shown = field.convert(room.bounds, from: room)
+            if baseline - glyphs.minY > shown.maxY + 1 { return "bottom" }
+            return baseline - glyphs.maxY < shown.minY - 1 ? "top" : nil
+        }.first
     }
 
     /// The screen frame the scroll area `element` shows its content in: its

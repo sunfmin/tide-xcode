@@ -625,6 +625,10 @@ let scripts_topic : @help.Topic = @help.Topic::new(
     #|## Scripts that share characters
     #|
     #|Chinese, Japanese and Korean share characters and marks that each language draws its own way: "，。" stand in the middle of their squares in Taiwan and at the lower left on the mainland. Urdu, Kashmiri and Punjabi in Pakistan write the Arabic script in Nastaliq, which slopes and is narrower and taller, where Arabic and Persian use Naskh; Bulgarian, Serbian, Bashkir and Yakut draw some Cyrillic letters their own way, and Marathi some Devanagari ones. A `Text` of the string catalog carries its language; `Text(verbatim:)`, what a person wrote, carries none, and is drawn in the face the process's languages choose, so two neighbouring lines look set in different fonts (AD-028). End the root view with `.typesetInItsLocale()`, `TideScene`'s, as the starter's does; an app that already exists adds that line after its `upgrade`. It is SwiftUI's `.typesettingLanguage(locale.language)`, said only where the locale's language is one of these, so that in any other the person's own languages choose. Name the view's locale, not a neighbour of it (`zh-Hant-TW` in `nan-Hant`): on the Mac the catalog's words keep their own language's face, and the two would differ again.
+    #|
+    #|## Scripts taller than a Mac window's title
+    #|
+    #|macOS sets a window's title on the line of the person's first language, and cuts what is taller. On a Mac in Urdu, Burmese, Khmer or Tibetan the line is taller than on one in English, and those titles are whole; a capture draws each locale's own. What a person wrote in another script than the variant's, a Burmese name in an English window, loses its feet in the app and in the capture, and `truncated` says so on `navigation-title` (`cut` is `top` or `bottom`). No modifier gives a title a font or a line. Where such names are likely, give `.navigationTitle` the app's own words ("Item") and draw the name as a heading in the content: a SwiftUI `Text` draws past its line.
   ),
 )
 

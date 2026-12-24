@@ -1562,6 +1562,39 @@ final class HostTests: XCTestCase {
         }
     }
 
+    /// The window's title is drawn whole, from its tallest stroke to its
+    /// lowest dot, as an app running in the variant's language draws it: at
+    /// Latin's line پاسپورٹ lost its first letter's last dot, and read
+    /// یاسپورٹ. One the app itself cuts, Burmese in an English app, is cut
+    /// in the capture too, and says so.
+    func testAMacTitleIsDrawnInItsLanguagesLineAndSaysWhereThatCutsIt() throws {
+        let urdu = "پاسپورٹ کی تجدید کریں", burmese = "နိုင်ငံကူးလက်မှတ်"
+        for (locale, title, height, cut) in [
+            ("ur", urdu, 25.0, nil), ("my", burmese, 25, nil), ("en", burmese, 19, "bottom"), ("en", "Renew the passport", 19, nil), ("ar", "تجديد جواز السفر", 20, nil),
+        ] as [(String, String, Double, String?)] {
+            let variant = Variant("mac-\(locale)", platform: "Mac", width: 800, height: 600, locale: locale)
+            let canvas = Canvas(variant, whole: false)
+            defer { canvas.close() }
+            canvas.place(NSHostingView(rootView: Color.clear.navigationTitle(Text(verbatim: title)).toolbar { Button("Settings") {} }.variant(variant)))
+            let frame = try XCTUnwrap(canvas.window.contentView?.superview)
+            let field = try XCTUnwrap(Canvas.views(in: frame).compactMap { $0 as? NSTextField }.first { $0.stringValue == title })
+            XCTAssertEqual(field.frame.height, height, "\(locale) \(title)")
+            let png = try canvas.png(opaque: true).png, path = out.appendingPathComponent("title.png")
+            try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+            try png.write(to: path)
+            let pixels = try Pixels(path.path), x = field.convert(field.bounds, to: frame).minX
+            let rows = stride(from: 0.0, to: 52, by: 0.5).filter { y in
+                pixels.within(x: x, y: y, width: field.frame.width, height: 0.5).contains { $0.red < 0.7 }
+            }
+            let line = CTLineCreateWithAttributedString(NSAttributedString(string: title, attributes: [.font: try XCTUnwrap(field.font)]))
+            let drawn = try XCTUnwrap(rows.last) - XCTUnwrap(rows.first) + 0.5, glyphs = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds).height
+            XCTAssertEqual(drawn > glyphs - 1, cut == nil, "\(locale) \(title): \(drawn) pt drawn of \(glyphs)")
+            let read = try XCTUnwrap(Evidence.elements(canvas.found(), png: png, scale: 2, window: canvas.size, drawings: canvas.drawings).first { $0.id == "navigation-title" })
+            XCTAssertEqual(read.cut, cut, "\(locale) \(title)")
+            XCTAssertEqual(read.truncated, cut != nil, "\(locale) \(title)")
+        }
+    }
+
     /// AppKit's own words are in the language of the variant drawn,
     /// whichever was drawn before it; a bundle of the app's answers as ever.
     func testAMacWindowsSystemWordsAreInTheVariantsLanguage() throws {
