@@ -969,9 +969,7 @@ fn Capture::scrolled_off(
     .collect()
   let chosen = shown.iter().filter(e => e.selected).filter_map(Element::box)
   let chosen = chosen.collect()
-  let words = shown.filter(e => {
-    (e.role == "text" || e.role == "image") && !held(e, bars)
-  })
+  let words = shown.filter(e => e.role == "text" && !held(e, bars))
   let places = shown
     .iter()
     .filter(e => {
@@ -1026,7 +1024,7 @@ fn Element::named_by(self : Element, words : Array[Element]) -> Bool {
   words
   .iter()
   .any(w => {
-    (if w.text is None { w.label } else { w.text }) is Some(said) &&
+    w.text is Some(said) &&
     said.contains(name) &&
     w.box() is Some(o) &&
     !o.within(b) &&

@@ -764,11 +764,11 @@ test "opens_scrolled: a drawing opened at the place its words name is not found,
   assert_eq(at(ring(), 152, 0), 1)
   // It was not: the scroll brought it into view.
   assert_eq(at(ring(), 300, 0), 0)
-  // The words of an image are words too, as a `TextRenderer`'s are.
+  // What VoiceOver says of a picture is no word on the screen.
   let drawn = ring()
   drawn[5]["role"] = "image"
   drawn[5]["label"] = "Neem Tree is at 540°."
-  assert_eq(at(drawn, 152, 456), 0)
+  assert_eq(at(drawn, 152, 456), 1)
 }
 
 ///|
