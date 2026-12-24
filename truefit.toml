@@ -2590,18 +2590,24 @@ check = ["test AD-229 names the words that say what a press on a drawing's part 
 
 [[promise]]
 name = "what-a-person-wrote-is-in-the-face-of-the-apps-language"
-says = "The starter's root ends `.typesetInItsLocale()`, a modifier of `TideScene`: in a locale written in Chinese characters, Japanese or Korean, SwiftUI's `typesettingLanguage` is the view's locale's language."
+says = "The starter's root ends `.typesetInItsLocale()`, a modifier of `TideScene`: in a locale whose language draws a script it shares its own way, SwiftUI's `typesettingLanguage` is the view's locale's language."
 source = "docs/adr/0149-what-a-person-wrote-is-in-the-apps-language.md:7"
 check = ["test StarterListTests/testWhatAPersonWroteIsDrawnInTheFaceOfTheAppsLanguage", "test TypesettingTests/testWordsAsTheyAreAreInTheFaceOfTheCatalogsBesideThem"]
 
 [[promise]]
-name = "another-scripts-locale-says-no-typesetting-language"
-says = "In a locale of any other script nothing is said, and the person's own languages choose the face."
+name = "a-locale-with-no-letters-of-its-own-says-no-typesetting-language"
+says = "In any other locale nothing is said, and the person's own languages choose the face."
 source = "docs/adr/0149-what-a-person-wrote-is-in-the-apps-language.md:7"
-check = ["test TypesettingTests/testAnotherScriptsLocaleSaysNoLanguage"]
+check = ["test TypesettingTests/testTheLanguagesSaidAreThoseTheSystemDrawsTheirOwnWay"]
+
+[[promise]]
+name = "the-languages-typeset-their-own-way-are-the-systems"
+says = "A test compares them with every locale the system has, and is red when an update adds or drops one."
+source = "docs/adr/0149-what-a-person-wrote-is-in-the-apps-language.md:9"
+check = ["test TypesettingTests/testTheLanguagesSaidAreThoseTheSystemDrawsTheirOwnWay"]
 
 [[promise]]
 name = "help-scripts-says-the-line-that-typesets-in-the-locale"
 says = "`help scripts` says why, and the line an app that already exists adds."
-source = "docs/adr/0149-what-a-person-wrote-is-in-the-apps-language.md:9"
+source = "docs/adr/0149-what-a-person-wrote-is-in-the-apps-language.md:11"
 check = ["test help scripts says why what a person wrote is drawn in another language's face, and the line an app that exists adds, which help design leads to"]

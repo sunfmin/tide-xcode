@@ -2963,15 +2963,17 @@ async test "help scripts says why what a person wrote is drawn in another langua
   let said = out[out.find("## Scripts that share characters").unwrap():]
   for
     line in [
-      "`Text(verbatim:)`, what a person wrote, carries none", "End the root view with `.typesetInItsLocale()`",
-      "an app that already exists adds that line after its `upgrade`", "`.typesettingLanguage(locale.language)`",
+      "Urdu, Kashmiri and Punjabi in Pakistan write the Arabic script in Nastaliq",
+      "Bulgarian, Serbian, Bashkir and Yakut", "`Text(verbatim:)`, what a person wrote, carries none",
+      "End the root view with `.typesetInItsLocale()`", "an app that already exists adds that line after its `upgrade`",
+      "`.typesettingLanguage(locale.language)`",
     ] {
     assert_true(said.contains(line), msg=line)
   }
   let (_, design, _) = run(["help", "design"])
   assert_true(
     design.contains(
-      "in a Chinese, Japanese or Korean one the root says the language what a person wrote is drawn in: `tide-xcode help scripts`",
+      "in one whose language draws a shared script its own way (Chinese, Japanese, Korean, Urdu, Bulgarian …) the root says the language what a person wrote is drawn in: `tide-xcode help scripts`",
     ),
   )
 }
