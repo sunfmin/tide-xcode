@@ -396,6 +396,9 @@ final class Canvas {
     /// but their label.
     private(set) var roleless: [String]? = []
 
+    /// The layers a `TextRenderer` draws the texts last `found` in.
+    private var rendered: [CALayer] = []
+
     /// iOS has no window title bar to clear.
     var barCleared: Bool? { nil }
 
@@ -457,6 +460,7 @@ final class Canvas {
         focusList()
         var found: [Found] = []
         var roleless: [String] = []
+        rendered = []
         // The found elements that are stock UIKit controls, by index.
         var stock: [Int] = []
         let covered = self.covered()
@@ -467,7 +471,8 @@ final class Canvas {
         let fields = textInputs()
         func box(_ view: UIView) -> CGRect { view.convert(view.bounds, to: window) }
         let indicators = Canvas.indicators(in: window).map { (view: $0, frame: box($0)) }
-        let texts = Canvas.texts(under: window.layer)
+        let texts = Canvas.layers(under: window.layer, where: Drawings.drawsWords)
+        let drawings = Canvas.layers(under: window.layer, where: Drawings.isRendered)
         // An element under an accessibility element is none of its own, as
         // VoiceOver reads it; a view drawn fully transparent shows nothing.
         func walk(_ element: NSObject, bar: Bool, within: Bool, stepper: Bool, segmented: Bool, scrolls: [ObjectIdentifier], port: CGRect) {
@@ -560,8 +565,10 @@ final class Canvas {
                     let words = (prompt ?? element as? UILabel)?.attributedText
                         ?? (!Evidence.brokenControls.contains(role) ? Canvas.drawn(said) : isStock || stepper ? nil : Canvas.drawnPieces(said))
                     let shown = input.flatMap { input in prompt.map { promptFrame($0, in: input) } }
-                    let set = AppLanguage.asDrawn(words ?? Canvas.drawnPieces(said), in: locale, by: texts.filter { !Evidence.own([$0.frame], in: frame).isEmpty }.map(\.layer))
-                    let misfit = Evidence.misfit(role: role, words == nil ? nil : set.words, prompt: prompt != nil, in: (shown ?? frame).size)
+                    let own = role == "text" ? Drawings.rendered(in: frame, joining: words.map { Evidence.pieces(of: $0).count } ?? 1, of: drawings) : (layers: [], box: nil)
+                    rendered += own.layers
+                    let set = AppLanguage.asDrawn(words ?? Canvas.drawnPieces(said), in: locale, by: texts.filter { !Evidence.own([$0.frame], in: frame).isEmpty }.map(\.layer) + own.layers)
+                    let misfit = Evidence.misfit(role: role, words == nil ? nil : set.words, prompt: prompt != nil, in: CGSize(width: (shown ?? frame).width, height: (own.box ?? shown ?? frame).height))
                     let holders = (element as? UIView)?.superview.map { sequence(first: $0, next: \.superview).map { String(describing: type(of: $0)) } } ?? []
                     let fonts = Canvas.fonts(of: element, said: said, input: prompt ?? input)
                     let title = Evidence.isTitle(role: role, heading: traits.contains(.header), bar: bar, holders: holders)
@@ -590,7 +597,7 @@ final class Canvas {
                         // UIKit draws a segment's in a label of its own, which
                         // `Drawings` places nowhere: off its frame, its
                         // color would be two of the ground's.
-                        words: role == "tab" ? .null : shown, scrolls: scrolls, port: port
+                        words: role == "tab" ? .null : own.box ?? shown, scrolls: scrolls, port: port
                     ))
                 } else if let id, label != nil, !roleless.contains(id) {
                     roleless.append(id)
@@ -647,11 +654,11 @@ final class Canvas {
         return known ? text : nil
     }
 
-    /// Each layer that draws words under `root`, with its frame in `root`'s
+    /// Each layer under `root` that is `wanted`, with its frame in `root`'s
     /// points.
-    private static func texts(under root: CALayer) -> [(frame: CGRect, layer: CALayer)] {
+    private static func layers(under root: CALayer, where wanted: @escaping (CALayer) -> Bool) -> [(frame: CGRect, layer: CALayer)] {
         func walk(_ layer: CALayer) -> [(frame: CGRect, layer: CALayer)] {
-            (Drawings.drawsWords(layer) ? [(layer.convert(layer.bounds, to: root), layer)] : []) + (layer.sublayers ?? []).flatMap(walk)
+            (wanted(layer) ? [(layer.convert(layer.bounds, to: root), layer)] : []) + (layer.sublayers ?? []).flatMap(walk)
         }
         return walk(root)
     }
@@ -770,7 +777,7 @@ final class Canvas {
 
     /// Where the window draws its pictures and its words, in its points,
     /// outside the layers `covered`.
-    var drawings: Drawings { Drawings(under: window.layer, besides: covered().map(\.layer)) }
+    var drawings: Drawings { Drawings(under: window.layer, besides: covered().map(\.layer), rendered: rendered) }
 
     /// What `element` is drawn in: the innermost scroll view around it, or
     /// in none the window's layer, as `covered` has them. A text view scrolls

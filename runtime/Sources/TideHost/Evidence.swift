@@ -222,7 +222,8 @@ struct Found {
     var indicator: CGRect?
     /// Where a control draws its words, when that is not all of its frame:
     /// an empty field's prompt, its border aside; null for one that draws
-    /// none, as a Mac's switch, or whose words nothing places, as a segment on iOS.
+    /// none, as a Mac's switch, or whose words nothing places, as a segment
+    /// on iOS. A text's, where a `TextRenderer` draws it (`Drawings.rendered`).
     var words: CGRect?
     /// The scroll views it is in, the outermost first.
     var scrolls: [ObjectIdentifier] = []
@@ -507,10 +508,11 @@ enum Evidence {
 
     /// The words of `drawings` `item` shows as its own (`own`): for one that
     /// scrolls in nothing, a bar's control, none of what scrolls under it,
-    /// in a scroll view it does not hold.
+    /// in a scroll view it does not hold; and for a text a renderer draws,
+    /// none its frame holds beside its own.
     static func words(of item: Found, in drawings: Drawings) -> [CGRect] {
         let drawn = item.frame.insetBy(dx: -1, dy: -1)
-        return own(drawings.texts.filter { !item.scrolls.isEmpty || $0.scroll.map(drawn.contains) ?? true }.map(\.shown), in: item.shown(item.frame))
+        return own(drawings.texts.filter { !item.scrolls.isEmpty || $0.scroll.map(drawn.contains) ?? true }.map(\.shown), in: item.shown(item.role == "text" ? item.words ?? item.frame : item.frame))
     }
 
     /// Whether `item` shows none of its words: each lies more than half

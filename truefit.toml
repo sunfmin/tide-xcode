@@ -1467,6 +1467,12 @@ source = "docs/adr/0053-a-picture-in-a-control.md:17"
 check = ["test EvidenceTests/testALabelledCanvasIsAnImageNotText, SimulatorTests/testALabelledCanvasIsCapturedAsAnImage"]
 
 [[promise]]
+name = "a-rendered-text-is-a-text"
+says = "A `Text` drawn by a `TextRenderer` stays a `text`, its heading kept, and is judged as any other."
+source = "docs/adr/0156-a-text-a-renderer-draws-is-a-text.md:7"
+check = ["test MacCanvasInkTests/testATextARendererDrawsIsATextAndAPictureWithANameIsNone, SimulatorTests/testATextARendererDrawsIsATextAndAPictureWithANameIsNone"]
+
+[[promise]]
 name = "evidence-draws-the-platforms-named"
 says = "`evidence --platform` draws only the platforms named, and runs no host the others need."
 source = "docs/adr/0042-partial-evidence.md:7"

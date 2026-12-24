@@ -626,6 +626,9 @@ final class Canvas {
     /// role, which SwiftUI may make a group, from one it leaves out.
     var roleless: [String]? { nil }
 
+    /// The layers a `TextRenderer` draws the texts last `found` in.
+    private var rendered: [CALayer] = []
+
     /// Whether the window's title bar is clear, or in a color the content gave
     /// it; nil where this macOS's SwiftUI does not tell what was asked.
     var barCleared: Bool? { window.titlebarAppearsTransparent ? true : toolbar.told ? false : nil }
@@ -751,6 +754,7 @@ final class Canvas {
         beApp()
         let scene = window.frame
         var found: [Found] = []
+        rendered = []
         // What SwiftUI draws in the window being walked, in screen points,
         // and its texts.
         var drawn: [(frame: NSRect, layer: CALayer)] = [], texts = drawn
@@ -803,8 +807,10 @@ final class Canvas {
                     return texts.filter { frame.contains($0.frame) }.flatMap { DrawnFonts.of($0.layer) }
                 }
                 let around = Accessibility.frame(element) ?? .null
-                let set = AppLanguage.asDrawn(typeset.words, in: locale, by: texts.filter { !Evidence.own([$0.frame], in: around).isEmpty }.map(\.layer))
-                let misfit = Evidence.misfit(role: mapped, set.words, prompt: false, in: frame.size)
+                let own = mapped == "text" ? Drawings.rendered(in: around, joining: typeset.words.map { Evidence.pieces(of: $0).count } ?? 1, of: drawn) : (layers: [], box: nil)
+                rendered += own.layers
+                let set = AppLanguage.asDrawn(typeset.words, in: locale, by: texts.filter { !Evidence.own([$0.frame], in: around).isEmpty }.map(\.layer) + own.layers)
+                let misfit = Evidence.misfit(role: mapped, set.words, prompt: false, in: CGSize(width: frame.width, height: own.box?.height ?? frame.height))
                 found.append(Found(
                     id: mapped == "back" ? nil : Accessibility.string(element, "Identifier"), role: mapped,
                     label: label ?? (mapped == "text" ? text : nil), text: text,
@@ -825,7 +831,7 @@ final class Canvas {
                     symbol: mapped == "button" && control == nil ? Accessibility.frame(element).flatMap { Drawings.symbol(in: $0, of: drawn) }.map(inScene) : nil,
                     font: typeset.font?.drawing(typeset.words), largest: typeset.largest,
                     indicator: mapped == "progress" ? indicators.map(inScene).first { Evidence.holds(frame, $0) } : nil,
-                    words: Canvas.words(of: element, in: frame), scrolls: scrolls, port: port
+                    words: own.box.map(inScene) ?? Canvas.words(of: element, in: frame), scrolls: scrolls, port: port
                 ))
                 if role == "AXGroup", let section = Accessibility.frame(element) {
                     found += Canvas.rows(of: section, among: rows).map { Found(id: nil, role: "container", frame: inScene($0), row: true, port: port) }
@@ -918,7 +924,7 @@ final class Canvas {
             guard let content = window.contentView else { return }
             let frame = content.superview ?? content
             guard let layer = frame.layer else { return }
-            let own = Drawings(under: layer) { inScene(window.convertToScreen(frame.convert(frame.convertFromLayer($0), to: nil))) }
+            let own = Drawings(under: layer, rendered: rendered) { inScene(window.convertToScreen(frame.convert(frame.convertFromLayer($0), to: nil))) }
             let area = inScene(window.convertToScreen(content.convert(content.bounds, to: nil)))
             all.texts = all.texts.filter { !area.intersects($0.shown) }
             all.covered = all.covered.filter { !area.intersects($0) }
