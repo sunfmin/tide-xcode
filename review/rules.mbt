@@ -310,7 +310,7 @@ pub impl @help.Table for Rule with fn help(self) {
     PastEdge =>
       "Warning. A shown element whose frame runs more than a point past the window's leading or trailing edge at rest, where no sideways scroll view holds it: a screen laid out wider than its window, as a button whose words may not wrap (`.fixedSize()`) widens the stack of a vertical `ScrollView`, and the picture and the buttons beside it with it. The message names the element, how far its edge is from the window's leading one, and the window's width. One wide element widens its whole stack, so several are found together: look for the one that cannot narrow, which may stand below the frame. Left out: what a sideways scroll view holds (the evidence's `sideways`, each `[x, y, width, height]`; in evidence whose `beyond` names a width and that does not say where, the whole capture), what runs on under an inspector's or a sidebar's column at that edge, a hidden element (a decorative picture bleeding off the edge), a stock control's `part`, a `container`, `toolbar` or `sidebar`, whose own content is judged, and an element whose words the host already names cut at a side edge (`truncated`'s `cut`). A described picture that fills the window past its edges by design is found, and explained. Words cut inside the window are `truncated`'s (AD-074, AD-124)."
     OpensScrolled =>
-      "Warning. A screen whose scroll view rests scrolled (`beyond.above` over 0) with a control a person acts on out of sight above it: more than half its height above the view's top. One finding for the state, naming those controls, how far the view is scrolled and the first such capture. A `.defaultScrollAnchor(.bottom)` on content a little taller than its view opens so in the sizes it does not fit. Left alone, as it rests there on purpose: a scenario that scrolls to an item (its `scroll:`, the capture's `scroll`), a view showing its `selected` row, and a conversation opened at its latest turn, told by the plan's `## Reference` following a conversation (`tide-xcode help screens`) or by a thread's docked reply (`primary_action`'s). Not seen: a control wholly above the view, which is in no evidence, one under a bar the view runs on behind, and text alone (AD-009)."
+      "Warning. A screen whose scroll view rests scrolled (`beyond.above` over 0) with a control a person acts on out of sight above it: more than half its height above the view's top. One finding for the state, naming those controls, how far the view is scrolled and the first such capture. A `.defaultScrollAnchor(.bottom)` on content a little taller than its view opens so in the sizes it does not fit. Left alone, as it rests there on purpose: a scenario that scrolls to an item (its `scroll:`, the capture's `scroll`), a view showing its `selected` row, one opened at the place the screen speaks of, and a conversation opened at its latest turn, told by the plan's `## Reference` following a conversation (`tide-xcode help screens`) or by a thread's docked reply (`primary_action`'s). The place spoken of is a control in the view whole, whose label up to its first comma (`Neem Tree, 540°`) a text elsewhere on the screen holds, the bar's title aside, where the view rests short of its content's end, or at that end with the place out of view from the top; a place marked in another way is told by its `.accessibilityAddTraits(.isSelected)`, where it is the chosen one (`tide-xcode help screens`, Where a long drawing opens). Not seen: a control wholly above the view, which is in no evidence, one under a bar the view runs on behind, and text alone (AD-009)."
     Covered =>
       "Warning. An element the host marks `covered`: more than half of its words, or of one of the texts its label joins, lies under what SwiftUI draws opaque after them (a filled shape, a color, a gradient, an image, the part of a `Canvas` it fills), as a loading message under a picture in an `.overlay`. A text that runs out of its own tile and under the next is marked on the one it lies under. Or one it marks `under`: half of a text or less is hidden, but a twentieth or more of the ink of one of its lines lies under what another control draws opaque after it, as a squeezed name's last line runs past its frame and under the filled button below; the finding, keyed `:under`, names the words, their element and the control. The host reads each drawing's own opacity, so words beside or on a picture, under a translucent one, that only touch a control's edge, or half covered or less by what is no control's are not marked, nor are those of a row scrolled under a bar that stays, or of a screen under a sheet. A covered element's color is not read, so `contrast` counts it under `unjudged`. Not seen, and left to the image: words under glass, a material, or a drawing that is faded, masked, blended or filtered, words under a view of AppKit's or UIKit's, and words those draw themselves (a bar's title, a field's) (AD-013, AD-187)."
     Overlapping =>
@@ -946,7 +946,8 @@ fn Capture::past_edge(self : Capture, e : Element) -> String? {
 /// The controls out of sight above the scroll view that holds them, by more
 /// than half their height, on a screen that opens scrolled; none where it
 /// rests so on purpose: scrolled by its scenario, a `conversation` or a
-/// thread with its `reply` docked, or its selected row in that view.
+/// thread with its `reply` docked, or its selected row or the place its words
+/// name (`opened_at`) in that view.
 fn Capture::scrolled_off(
   self : Capture,
   conversation~ : Bool,
@@ -968,6 +969,13 @@ fn Capture::scrolled_off(
     .collect()
   let chosen = shown.iter().filter(e => e.selected).filter_map(Element::box)
   let chosen = chosen.collect()
+  let words = shown.filter(e => {
+    (e.role == "text" || e.role == "image") && !held(e, bars)
+  })
+  let places = shown.filter(e => {
+    interactive_role(e.role) && !e.part && !held(e, bars) && e.named_by(words)
+  })
+  let places = places.iter().filter_map(Element::box).collect()
   shown.filter(e => {
     guard interactive_role(e.role) &&
       !e.part &&
@@ -988,9 +996,47 @@ fn Capture::scrolled_off(
     .any(v => {
       chosen
       .iter()
-      .any(c => c.shown(Some(v)).within(v) && v.y - c.y <= c.h / 2.0)
+      .any(c => c.shown(Some(v)).within(v) && v.y - c.y <= c.h / 2.0) ||
+      places.iter().any(p => p.opened_at(v, beyond))
     })
   })
+}
+
+///|
+/// Whether one of `words`, standing clear of `self`, names it: holds its
+/// label up to the first comma ("Neem Tree, 540°"), of two characters or
+/// more and no number. What lies on it is its own caption.
+fn Element::named_by(self : Element, words : Array[Element]) -> Bool {
+  guard self.label is Some(label) && self.box() is Some(b) else { return false }
+  let name = label.replace_all(old="،", new=",").split(",").to_array()[0].trim()
+  guard name.length() > 1 &&
+    !name.iter().all(c => c.is_numeric() || ".:°%/ -".contains_char(c)) else {
+    return false
+  }
+  words
+  .iter()
+  .any(w => {
+    (match w.text {
+      Some(_) => w.text
+      None => w.label
+    })
+    is Some(said) &&
+    said.contains(name) &&
+    w.box() is Some(o) &&
+    !o.within(b) &&
+    !b.within(o) &&
+    !o.overlaps(b)
+  })
+}
+
+///|
+/// Whether `view`, resting with `beyond` left out of it, was scrolled to
+/// `self`, a place in it: `self` is in it whole, and the view rests short of
+/// its content's end, where no anchor at an end leaves it, or did not show
+/// `self` from its top.
+fn Box::opened_at(self : Box, view : Box, beyond : Beyond) -> Bool {
+  self.within(view) &&
+  (beyond.below > 0.0 || self.y + beyond.above + self.h / 2.0 > view.y + view.h)
 }
 
 ///|
@@ -1450,7 +1496,7 @@ pub fn run(
         OpensScrolled.finding(
           "\{c.screen}/\{c.state}",
           "the screen opens scrolled, \{beyond.above} pt of its content above its scroll view's top: \{names(off, called=Element::called)} \{if off.length() == 1 { "is" } else { "are" }} out of sight there, in \{id}",
-          "start it at its top (no `.defaultScrollAnchor(.bottom)`, nor a scroll as it appears), or fit its content in the view at this size; or explain why it may stay",
+          "start it at its top (no `.defaultScrollAnchor(.bottom)`, nor a scroll as it appears), or fit its content in the view at this size; a drawing opened at a place shows it whole and names it in its words (`tide-xcode help screens`, Where a long drawing opens); or explain why it may stay",
         ),
         id,
       )
