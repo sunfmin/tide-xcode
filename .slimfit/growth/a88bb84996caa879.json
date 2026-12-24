@@ -1,0 +1,10 @@
+{
+  "tree": "0cde6b812c13385ab12c35a228e78fb052542ed1+36d842eafda28466",
+  "lines": 72,
+  "serves": "tide-xcode#918",
+  "considered": "the selected-row exemption (would have VoiceOver call a burning chamber selected), and the entry-to-constant lines of help",
+  "reviewer": "agy:413260f6-087a-4073-abb2-e105f53d3416:gemini-4-neon-high",
+  "author": "claude-code:813ef388-e296-560f-b60f-13dccf9440d7:opus",
+  "cut": "screens.mbt: strip Panned to share, anchor and ScrollViewReader; rules.mbt: inline Box::opened_at, one chain for places, one line for the words; main.mbt: fold the repeated guidance constants",
+  "answer": "Made all of rules.mbt and main.mbt. Kept the snippet whole: it is what an author pastes, typechecked as it stands for macOS 14, and its properties say what size, window and place are"
+}
