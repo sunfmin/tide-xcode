@@ -10,7 +10,7 @@ The entry is the sentence's one home: `help screens` prints it (The acts of a dr
 
 ## Measured
 
-Fresko's first screen redrawn with each sign, on the iPhone and the Mac, light, English, the default text size. A fresh call for each answer saw one picture, under a name that told nothing, and was asked of the bottle, the name, the ice and the count: can it be pressed (sure, maybe, no), and what does a press do. Five answers a sign and display, 60 in all:
+Fresko's first screen redrawn with each sign, light, English, the default text size. A fresh call for each answer saw one unnamed picture and was asked of the bottle, the name and two more parts: can it be pressed, and what does a press do. 60 in all:
 
 | Sign | The bottle, iPhone | The bottle, Mac | What a press on it does |
 |---|---|---|---|
@@ -21,11 +21,9 @@ Fresko's first screen redrawn with each sign, on the iPhone and the Mac, light, 
 | A button for the chosen bottle | maybe 5 | maybe 5 | chooses it, or opens |
 | None, a cup just poured, Put It Back shown | maybe 5 | maybe 5 | pours, or opens |
 
-The name was "sure" to open in all 60. The last row is the screen a line gone after the first press leaves.
+The name was "sure" to open in all 60. The last row is what a line gone after the first press leaves. The line won over the word, which covers the level a bottle is there to show.
 
-The line over the word: both told all, and the word covers the level a bottle is there to show, nine times.
-
-`review run` on `list-loaded`, all its variants on the displays named, three runs each:
+`review run` on `list-loaded`, every variant on the displays named, three runs each:
 
 | Screen | AD-229 |
 |---|---|
@@ -33,15 +31,15 @@ The line over the word: both told all, and the word covers the level a bottle is
 | Gudiparan, whose acts are two worded buttons, iPhone and iPad | none in 3 |
 | Fresko with the line, iPhone and Mac | none in 3 |
 
-With the line, two of the last three runs gave it a Review item for its place, against the first bottles' pourers or among the day's facts: `help screens` says where it stands.
+Two of those last three gave the line's place a Review item: `help screens` says where it stands.
 
 ## Rejected
 
 - A rubric question on the entry: a no to one is always a Review item.
-- A sentence in AD-145, for the same reason: its question is one.
+- A sentence in AD-145, whose question is one.
 - A rule on the evidence: it holds a button's label and the words drawn, not whether they name one act.
-- The line gone after the first press, as for a part that opens: the act changes the data.
+- The line gone after the first press: the act changes the data.
 
 ## Limits
 
-One app and one judge model; stills. The line was drawn on both Duo displays, in dark and at the largest text size, and looked at, not asked of. Whether a person reads the line before the first press was not measured.
+One app and one judge model; stills. The line on both Duo displays, in dark and at the largest text size was looked at, not asked of. Whether a person reads the line before pressing was not measured.
