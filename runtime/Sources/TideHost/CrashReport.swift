@@ -5,7 +5,7 @@ import Foundation
 /// `~/Library/Logs/DiagnosticReports`, read as the iOS host's error names
 /// it (docs/adr/0021-captures.md). The app's own console seldom says why
 /// it ended; this does.
-public struct CrashReport: Equatable {
+public struct CrashReport: Equatable, Sendable {
     /// `EXC_BAD_ACCESS (SIGSEGV) KERN_PROTECTION_FAILURE at 0x…`.
     public var exception: String
     /// Why the system ended it, when it says: a watchdog's reason.
@@ -22,8 +22,9 @@ public struct CrashReport: Equatable {
         FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/DiagnosticReports")
     }
 
-    /// How long macOS may take to write a report after the process ended.
-    public static let patience: TimeInterval = 15
+    /// How long macOS may take to write a report after the process ended:
+    /// a simulator's app's came 19 to 20 s after its crash, on 2026-12-24.
+    public static let patience: TimeInterval = 40
 
     /// The newest report of `process` written since `since`, of the pid
     /// `pid` when given, else of the bundle `bundleID`; waited for up to
@@ -79,7 +80,10 @@ public struct CrashReport: Equatable {
             let symbol = (frame["symbol"] as? String).map { String($0.prefix(120)) } ?? "?"
             return "\(symbol) (\(image(frame)["name"] as? String ?? "?"))"
         }
-        let system = ["/System/", "/usr/lib/", "/Library/Apple/"]
+        // A simulator's system is on a volume of its own, whose path macOS
+        // writes as `/Volumes/VOLUME/*/`; the app it runs never is.
+        let simulated = images.contains { $0["name"] as? String == "dyld_sim" }
+        let system = ["/System/", "/usr/lib/", "/Library/Apple/"] + (simulated ? ["/Volumes/VOLUME/"] : [])
         let own = stack.filter { frame in
             let path = image(frame)["path"] as? String ?? ""
             return !path.isEmpty && !system.contains { path.hasPrefix($0) }
@@ -88,6 +92,18 @@ public struct CrashReport: Equatable {
                                  frames: stack.prefix(6).map(shown), own: own.prefix(4).map(shown), path: path)
         let pid = (body["pid"] as? Int).map(Int32.init)
         return (report, pid, bundleID: header["bundleID"] as? String ?? (body["bundleInfo"] as? [String: Any])?["CFBundleIdentifier"] as? String)
+    }
+
+    /// Whose a crash that came again is, by the first frame that is not the
+    /// system's. It is the app's, whose code need not be on the stack (a
+    /// view SwiftUI lays out), unless the host's own code crashed.
+    var blame: String {
+        guard let first = own.first else { return "the crash is the app's, every frame of the crashed thread the system's" }
+        guard ["(tide-host)", "(tide-ios-host)"].contains(where: first.hasSuffix) else {
+            return "the crash is the app's, at `\(first)`, the first frame that is not the system's"
+        }
+        guard !frames.contains(first) else { return "the crash is tide-xcode's own, at `\(first)`, the first frame that is not the system's" }
+        return "the crash is the app's, in a view the system was drawing: the first frame that is not the system's is `\(first)`, the host drawing the scene, and the top ones name the kind of view"
     }
 
     /// One line: the exception, the system's reason, the top frames and the

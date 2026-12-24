@@ -20,8 +20,9 @@ public enum Captures {
         public var uncovered: [Uncovered]
         /// Scenarios whose expectations did not hold, with what was found.
         public var failing: [String: [String]]
-        /// Scenarios not drawn whole, each with why: its drawing ended the
-        /// host, none of its variants drawn from it on; a session of it the
+        /// Scenarios not drawn whole, each with why: its drawing crashed the
+        /// host twice, or as another scenario had, none of its variants
+        /// drawn from it on; a session of it the
         /// host did not answer, tried twice; or the host did not launch again.
         public var crashed: [String: String]
     }
@@ -32,13 +33,14 @@ public enum Captures {
     /// project declares (`iOS`, `iPadOS`, `macOS`), a variant of any other
     /// is neither drawn nor owed: a project without iPadOS gets no iPad
     /// capture. With `scenarios`, only those are drawn, one the prototype
-    /// does not declare refused. A scenario whose drawing ends the host's app costs only
-    /// itself: it is named in `crashed`, the app launched again, and the
-    /// rest drawn. A session the host does not answer, or that another
+    /// does not declare refused. A session whose drawing crashes the host's
+    /// app is drawn once more in the app launched again, unless it crashed as
+    /// one before it had: the crash is then the app's, and its scenario costs
+    /// only itself, named in `crashed`, the rest drawn. A session the host does not answer, or that another
     /// process ended, is drawn once more in the host launched anew; failing
     /// again, it costs itself alone, its scenario named in `crashed`. A host
     /// that does not launch again keeps what it drew. `log` is told each session's
-    /// start and end, each retry, and how many are drawn (`Mark`):
+    /// start and end, each retry, each crash as it comes, and how many are drawn (`Mark`):
     /// tide-xcode keeps it in the run's log.
     @MainActor
     public static func write(_ host: any Hosting, to out: URL, by hostBuild: HostBuild? = nil, variants given: [Variant]? = nil,
@@ -81,8 +83,9 @@ public enum Captures {
         // (docs/adr/0074-simulators-from-simhangar.md). A Mac's are one.
         var classes: [String] = []
         for variant in drawable where !classes.contains(variant.platform) { classes.append(variant.platform) }
-        // The scenarios whose drawing ended the app: none of them is drawn again.
+        // The scenarios that crashed the app, none drawn again, and the crashes.
         var ended: Set<String> = []
+        var crashes: [CrashReport] = []
         devices: for (at, device) in classes.enumerated() {
             scenarios: for scenario in catalog.scenarios where !ended.contains(scenario.id) {
                 for variant in drawable where variant.platform == device && !unscaled.contains(variant) && !unread.contains(where: { $0.variant == variant.id }) {
@@ -91,6 +94,7 @@ public enum Captures {
                     let said = "tide-host: session \(session(scenario.id, named, store)): scenario \(scenario.id), variant \(variant.id), device \(variant.platform)"
                     // A scenario already named is owed whatever comes of it.
                     var retried = crashed[scenario.id] != nil
+                    var crashedOnce = false
                     while true {
                         log("\(said): opening")
                         let start = Monotonic.now()
@@ -107,31 +111,38 @@ public enum Captures {
                                                       reason: "variant \(variant.id) is drawn on \(variant.platform), which the project's library could not read a run of: its TideScene predates this host's. Run `tide-xcode upgrade <dir>`, then capture again"))
                                 break
                             }
-                            let why: Relaunch?
-                            do { why = try host.relaunched() } catch let launch {
+                            guard let why = host.stopped else { throw HostError.refused("\(error). \(finished(captures))") }
+                            var again = !retried
+                            var fault = "\(error)"
+                            if case .ended(let crash) = why {
+                                let known = crashedOnce || crashes.contains { $0.frames == crash?.frames }
+                                let blame = crash?.blame ?? "the crash is the app's"
+                                if known { (again, fault) = (false, "\(fault). It crashed so before: \(blame)") }
+                                log(Mark(.draw, crash: "scenario \(scenario.id), variant \(variant.id), \(variant.platform): crashed the \(host.platform.rawValue) host"
+                                    + (known ? " again: \(blame); " : again ? ", drawing it once more: " : ": ") + (crash?.summary ?? "\(error)")).line)
+                                crashedOnce = true
+                                if let crash { crashes.append(crash) }
+                            }
+                            do { try host.relaunch() } catch let launch {
                                 guard !captures.isEmpty else { throw launch }
                                 // Those before it lack the classes after this one.
                                 let left = at + 1 < classes.count ? catalog.scenarios[...] : catalog.scenarios.drop(while: { $0.id != scenario.id })
                                 for left in left where crashed[left.id] == nil {
-                                    crashed[left.id] = "\(left.id == scenario.id ? "\(said): \(error); " : "")not drawn: \(launch)"
+                                    crashed[left.id] = "\(left.id == scenario.id ? "\(said): \(fault); " : "")not drawn: \(launch)"
                                 }
                                 break devices
                             }
-                            switch why {
-                            case .hung?, .killed?:
-                                if !retried {
-                                    retried = true
-                                    log("\(said): launched the host again, retrying it once")
-                                    continue
-                                }
-                                if crashed[scenario.id] == nil { crashed[scenario.id] = "\(said): \(error), after retrying it once" }
-                            case .ended?:
-                                crashed[scenario.id] = "\(error)"
+                            if again {
+                                retried = true
+                                log("\(said): launched the host again, retrying it once")
+                                continue
+                            }
+                            if case .ended = why {
+                                crashed[scenario.id] = fault
                                 ended.insert(scenario.id)
                                 continue scenarios
-                            case nil:
-                                throw HostError.refused("\(error). \(finished(captures))")
                             }
+                            if crashed[scenario.id] == nil { crashed[scenario.id] = "\(said): \(error), after retrying it once" }
                             break
                         }
                     }
@@ -140,6 +151,8 @@ public enum Captures {
         }
         let manifest = Manifest(prototype: catalog.prototype, revision: host.revision, host: host.platform.rawValue, captures: captures,
                                 uncovered: refused + unscaled.map(Captures.unscaled) + unread, failing: failing(catalog, captures), crashed: crashed)
+        // No picture made it where every scenario crashed.
+        try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         try encoder.encode(Stamped(manifest, by: hostBuild)).write(to: out.appendingPathComponent("manifest.json"))
         return manifest
     }

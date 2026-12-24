@@ -4,6 +4,7 @@
       "approximations" : [
         "text drawn at the Mac's text size"
       ],
+      "barCleared" : false,
       "beyond" : {
         "above" : 12,
         "below" : 640,

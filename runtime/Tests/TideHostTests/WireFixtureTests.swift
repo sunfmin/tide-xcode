@@ -37,7 +37,7 @@ final class WireFixtureTests: XCTestCase {
         try check("screenshots.json", Stamped(Samples.taken, by: Samples.hostBuild))
         try check("screenshots-plan.json", Samples.plan)
         try check("module-fault.json", ModuleFault(library: 1, host: 2...3))
-        try check("mark.json", Mark(.lease, of: "iPhone", drawn: 3, total: 120, at: 1.5))
+        try check("mark.json", Mark(.lease, of: "iPhone", drawn: 3, total: 120, crash: "scenario detail, variant mac, Mac: crashed the macOS host", at: 1.5))
     }
 
     /// No fixture is left that no sample writes: a command removed here is
@@ -159,7 +159,7 @@ enum Samples {
         ],
         approximations: ["text drawn at the Mac's text size"], runtime: runtime, undrawn: ["an alert"],
         beyond: Beyond([.init(shown: .zero, above: 0, below: 10, right: 2400), .init(shown: .zero, above: 12.4, below: 640)]), mapless: true,
-        sideways: [[0, 600, 393, 152]], roleless: ["thread.valley"], past: ["task-9"]
+        sideways: [[0, 600, 393, 152]], barCleared: false, roleless: ["thread.valley"], past: ["task-9"]
     )
     static let uncovered = Uncovered(variant: "mac-light", platform: "Mac", reason: "only a macOS host renders macOS")
 

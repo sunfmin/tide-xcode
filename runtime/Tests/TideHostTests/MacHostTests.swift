@@ -153,6 +153,45 @@ final class MacHostTests: XCTestCase {
         }
     }
 
+    /// A scene that crashes its host, the starter's opened item: the log
+    /// marks each crash as it comes, with its scenario, variant and report,
+    /// it is drawn once more and no more, and the second crash is said to be
+    /// the app's, at its own frame. Another scenario crashing alike is not
+    /// drawn again, and the list, which does not, is drawn.
+    func testASceneThatCrashesIsMarkedAtOnceAndDrawnOnceMore() throws {
+        let out = IOSHostTests.scratch
+        defer { try? FileManager.default.removeItem(at: out) }
+        let copy = try Self.built(IOSHostTests.copy(of: IOSHost.runtimePackage.deletingLastPathComponent().appendingPathComponent("templates/app")))
+        let screens = copy.appendingPathComponent("Sources/TideStarterApp/Screens.swift")
+        let text = try String(contentsOf: screens, encoding: .utf8)
+        let row = "                Section {\n                    doneness(item)"
+        XCTAssertTrue(text.contains(row), row)
+        try text.replacingOccurrences(of: row, with: "                let _: Int = { () -> Int in fatalError(\"drawn to crash\") }()\n" + row)
+            .write(to: screens, atomically: true, encoding: .utf8)
+        let renamed = try HostCopy()
+        defer { renamed.remove() }
+        let host = try MacHost(Builder(package: copy, product: "TideStarterScenes"), executable: renamed.executable,
+                               scratch: out.appendingPathComponent("scratch"))
+        defer { host.close() }
+        let mac = Variant("mac", platform: "Mac", width: 880, height: 560)
+        var log: [String] = []
+        let manifest = try Captures.write(host, to: out, variants: [mac], scenarios: ["list-loaded", "detail", "detail-end"], log: { log.append($0) })
+        let crashes = log.compactMap { (try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any])?["crash"] as? String }
+        let said = log.joined(separator: "\n")
+        XCTAssertEqual(manifest.captures.map(\.scenario), ["list-loaded"], said)
+        XCTAssertEqual(Set(manifest.crashed.keys), ["detail", "detail-end"], said)
+        XCTAssertEqual(crashes.count, 3, "detail twice, detail-end once: \(said)")
+        guard crashes.count == 3 else { return }
+        for (crash, scenario) in zip(crashes, ["detail", "detail", "detail-end"]) {
+            XCTAssertTrue(crash.hasPrefix("scenario \(scenario), variant mac, Mac: crashed the macOS host"), crash)
+            XCTAssertTrue(crash.contains("EXC_") && crash.contains("report: \(CrashReport.directory.path)/\(renamed.executable.lastPathComponent)-"), crash)
+        }
+        XCTAssertTrue(crashes[0].contains("drawing it once more"), crashes[0])
+        for blamed in [crashes[1], crashes[2], manifest.crashed["detail"] ?? ""] {
+            XCTAssertNotNil(blamed.range(of: "the crash is the app's, at `[^`]*ItemDetailScreen\\.body", options: .regularExpression), blamed)
+        }
+    }
+
     /// The composer `tide-xcode help screens` gives a conversation, compiled
     /// as printed into the starter: its field has a name VoiceOver reads, in
     /// the variant's language as its prompt is, and is the Mac's 20 pt tall,
@@ -199,9 +238,10 @@ final class MacHostTests: XCTestCase {
             return host.handle(command)
         }
         func watch(_ changed: @escaping @MainActor (ReloadReport) -> Void) {}
-        func relaunched() throws -> Relaunch? {
+        var stopped: Stop? { host.stopped }
+        func relaunch() throws {
             host.patience = patience
-            return try host.relaunched()
+            try host.relaunch()
         }
     }
 
