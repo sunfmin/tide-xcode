@@ -8,7 +8,7 @@ The host gives the window's title the line it has in an app running in the varia
 
 A title whose glyphs still run more than a point past a view of the title bar that clips them is `truncated`, `cut` at that edge, `top`, `bottom`, `left` or `right`: the app cuts it too. The rule names the title and what an app can do; `help scripts` says why.
 
-A title too long for its bar, which AppKit ends in an ellipsis, is `truncated` with no `cut`. AppKit's field says so (`expansionFrame`), not the picture: the title's accessibility frame is the bar's 52 pt, in which no one line is told.
+A title too long for its bar, which AppKit ends in an ellipsis, is `truncated` with no `cut`. AppKit's field says so (`expansionFrame`), not the picture: the title's accessibility frame is the bar's 52 pt, in which no one line is told. The rule lets it go where something else in the window shows the name whole, as the opened item's row does; a title has no width or text size an app can give it, so elsewhere its fix is the content or a shorter title. A title `cut` at an edge warns either way: it loses letters, not its end.
 
 ## Measured
 
