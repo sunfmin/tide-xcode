@@ -20,3 +20,12 @@ Shelf sends photos from an iPhone to a digital picture frame in someone's home. 
 - From no account, `testSend`, `testShowing`, `testRemove`: refused, "Sign in to reach your frame. Tap Sign In below.", `testSignedOut`.
 - From offline, `testSend`, `testRemove`: a way through, it waits and is done once the phone is back, `testQueued`.
 - From offline, `testShowing`: another way, the last photo known is shown with its hour, `testQueued`.
+
+## Assumptions
+
+- Assumed [concept]: the frame takes a photo sent by a phone that never met its maker's app.
+- Approach: the phone sends the photo straight to the frame over Wi-Fi.
+- Rests on it: `testSend`, `testRemove`.
+- If false: the app cannot reach the frames people already own.
+- Trial: a script that sends one JPEG to a frame bought in a shop.
+- Instead: a card the app writes and the person puts in the frame.

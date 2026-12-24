@@ -25,7 +25,7 @@ async test "check reads the starting points of a directory with no manifest, bui
   let exe = binary()
   let (code, out) = tide(exe, ["check", frame_app])
   assert_eq((code, field(out, "steps")), (0, []), msg=out.stringify())
-  guard field(out, "warnings") is Array([String(only)]) else {
+  guard field(out, "warnings") is Array([String(only), ..]) else {
     fail(out.stringify())
   }
   assert_true(only.contains("no `tide-xcode.json`"), msg=only)

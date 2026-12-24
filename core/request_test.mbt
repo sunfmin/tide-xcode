@@ -26,6 +26,7 @@ test "every request reads back from its JSON" {
     Check(dir="Todo", no_build=false),
     Check(dir="Todo", no_build=true),
     Starts(dir="Todo"),
+    Reconsider(dir="Todo"),
     Clean(dir="Todo"),
     Evidence(dir="Todo", platforms=[]),
     Evidence(dir="Todo", platforms=[MacOS, IPadOS]),

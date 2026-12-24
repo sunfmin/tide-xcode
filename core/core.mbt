@@ -113,6 +113,10 @@ pub(all) enum Request {
   /// `tide-xcode starts <dir>`: the starting points a fresh reviewer names,
   /// and those the design plan does not answer (ADR 0163).
   Starts(dir~ : String)
+  /// `tide-xcode reconsider <dir>`: whether a fresh reviewer keeps, changes or
+  /// drops each approach that failed its trial or met a second fault, kept in
+  /// the design plan (ADR 0168).
+  Reconsider(dir~ : String)
   /// `tide-xcode clean <dir>`: removes the project's build products.
   Clean(dir~ : String)
   /// `tide-xcode evidence <dir> [--platform <platform>]…`: captures the
@@ -570,7 +574,7 @@ pub impl @help.Table for Refusal with fn help(self) {
     ReviewerUnavailable =>
       "No independent review could be had: there is none, or it does not start, fails, runs past its limit, is at its account's usage limit, or answers no verdict on this request. The change stays blocked; nothing stands in for the review."
     BadProject =>
-      "The manifest, or `new`'s options, declare what a project cannot have, or (`check`, `starts`) the design plan's core tasks are not the app's own or its starting points are not whole: each fault names one thing and what it may be."
+      "The manifest, or `new`'s options, declare what a project cannot have, or (`check`, `starts`, `reconsider`) the design plan's core tasks are not the app's own, its starting points or assumptions are not whole, or a core task is called integrated on an open assumption: each fault names one thing and what it may be."
     NotEmpty =>
       "`new`'s directory exists and holds something: `new` writes only into a directory that is missing or empty, so it never overwrites anything. Run `upgrade` on a project `new` made."
     NotAProject =>
@@ -696,8 +700,9 @@ pub(all) enum Answer {
   /// `doctor`'s answer: each finding with its fix, and the reviewer
   /// `review run` starts, none when there is none.
   Doctor(findings~ : FixedArray[Finding], reviewer~ : String?)
-  /// `reviewer`'s answer, the reviewer's own, and `starts`', made of two of
-  /// them: its JSON text (`moon prove` cannot read a `Json` here).
+  /// `reviewer`'s answer, the reviewer's own, `starts`' and `reconsider`'s,
+  /// made of such answers, and `inspect`'s of a directory with no manifest:
+  /// its JSON text (`moon prove` cannot read a `Json` here).
   Replied(String)
   /// `guidance`'s answer: the entries matched, of the catalog's total.
   Guidance(entries~ : FixedArray[@design.Entry], total~ : Int32)
@@ -750,6 +755,8 @@ pub(all) enum Answer {
     undrawn~ : FixedArray[@project.Undrawn],
     /// Each core flow's integration, as the approval package judged it.
     integration~ : FixedArray[Integration],
+    /// Where the design plan's assumptions stand, as JSON text.
+    assumptions~ : String,
   )
   /// `upgrade --rollback`'s answer: what was put back, removed, and kept
   /// because it was edited since.

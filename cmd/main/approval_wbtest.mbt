@@ -464,6 +464,22 @@ async test "inspect opens a core flow only on the pinned owner's signed verdicts
     redeclare(dir, "owner_key", Json::string(@base64.encode(owner.der)))
     let now = integration(exe, dir, v.file(), captures)
     assert_eq(now.get("complete-item"), Some(("open", [], 0)))
+    // Approved, and resting on what nobody has seen work: closed (ADR 0168).
+    let plan = "\{dir}/design/plan.md"
+    let text = @fs.read_text(plan)
+    let write = text => @fs.write_text(plan, text, create_mode=CreateOrTruncate)
+    write(
+      text.replace(
+        old="- Nothing assumed:",
+        new="- Assumed [task]: a tick reaches the watch.\n- Rests on it: `complete-item`.\n- Was:",
+      ),
+    )
+    guard integration(exe, dir, v.file(), captures).get("complete-item")
+      is Some(("closed", [why], 0)) else {
+      fail("open on an open assumption")
+    }
+    assert_true(why.contains("a tick reaches the watch"), msg=why)
+    write(text)
     guard now.get("add-item") is Some(("closed", why, 1)) else {
       fail("add-item open: \{now.keys().collect().join(", ")}")
     }

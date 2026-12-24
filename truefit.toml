@@ -1925,6 +1925,36 @@ source = "docs/adr/0163-the-plan-names-where-people-start.md:7"
 check = ["test what the starting points say is held to its form: each kind placed, a pair at most, a reason, an end that says what is missing"]
 
 [[promise]]
+name = "an-open-assumption-is-not-integrated"
+says = "`tide-xcode check` refuses a core task called integrated while an assumption it rests on is open, and `inspect` keeps its core flow closed whatever the owner approved."
+source = "docs/adr/0168-the-riskiest-assumption-is-tried-first.md:9"
+check = ["test a core task called integrated is refused while what it rests on is open or settled by a fake, and passes on a real result or the owner's word", "test inspect lists the open assumption of a directory with no manifest and check refuses its task called integrated until a real result or the owner's word", "test inspect opens a core flow only on the pinned owner's signed verdicts, and keeps it closed on forged, stale and insufficient ones"]
+
+[[promise]]
+name = "only-the-real-thing-settles-an-assumption"
+says = "A result of the real thing settles an assumption, or the owner's acceptance in their words; one of a fixture, a fake or a document settles nothing."
+source = "docs/adr/0168-the-riskiest-assumption-is-tried-first.md:9"
+check = ["test a core task called integrated is refused while what it rests on is open or settled by a fake, and passes on a real result or the owner's word"]
+
+[[promise]]
+name = "the-riskiest-assumption-is-listed-first"
+says = "`tide-xcode inspect` lists the open ones, first what would change the concept, then a task, then a screen."
+source = "docs/adr/0168-the-riskiest-assumption-is-tried-first.md:7"
+check = ["test what is open is listed in the order to try it, the one that changes the design most first, until it is settled or dropped"]
+
+[[promise]]
+name = "a-second-fault-asks-for-a-fresh-call"
+says = "A failed real result, or a second fault in one approach since it was last answered, makes `check` refuse until `tide-xcode reconsider` has asked a fresh call to keep, change or drop the approach."
+source = "docs/adr/0168-the-riskiest-assumption-is-tried-first.md:11"
+check = ["test a second fault in one approach asks for the fresh call and the first does not, a failed assumption does at once", "test reconsider asks a fresh call of an approach that met a second fault, keeps its answer in the plan, and asks nobody after the first"]
+
+[[promise]]
+name = "the-fresh-call-is-not-told-the-authors-ranking"
+says = "The call is given the brief, the tasks, what was seen and the alternatives, never the author's ranking."
+source = "docs/adr/0168-the-riskiest-assumption-is-tried-first.md:11"
+check = ["test the fresh call is told the task, the results and the alternatives, and its answer is kept under each assumption of the approach"]
+
+[[promise]]
 name = "check-refuses-a-plan-without-its-signature-interaction"
 says = "Once the Brief is the app's own, `tide-xcode check` refuses with `bad_project` a plan whose core tasks name no signature interaction, or name for it one of the starter's to-do flows (`list-loaded`, `detail`, `edit-item` and the rest), which perform no app's signature."
 source = "docs/adr/0091-the-signature-interaction-is-a-core-task.md:9"
