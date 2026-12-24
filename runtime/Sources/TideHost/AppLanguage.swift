@@ -47,7 +47,7 @@ enum AppLanguage {
     #if os(macOS)
     private static let faceLeft = "text SwiftUI draws from no string catalog, such as a formatted date, is in the typeface of the host's language, not the variant's"
     #else
-    private static let faceLeft = "a formatted date SwiftUI draws, and a toolbar button's text, may be in the typeface of the host's language, not the variant's; a bar's title and a picker's value are in the style of the variant's language, and may be of another cut than an app set to it shows"
+    private static let faceLeft = "a formatted date SwiftUI draws, and a toolbar button's text, may be in the typeface of the host's language, not the variant's; a picker's value is in the style of the variant's language, and may be of another cut than an app set to it shows"
     #endif
 
     /// Set on the main thread; a word looked up off it reads it too.
@@ -154,9 +154,21 @@ enum AppLanguage {
     /// in no header: a text style's is its process's without it (macOS 27.3).
     private static let spoken = NSFontDescriptor.AttributeName("CTFontDescriptorLanguageAttribute")
     #else
-    /// Gives what `window` draws the face of `locale`'s language.
+    /// Gives what `window` draws the face of `locale`'s language. By the
+    /// trait alone UIKit sets a bar's title in another cut of Nastaliq than
+    /// an app run in Urdu does, its first گ cut flat at the label's side;
+    /// by the language said on the words, in the app's own (iOS 27.3).
     static func give(_ window: UIWindow, _ locale: Locale) {
-        window.traitOverrides.typesettingLanguage = hasFaceOfItsOwn(locale) ? locale.language.inItsCode : nil
+        let own = hasFaceOfItsOwn(locale) ? locale.language.inItsCode : nil
+        window.traitOverrides.typesettingLanguage = own
+        guard let own else { return }
+        let every = UINavigationBar.appearance(), bars = UINavigationBar.appearance(for: UITraitCollection { $0.typesettingLanguage = own })
+        /// What the app gives every bar's, and has given this language's.
+        func said(_ every: [NSAttributedString.Key: Any]?, _ given: [NSAttributedString.Key: Any]?) -> [NSAttributedString.Key: Any] {
+            (every ?? [:]).merging(given ?? [:]) { $1 }.merging([.languageIdentifier: own.minimalIdentifier]) { $1 }
+        }
+        bars.largeTitleTextAttributes = said(every.largeTitleTextAttributes, bars.largeTitleTextAttributes)
+        bars.titleTextAttributes = said(every.titleTextAttributes, bars.titleTextAttributes)
     }
     #endif
 }

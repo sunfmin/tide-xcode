@@ -54,12 +54,14 @@ private struct LocaleTypesetting: ViewModifier {
 
     #if os(iOS)
     /// The same room for the titles UIKit draws, which no modifier reaches:
-    /// in the bars made from now on in `language`, and no other's.
+    /// in the bars made from now on in `language`, and no other's. And the
+    /// language on their words, which gives them the Nastaliq an app run in
+    /// it has: by the trait alone a first گ is cut flat at the title's side.
     private func giveTitlesRoom(in language: Locale.Language) {
         let line = NSMutableParagraphStyle()
         line.lineHeightMultiple = Self.nastaliqLine
         func room(_ own: [NSAttributedString.Key: Any]?, foot: CGFloat) -> [NSAttributedString.Key: Any] {
-            (own ?? [:]).merging([.paragraphStyle: line, .baselineOffset: foot]) { $1 }
+            (own ?? [:]).merging([.paragraphStyle: line, .baselineOffset: foot, .languageIdentifier: language.minimalIdentifier]) { $1 }
         }
         let every = UINavigationBar.appearance()
         let own = UINavigationBar.appearance(for: UITraitCollection { $0.typesettingLanguage = language })

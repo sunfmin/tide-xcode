@@ -366,6 +366,17 @@ final class IOSHostTests: XCTestCase {
         }
     }
 
+    /// How wide the dark ink in `frame` is, and how tall in its last point
+    /// on the right, in points: a stroke's tip, or the flat of one cut.
+    static func ink(_ pixels: Pixels, _ frame: [Double]) -> (width: Double, tip: Double)? {
+        func inked(_ x: Double, _ y: Double, _ height: Double) -> Bool {
+            pixels.within(x: x, y: y, width: 1, height: height).contains { max($0.red, $0.green, $0.blue) < 0.4 }
+        }
+        let columns = stride(from: frame[0].rounded(.down), to: frame[0] + frame[2], by: 1).filter { inked($0, frame[1], frame[3]) }
+        guard let first = columns.first, let last = columns.last else { return nil }
+        return (last - first, 0.5 * Double(stride(from: frame[1], to: frame[1] + frame[3], by: 0.5).filter { inked(last, $0, 0.5) }.count))
+    }
+
     /// The starter with the opened item in an inspector, as in `help design`'s wide layout.
     static func copyWithDetailInspector() throws -> URL {
         let starter = IOSHost.runtimePackage.deletingLastPathComponent().appendingPathComponent("templates/app")

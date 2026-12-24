@@ -631,6 +631,8 @@ let scripts_topic : @help.Topic = @help.Topic::new(
     #|## Scripts taller than a Mac window's title
     #|
     #|macOS sets a window's title on the line of the person's first language, and cuts what is taller. On a Mac in Urdu, Burmese, Khmer or Tibetan the line is taller than on one in English, and those titles are whole; a capture draws each locale's own. What a person wrote in another script than the variant's, a Burmese name in an English window, loses its feet in the app and in the capture, and `truncated` says so on `navigation-title` (`cut` is `top` or `bottom`). No modifier gives a title a font or a line. Where such names are likely, give `.navigationTitle` the app's own words ("Item") and draw the name as a heading in the content: a SwiftUI `Text` draws past its line.
+    #|
+    #|macOS also clips a title where its line ends. In Nastaliq the stroke of a گ or ک that begins it, or stands second, reaches past that end, so in a window laid out right to left گیا reads لیا, in the app and in the capture, and `truncated` names the side (`cut` is `left` or `right`). Begin such a title with an en space, U+2002, on the Mac: in the catalog's words for that locale, or `.navigationTitle(Text(verbatim: "\u{2002}" + name))` for a name a person wrote. A no-break space is too narrow. An iPhone's title has room for the stroke, and drops the space.
   ),
 )
 
