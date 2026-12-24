@@ -2660,6 +2660,12 @@ source = "docs/adr/0149-what-a-person-wrote-is-in-the-apps-language.md:11"
 check = ["test TypesettingTests/testTheLanguagesSaidAreThoseTheSystemDrawsTheirOwnWay"]
 
 [[promise]]
+name = "a-name-with-its-chevron-keeps-the-face-of-its-locale"
+says = "the name of a drawing's part with its chevron is `TideScene`'s `OpeningName`, which says it, so that no app writes the join."
+source = "docs/adr/0149-what-a-person-wrote-is-in-the-apps-language.md:15"
+check = ["test TypesettingTests/testANameWithItsChevronIsInTheFaceItHasAlone"]
+
+[[promise]]
 name = "help-scripts-says-the-line-that-typesets-in-the-locale"
 says = "`help scripts` says why, and the line an app that already exists adds."
 source = "docs/adr/0149-what-a-person-wrote-is-in-the-apps-language.md:13"

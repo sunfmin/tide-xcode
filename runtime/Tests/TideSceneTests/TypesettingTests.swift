@@ -12,21 +12,27 @@ final class TypesettingTests: XCTestCase {
         return try XCTUnwrap(ImageRenderer(content: shown).cgImage?.dataProvider?.data) as Data
     }
 
-    /// Words drawn as they are and a string catalog's are in one face in
-    /// each locale whose language draws its script its own way, one the
-    /// system has no face of its own for (`nan-Hant`) too.
-    @MainActor
-    func testWordsAsTheyAreAreInTheFaceOfTheCatalogsBesideThem() throws {
+    /// A string catalog whose `words` are `drawn`'s in each locale, and where
+    /// it is, for the caller to remove.
+    private func catalog(_ drawn: [String: String]) throws -> (URL, Bundle) {
         let strings = FileManager.default.temporaryDirectory.appendingPathComponent("tide-typesetting-\(UUID().uuidString).bundle")
-        defer { try? FileManager.default.removeItem(at: strings) }
-        var drawn = ["ur": "پتنگ کی ڈور", "ks": "پتنگ کی ڈور", "bg": "здравей"]
-        for locale in ["zh-Hans", "zh-Hant", "zh-HK", "ja", "ko", "nan-Hant"] { drawn[locale] = "骨直，。" }
         for (locale, words) in drawn {
             let table = strings.appendingPathComponent("\(locale).lproj")
             try FileManager.default.createDirectory(at: table, withIntermediateDirectories: true)
             try "\"words\" = \"\(words)\";\n".write(to: table.appendingPathComponent("Localizable.strings"), atomically: true, encoding: .utf8)
         }
-        let catalog = try XCTUnwrap(Bundle(url: strings))
+        return (strings, try XCTUnwrap(Bundle(url: strings)))
+    }
+
+    /// Words drawn as they are and a string catalog's are in one face in
+    /// each locale whose language draws its script its own way, one the
+    /// system has no face of its own for (`nan-Hant`) too.
+    @MainActor
+    func testWordsAsTheyAreAreInTheFaceOfTheCatalogsBesideThem() throws {
+        var drawn = ["ur": "پتنگ کی ڈور", "ks": "پتنگ کی ڈور", "bg": "здравей"]
+        for locale in ["zh-Hans", "zh-Hant", "zh-HK", "ja", "ko", "nan-Hant"] { drawn[locale] = "骨直，。" }
+        let (strings, catalog) = try catalog(drawn)
+        defer { try? FileManager.default.removeItem(at: strings) }
         for (locale, words) in drawn {
             XCTAssertEqual(
                 try pixels(Text(verbatim: words).typesetInItsLocale(), locale),
@@ -43,6 +49,22 @@ final class TypesettingTests: XCTestCase {
             let language = Locale(identifier: id).language
             let code = try XCTUnwrap(language.inItsCode.languageCode, id)
             XCTAssertEqual(Locale.Language(identifier: code.identifier).maximalIdentifier, language.maximalIdentifier, id)
+        }
+    }
+
+    /// A name with its chevron after it is drawn as the string catalog's same
+    /// words so joined, which keep their language: what a view says around the
+    /// join is lost, and leaves the name in the other face.
+    @MainActor
+    func testANameWithItsChevronIsInTheFaceItHasAlone() throws {
+        let names = ["ur": "پتنگ کی ڈور", "ks": "پتنگ کی ڈور", "zh-Hans": "骨直，。", "ko": "骨直，。", "bg": "здравей"]
+        let (strings, catalog) = try catalog(names.mapValues { $0 + "\u{2060}\u{00A0}" })
+        defer { try? FileManager.default.removeItem(at: strings) }
+        let chevron = Text(Image(systemName: "chevron.forward")).font(.caption2.weight(.semibold))
+        for (locale, name) in names {
+            let drawn = try pixels(OpeningName(name: name), locale)
+            XCTAssertEqual(drawn, try pixels(Text("words", bundle: catalog) + chevron, locale), locale)
+            XCTAssertNotEqual(drawn, try pixels((Text(verbatim: name + "\u{2060}\u{00A0}") + chevron).typesetInItsLocale(), locale), locale)
         }
     }
 

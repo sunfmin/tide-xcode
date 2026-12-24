@@ -2808,8 +2808,9 @@ async test "help screens says how a part of a drawing shows that it opens, on ea
   let parts = said[:said.find("\n## ").unwrap()].to_owned()
   for
     line in [
-      @review.opening_name_sign, "struct OpeningName: View", "- iPhone, and iPhone Duo folded:",
-      "- iPad, Mac and iPhone Duo unfolded:", "never the only sign", "gone after the first press",
+      @review.opening_name_sign, "`OpeningName(name: mark.name)`, `TideScene`'s",
+      "- iPhone, and iPhone Duo folded:", "- iPad, Mac and iPhone Duo unfolded:",
+      "never the only sign", "gone after the first press",
     ] {
     assert_true(parts.contains(line), msg=line)
   }
@@ -3033,7 +3034,8 @@ async test "help scripts says why what a person wrote is drawn in another langua
       "Urdu, Kashmiri and Punjabi in Pakistan write the Arabic script in Nastaliq",
       "Bulgarian, Serbian, Bashkir and Yakut", "`Text(verbatim:)`, what a person wrote, carries none",
       "End the root view with `.typesetInItsLocale()`", "an app that already exists adds that line after its `upgrade`",
-      "`.typesettingLanguage(locale.language)`", "For Punjabi in Pakistan declare `pa-Aran`, not `pa-Arab`",
+      "`.typesettingLanguage(locale.language)`", "`Text(verbatim: name).typeset(in: locale) + Text(Image(systemName: \"star\"))`",
+      "For Punjabi in Pakistan declare `pa-Aran`, not `pa-Arab`",
     ] {
     assert_true(said.contains(line), msg=line)
   }

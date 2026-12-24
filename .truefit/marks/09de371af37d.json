@@ -1,5 +1,0 @@
-{
-  "mark": "not",
-  "sentence": "In a hosted screen (iOS 27.3 simulator), the locale's language said as it is comes back from the trait as `pa-Guru-IN` for `pa-Aran` and `zh-Hans-CN` for `zh-Hant` and `zh-HK`: the row and the title are drawn in that face, and only a view outside them in its own.",
-  "source": "docs/adr/0149-what-a-person-wrote-is-in-the-apps-language.md:19"
-}
