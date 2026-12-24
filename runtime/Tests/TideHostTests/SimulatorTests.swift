@@ -1153,6 +1153,12 @@ final class SimulatorTests: XCTestCase {
         try capture("NastaliqWords()", declared: NastaliqWords.source, besides: nastaliq, NastaliqWords.check)
     }
 
+    /// A text a `TextRenderer` draws is a `text`, judged, on iPhone and iPad,
+    /// as on the Mac. Opt in as the tests above.
+    func testATextARendererDrawsIsATextAndAPictureWithANameIsNone() throws {
+        try capture("RenderedTexts()", declared: RenderedTexts.source, whole: true, RenderedTexts.check)
+    }
+
     /// Beside an open inspector on iPhone Duo's inner display, a sideways
     /// row's words its `.clipped()` room cuts, or that lie under the
     /// inspector's glass, have no color to judge; those in the room, and the

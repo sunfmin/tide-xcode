@@ -150,6 +150,31 @@ struct Drawings {
     /// Whether `layer` is one SwiftUI draws words in.
     static func drawsWords(_ layer: CALayer) -> Bool { wordLayers.contains(String(describing: type(of: layer))) }
 
+    /// Those of the layers `drawn`, each with its frame, that a text framed
+    /// `frame`, joining `count` texts, has a `TextRenderer` draw its words
+    /// in, and, of one text, the box of them:
+    /// SwiftUI draws such a text in a layer of the kind a `Canvas` has (macOS
+    /// 27.3), told from a picture as it sets words and draws nothing else.
+    /// The frame is no such box: it takes in the renderer's `displayPadding`,
+    /// and the lines beside it there, so the layers nearest its middle are
+    /// the text's. None of a text the system draws, and of a picture.
+    @MainActor
+    static func rendered(in frame: CGRect, joining count: Int, of drawn: [(frame: CGRect, layer: CALayer)]) -> (layers: [CALayer], box: CGRect?) {
+        func aside(_ box: CGRect) -> CGFloat { hypot(box.midX - frame.midX, box.midY - frame.midY) }
+        let own = drawn.filter { isRendered($0.layer) && !Evidence.own([$0.frame], in: frame).isEmpty && DrawnFonts.setsWordsAlone($0.layer) }
+            .sorted { aside($0.frame) < aside($1.frame) }.prefix(count)
+        return (own.map(\.layer), count == 1 ? own.first?.frame : nil)
+    }
+
+    /// Whether RenderBox draws `layer`: a `Canvas`, or a `TextRenderer`'s text.
+    static func isRendered(_ layer: CALayer) -> Bool { String(describing: type(of: layer)) == "RBDrawingLayer" }
+
+    /// Draws `layer` into `context`: RenderBox's draws itself only as it
+    /// renders, any other of words as it is asked to draw.
+    static func draw(_ layer: CALayer, in context: CGContext) {
+        if isRendered(layer) { layer.render(in: context) } else { layer.draw(in: context) }
+    }
+
     /// Where a button framed `frame` draws its label's one symbol, of the
     /// layers `drawn`, each with its frame: the one in it that draws a
     /// symbol (`drawsSymbol`), every other a ground it stands on or a ring
@@ -265,7 +290,7 @@ struct Drawings {
               let data = context.data else { return [] }
         context.scaleBy(x: scale, y: scale)
         context.translateBy(x: -box.minX, y: -box.minY)
-        layer.draw(in: context)
+        draw(layer, in: context)
         var points: [CGPoint] = []
         for row in 0..<height {
             for column in 0..<width where data.load(fromByteOffset: row * context.bytesPerRow + column * 4 + 3, as: UInt8.self) > 0 {
@@ -296,10 +321,11 @@ extension Drawings {
     private static let twoLines: CGFloat = 24
 
     /// The part of each shown in the layer `root`, as `inScene` places a
-    /// rect of its points, but of those under a layer of `covered`.
+    /// rect of its points, but of those under a layer of `covered`. The
+    /// layers `rendered` draw words, though of a picture's kind (`rendered`).
     @MainActor
-    init(under root: CALayer, besides covered: [CALayer] = [], inScene: (CGRect) -> CGRect = { $0 }) {
-        var covering = Covering(root: root)
+    init(under root: CALayer, besides covered: [CALayer] = [], rendered: [CALayer] = [], inScene: (CGRect) -> CGRect = { $0 }) {
+        var covering = Covering(root: root, rendered: rendered)
         var drawn: [CALayer] = []
         // `edge` is what `clip` bounds along the axes no scroll view on the
         // way scrolls: a text past it is cut (`Words.cut`).
@@ -309,11 +335,12 @@ extension Drawings {
             let name = String(describing: type(of: layer)), shown = rect.intersection(clip)
             let place = covering.place(of: layer, in: place)
             covering.draw(layer, shown: shown, in: place)
-            if Drawings.pictureLayers.contains(name) {
+            let isRendered = rendered.contains { $0 === layer }
+            if Drawings.pictureLayers.contains(name), !isRendered {
                 if !shown.isEmpty { pictures.append(inScene(shown)) }
                 return
             }
-            if Drawings.drawsWords(layer) {
+            if isRendered || Drawings.drawsWords(layer) {
                 if !shown.isEmpty {
                     let ink = Drawings.ink(of: layer).map { layer.convert($0, to: root) }
                     let cut = edge.contains(rect) ? nil : ink.flatMap { Drawings.cut($0, by: edge, inScene: inScene) }
@@ -321,6 +348,7 @@ extension Drawings {
                                        scroll: place.scroll.map(inScene), ink: ink.map { inScene($0).intersection(inScene(shown)) } ?? .null, cut: cut))
                     drawn.append(layer)
                 }
+                if isRendered { return }
             } else if Drawings.isPath(layer) {
                 if !shown.isEmpty, !Drawings.isBezel(layer) { shapes.append(inScene(shown)) }
             } else if layer.contents != nil || layer.backgroundColor != nil, !shown.isEmpty, !Drawings.cutsGlass(layer) {
