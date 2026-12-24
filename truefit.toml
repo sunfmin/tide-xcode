@@ -1467,6 +1467,12 @@ source = "docs/adr/0053-a-picture-in-a-control.md:17"
 check = ["test EvidenceTests/testALabelledCanvasIsAnImageNotText, SimulatorTests/testALabelledCanvasIsCapturedAsAnImage"]
 
 [[promise]]
+name = "a-rendered-text-is-a-text"
+says = "A `Text` drawn by a `TextRenderer` stays a `text`, its heading kept, and is judged as any other."
+source = "docs/adr/0156-a-text-a-renderer-draws-is-a-text.md:7"
+check = ["test MacCanvasInkTests/testATextARendererDrawsIsATextAndAPictureWithANameIsNone, SimulatorTests/testATextARendererDrawsIsATextAndAPictureWithANameIsNone"]
+
+[[promise]]
 name = "evidence-draws-the-platforms-named"
 says = "`evidence --platform` draws only the platforms named, and runs no host the others need."
 source = "docs/adr/0042-partial-evidence.md:7"
@@ -2648,27 +2654,33 @@ source = "docs/adr/0149-what-a-person-wrote-is-in-the-apps-language.md:7"
 check = ["test TypesettingTests/testTheLanguagesSaidAreThoseTheSystemDrawsTheirOwnWay"]
 
 [[promise]]
+name = "the-language-is-said-whole-in-its-code"
+says = "The language is said whole in its code: `pa-PK` as the code, not `pa` with a region beside it."
+source = "docs/adr/0149-what-a-person-wrote-is-in-the-apps-language.md:9"
+check = ["test TypesettingTests/testTheCodeSaidAloneIsTheWholeLanguage"]
+
+[[promise]]
 name = "the-languages-typeset-their-own-way-are-the-systems"
 says = "A test compares them with every locale the system has, and is red when an update adds or drops one."
-source = "docs/adr/0149-what-a-person-wrote-is-in-the-apps-language.md:9"
+source = "docs/adr/0149-what-a-person-wrote-is-in-the-apps-language.md:11"
 check = ["test TypesettingTests/testTheLanguagesSaidAreThoseTheSystemDrawsTheirOwnWay"]
 
 [[promise]]
 name = "nastaliq-has-the-room-its-strokes-need"
 says = "In a locale read in Nastaliq `.typesetInItsLocale()` gives each line 1.2 times the system's height, all of it above the words, and room under them, so that their strokes are in the text's own box."
-source = "docs/adr/0156-nastaliq-has-the-room-its-strokes-need.md:7"
+source = "docs/adr/0157-nastaliq-has-the-room-its-strokes-need.md:7"
 check = ["test TypesettingTests/testNastaliqsStrokesAreInTheTextsBox", "test MacHostTests/testNastaliqsStrokesAreInTheirWordsBoxesInTheStarterOnTheMac"]
 
 [[promise]]
 name = "a-name-with-its-chevron-keeps-the-face-of-its-locale"
 says = "the name of a drawing's part with its chevron is `TideScene`'s `OpeningName`, which says it, so that no app writes the join."
-source = "docs/adr/0149-what-a-person-wrote-is-in-the-apps-language.md:13"
+source = "docs/adr/0149-what-a-person-wrote-is-in-the-apps-language.md:15"
 check = ["test TypesettingTests/testANameWithItsChevronIsInTheFaceItHasAlone"]
 
 [[promise]]
 name = "help-scripts-says-the-line-that-typesets-in-the-locale"
 says = "`help scripts` says why, and the line an app that already exists adds."
-source = "docs/adr/0149-what-a-person-wrote-is-in-the-apps-language.md:11"
+source = "docs/adr/0149-what-a-person-wrote-is-in-the-apps-language.md:13"
 check = ["test help scripts says why what a person wrote is drawn in another language's face, and the line an app that exists adds, which help design leads to"]
 
 [[promise]]

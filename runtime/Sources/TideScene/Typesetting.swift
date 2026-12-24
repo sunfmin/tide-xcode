@@ -45,9 +45,9 @@ private struct LocaleTypesetting: ViewModifier {
     func body(content: Content) -> some View {
         let nastaliq = locale.language.script == .arabicNastaliq
         #if os(iOS)
-        let _ = nastaliq ? giveTitlesRoom(in: locale.language) : ()
+        let _ = nastaliq ? giveTitlesRoom(in: locale.language.inItsCode) : ()
         #endif
-        content.typesettingLanguage(locale.language, isEnabled: locale.language.drawsItsOwnWay)
+        content.typesettingLanguage(locale.language.inItsCode, isEnabled: locale.language.drawsItsOwnWay)
             .transformEnvironment(\._lineHeightMultiple) { if nastaliq { $0 = Self.nastaliqLine } }
             .baselineOffset(nastaliq ? nastaliqFoot : 0)
     }
@@ -78,6 +78,15 @@ extension Locale.Language {
         .cyrillic: ["ba", "bg", "sah", "sr"], // Bashkir, Bulgarian, Yakut, Serbian
         .devanagari: ["mr"], // Marathi
     ]
+
+    /// This language with its script and region in its code: `pa-PK` as the
+    /// code, not `pa` in Pakistan. UIKit's trait of the language to typeset
+    /// in, which a list's row and a bar's title are drawn from, keeps the
+    /// code alone (iOS 27.3): `pa-Aran` is Gurmukhi's Punjabi there, and
+    /// `zh-Hant` Simplified Chinese.
+    package var inItsCode: Locale.Language {
+        Locale.Language(languageCode: Locale.LanguageCode(minimalIdentifier))
+    }
 
     fileprivate var drawsItsOwnWay: Bool {
         guard let script, let languageCode else { return false }

@@ -1,4 +1,4 @@
-# 0156 · Nastaliq has the room its strokes need
+# 0157 · Nastaliq has the room its strokes need
 
 Accepted 2026-12-24, Claude for Felix, from the QA trial of 0.1.227 (an app in `en` and `pa-Aran`): 10 of its first review's 13 warnings were strokes cut flat at a text's box, or drawn over a button's edge or the next line. It extends [ADR 0149](0149-what-a-person-wrote-is-in-the-apps-language.md).
 
@@ -25,7 +25,7 @@ With the room a line reaches 1.56 above, and at body size 0.63 under on the Mac 
 
 `.lineHeight(.multiple(factor:))`, the public way: it puts the line's top 1.0 em over the baseline, lower than the system's, so a tall stroke is cut more, and it replaces the room above.
 
-A `TextRenderer` with padding, as the trial's app had: a capture reads its text as an image, so its heading is lost and no rule judges it.
+A `TextRenderer` with padding, as the trial's app had: it draws the strokes past the text's box and gives the box no room, so a button's edge and the next text still meet them, and a control's label so drawn is judged by no rule of color ([ADR 0156](0156-a-text-a-renderer-draws-is-a-text.md)).
 
 `.baselineOffset` for the room above: it is in points, not in proportion, and a symbol beside the words then stands higher than they do by all of it.
 

@@ -41,6 +41,17 @@ final class TypesettingTests: XCTestCase {
         }
     }
 
+    /// UIKit tells a list's row and a bar's title the language's code alone
+    /// (iOS 27.3): the code said is the whole language, its script and its
+    /// region in it, for every locale the system has.
+    func testTheCodeSaidAloneIsTheWholeLanguage() throws {
+        for id in Locale.availableIdentifiers + ["pa-Aran", "ks-Aran", "nan-Hant"] {
+            let language = Locale(identifier: id).language
+            let code = try XCTUnwrap(language.inItsCode.languageCode, id)
+            XCTAssertEqual(Locale.Language(identifier: code.identifier).maximalIdentifier, language.maximalIdentifier, id)
+        }
+    }
+
     /// A name with its chevron after it is drawn as the string catalog's same
     /// words so joined, which keep their language: what a view says around the
     /// join is lost, and leaves the name in the other face.

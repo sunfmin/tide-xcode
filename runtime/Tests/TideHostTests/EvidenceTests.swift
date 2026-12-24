@@ -2351,6 +2351,13 @@ final class MacCanvasInkTests: XCTestCase {
         }
     }
 
+    /// A text a `TextRenderer` draws, in the layer a `Canvas` is drawn in,
+    /// keeps its role and its heading, and is judged; a picture with a name
+    /// is an `image` still.
+    func testATextARendererDrawsIsATextAndAPictureWithANameIsNone() throws {
+        try RenderedTexts.check(elements(RenderedTexts(), height: 500), "Mac")
+    }
+
     /// The title bar's height is an inset of the page that scrolls under it:
     /// a page, or an inspector's Form, shorter than the window but taller
     /// than what the bar leaves of it scrolls, and its last row, past the
