@@ -43,6 +43,10 @@ struct Drawings {
     /// Each of `texts` a line of which a later drawing hides part of, half
     /// of the text or less, and that drawing's box (`Covering.under`).
     var under: [(words: Words, cover: CGRect)] = []
+    /// Where iOS blurs what a scroll view runs under the status bar, with no
+    /// bar of the app's there (`isEdge`): 62 points on an iPhone, 32 on an
+    /// iPad (iOS 27.2). None is found where a bar of the app's is.
+    var edges: [CGRect] = []
 
     /// A text drawn: the part of its box in view, the box whole, which the
     /// window's edge or a scroll view's may cut, and the lines it is drawn
@@ -140,7 +144,7 @@ struct Drawings {
                  behind: behind + later.behind,
                  fills: fills + later.fills.map { Fill(frame: $0.frame, over: $0.over + pictures.count, opaque: $0.opaque) },
                  shapes: shapes + later.shapes, bezels: bezels + later.bezels,
-                 overlaps: overlaps + later.overlaps, under: under + later.under)
+                 overlaps: overlaps + later.overlaps, under: under + later.under, edges: edges + later.edges)
     }
 
     /// Whether `layer` is one SwiftUI draws words in.
@@ -157,6 +161,13 @@ struct Drawings {
         let symbols = own.filter { drawsSymbol($0.layer) }
         guard symbols.count == 1, let symbol = symbols.first?.frame else { return nil }
         return own.allSatisfy { drawsSymbol($0.layer) || $0.frame.contains(symbol) && !pictureLayers.union(wordLayers).contains(String(describing: type(of: $0.layer))) } ? symbol : nil
+    }
+
+    /// Whether `layer` is the blur of a scroll view's edge effect: UIKit
+    /// keeps the effect's view at the edge at rest too, and makes it clear
+    /// where the app hides it (`.scrollEdgeEffectHidden()`) (iOS 27.2).
+    private static func isEdge(_ layer: CALayer) -> Bool {
+        layer.name == "Pocket" && layer.superlayer?.superlayer?.delegate.map { String(describing: type(of: $0)) } == "ScrollEdgeEffectView"
     }
 
     /// Whether `layer` draws an SF Symbol, in one of three ways by its size,
@@ -321,6 +332,7 @@ extension Drawings {
                     } else { shapes.append(inScene(shown)) }
                 }
             }
+            if Drawings.isEdge(layer), !shown.isEmpty { edges.append(inScene(shown)) }
             for glass in Drawings.tinted(by: layer) {
                 let shown = glass.convert(glass.bounds, to: root).intersection(clip)
                 if !shown.isEmpty { fills.append(Fill(frame: inScene(shown), over: pictures.count, opaque: true)) }

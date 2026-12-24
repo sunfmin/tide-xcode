@@ -1107,6 +1107,39 @@ final class EvidenceTests: XCTestCase {
         XCTAssertEqual(Evidence.elements([below, bar], png: redBelow, scale: 1, window: window)[0].foreground, "#FF0000", "scrolled below the bar")
     }
 
+    /// What iOS's scroll edge blurs under the status bar, with no bar in the
+    /// evidence, is not told either: black on white there read #F8F8F7 on
+    /// #CFCFCF, 1.46:1 (a QA trial of 0.1.220, iPad). The same words where
+    /// the app hides the effect, whose view stays, clear, or that scroll in
+    /// nothing, drawn over it, are; so are those below the edge.
+    @MainActor
+    func testTextScrolledUnderTheStatusBarsScrollEdgeCarriesNoColor() throws {
+        final class ScrollEdgeEffectView: NSObject, CALayerDelegate {}
+        let view = ScrollEdgeEffectView(), window = CGSize(width: 1032, height: 1376)
+        let (root, effect, group, pocket) = (CALayer(), CALayer(), CALayer(), CALayer())
+        root.frame = CGRect(origin: .zero, size: window)
+        effect.delegate = view
+        for layer in [effect, group] { layer.frame = CGRect(x: 0, y: 0, width: 1032, height: 72) }
+        pocket.frame = CGRect(x: 0, y: 0, width: 1032, height: 32)
+        pocket.name = "Pocket"
+        root.sublayers = [effect]
+        effect.sublayers = [group]
+        group.sublayers = [pocket]
+        func ink(y: Double, hidden: Bool = false, scrolls: [ObjectIdentifier] = [ObjectIdentifier(NSObject())]) throws -> String? {
+            effect.opacity = hidden ? 0 : 1
+            let line = Found(role: "text", text: "Line 5 of a long letter", frame: CGRect(x: 435.5, y: y, width: 161, height: 20.5), scrolls: scrolls)
+            // The context draws from the foot up.
+            let png = try EvidenceTests.png(width: 1032, height: 1376, ink: CGColor(srgbRed: 248 / 255, green: 248 / 255, blue: 247 / 255, alpha: 1),
+                                            in: CGRect(x: 450, y: 1376 - y - 14, width: 100, height: 4), on: CGColor(srgbRed: 207 / 255, green: 207 / 255, blue: 207 / 255, alpha: 1))
+            return Evidence.elements([line], png: png, scale: 1, window: window, drawings: Drawings(under: root))[0].foreground
+        }
+        XCTAssertNil(try ink(y: 0.5), "blurred")
+        XCTAssertNil(try ink(y: 25), "in part")
+        XCTAssertEqual(try ink(y: 0.5, hidden: true), "#F8F8F7", "the effect hidden")
+        XCTAssertEqual(try ink(y: 0.5, scrolls: []), "#F8F8F7", "drawn over it")
+        XCTAssertEqual(try ink(y: 45), "#F8F8F7", "below it")
+    }
+
     /// One window has one title: the text in its toolbar that scrolls with
     /// nothing, not an answer scrolled under it (a 2026-12-19 QA trial read
     /// one as a second `navigation-title`).
@@ -1311,14 +1344,19 @@ final class EvidenceTests: XCTestCase {
 
     /// A white PNG `width` by `height`, opaque, with `red` filled red.
     static func png(width: Int, height: Int, red: CGRect) throws -> Data {
+        try png(width: width, height: height, ink: CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1), in: red, on: CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1))
+    }
+
+    /// `ink` filling `run` on `ground`, a frame of `width` by `height` pixels.
+    static func png(width: Int, height: Int, ink: CGColor, in run: CGRect, on ground: CGColor) throws -> Data {
         let context = try XCTUnwrap(CGContext(
             data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
             space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
         ))
-        context.setFillColor(red: 1, green: 1, blue: 1, alpha: 1)
+        context.setFillColor(ground)
         context.fill(CGRect(x: 0, y: 0, width: width, height: height))
-        context.setFillColor(red: 1, green: 0, blue: 0, alpha: 1)
-        context.fill(red)
+        context.setFillColor(ink)
+        context.fill(run)
         let data = NSMutableData()
         let destination = try XCTUnwrap(CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil))
         CGImageDestinationAddImage(destination, try XCTUnwrap(context.makeImage()), nil)
