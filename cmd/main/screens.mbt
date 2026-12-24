@@ -39,18 +39,7 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|- The Mac's pointer and a hover state add to it, never the only sign: a person who has not moved the pointer sees neither.
     #|- Parts with no name in words: one line in the subject's own words where the drawing is bare ("Press the mark you see"), gone after the first press.
     #|
-    #|```swift
-    #|/// The name of a part that opens, its chevron right after its last word.
-    #|struct OpeningName: View {
-    #|    let name: String
-    #|
-    #|    var body: some View {
-    #|        // Joined to the last word, so it never starts a line of its own.
-    #|        (Text(verbatim: name + "\u{2060}\u{00A0}") + Text(Image(systemName: "chevron.forward")).font(.caption2.weight(.semibold)))
-    #|            .accessibilityLabel(Text(verbatim: name))
-    #|    }
-    #|}
-    #|```
+    #|`OpeningName(name: mark.name)`, `TideScene`'s, is that name: its chevron joined to its last word, so that it never starts a line of its own, in the font and the colour around it, VoiceOver reading the name alone, and the name in the face of the app's language. An app that already exists has it after its `upgrade`, and deletes an `OpeningName` of its own, which hides it. A join written by hand, `Text(…) + Text(Image(…))`, loses that face: `tide-xcode help scripts`.
     #|
     #|A part keeps its place, as on the real thing: a person finds it again by where it is, so a press that deals the parts into new rows loses the one they were about to press next.
     #|
