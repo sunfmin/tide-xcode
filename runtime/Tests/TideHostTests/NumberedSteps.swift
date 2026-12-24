@@ -59,13 +59,14 @@ struct NumberedSteps: View {
     static var source: String { get throws { try declared("NumberedSteps") } }
 
     /// Asserts that `elements`, a capture of it, read each step as its
-    /// fainter text reads on its own ground.
+    /// fainter text reads on its own ground: a pale one under the 4.5:1 the
+    /// rule asks, as an iPhone's sharpened edges read 3.3:1 of ink drawn at 2.
     static func check(_ elements: [Element], _ said: String, file: StaticString = #filePath, line: UInt = #line) throws {
         for ground in ["plain", "grain"] {
             for (id, reads) in [("reads", true), ("pale-words", false), ("pale-number", false)] {
                 let step = try XCTUnwrap(elements.first { $0.id == "\(ground)-\(id)" }, "\(said): \(elements)", file: file, line: line)
                 let contrast = try contrast(of: step, said, file: file, line: line)
-                if reads { XCTAssertGreaterThan(contrast, 7, "\(said): \(step)", file: file, line: line) } else { XCTAssertLessThan(contrast, 3, "\(said): \(step)", file: file, line: line) }
+                if reads { XCTAssertGreaterThan(contrast, 7, "\(said): \(step)", file: file, line: line) } else { XCTAssertLessThan(contrast, 4.5, "\(said): \(step)", file: file, line: line) }
             }
         }
     }
