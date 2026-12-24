@@ -14,10 +14,10 @@
 - An app's **signature** is the one element that shows its subject rather than names it.
 - **Evidence** is every capture the host made at one source revision. A **capture** is one screen in one state and variant, its digest, elements and height **beyond** it.
 - The **scope** is the captures added or changed (ADR 0037) since the base evidence, the last reviewed.
-- A **review request** binds the scope, the rules' findings and the guidance to a revision under one digest. The reviewer answers it with a **verdict**; `review run` keeps both in a **review record**. It is read as a **verdict request**: each capture's elements and the findings on it in a **detail** file, the findings counted by rule.
+- A **review request** binds the scope, the rules' findings and the guidance to a revision under one digest. The reviewer answers it with a **verdict**; `review run` keeps both in a **review record**. It is read as a **verdict request**: each capture's elements and the findings on it in a **detail** file.
 - An **Error** is a deterministic violation of a mandatory rule. A **Warning** is corrected or explained. A **Review** item is the reviewer's judgment with its evidence. An **explanation** records why a Warning may stay.
-- A **standing** finding is the last record's on an unchanged capture; **restatement** asks which others repeat it or each other.
-- A **comparison** asks the reviewer which of a changed capture and its **approved** one is better, in one order. Orders agreeing by a clear **margin** settle it better or worse; else a **tie**, the owner's. A **critique** is the owner's one-line reason for rejecting, commenting on or revising a capture, recalled for like ones.
+- A **standing** finding is the last record's on an unchanged capture; **restatement** asks which others repeat it or each other; **reconciliation**, which object to an earlier fix.
+- A **comparison** asks the reviewer which of a changed capture and its **approved** one is better, in one order. Orders agreeing by a clear **margin** settle it better or worse; else a **tie**, the owner's. A **critique** is the owner's one-line reason for rejecting, commenting on or revising a capture.
 - A **run** is a prototype's state on its deterministic world: clock, identifiers, fixtures and pending work.
 - A **host** renders one platform's screens natively, loading a prototype's library and drawing its runs: an **iOS host** iOS and iPadOS, the **macOS host** macOS alone. The macOS host is a macOS process that draws offscreen. The iOS host is an iOS app on a Mac with Apple silicon, signed for development and relaunched on each rebuild. Both are tide-xcode's own, never a project's.
 - The **host build** is the host tide-xcode built from the runtime it carries, named by its version and the runtime's digest; each record a host writes names it in `host_build`.
@@ -26,7 +26,7 @@
 - A **leased simulator** is an iOS simulator the iOS host's captures draw in, leased from simhangar's pool for one device class, one lease a run at a time, and released as its host closes (ADR 0074). Its captures count for its own family's screens (ADR 0017).
 - The **runtime** is what draws a host's sessions, as the iOS host's app measures it at launch: its system, idiom, screen, and whether its text grows with the text size.
 - An **uncovered** variant is one another host owes: named, never drawn by the host at hand.
-- An **uncovered** scenario is one whose drawing ended its host's app: named in the evidence with the crash, none of it drawn from there on.
+- An **uncovered** scenario is one that crashed its host again: named in the evidence with the crash, none of it drawn from there on.
 - A **failed** platform is one whose host captured nothing at an `evidence` run: named in the evidence with the host's failure, none of it drawn, the others' captures kept, and the last captures its host completed kept apart.
 - **Partial** evidence names each platform **left out**: no change passes on it.
 - A **draft** captures named scenarios and variants, to confirm a fix: no review reads it.

@@ -2176,11 +2176,41 @@ final class MacCanvasInkTests: XCTestCase {
         try LitButtons.check(elements(LitButtons(), height: 700), "Mac")
     }
 
+    /// A button's words over a blurred patch are read as they are drawn
+    /// wherever the box of the drawing above them ends in their first line,
+    /// never as the patch under its letters.
+    func testWordsOverABlurredPatchAreNeverReadAsThePatch() throws {
+        _ = NSApplication.shared
+        Accessibility.enable()
+        let variant = Variant("mac", platform: "Mac", width: 400, height: 700, dark: false)
+        let canvas = Canvas(variant, whole: false)
+        defer { canvas.close() }
+        canvas.place(NSHostingView(rootView: HaloButtons().variant(variant)))
+        let found = canvas.found(), png = try canvas.png().png, drawn = canvas.drawings
+        for into in stride(from: 0.0, through: 18, by: 1) {
+            var drawings = drawn
+            drawings.pictures = try drawn.pictures.map { picture in
+                let first = try XCTUnwrap(drawn.words.filter { $0.midY > picture.midY }.min { $0.minY < $1.minY })
+                return CGRect(x: picture.minX, y: picture.minY, width: picture.width, height: first.minY + into - picture.minY)
+            }
+            try HaloButtons.check(Evidence.elements(found, png: png, scale: 2, window: canvas.size, drawings: drawings), "\(into) pt into the first line")
+        }
+    }
+
     /// A text that runs onto another ground is read on the one it shows
     /// least on, and has no color where its words may be lost in it; a
     /// shape clear of its words, or a sky that runs, changes nothing.
     func testWordsThatRunOntoADrawingAreReadOnIt() throws {
         try KiteNotes.check(elements(KiteNotes(), height: 400), "Mac")
+    }
+
+    /// Characters whose strokes fill more of a line than letters do are read
+    /// on the ground they stand on, never on their own strokes; a line of
+    /// them that runs onto a shape still is read on it.
+    func testDenseCharactersAreNoGroundOfTheirOwn() throws {
+        for dark in [true, false] {
+            try DenseWords.check(elements(DenseWords(dark: dark), dark: dark, height: 500), dark ? "Mac dark" : "Mac light")
+        }
     }
 
     /// A button's words are read for an ellipsis where their letters are

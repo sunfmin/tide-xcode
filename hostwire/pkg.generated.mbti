@@ -63,6 +63,7 @@ pub(all) struct Capture {
   beyond : Beyond?
   mapless : Bool?
   sideways : Array[Array[Double]]?
+  bar_cleared : Bool?
   roleless : Array[String]?
   past : Array[String]?
 }
@@ -228,6 +229,7 @@ pub(all) struct Mark {
   at : Double
   drawn : Int32?
   total : Int32?
+  crash : String?
 }
 
 #derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)

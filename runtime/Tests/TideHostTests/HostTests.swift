@@ -612,10 +612,15 @@ final class HostTests: XCTestCase {
         canvas.place(view)
         show(Bar())
         XCTAssertFalse(canvas.window.titlebarAppearsTransparent)
+        XCTAssertEqual(canvas.barCleared, false)
         show(Bar(visibility: .hidden))
         XCTAssertTrue(canvas.window.titlebarAppearsTransparent)
+        XCTAssertEqual(canvas.barCleared, true)
+        show(Bar(color: .blue))
+        XCTAssertEqual(canvas.barCleared, true, "a color of its own")
         show(Bar())
         XCTAssertFalse(canvas.window.titlebarAppearsTransparent)
+        XCTAssertEqual(canvas.barCleared, false)
         canvas.window.titlebarAppearsTransparent = true
         show(Bar())
         XCTAssertTrue(canvas.window.titlebarAppearsTransparent, "set by the content itself")
@@ -628,6 +633,7 @@ final class HostTests: XCTestCase {
             let canvas = Canvas(variant, whole: false)
             defer { canvas.close() }
             canvas.place(view)
+            XCTAssertEqual(canvas.barCleared, view is NSHostingView<Text> ? false : nil)
             return Canvas.approximations(of: variant).contains { $0.contains("toolbarBackground") }
         }
         XCTAssertTrue(told(NSView()))
@@ -1030,6 +1036,37 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(elements.filter(\.misfits).map(\.id), ["name", "bed", "joined"], "\(elements.filter { ids.contains($0.id) })")
     }
 
+    /// A text combining others is broken by a word of one of them, never by
+    /// the comma its label puts between two, which it does not draw: a label
+    /// over a shorter value, "Inside" over "None", each whole in a frame as
+    /// wide as the wider (a 2026-12-24 QA trial of 0.1.223), is not. One
+    /// whose "Strawberries" is drawn "Strawb/erries" is, over its value or
+    /// under its label, close to it or far.
+    func testAMacTextCombiningTextsIsBrokenOnlyInsideAWordOfOne() throws {
+        Accessibility.enable()
+        let canvas = Canvas(Variant("mac", platform: "Mac", width: 600, height: 500), whole: false)
+        defer { canvas.close() }
+        func fact(_ label: String, _ value: String, spacing: CGFloat = 2) -> some View {
+            VStack(alignment: .leading, spacing: spacing) {
+                Text(verbatim: label).font(.subheadline)
+                Text(verbatim: value).font(.body)
+            }.fixedSize(horizontal: false, vertical: true).accessibilityElement(children: .combine)
+        }
+        canvas.place(NSHostingView(rootView: VStack(alignment: .leading, spacing: 12) {
+            fact("Inside", "None").accessibilityIdentifier("inside")
+            fact("For", "Us").accessibilityIdentifier("for")
+            fact("Size", "M").accessibilityIdentifier("size")
+            fact("Inside", "Strawberries").frame(width: 60, alignment: .leading).accessibilityIdentifier("value")
+            fact("Strawberries", "None").frame(width: 50, alignment: .leading).accessibilityIdentifier("label")
+            fact("Inside", "Strawberries", spacing: 40).frame(width: 60, alignment: .leading).accessibilityIdentifier("apart")
+        }.frame(width: 600, height: 500)))
+        for _ in 0..<5 { canvas.turn() }
+        let ids = ["inside", "for", "size", "value", "label", "apart"]
+        let elements = Evidence.elements(canvas.found(), png: try canvas.png(opaque: true).png, scale: 2, window: CGSize(width: 600, height: 500), drawings: canvas.drawings).filter { ids.contains($0.id) }
+        XCTAssertEqual(elements.map(\.id), ids, "\(elements)")
+        XCTAssertEqual(elements.filter { $0.broken == true }.map(\.id), ["value", "label", "apart"], "\(elements)")
+    }
+
     /// A button labelled by `.accessibilityLabel` is judged in the font it
     /// draws, which the Mac does not say: it says such a label in its
     /// system's 13 pt regular, as Peenar's bed `item-11` of a QA trial of
@@ -1102,7 +1139,9 @@ final class HostTests: XCTestCase {
 
     /// A readout combined with its words for VoiceOver keeps its figure's
     /// size beside its words' (Kapoaka's 96 pt numeral over lines of 17 and
-    /// 15 pt, a QA trial of 0.1.197); a text of one size says it once.
+    /// 15 pt, a QA trial of 0.1.197); a text of one size says it once. So
+    /// does a button under a label of its own: its name's size, over a
+    /// smaller line or alone, never that of the chevron joined to it.
     func testAMacReadoutCombinedWithItsWordsKeepsItsFiguresSize() throws {
         Accessibility.enable()
         let canvas = Canvas(Variant("mac", platform: "Mac", width: 600, height: 400), whole: false)
@@ -1114,12 +1153,20 @@ final class HostTests: XCTestCase {
                 Text(verbatim: "7 of 12 in the pot").font(.system(size: 15))
             }.accessibilityElement(children: .combine).accessibilityIdentifier("readout")
             Text(verbatim: "Other Pots").font(.system(size: 15)).accessibilityIdentifier("plain")
+            ForEach(["lined", "named"], id: \.self) { id in
+                Button {} label: {
+                    VStack(alignment: .leading) {
+                        Text(verbatim: "Grenadine\u{2060}\u{00A0}").font(.system(size: 34, weight: .semibold)) + Text(Image(systemName: "chevron.forward")).font(.system(size: 20))
+                        if id == "lined" { Text(verbatim: "3 cups left").font(.system(size: 15)) }
+                    }
+                }.buttonStyle(.plain).accessibilityLabel(Text(verbatim: "Grenadine")).accessibilityIdentifier(id)
+            }
         }.frame(width: 600, height: 400)))
         for _ in 0..<5 { canvas.turn() }
         let elements = Evidence.elements(canvas.found(), png: try canvas.png(opaque: true).png, scale: 2, window: CGSize(width: 600, height: 400), drawings: canvas.drawings)
-        let texts = elements.filter { ["readout", "plain"].contains($0.id) }
-        XCTAssertEqual(texts.map(\.points), [15, 15], "\(elements)")
-        XCTAssertEqual(texts.map(\.largest), [96, nil], "\(elements)")
+        let texts = elements.filter { ["readout", "plain", "lined", "named"].contains($0.id) }
+        XCTAssertEqual(texts.map(\.points), [15, 15, 15, 34], "\(elements)")
+        XCTAssertEqual(texts.map(\.largest), [96, nil, 34, nil], "\(elements)")
     }
 
     /// A label's run said in a font its control draws keeps it, and one
@@ -1134,6 +1181,34 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(fonts?.map(\.points), [20, 15, 15])
         XCTAssertNil(DrawnFonts.drawing(said: [bold, drawn], shown: [bold, drawn]))
         XCTAssertNil(DrawnFonts.drawing(said: [said], shown: []))
+    }
+
+    /// The font of a symbol inline in a control's text is none of its
+    /// words': a name in 15 pt semibold joined to an 11 pt chevron, over a
+    /// line in 15 pt and a chevron alone, their size set around them, is
+    /// read in 15 pt, not in the chevron's, written left to right or right
+    /// to left, whose chevron the PDF does not say is one.
+    func testASymbolInlineInALabelGivesItsWordsNoFont() throws {
+        Accessibility.enable()
+        let canvas = Canvas(Variant("mac", platform: "Mac", width: 600, height: 400), whole: false)
+        defer { canvas.close() }
+        let chevron = Text(Image(systemName: "chevron.forward")).font(.system(size: 11, weight: .semibold))
+        let names = ["latin": "Haji Parwan", "dari": "حبیب · ۲۷ قوس"]
+        canvas.place(NSHostingView(rootView: VStack {
+            ForEach(names.sorted { $0.key < $1.key }, id: \.key) { id, name in
+                Button {} label: {
+                    VStack(alignment: .trailing) {
+                        (Text(verbatim: name + "\u{2060}\u{00A0}") + chevron).fontWeight(.semibold)
+                        Text(verbatim: "Jan 8")
+                        chevron
+                    }.font(.system(size: 15))
+                }.buttonStyle(.plain).accessibilityLabel(Text(verbatim: name + ", Jan 8")).accessibilityIdentifier(id)
+            }
+        }.frame(width: 600, height: 400)))
+        for _ in 0..<5 { canvas.turn() }
+        let found = canvas.found().filter { names.keys.contains($0.id ?? "") }
+        XCTAssertEqual(found.map(\.font?.points), [15, 15], "\(found)")
+        XCTAssertEqual(found.map(\.largest), [15, 15], "\(found)")
     }
 
     /// The lines a flipped layer draws are read top to bottom, wherever its
@@ -1415,6 +1490,16 @@ final class HostTests: XCTestCase {
             }
             for session in ["en", "ar"] { ok(HostCommand(.close, session: session)) }
         }
+    }
+
+    /// A Mac app started with `-AppleLanguages` alone runs left to right in
+    /// any language: a right-to-left capture says what turns it.
+    func testARightToLeftMacCaptureSaysWhatTurnsTheAppsWindow() {
+        let said = ["ur", "ar", "en"].map { locale in
+            Canvas.approximations(of: Variant("mac-\(locale)", platform: "Mac", width: 800, height: 600, locale: locale))
+                .contains { $0.contains("-AppleTextDirection YES") }
+        }
+        XCTAssertEqual(said, [true, true, false])
     }
 
     /// The window's title, drawn by AppKit, and a field's text, Arabic or

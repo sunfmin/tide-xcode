@@ -4,23 +4,23 @@ let line : String =
   #|{"id":"AD-900","group":"g","topic":"t","platform":"通用","sourceKind":"指南","method":"人工","guidance":"do","check":"look","url":"https://developer.apple.com/design/x","section":"X · y"}
 
 ///|
-test "the built catalog reads whole: 227 entries from 76 pages: the survey, the taste entries, iPhone Duo and the bar" {
+test "the built catalog reads whole: 229 entries from 77 pages: the survey, the taste entries, iPhone Duo, the bar and a drawing's numbers and acts" {
   // `jq -s '[length, (map(.url | split("#")[0]) | unique | length)]'
-  // design/apple.jsonl` answered [142,52] on the survey, [207,67] with taste, [219,69] with iPhone Duo, [227,76] with the bar.
+  // design/apple.jsonl` answered [142,52] on the survey, [207,67] with taste, [219,69] with iPhone Duo, [227,76] with the bar, [228,77] with a drawing true to its numbers, [229,77] with the acts of its parts.
   let entries = @design.catalog()
   assert_eq(@design.problems(), [])
-  assert_eq(entries.length(), 227)
-  assert_eq(@design.pages(entries), 76)
+  assert_eq(entries.length(), 229)
+  assert_eq(@design.pages(entries), 77)
 }
 
 ///|
 test "recommendations, review requirements and technical restrictions stay apart" {
-  // jq counts by sourceKind: 指南 117, 审核 22, 技术 15, 品味 73.
+  // jq counts by sourceKind: 指南 117, 审核 22, 技术 15, 品味 75.
   let entries = @design.catalog()
   assert_eq(@design.select(entries, kind=Recommendation).length(), 117)
   assert_eq(@design.select(entries, kind=ReviewRequirement).length(), 22)
   assert_eq(@design.select(entries, kind=TechnicalRestriction).length(), 15)
-  assert_eq(@design.select(entries, kind=Taste).length(), 73)
+  assert_eq(@design.select(entries, kind=Taste).length(), 75)
   assert_eq(
     @design.find(entries, "AD-100").map(e => e.kind()),
     Some(ReviewRequirement),
@@ -150,12 +150,12 @@ test "a catalog line that breaks a rule is named by its line and its fault" {
 ///|
 test "select narrows by platform, kind, method, group and id" {
   let entries = @design.catalog()
-  // jq: 192 entries are 通用 or name macOS; 192 通用 or name iOS.
+  // jq: 194 entries are 通用 or name macOS; 194 通用 or name iOS.
   let mac = @design.select(entries, platform=MacOS)
-  assert_eq(mac.length(), 192)
+  assert_eq(mac.length(), 194)
   assert_true(@design.find(mac, "AD-069") is Some(_))
   assert_true(@design.find(mac, "AD-068") is None)
-  assert_eq(@design.select(entries, platform=IOS).length(), 192)
+  assert_eq(@design.select(entries, platform=IOS).length(), 194)
   assert_eq(
     @design.select(entries, platform=MacOS, kind=ReviewRequirement).length(),
     22,
@@ -319,6 +319,40 @@ test "AD-173 has a Mac toolbar's command that no symbol says show its words, and
       "没有符号能一眼说清的命令", "直接显示文字标题", "只显示文字的按钮不算违反本条",
     ] {
     assert_true(said.contains(words), msg="\{words}: \{said}")
+  }
+}
+
+///|
+test "AD-228 names what a drawing of numbers must hold and what it is not for, on every platform, and asks no rubric question, whose no is a review" {
+  guard @design.find(@design.catalog(), "AD-228") is Some(entry) else {
+    fail("no AD-228")
+  }
+  assert_eq(entry.platforms(), ["iOS", "iPadOS", "macOS"])
+  assert_eq(entry.question(), None)
+  for
+    words in [
+      "同一屏的同一种数里", "较大的绝不画得比较小的低、短或小",
+      "明显不同的数不画成一样", "标签相撞时挪标签", "记号留在它的数上",
+      "差别小到画不出的数不算",
+    ] {
+    assert_true(entry.guidance().contains(words), msg=words)
+  }
+}
+
+///|
+test "AD-229 names the words that say what a press on a drawing's part changes, how long they stay and what it is not for, on every platform, and asks no rubric question, whose no is a review" {
+  guard @design.find(@design.catalog(), "AD-229") is Some(entry) else {
+    fail("no AD-229")
+  }
+  assert_eq(entry.platforms(), ["iOS", "iPadOS", "macOS"])
+  assert_eq(entry.question(), None)
+  for
+    words in [
+      "静止的屏上有看得见的字", "每种显示屏、每个字号", "第一次按过之后都在",
+      "两者静止时就分得开", "没有字的小图形都不算", "系统标准控件",
+      "按下只会打开的部分",
+    ] {
+    assert_true(entry.guidance().contains(words), msg=words)
   }
 }
 

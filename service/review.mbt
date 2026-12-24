@@ -597,7 +597,9 @@ async fn examine(
 /// of them; once it has answered, one more is asked which of its findings
 /// restate them, and of a verdict in parts, another which of the rest
 /// restate each other; before both, which of its warnings their elements'
-/// own words or an earlier fix contradict, of a completed record's new ones too.
+/// own words or an earlier fix contradict, and after the restatement, which
+/// of its findings object to an earlier fix, of a completed record's new ones
+/// too.
 async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
   let last = match last {
     Some(path) =>
@@ -682,6 +684,7 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
     let mut restated = []
     let mut joined = []
     let mut refuted = []
+    let mut reconciled = []
     let mut settled = []
     let mut compared : (Array[@review.Preference?], Array[@review.Uncompared]) = (
       [],
@@ -725,9 +728,6 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
               )
             }
           }
-          if lacked is Some(_) {
-            return
-          }
           let restating = (question : @review.Restatement, name : String) => {
             ask_twice(
               reviewer,
@@ -738,11 +738,42 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
               json => question.read(json),
             ).unwrap_or([])
           }
-          if last is Some(last) &&
+          if lacked is None &&
+            last is Some(last) &&
             @review.Restatement::new(answer, captures~, plan~, last~)
             is Some(question) {
             say("review run: asking which findings restate standing ones")
             restated = restating(question, "restatement")
+          }
+          if last is Some(last) &&
+            @review.Reconciliation::new(
+              answer,
+              captures~,
+              plan~,
+              last~,
+              restated~,
+              refuted~,
+            )
+            is Some(question) {
+            say(
+              "review run: asking which findings object to what an earlier review asked for",
+            )
+            reconciled = ask_twice(
+              reviewer,
+              question.text,
+              input="\{dir}/reconciliation.json",
+              question="the reconciliation question",
+              answer="reconciled list",
+              json => question.read(json),
+            ).unwrap_or([])
+            for r in reconciled {
+              say(
+                "review run: \{answer.findings[r.finding].key()} objects to what an earlier review asked for, «\{r.asked}», and is given one fix that meets both: \{r.why}",
+              )
+            }
+          }
+          if lacked is Some(_) {
+            return
           }
           if parts > 1 &&
             @review.Restatement::between(
@@ -806,6 +837,7 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
         preferences,
         uncompared,
         refuted~,
+        reconciled~,
         elements~,
         plan?,
       )
@@ -825,6 +857,7 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
       restated~,
       joined~,
       refuted~,
+      reconciled~,
       settled~,
       uncompared~,
       inputs~,

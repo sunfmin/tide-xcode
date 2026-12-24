@@ -12,11 +12,13 @@ A heading with no figure above it, or nothing under it, is the screen's, compare
 
 An inspector's heading is compared with what the inspector holds, told by width, so text scrolled past the foot is still its column's. The content's heading is still compared with all the window's text. (Amended 2026-12-22, Claude for Felix, from the QA trial of 0.1.198.)
 
-An element that joins several texts, as a readout and its words for VoiceOver (`.accessibilityElement(children: .combine)`), is told by its largest text's size: the host writes it as `largest` beside `points`, which stay the smallest's, as contrast asks ([ADR 0039](0039-text-as-drawn.md)). Read by `points`, a 96 pt readout so joined was 15 pt, no figure, and the section under it warned. (Amended 2026-12-22, Claude for Felix, from the QA trial of 0.1.197.)
+An element that joins several texts, as a readout and its words for VoiceOver (`.accessibilityElement(children: .combine)`), is told by its largest text's size: the host writes it as `largest` beside `points`, which stay the smallest's, as contrast asks ([ADR 0039](0039-text-as-drawn.md)). (Amended 2026-12-22, Claude for Felix, from the QA trial of 0.1.197.)
 
-A heading in a side column, with content under it there, heads a section too, compared with what is under it in that column alone. A column is what shares its width; it is a side one where text stands wholly before it, on the leading side, and none of its own above its first heading. No container tells it: the host reports none for a plain stack. The leading column's heading may be the screen's, so it stays compared with all text. (Amended 2026-12-24, Claude for Felix, from the QA trial of 0.1.218: the review asked for the header trait on two such headings, and the rule then warned of them.)
+A heading in a side column, with content under it there, heads a section too, compared with what is under it in that column alone. A column is what shares its width; it is a side one where text stands wholly before it, on the leading side, and none of its own above its first heading. No container tells it: the host reports none for a plain stack. The leading column's heading may be the screen's, so it stays compared with all text. (Amended 2026-12-24, Claude for Felix, from the QA trial of 0.1.218.)
 
 The count of a capture's text sizes takes both, `points` and `largest`: by `points` alone a page of six sizes read as four. (Amended 2026-12-24, Claude for Felix, from the QA trial of 0.1.218.)
+
+A button's label is a figure too, where its words are drawn: its `largest` is the largest text the control draws, which a label set by `.accessibilityLabel` does not say. The section under it ends at the screen's next line, text set as one above the first heading and further from the row over it than the section's rows are apart. (Amended 2026-12-24, Claude for Felix, from the QA trial of 0.1.222.)
 
 ## Rejected
 

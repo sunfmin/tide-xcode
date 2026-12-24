@@ -494,6 +494,30 @@ test "project.yml has a target per edition and platform, iPhone and iPad in one"
 }
 
 ///|
+test "every app target declares each of the manifest's locales as the app's own" {
+  let m = @project.Manifest::{
+    ..manifest(),
+    locales: ["en", "ur", "pt-BR"],
+    editions: ["main", "cn"],
+  }
+  let files = @project.files(m, system())
+  guard files.iter().find_first(f => f.path == "App/Info.plist") is Some(info) else {
+    fail("no App/Info.plist")
+  }
+  let declared = info.content
+    .split("<string>")
+    .drop(1)
+    .map(s => s.split("</string>").head().unwrap().to_owned())
+    .collect()
+  assert_eq(declared, ["en", "ur", "pt-BR"])
+  let named = @project.project_yaml(m)
+    .split("INFOPLIST_FILE: App/Info.plist\n")
+    .count() -
+    1
+  assert_eq(named, @project.targets(m).length())
+}
+
+///|
 test "the template's DesignTokens.swift and its test are what its design system writes" {
   let system = @tokens.read(
     @json.parse(@project.template_text(@project.design_system_path)),
@@ -1379,6 +1403,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
     beyond: None,
     mapless: None,
     sideways: None,
+    bar_cleared: None,
     roleless: None,
     past: None,
   }
@@ -1496,6 +1521,7 @@ test "evidence: the hosts' captures manifests read as the evidence `review reque
           }),
           mapless: Some(true),
           sideways: Some([[0, 600, 880, 152]]),
+          bar_cleared: Some(true),
           presentation: { focus: None, scroll: Some("add"), },
         },
       ]),
@@ -1508,7 +1534,14 @@ test "evidence: the hosts' captures manifests read as the evidence `review reque
     @review.Evidence::read(mirrored, "the evidence")
     .captures()
     .map(c => {
-      (c.right_to_left, c.beyond, c.mapless, c.sideways.length(), c.scroll)
+      (
+        c.right_to_left,
+        c.beyond,
+        c.mapless,
+        c.sideways.length(),
+        c.scroll,
+        c.bar_cleared,
+      )
     }),
     [
       (
@@ -1517,8 +1550,9 @@ test "evidence: the hosts' captures manifests read as the evidence `review reque
         true,
         1,
         Some("add"),
+        Some(true),
       ),
-      (false, None, false, 0, None),
+      (false, None, false, 0, None, None),
     ],
   )
   let bare = @hostwire.Capture::{
@@ -2095,7 +2129,14 @@ test "the package's own workspace, the one Xcode writes, is the project's and ke
 ///|
 test "a run's phases add up to its seconds, each from its mark to the next" {
   let mark = (phase : @hostwire.Phase, at : Double) => {
-    let m : @hostwire.Mark = { phase, of: None, at, drawn: None, total: None, }
+    let m : @hostwire.Mark = {
+      phase,
+      of: None,
+      at,
+      drawn: None,
+      total: None,
+      crash: None,
+    }
     m
   }
   let run = [

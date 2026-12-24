@@ -170,6 +170,8 @@ async test "an upgrade after a manifest change rewrites what it owns and keeps e
     @fs.write_text(screens, mine, create_mode=CreateOrTruncate)
     redeclare(dir, "editions", ["main", "cn"])
     redeclare(dir, "build", 2)
+    redeclare(dir, "locales", ["en", "zh-Hans", "ur"])
+    never_written(dir, "App/Info.plist")
     let (code, out) = tide(exe, ["upgrade", dir, "--dry-run"])
     assert_eq(code, 0)
     assert_eq(actions(out).get("project.yml"), Some("update"))
@@ -181,6 +183,9 @@ async test "an upgrade after a manifest change rewrites what it owns and keeps e
     assert_true(yaml.contains("Todo-cn-iOS:"))
     assert_true(yaml.contains("CURRENT_PROJECT_VERSION: \"2\""))
     assert_eq(@fs.read_text(screens), mine)
+    assert_true(
+      @fs.read_text("\{dir}/App/Info.plist").contains("<string>ur</string>"),
+    )
     let (_, out) = tide(exe, ["upgrade", dir])
     assert_eq(@fs.read_text(screens), mine)
     assert_true(
@@ -362,7 +367,7 @@ async test "check runs a fresh project's checks green, timing each; a broken Swi
     let dir = "\{scratch}/Mac"
     let (code, out) = tide(exe, [
       "new", dir, "--name", "Mac", "--bundle-id", "com.example.mac", "--platforms",
-      "macos",
+      "macos", "--locales", "en,ur",
     ])
     assert_eq(code, 0, msg=out.stringify())
     built_as_starter(dir)
@@ -381,6 +386,10 @@ async test "check runs a fresh project's checks green, timing each; a broken Swi
     let app = "\{dir}/.build/tide/DerivedData/Build/Products/Debug/Mac.app/Contents"
     assert_true(@fs.exists("\{app}/Resources/AppIcon.icns"))
     assert_true(@fs.read_text("\{app}/Info.plist").contains("AccentColor"))
+    // And the manifest's locales as its own, in which the system offers it.
+    assert_true(
+      @fs.read_text("\{app}/Info.plist").contains("<string>ur</string>"),
+    )
     let model = "\{dir}/Sources/MacApp/Model.swift"
     @fs.write_text(
       model,
@@ -962,12 +971,26 @@ async fn mac(exe : String, root : String) -> String {
 /// recording it as tide-xcode's own: what an older template wrote.
 async fn as_written(dir : String, path : String, text : String) -> Unit {
   @fs.write_text("\{dir}/\{path}", text, create_mode=CreateOrTruncate)
+  reledger(dir, files => files[path] = Json::string(@project.digest(text)))
+}
+
+///|
+/// The project at `dir` as a tide-xcode that never wrote `path` left it:
+/// no such file, and none in its ledger.
+async fn never_written(dir : String, path : String) -> Unit {
+  @fs.remove("\{dir}/\{path}")
+  reledger(dir, files => files.remove(path))
+}
+
+///|
+/// The ledger of the project at `dir`, its files' digests changed by `edit`.
+async fn reledger(dir : String, edit : (Map[String, Json]) -> Unit) -> Unit {
   let ledger = "\{dir}/.tide/ledger.json"
   guard @json.parse(@fs.read_text(ledger)) is Object(o) &&
     o.get("files") is Some(Object(files)) else {
     fail("no ledger")
   }
-  files[path] = Json::string(@project.digest(text))
+  edit(files)
   @fs.write_text(
     ledger,
     Json::object(o).stringify(),

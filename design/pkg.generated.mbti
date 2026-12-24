@@ -70,6 +70,7 @@ pub struct Entry {
   section : String
 }
 pub fn Entry::applies(Self, Platform) -> Bool
+pub fn Entry::guidance(Self) -> String
 pub fn Entry::how(Self) -> Method
 pub fn Entry::id(Self) -> String
 pub fn Entry::kind(Self) -> Kind

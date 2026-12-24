@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Two reviews said so on every display, each time as a Review item under AD-145, which names no sign that must be there.",
+  "source": "docs/adr/0148-what-a-press-on-a-drawing-changes-is-said-in-words.md:3",
+  "why": "what two reviews of a trial said, not what the system does"
+}

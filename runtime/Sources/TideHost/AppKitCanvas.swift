@@ -121,7 +121,8 @@ enum Accessibility {
     }
 
     /// `element`'s `text` as it is drawn: the font most of it is set in
-    /// (`TextFont.most`), the points of the largest, and its words set in their fonts, nil where a
+    /// (`TextFont.most`), the points of the largest it is set in or its control
+    /// draws, which a label of its own does not say, and its words set in their fonts, nil where a
     /// run's font is not named or is none this process can make. A run of
     /// no attributes parts the texts a control's label joins, as on iOS
     /// (`Evidence.pieces`), and is kept so. Its AppKit control's font, or
@@ -149,7 +150,8 @@ enum Accessibility {
             let name = own?.fontName ?? font?["AXFontName"] as? String, size = own.map { Double($0.pointSize) } ?? (font?["AXFontSize"] as? NSNumber)?.doubleValue
             runs.append((range, name.flatMap { name in size.map { (name, $0) } }))
         }
-        if labelled, let fonts = DrawnFonts.drawing(said: runs.map(\.font), shown: drawn()) {
+        let shown = labelled ? drawn() : []
+        if let fonts = DrawnFonts.drawing(said: runs.map(\.font), shown: shown) {
             runs = zip(runs, fonts).map { ($0.range, $1) }
         }
         let words = NSMutableAttributedString(string: said.string)
@@ -159,7 +161,7 @@ enum Accessibility {
             words.addAttribute(.font, value: made, range: run.range)
         }
         let set = runs.compactMap { run in run.font.map { (font: TextFont(name: $0.name, points: $0.points), length: run.range.length) } }
-        return (TextFont.most(set), set.map(\.font.points).max(), known ? words : nil)
+        return (TextFont.most(set), (set.map(\.font.points) + shown.map(\.points)).max(), known ? words : nil)
     }
 
     /// `element`'s `text` as accessibility gives it attributed: the value's
@@ -270,6 +272,7 @@ final class Canvas {
         ] + (HostedLocale.available ? [] : ["a sheet is drawn in the host's locale, not the variant's: this macOS's SwiftUI has no environment override for its window",
                                                 "the window's title is in the host's language, not the variant's: this macOS's SwiftUI has no environment override for it"])
             + (AppDirection.available || variant.layoutDirection == .leftToRight ? [] : ["the window's title bar, toolbar and fields are laid out left to right: this macOS's AppKit does not ask for the app's direction where the host answers it"])
+            + (variant.layoutDirection == .leftToRight ? [] : ["the window runs right to left, as macOS runs the app for a person who chose its language in System Settings, which sets `AppleTextDirection` beside it: launched with `-AppleLanguages` alone it runs left to right, so add `-AppleTextDirection YES`"])
             + AppLanguage.approximations(of: Locale(identifier: variant.locale))
             + AppAccent.approximations
             + WindowToolbar.approximations
@@ -617,6 +620,10 @@ final class Canvas {
     /// None: the Mac does not tell an element drawn with a label and no
     /// role, which SwiftUI may make a group, from one it leaves out.
     var roleless: [String]? { nil }
+
+    /// Whether the window's title bar is clear, or in a color the content gave
+    /// it; nil where this macOS's SwiftUI does not tell what was asked.
+    var barCleared: Bool? { window.titlebarAppearsTransparent ? true : toolbar.told ? false : nil }
 
     /// Where `sheet`'s content is drawn, in the window's points from its
     /// bottom left: as the Mac attaches a sheet, centered, its top at the

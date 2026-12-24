@@ -24,6 +24,12 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|
     #|Why: what a person comes for is seen first and alone; every extra choice in the first view is one more thing to read past.
     #|
+    #|## The numbers of a drawing
+    #|
+    #|Where a drawing's marks stand for numbers the screen writes (a kite as high as the metres of its line, a shaft as deep as it is), it holds AD-228, in the words the reviewer is given: {const:drawing_of_numbers}
+    #|
+    #|A break read off the capture is a `warning`. So one function places every mark from its number, on one scale, the thing under way and the opened one among them, and what crowds is moved across that scale, never along it. Look at it where numbers crowd: `list-long`, `list-many`, the narrowest display, and the state after the signature interaction.
+    #|
     #|## The parts of a drawing
     #|
     #|Where the parts of a drawing open (marks on sand, names beside a mill, motifs on a house), the screen says so at rest, or it is read as a finished illustration with captions. {const:opening_name_sign} The reviewer is told so. The part's picture and its words are one button.
@@ -53,6 +59,21 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|- The arrangement is chosen once, for the width with the inspector closed, and changes only with the window's own size class or the text size, where the parts cannot be read otherwise. `Fit` counts its columns from the room left and from how many items there are, so a drawing in rows takes the one beside it, `Fit(places:…)` (`tide-xcode help layout`). A plain grid of like things is dealt anew, as `Fit` does.
     #|
     #|Why: Tisreo's ten marks on sand (QA trial of 0.1.201), redrawn with each sign and shown to fresh reviewers asked what can be pressed. As built, every answer was a guess. The names in the accent, and the first mark open and ringed beside the others, were each "maybe" in every answer. The chevron after the name was "sure" in every one, on the iPhone, the unfolded Duo and the Mac, and at the default text size the screen still read as a picture. The line was "sure" too, but not for a mark flagged to be left alone.
+    #|
+    #|## The acts of a drawing
+    #|
+    #|Where a press on a part of a drawing does something (pours a cup from a bottle, ticks a knot, takes one off a count) rather than opens it, it holds AD-229, in the words the reviewer is given: {const:drawing_of_acts}
+    #|
+    #|An act with no such words is a `warning`. The sign is one line in the subject's own words that names the part and what a press does, "Press a bottle to pour a cup", in body type, and it reaches every like part at once. It stands by those parts and clear of them, in a place of its own: set as the last of the day's facts it is read as one more of them, and pressed against the first part, as that part's label.
+    #|
+    #|- It stays after the first press, on every display and at every text size. Without it the screen is the bare drawing again, for the next person and for the same one a week later, and this act changes the data. A line that says a part opens may go: a press there costs nothing.
+    #|- Where parts do different things, or there is no room for a line, the act's own word stands on each part ("Pour"), clear of what the drawing measures there (a bottle's level). Not a symbol alone.
+    #|- A worded button that acts on the chosen part ("Pour a Cup of Grenadine") says the act as surely, but costs a press to choose, and that a press on a part chooses it has to be said too.
+    #|- A thing with both acts: the name keeps the chevron and opens, the picture does the act the line names, each a button of its own. No line, and the chevron alone tells people the picture opens too, so the act is met by accident.
+    #|- A control in reach takes the last one back ("Put It Back"), shown once there is one to take back. It is no sign of the act.
+    #|- The Mac's pointer, a hover state and VoiceOver's label add to the words, never stand in for them.
+    #|
+    #|Why: Fresko's nine bottles, which pour when pressed, over names that open (QA trial of 0.1.222), redrawn with each sign on the iPhone and the Mac and shown to fresh reviewers asked what a press on a bottle does, ten a sign. The line and the word were "sure", and right, in all ten. The bare bottles were "maybe" in all ten, each guessing that they might open as the names do; so were they once a cup was poured and only Put It Back was left. A paper cup with a drop, on each bottle, was guessed right and still "maybe" in all ten. With the button, what a press on another bottle does was "maybe" in all ten.
     #|
     #|## The colours of a drawing in dark
     #|
@@ -524,7 +545,7 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|- Where a step is done is a fact of the sample, beside its sentence, and `nil` for a place not drawn: never a default, which sends the step to a place it is not about.
     #|- What is to be brought is drawn beside its word for every part, or for none: one drawing a kind, not a part.
     #|
-    #|Have them drawn by a fresh `tide-xcode reviewer` call, given the Brief, the winning concept, the first screen's capture by its path, every part of the sample with its facts, its acts and what is true of it (late, begun, done), where the hand goes in each step, the rules above, the types, colours and drawing code, the deployment targets (`Color.mix` is iOS 18's), what a sketch's call is told of a `GeometryReader` and a `Canvas` (`tide-xcode help concepts`, Sketch them), and none of your own detail screen; it answers `{"swift": "<the file>"}`. A call given one part details that one and scales the first screen's marks up for the others, so ask for each in the detail the size holds: parts of one kind (lace wheels, rows of hops) by one routine from data, parts that differ (a mill's gears, a shop's things) by a drawing each. One call held seven that differ, in 342 and 361 s, where one part took about 200 s; build the rest meanwhile. With more, or where a part comes out poorer than the others, a call a part, at once: each is given that file, its capture and its one part, and answers a file with that part's drawing and its numbers' places, which the first file calls; what is brought is one more call. Six parts and what is brought took 234 s so. More than seven were not measured.
+    #|Have them drawn by a fresh `tide-xcode reviewer` call, given the Brief, the winning concept, the first screen's capture by its path, every part of the sample with its facts, its acts and what is true of it (late, begun, done), where the hand goes in each step, the rules above, the words of The numbers of a drawing, the types, colours and drawing code, the deployment targets (`Color.mix` is iOS 18's), what a sketch's call is told of a `GeometryReader` and a `Canvas` (`tide-xcode help concepts`, Sketch them), and none of your own detail screen; it answers `{"swift": "<the file>"}`. A call given one part details that one and scales the first screen's marks up for the others, so ask for each in the detail the size holds: parts of one kind (lace wheels, rows of hops) by one routine from data, parts that differ (a mill's gears, a shop's things) by a drawing each. One call held seven that differ, in 342 and 361 s, where one part took about 200 s; build the rest meanwhile. With more, or where a part comes out poorer than the others, a call a part, at once: each is given that file, its capture and its one part, and answers a file with that part's drawing and its numbers' places, which the first file calls; what is brought is one more call. Six parts and what is brought took 234 s so. More than seven were not measured.
     #|
     #|Look at every part opened, in one draft on one variant, before the evidence: beside `scenarios` a list `opened`, a scenario a part (`"opened-\(item.id)"`, its state that part opened on the sample), and `scenarios` ending `] + opened }`; then `tide-xcode evidence . --scenario opened-<id> --scenario opened-<id> … --variant iPadOS,1032x1376,light,en,large`, each part named (seven took 21 to 30 s). On each: is it as full as the fullest, does each number end where its step is done, is what is brought drawn, is nothing cut or colliding. Then a second call is given the file with captures at the largest text size, in dark and on the Mac, of the part with the most on it and of the one least like it, for what breaks there (182 to 255 s), its dark by The colours of a drawing in dark.
     #|

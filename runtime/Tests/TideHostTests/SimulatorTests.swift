@@ -145,13 +145,13 @@ final class SimulatorTests: XCTestCase {
             ReloadReport(revision: "r2", buildSeconds: 2, loadMs: 1, sessions: [.init(session: device, kept: true)],
                          error: device == "iPhone" ? "the iPhone's does not build" : nil)
         }
-        /// What its watcher was given, the relaunch it answers next, and
-        /// whether it was closed.
+        /// What its watcher was given, why it stopped until it is launched
+        /// again, and whether it was closed.
         var watched: (@MainActor (ReloadReport) -> Void)?
-        var relaunch: Relaunch?
+        var stopped: Stop?
         var closed = false
         func watch(_ changed: @escaping @MainActor (ReloadReport) -> Void) { watched = changed }
-        func relaunched() throws -> Relaunch? { defer { relaunch = nil }; return relaunch }
+        func relaunch() throws { stopped = nil }
         func close() { closed = true }
     }
 
@@ -180,9 +180,11 @@ final class SimulatorTests: XCTestCase {
         XCTAssertTrue(started[1].closed)
         _ = hosts.handle(HostCommand(.inspect, session: "a"))
         XCTAssertEqual(started[2].asked, [.open, .inspect], "a's went with the iPad's: the one running refuses it")
-        XCTAssertNil(try hosts.relaunched())
-        started[2].relaunch = .ended
-        XCTAssertEqual(try hosts.relaunched(), .ended)
+        XCTAssertNil(hosts.stopped)
+        started[2].stopped = .ended(nil)
+        XCTAssertEqual(hosts.stopped, .ended(nil))
+        try hosts.relaunch()
+        XCTAssertNil(hosts.stopped)
         _ = hosts.handle(HostCommand(.inspect, session: "b"))
         XCTAssertEqual(started.count, 3, "a session gone with the app names no class")
         let reload = try XCTUnwrap(hosts.handle(HostCommand(.reload)).reload)
@@ -1064,6 +1066,12 @@ final class SimulatorTests: XCTestCase {
         try capture("LitButtons()", declared: LitButtons.source, whole: true, LitButtons.check)
     }
 
+    /// A button's words over a blurred patch are read as they are drawn on
+    /// iPhone and iPad, never as the patch. Opt in as the tests above.
+    func testWordsOverABlurredPatchAreNeverReadAsThePatch() throws {
+        try capture("HaloButtons()", declared: HaloButtons.source, whole: true, HaloButtons.check)
+    }
+
     /// A text that runs onto another ground is read on the one it shows
     /// least on, on iOS too.
     func testWordsThatRunOntoADrawingAreReadOnIt() throws {
@@ -1521,7 +1529,8 @@ final class SimulatorTests: XCTestCase {
     }
 
     /// On an iPhone a readout combined with its words for VoiceOver keeps
-    /// its figure's size beside its words', as on the Mac
+    /// its figure's size beside its words', and a button under a label of its
+    /// own its name's, never its chevron's, as on the Mac
     /// (`testAMacReadoutCombinedWithItsWordsKeepsItsFiguresSize`). Opt in as
     /// the tests above.
     func testAReadoutCombinedWithItsWordsKeepsItsFiguresSize() throws {
@@ -1539,6 +1548,14 @@ final class SimulatorTests: XCTestCase {
                         Text(verbatim: "7 of 12 in the pot").font(.system(size: 15))
                     }.accessibilityElement(children: .combine).semantic("readout")
                     Text(verbatim: "Other Pots").font(.system(size: 15)).semantic("plain")
+                    ForEach(["lined", "named"], id: \\.self) { id in
+                        Button {} label: {
+                            VStack(alignment: .leading) {
+                                Text(verbatim: "Grenadine\\u{2060}\\u{00A0}").font(.system(size: 34, weight: .semibold)) + Text(Image(systemName: "chevron.forward")).font(.system(size: 20))
+                                if id == "lined" { Text(verbatim: "3 cups left").font(.system(size: 15)) }
+                            }
+                        }.buttonStyle(.plain).accessibilityLabel(Text(verbatim: "Grenadine")).semantic(id)
+                    }
 
         """).write(to: screens, atomically: true, encoding: .utf8)
         let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
@@ -1546,9 +1563,9 @@ final class SimulatorTests: XCTestCase {
         defer { hosts.close() }
         let variant = Variant("iphone-large", platform: "iPhone", width: 402, height: 874, textSize: "large")
         let elements = try Captures.capture(hosts, "detail", store: variant, to: scratch.appendingPathComponent("large.png").path).elements
-        let texts = elements.filter { ["readout", "plain"].contains($0.id) }
-        XCTAssertEqual(texts.map(\.points), [15, 15], "\(elements)")
-        XCTAssertEqual(texts.map(\.largest), [96, nil], "\(elements)")
+        let texts = elements.filter { ["readout", "plain", "lined", "named"].contains($0.id) }
+        XCTAssertEqual(texts.map(\.points), [15, 15, 15, 34], "\(elements)")
+        XCTAssertEqual(texts.map(\.largest), [96, nil, 34, nil], "\(elements)")
     }
 
     /// A grid's cell too narrow for its name, a `Button` combining the name,
@@ -1601,7 +1618,8 @@ final class SimulatorTests: XCTestCase {
     /// its words is: neither "Parwan ›" nor "قوس ›" drawn whole on a line
     /// of its own (a 2026-12-24 QA trial of 0.1.220, the iPhone Duo's outer
     /// display, en and fa-AF) is, and a word wider than the line, the
-    /// chevron joined to it, is. Opt in as the tests above.
+    /// chevron joined to it, is. Its words are read in the 13 pt they are
+    /// drawn in, not in the chevron's 11. Opt in as the tests above.
     func testANamesLastWordJoinedToAChevronIsBrokenOnlyWhereItIsDrawnBroken() throws {
         try optIn()
         let copy = try IOSHostTests.copyOfTasks()
@@ -1632,6 +1650,8 @@ final class SimulatorTests: XCTestCase {
         let buttons = elements.filter { element in names.contains { $0.0 == element.id } }
         XCTAssertEqual(buttons.count, 3, "\(elements)")
         XCTAssertEqual(buttons.filter { $0.broken == true }.map(\.id), ["broken"], "\(buttons)")
+        XCTAssertEqual(buttons.map(\.points), [13, 13, 13], "a name's words are read in the chevron's font: \(buttons)")
+        XCTAssertEqual(buttons.map(\.largest), [nil, nil, nil], "\(buttons)")
     }
 
     /// On an iPhone at accessibility3 a button whose label is drawn on one
@@ -3004,6 +3024,51 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual(try drawn("ar").sha256, arabic.sha256, "Arabic after Urdu")
         XCTAssertEqual(try drawn("en").sha256, english.sha256, "English after Urdu")
         XCTAssertEqual(try drawn("ur").sha256, urdu.sha256, "Urdu after English")
+    }
+
+    /// Words drawn as they are take the room a string catalog's same words
+    /// do in Urdu and Kashmiri, in Nastaliq, where the view is typeset in its
+    /// locale; and more, in the Arabic face, where it is not. In an app
+    /// launched in English: one launched in Urdu, as the host does for a
+    /// variant in it, draws them in Nastaliq by itself. Opt in as the tests
+    /// above.
+    func testWordsAsTheyAreAreInNastaliqAsTheCatalogsAreInUrduAndKashmiri() throws {
+        try capture("TwoHands()", declared: """
+
+            private struct TwoHands: View {
+                private static let catalog: Bundle = {
+                    let strings = FileManager.default.temporaryDirectory.appendingPathComponent("two-hands.bundle")
+                    for locale in ["ur", "ks"] {
+                        let table = strings.appendingPathComponent(locale + ".lproj")
+                        try! FileManager.default.createDirectory(at: table, withIntermediateDirectories: true)
+                        try! "\\"words\\" = \\"پتنگ کی ڈور\\";".write(to: table.appendingPathComponent("Localizable.strings"), atomically: true, encoding: .utf8)
+                    }
+                    return Bundle(url: strings)!
+                }()
+
+                var body: some View {
+                    VStack {
+                        ForEach(["ur", "ks"], id: \\.self) { locale in
+                            Group {
+                                Text("words", bundle: Self.catalog).fixedSize().accessibilityIdentifier(locale + ".catalog")
+                                Text(verbatim: "پتنگ کی ڈور").fixedSize().accessibilityIdentifier(locale + ".typeset").typesetInItsLocale()
+                                Text(verbatim: "پتنگ کی ڈور").fixedSize().accessibilityIdentifier(locale + ".plain")
+                            }
+                            .environment(\\.locale, Locale(identifier: locale))
+                        }
+                    }
+                    .font(.system(size: 40))
+                }
+            }
+            """, whole: true) { elements, variant, file, line in
+            for locale in ["ur", "ks"] {
+                let widths = try ["catalog", "typeset", "plain"].map { id in
+                    try XCTUnwrap(elements.first { $0.id == "\(locale).\(id)" }, "\(variant), \(locale).\(id): \(elements)", file: file, line: line).frame[2]
+                }
+                XCTAssertEqual(widths[1], widths[0], accuracy: 0.5, "\(variant), \(locale): \(widths)", file: file, line: line)
+                XCTAssertGreaterThan(widths[2], widths[0] * 1.1, "\(variant), \(locale): \(widths)", file: file, line: line)
+            }
+        }
     }
 
     /// The composer `tide-xcode help screens` gives a conversation, its code

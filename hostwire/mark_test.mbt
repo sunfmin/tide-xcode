@@ -4,8 +4,9 @@ fn mark(
   at : Double,
   of? : String,
   drawn? : Int32,
+  crash? : String,
 ) -> @hostwire.Mark {
-  { phase, of, at, drawn, total: drawn.map(_ => 120), }
+  { phase, of, at, drawn, total: drawn.map(_ => 120), crash, }
 }
 
 ///|
@@ -50,6 +51,23 @@ test "a run is told as it goes: each phase begun and ended, the captures counted
   ])
   assert_eq(@hostwire.Telling::new("macOS").end(3.24, failed=true), [
     "macOS: failed after 3.2 s",
+  ])
+}
+
+///|
+test "a crash is told at once, whatever was told of the captures last" {
+  let telling = @hostwire.Telling::new("mac")
+  let said = []
+  for
+    m in [
+      mark(Draw, 1.0, drawn=0),
+      mark(Draw, 1.2, crash="scenario list, variant mac, Mac: crashed"),
+      mark(Draw, 2.0, drawn=1),
+    ] {
+    said.append(telling.hear(m))
+  }
+  assert_eq(said, [
+    "mac: drawing", "mac: 0 of 120 captures drawn", "mac: scenario list, variant mac, Mac: crashed",
   ])
 }
 

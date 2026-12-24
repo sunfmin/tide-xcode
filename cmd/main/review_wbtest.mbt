@@ -97,7 +97,7 @@ async test "help design is the offline manual: the catalog's counts, kinds, seve
   assert_eq((code, err), (0, ""))
   for
     line in [
-      "carries a catalog of 227 entries", "from 76 pages", "- `review_requirement`: A requirement of the App Review Guidelines",
+      "carries a catalog of 229 entries", "from 77 pages", "- `review_requirement`: A requirement of the App Review Guidelines",
       "- `technical_restriction`:", "- `error`: A deterministic violation of a mandatory rule",
       "- `review`: A subjective judgment by the independent reviewer", "- `stale`: The record answers another request",
       "`TIDE_XCODE_REVIEWER` names a program", "It is a `warning` when both hold: the `guidance` of an entry it cites",
@@ -178,7 +178,7 @@ async test "guidance answers the catalog offline, filtered, each entry with its 
     "guidance", "--platform", "macos", "--kind", "review_requirement",
   ])
   assert_eq(code, 0)
-  assert_eq((field(json, "count"), field(json, "total")), (22, 227))
+  assert_eq((field(json, "count"), field(json, "total")), (22, 229))
   let (_, json) = tide(exe, ["guidance", "--id", "AD-075", "--id", "AD-121"])
   guard field(json, "entries") is Array([contrast, scaling]) else {
     fail("not two entries: \{json.stringify()}")
@@ -228,7 +228,7 @@ async test "source regeneration: the catalog built in is apple.jsonl, regenerate
     assert_eq(grown, once + "  #|" + entry + "\n")
     // And the catalog read from it holds the entry, every other unchanged.
     let (entries, problems) = @design.read(source + entry)
-    assert_eq((entries.length(), problems), (228, []))
+    assert_eq((entries.length(), problems), (230, []))
   })
 }
 
@@ -533,9 +533,10 @@ async test "review run --last: a review item stands when the next reviewer calls
 }
 
 ///|
-async test "review run --last: a review item called a warning on a capture redrawn elsewhere stays one, and blocks where its element was redrawn, unless it is what that item asked for" {
+async test "review run --last: a review item called a warning on a capture redrawn elsewhere stays one, and blocks where its element was redrawn, unless it is what that item asked for; a finding that objects to its fix says so, with one that meets both" {
   let exe = binary()
   @scratch.with_dir("redrawn", async fn(dir) {
+    let unanswered : Ref[String] = { val: "", }
     // `one-drawn` and `one-settled` read as bitmaps, differ in no column before the fifth.
     let reviewed = async fn(
       image : String,
@@ -584,6 +585,8 @@ async test "review run --last: a review item called a warning on a capture redra
         "--revision",
         "a",
       ])
+      let env = reviewer(mode)
+      env["REVIEWER_BAD"] = unanswered.val
       let (code, record) = tide(
         exe,
         [
@@ -593,7 +596,7 @@ async test "review run --last: a review item called a warning on a capture redra
           save(dir, "request.json", request),
           ..last,
         ],
-        env=reviewer(mode),
+        env~,
       )
       guard code == 0 else { fail(record.stringify()) }
       record
@@ -616,6 +619,41 @@ async test "review run --last: a review item called a warning on a capture redra
       fail("not let go: \{second.stringify()}")
     }
     assert_eq(field(refuted, "by"), "asked")
+    // A review item on no element, which objects to the fix all the same.
+    let second = reviewed("one-settled", 100, "objects", last)
+    guard field(second, "findings") is Array([finding]) &&
+      field(finding, "finding") is String(says) else {
+      fail("not one finding: \{second.stringify()}")
+    }
+    let asked = "Set Forgot password? in the secondary text style."
+    assert_true(
+      says.contains("what an earlier review asked for: «\{asked}»"),
+      msg=says,
+    )
+    let fix : Json = "Keep the secondary style, a size larger."
+    assert_eq(field(finding, "fix"), fix)
+    assert_eq(field(finding, "severity"), "review")
+    assert_eq(field(second, "reconciled"), [
+      {
+        "finding": 0,
+        "asked": Json::string(asked),
+        "fix": fix,
+        "why": "It asked for the quieter style.",
+      },
+    ])
+    // The verdict keeps the reviewer's own words.
+    guard field(field(second, "verdict"), "findings") is Array([own]) else {
+      fail("the verdict is not whole")
+    }
+    assert_eq(field(own, "fix"), Json::string(asked))
+    // No answer that reads, twice: it is listed with its own fix.
+    unanswered.val = "tide-xcode.reconciliation"
+    let second = reviewed("one-settled", 100, "objects", last)
+    assert_eq(field(second, "reconciled"), Json::null())
+    assert_eq(
+      field(second, "findings"),
+      field(field(second, "verdict"), "findings"),
+    )
   })
 }
 
@@ -1161,8 +1199,14 @@ async test "help concepts takes the concepts before any is preferred, sketches t
     line in [
       "names 8 to 10 first screens in a line each, differing in kind", "add your own as lines alike, shuffled among them",
       "picks the three most worth drawing, told nothing of who wrote which", "the whole sample in its real words",
-      "says which are visibly less finished, and no judge starts before it answers",
-      "What it still names after that second draft", "the judges are told to leave the finish out",
+      "asks a fresh call a sketch, given that one's captures alone, for its faults, and no judge starts before they answer",
+      "its main thing is undrawn or cut off, so that what it is cannot be told",
+      "words that carry the screen are unreadable, broken or covered", "a placeholder, a blank or a stand-in stands where the main thing or its words belong",
+      "A prop, a ground or a texture that is plain, flat or crude is no fault", "never against another",
+      "the answer on a sketch not drawn again stands", "at most three faults, the worst first",
+      "at most 12 edits, the whole answer at most 4000 characters", "If mending them needs more, answer {\"edits\": []}.",
+      "An empty answer, or one past either bound, is left unapplied and the letter goes on `Finish:`",
+      "What a second check still names goes there too", "The judges are told to leave the finish out",
       "`evidence` refuses any other scenario while a `sketch-<letter>` one is declared (ADR 0129)",
       "Each sketch is drawn by a call that has its concept and no other (ADR 0133)",
       "you write no screen of any concept, in the project or out of it, before the judges answer",
@@ -1172,11 +1216,11 @@ async test "help concepts takes the concepts before any is preferred, sketches t
       "the project's minimum system versions (`platforms:` in its `Package.swift`)",
       "any API newer than those versions inside an `if #available` with a fallback",
       "a `GeometryReader`'s first pass may be 0 × 0, so draw nothing then", "a `Canvas` clips at its frame, so make it larger than what hangs past the button",
-      "ask it for its edits alone, `{\"edits\": [{\"old\", \"new\"}]}`, not the whole file",
+      "Answer your edits alone, {\"edits\": [{\"old\": \"...\", \"new\": \"...\"}]}",
       "its key object drawn from the concept's own viewpoint", "goes back to a call that has its concept alone",
       "`Picked:`, its line and the picking call's reason, as the calls gave them",
       "`Dropped:`, what of that line it leaves out and why", "`Opens:`, what opening a part is in this concept",
-      "The losers' opened items are never drawn", "a line `Finish: <none, or the letters still less finished",
+      "The losers' opened items are never drawn", "a line `Finish: <none, or the letters still at fault",
       "a line `Drawn from: ", "each pair judged twice, in both orders", "a pair whose two orders disagree is a tie",
       "of two tied at the top, the one that is not your own first idea", "why every other lost",
       "A field missing or under five words is written to lose: `check` refuses it",
@@ -1188,6 +1232,30 @@ async test "help concepts takes the concepts before any is preferred, sketches t
     ] {
     assert_true(out.contains(line), msg=line)
   }
+}
+
+///|
+async test "the author is told a drawing is true to its numbers in the words the reviewer is given: help screens, a sketch's call and its finish check, an opened part's call" {
+  guard @design.find(@design.catalog(), "AD-228") is Some(entry) else {
+    fail("no AD-228")
+  }
+  let words = entry.guidance()
+  let (_, screens, _) = run(["help", "screens"])
+  assert_eq(screens.split(words).to_array().length(), 2)
+  let at = screens.find("## The numbers of a drawing").unwrap()
+  assert_true(at < screens.find(words).unwrap())
+  let opened = screens[screens.find("## The opened part of a drawing").unwrap():]
+  assert_true(opened.contains("the words of The numbers of a drawing"))
+  let (_, concepts, _) = run(["help", "concepts"])
+  assert_eq(concepts.split(words).to_array().length(), 2)
+  assert_true(
+    concepts.find(words).unwrap() < concepts.find("## While they draw").unwrap(),
+  )
+  assert_true(concepts.contains("it breaks the words on numbers below"))
+  let (_, design, _) = run(["help", "design"])
+  assert_true(
+    design.contains("`tide-xcode help screens`, The numbers of a drawing"),
+  )
 }
 
 ///|
@@ -1550,7 +1618,7 @@ async test "help design says, beside wide, which starter tests go with the list:
 async test "guidance answers the taste entries, each with its basis and licence" {
   let exe = binary()
   let (code, json) = tide(exe, ["guidance", "--kind", "taste"])
-  assert_eq((code, field(json, "count")), (0, 73))
+  assert_eq((code, field(json, "count")), (0, 75))
   let (_, json) = tide(exe, ["guidance", "--id", "AD-196"])
   guard field(json, "entries") is Array([primary]) else {
     fail("not one entry: \{json.stringify()}")
@@ -2752,6 +2820,34 @@ async test "help screens says how a part of a drawing shows that it opens, on ea
 }
 
 ///|
+async test "help screens says how a part of a drawing shows that a press on it does something, in the words the reviewer is given, beside the sign of opening, and help design points there" {
+  guard @design.find(@design.catalog(), "AD-229") is Some(entry) else {
+    fail("no AD-229")
+  }
+  let (_, out, _) = run(["help", "screens"])
+  assert_eq(out.split(entry.guidance()).to_array().length(), 2)
+  let at = out.find("## The acts of a drawing\n").unwrap()
+  assert_true(out.find("## The parts of a drawing\n").unwrap() < at)
+  let said = out[at + 3:].to_owned()
+  let acts = said[:said.find("\n## ").unwrap()].to_owned()
+  for
+    line in [
+      entry.guidance(),
+      "Press a bottle to pour a cup",
+      "It stays after the first press",
+      "a symbol alone",
+      "keeps the chevron",
+      "takes the last one back",
+    ] {
+    assert_true(acts.contains(line), msg=line)
+  }
+  let (_, design, _) = run(["help", "design"])
+  assert_true(
+    design.contains("`tide-xcode help screens`, The acts of a drawing"),
+  )
+}
+
+///|
 async test "help screens keeps the states of a first screen that is a drawing in that drawing, for each kind it holds for" {
   let (code, out, err) = run(["help", "screens"])
   assert_eq((code, err), (0, ""))
@@ -2896,6 +2992,28 @@ async test "help scripts names the scripts with no serif, those with one on the 
     ] {
     assert_true(said.contains(line), msg=line)
   }
+}
+
+///|
+async test "help scripts says why what a person wrote is drawn in another language's face, and the line an app that exists adds, which help design leads to" {
+  let (code, out, err) = run(["help", "scripts"])
+  assert_eq((code, err), (0, ""))
+  let said = out[out.find("## Scripts that share characters").unwrap():]
+  for
+    line in [
+      "Urdu, Kashmiri and Punjabi in Pakistan write the Arabic script in Nastaliq",
+      "Bulgarian, Serbian, Bashkir and Yakut", "`Text(verbatim:)`, what a person wrote, carries none",
+      "End the root view with `.typesetInItsLocale()`", "an app that already exists adds that line after its `upgrade`",
+      "`.typesettingLanguage(locale.language)`",
+    ] {
+    assert_true(said.contains(line), msg=line)
+  }
+  let (_, design, _) = run(["help", "design"])
+  assert_true(
+    design.contains(
+      "in one whose language draws a shared script its own way (Chinese, Japanese, Korean, Urdu, Bulgarian …) the root says the language what a person wrote is drawn in: `tide-xcode help scripts`",
+    ),
+  )
 }
 
 ///|

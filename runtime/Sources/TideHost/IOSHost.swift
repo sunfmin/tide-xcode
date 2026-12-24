@@ -19,17 +19,19 @@ public protocol Hosting: AnyObject {
     /// Reloads whenever a source of the prototype is saved, telling
     /// `changed` what each reload did.
     func watch(_ changed: @escaping @MainActor (ReloadReport) -> Void)
-    /// After a command whose drawing ended the app this host runs, or that
-    /// it did not answer within its patience, the app launched again with
-    /// no session open, a hung one ended first: why it was. Nil when the
-    /// app ran and answered; a launch that fails throws.
-    func relaunched() throws -> Relaunch?
+    /// Why the app this host runs answers no more: the last command's
+    /// drawing ended it, or it did not answer within its patience. Nil
+    /// while it runs and answers.
+    var stopped: Stop? { get }
+    /// Launches the app again once it has `stopped`, with no session open,
+    /// a hung one ended first; a launch that fails throws.
+    func relaunch() throws
 }
 
-/// Why `Hosting.relaunched` launched the app again.
-public enum Relaunch: Equatable, Sendable {
-    /// The app had ended: drawing the same again ends it again.
-    case ended
+/// Why a host's app answers no more (`Hosting.stopped`).
+public enum Stop: Equatable, Sendable {
+    /// The app ended of itself, a crash, with what macOS reported of it.
+    case ended(CrashReport?)
     /// The app ran but did not answer: on a loaded Mac the same session,
     /// drawn again, answers (`Captures.write` retries it once).
     case hung
@@ -43,7 +45,8 @@ extension SceneHost: Hosting {
     public var catalog: Catalog { module.catalog }
     /// Drawing in this process, nothing of it ends alone (`MacHost` does
     /// in one of its own).
-    public func relaunched() throws -> Relaunch? { nil }
+    public var stopped: Stop? { nil }
+    public func relaunch() throws {}
 }
 
 /// The iOS host, run from the Mac: the prototype's library and the iOS
@@ -334,18 +337,19 @@ public final class IOSHost: Hosting {
         return ReloadReport(revision: revision, buildSeconds: bundle.seconds, loadMs: Monotonic.since(start), sessions: outcomes)
     }
 
-    /// The app launched again, built from the sources as they are, when the
-    /// last command ended it (a crash) or went unanswered (a hang, the app
-    /// ended first): the sessions it held are gone with it, none opened
-    /// again, so the next command draws anew.
-    public func relaunched() throws -> Relaunch? {
+    public var stopped: Stop? {
         guard let running else { return nil }
-        let why: Relaunch
-        if running.hung { why = .hung } else if !running.alive() { why = .ended } else { return nil }
+        return running.hung ? .hung : running.alive() ? nil : .ended(running.crash)
+    }
+
+    /// The app launched again, built from the sources as they are: the
+    /// sessions it held are gone with it, none opened again, so the next
+    /// command draws anew.
+    public func relaunch() throws {
+        let hung = stopped == .hung
         sessions = [:]
         let report = reload()
-        if let error = report.error { throw HostError.load("the iOS host's app did not launch again after it \(why): \(error)") }
-        return why
+        if let error = report.error { throw HostError.load("the iOS host's app did not launch again after it \(hung ? "hung" : "ended"): \(error)") }
     }
 
     /// Opens `session` again in the relaunched app, in its variant, on the
@@ -630,6 +634,10 @@ final class Launched {
     /// Whether a command went unanswered within `patience` while the app
     /// ran: its late answer would be taken for the next command's.
     private(set) var hung = false
+    /// What it answered as it ended, and answers from then on; and what
+    /// macOS reported of its crash.
+    private var last: HostReply?
+    private(set) var crash: CrashReport?
     /// How long a command may take before the app is taken for hung.
     static let patience: TimeInterval = 60
     /// What an app that wrote nothing at launch is refused with.
@@ -767,16 +775,19 @@ final class Launched {
     /// the app ends, the crash macOS reported, else what its console last
     /// printed.
     func ask(_ command: HostCommand, doing: String) -> HostReply {
+        if let last { return last }
         do { try send((try? JSONEncoder().encode(command)) ?? Data()) } catch { return HostReply(error: "\(error)") }
         var skipped: [String] = []
-        guard let answer = Launched.next(lines, skipped: &skipped) else {
+        guard let answer = Launched.next(lines, skipped: &skipped, while: alive) else {
             let printed = Launched.console(skipped, errors)
             if alive() {
                 hung = true
                 return HostReply(error: "the iOS host's app did not answer within \(Int(Launched.patience)) s, in \(doing). Its console last printed: \(printed)")
             }
-            let crash = CrashReport.newest(of: "tide-ios-host", pid: runtime.pid, bundleID: bundleID, since: launched)
-            return HostReply(error: "the iOS host's app has ended in \(doing): \(crash?.summary ?? "macOS wrote no crash report of it within \(Int(CrashReport.patience)) s"). Its console last printed: \(printed)")
+            crash = CrashReport.newest(of: "tide-ios-host", pid: runtime.pid, bundleID: bundleID, since: launched)
+            let ended = HostReply(error: "the iOS host's app has ended in \(doing): \(crash?.summary ?? "macOS wrote no crash report of it within \(Int(CrashReport.patience)) s"). Its console last printed: \(printed)")
+            last = ended
+            return ended
         }
         return (try? JSONDecoder().decode(HostReply.self, from: Data(answer.utf8))) ?? HostReply(error: "the iOS host's app answered no reply: \(answer)")
     }
@@ -790,15 +801,21 @@ final class Launched {
         if alive() { stop() }
     }
 
-    /// The app's next line within `patience`. Lines that are no JSON are
-    /// `devicectl`'s own, said between the app's: kept in `skipped`.
-    private static func next(_ lines: Lines, skipped: inout [String]) -> String? {
+    /// The app's next line within `patience`, while it is `alive`: its pipe,
+    /// which this process holds open too, does not end with it. Lines that
+    /// are no JSON are `devicectl`'s own, said between the app's: kept in
+    /// `skipped`.
+    static func next(_ lines: Lines, skipped: inout [String], while alive: () -> Bool = { true }) -> String? {
         let deadline = Date().addingTimeInterval(patience)
-        while let line = lines.next(within: max(0, deadline.timeIntervalSinceNow)) {
-            if line.hasPrefix("{") { return line }
-            skipped.append(line)
+        while true {
+            // Read before the line: what it said before it ended is taken.
+            let lives = alive()
+            let left = max(0, deadline.timeIntervalSinceNow)
+            if let line = lines.next(within: min(left, 0.25)) {
+                if line.hasPrefix("{") { return line }
+                skipped.append(line)
+            } else if !lives || lines.over || left == 0 { return nil }
         }
-        return nil
     }
 
     /// Where `pid`'s main thread waits, as `sample` reads it in a second

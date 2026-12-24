@@ -36,9 +36,10 @@ pub impl @json.FromJson for Phase with fn from_json(json, path) {
 
 ///|
 /// Where a run of the host is (`Mark`), a line of its log each time it
-/// begins a phase and after each capture: the product or simulator it is
-/// `of`, the seconds since the run began, and the captures drawn of the
-/// total. A phase lasts until a mark of another.
+/// begins a phase, after each capture and at each crash: the product or
+/// simulator it is `of`, the seconds since the run began, the captures drawn
+/// of the total, and the crash, as a person is told it. A phase lasts until
+/// a mark of another.
 #derive(Eq, Debug, ToJson, FromJson)
 pub(all) struct Mark {
   phase : Phase
@@ -46,6 +47,7 @@ pub(all) struct Mark {
   at : Double
   drawn : Int32?
   total : Int32?
+  crash : String?
 }
 
 ///|
@@ -62,8 +64,8 @@ let count_every : Double = 10.0
 
 ///|
 /// A host's run told to a person as its marks come: what it begins and has
-/// ended, and how many captures are drawn, at most once in `count_every`
-/// seconds.
+/// ended, each crash, and how many captures are drawn, at most once in
+/// `count_every` seconds.
 struct Telling {
   /// What each line begins with.
   name : String
@@ -98,6 +100,9 @@ pub fn Telling::hear(self : Telling, mark : Mark) -> Array[String] {
         Draw => "drawing"
       }),
     )
+  }
+  if mark.crash is Some(crash) {
+    lines.push("\{self.name}: \{crash}")
   }
   if (mark.drawn, mark.total) is (Some(drawn), Some(total)) {
     self.drawn = ", \{drawn} of \{total} captures drawn"

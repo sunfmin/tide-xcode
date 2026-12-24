@@ -36,6 +36,8 @@ pub(all) enum Rule {
   MacNavigation
   /// A Mac screen's actions in its content, none in its toolbar.
   MacToolbar
+  /// The system's title bar as a band over a Mac app's own ground.
+  MacTitleBar
   /// iOS type sizes or 44 pt targets on the Mac.
   MacSizing
   /// A text field or a text column wider than a readable width.
@@ -92,6 +94,7 @@ pub fn Rule::all() -> Array[Rule] {
     Primary,
     MacNavigation,
     MacToolbar,
+    MacTitleBar,
     MacSizing,
     Readable,
     Card,
@@ -186,6 +189,7 @@ pub fn Rule::topic(self : Rule) -> RuleTopic {
     Token
     | Card
     | Backgrounds
+    | MacTitleBar
     | Spacing
     | TypeScale
     | LeadingMarks
@@ -230,6 +234,7 @@ fn Rule::guidance(self : Rule) -> FixedArray[String] {
     Primary => ["AD-196", "AD-145", "AD-173"]
     MacNavigation => ["AD-166", "AD-176"]
     MacToolbar => ["AD-166", "AD-173"]
+    MacTitleBar => ["AD-171"]
     MacSizing => ["AD-175"]
     Readable => ["AD-168", "AD-169"]
     Card => ["AD-170", "AD-161", "AD-150"]
@@ -269,6 +274,7 @@ pub impl @help.Table for Rule with fn code(self) {
     Primary => "primary_action"
     MacNavigation => "mac_navigation"
     MacToolbar => "mac_toolbar"
+    MacTitleBar => "mac_title_bar"
     MacSizing => "mac_sizing"
     Readable => "readable_width"
     Card => "card"
@@ -325,6 +331,8 @@ pub impl @help.Table for Rule with fn help(self) {
       "Warning, taste. macOS: a `back` button with no `sidebar`, a full-width stack of more than one level where NavigationSplitView's sidebar belongs (AD-166, AD-176)."
     MacToolbar =>
       "Warning, taste. macOS: buttons in the content while no `toolbar` holds one; global actions belong in the toolbar (AD-166, AD-173)."
+    MacTitleBar =>
+      "Warning. macOS: the system's title bar over a ground of the app's own, a band of another color with a hard edge at its foot (AD-171). Read off the capture's picture \{pt(foot_apart)} pt above the bar's foot and as far below: the two differ along \{band_least * 100.0}% of the window's width or more, and what is below is no background of the system's. A capture whose `bar_cleared` is `true`, its bar hidden or given a color by `toolbarBackground` for `.windowToolbar`, is not judged: an edge there is the app's drawing's. Where the host cannot tell, `bar_cleared` left out, only a bar as grey as the system's is. Nor is one that rests scrolled or has a sheet over it: the state without it is. `tide-xcode help layout` has the fix, `ClearTitlebar`, or `DarkTitlebar` on a dark ground."
     MacSizing =>
       "Warning, taste. macOS: a control \{ios_target} pt tall or more (iOS's touch target; a toolbar item measured by its control, not its slot; a stock control's `part`, a `picker`, as tall as macOS draws it, a calendar among them, a List row, as tall as what it stacks (lines of text, a picture), a `button` whose label the host reads no words off (a drawing, an image), as tall as its drawing, as are the others of its row, of one frame in one innermost container, whose words it reads, unless it is one SF Symbol under \{ios_target} pt tall, whose box the evidence has as the button's `symbol`: its height is its frame's, and it is judged, beside a drawing's marks too, and a `button` whose label combines several texts (SwiftUI joins them with \", \"), as tall as the lines it may stack them in, unless framed \{ios_target} pt, a `button` outside a List whose label, at its own `points`, is too long for one line of its width, as tall as its wrapped lines, and a `text_field` its host reads as `multiline`, as tall as its lines, not judged, nor is a `button` outside a List at least \{tile_least} pt both wide and tall, a picture or a tile as a grid, a calendar or a board holds (macOS draws a push button around a \{ios_target} pt label at most 64 pt tall), or one more than \{field_most} pt wide, a row of content as a chart's lane is, wider than a form's column; a push button no wider or a one-line field framed \{ios_target} pt tall is), nor a mark of a drawing (\{drawing_least} or more buttons of one innermost container, each beside another on a row and two over one another in a column, as a plan's beds at its scale or a `Fit` grid's cells, sized by what they measure; those framed \{ios_target} pt tall, all of one width, a keypad's keys, are judged, where marks of varied widths, as a plan's boats at their lengths, are a drawing on the display whose scale makes them \{ios_target} pt tall too; where the design plan's `## Reference` follows `a plan of a place`, \{drawing_least} or more such buttons of one innermost container are its marks wherever each lies, as `.position` sets a trap down a river's bend, unless all share an edge or a centre, as a stack aligns them), or text at an iOS-only size (\{ios_only_points.iter().map(p => p.to_string()).collect().join(", ")} pt) (AD-175)."
     Readable =>
@@ -334,9 +342,9 @@ pub impl @help.Table for Rule with fn help(self) {
     Backgrounds =>
       "Warning, taste. Full-width `container`s of one capture with more than one `background`, a band of one fill over another (toolbars, sidebars, a Mac `Table`'s rows and a List's row in the system's selection, the system's, are not counted; nor, at an accessibility text size, a fill that at `large` stands beside the rest and is full-width nowhere, as a drawing the size stacks under its figure) (AD-162, AD-171)."
     Spacing =>
-      "Warning, taste. The gaps and edges the app sets between its own elements, judged as a stack's spacing sets them. Under a Mac sheet only what the sheet holds is judged: the window's text it hides or leaves beside it is judged in the captures without it. Its elements are those the system does not place: no `container` (a List's or Form's section or header, a scroll view, a column), no stock control's `part` (a Stepper's half, a Table's cell, a scroll bar), nothing in a bar or the sidebar, no row or section header as wide as a stock section (in an inspector at regular width, an iPad's or the unfolded iPhone Duo's, a grouped Form's section on its glass, a `container` the host reads no `background` of), no label or control in a row of a Mac `.formStyle(.columns)` Form (two rows or more, each a control its label names, \{form_column_gap} pt after it), none a sibling (in the same innermost container) partly covers, no mark of a drawing (as `mac_sizing` reads one: a plan's paths between its beds are at its scale, as are its marks of varied widths \{ios_target} pt tall at one display's scale and a plan of a place's marks set where each lies, where a keypad's keys, all of one size, and a stack's buttons, of one edge or centre, are judged). Each, with its nearest sibling below and its nearest after it on its row: a gap wider than a \{seam} pt seam and up to the scale's largest step, off the design system's `spacing`, and not the one macOS sets between the radio buttons of a `Picker` (\{radio_gap_down} pt down the group, \{radio_gap_along} along a horizontal one), warns when it is a constant: the same gap, within half a point, as between another such pair in the capture, and within \{steady_within} pt in every variant of the screen that shows both, as what a `Spacer()` or a scroll position leaves is not. So does a leading edge \{edge_least} to \{edge_most} pt off the one stacked within that step above it, where neither is centred on the other nor shares its trailing edge, and the offset holds in every variant (AD-151, AD-183)."
+      "Warning, taste. The gaps and edges the app sets between its own elements, judged as a stack's spacing sets them. Under a Mac sheet only what the sheet holds is judged: the window's text it hides or leaves beside it is judged in the captures without it. Its elements are those the system does not place: no `container` (a List's or Form's section or header, a scroll view, a column), no stock control's `part` (a Stepper's half, a Table's cell, a scroll bar), nothing in a bar or the sidebar, no row or section header as wide as a stock section (in an inspector at regular width, an iPad's or the unfolded iPhone Duo's, a grouped Form's section on its glass, a `container` the host reads no `background` of), no label or control in a row of a Mac `.formStyle(.columns)` Form (two rows or more, each a control its label names, \{form_column_gap} pt after it), none a sibling (in the same innermost container) partly covers, no mark of a drawing (as `mac_sizing` reads one: a plan's paths between its beds are at its scale, as are its marks of varied widths \{ios_target} pt tall at one display's scale and a plan of a place's marks set where each lies, where a keypad's keys, all of one size, and a stack's buttons, of one edge or centre, are judged). Each, with its nearest sibling below and its nearest after it on its row: a gap wider than a \{seam} pt seam and up to the scale's largest step, off the design system's `spacing`, and not the one macOS sets between the radio buttons of a `Picker` (\{radio_gap_down} pt down the group, \{radio_gap_along} along a horizontal one), nor one between two texts whose `background`s differ (one stands on a shape the other is not on, as a step's digit in a disc does: the gap is measured from the digit, and the disc's edge is in no evidence), warns when it is a constant: the same gap, within half a point, as between another such pair in the capture, and within \{steady_within} pt in every variant of the screen that shows both, as what a `Spacer()` or a scroll position leaves is not. So does a leading edge \{edge_least} to \{edge_most} pt off the one stacked within that step above it, where neither is centred on the other nor shares its trailing edge, and the offset holds in every variant (AD-151, AD-183)."
     TypeScale =>
-      "Warning, taste. More than \{sizes_most} distinct sizes among a capture's text, whatever their weights, the sizes the system gives a bar's title (`navigation-title`, large or inline) and buttons left out and content scrolled under a bar counted, an element that joins several texts by its `points` (its smallest) and its `largest` alone, or a `heading` smaller than other text, each told by its `largest`; on iOS and iPadOS the header of a `List`'s or `Form`'s section (text in a `container` read as a `heading`) is its section's heading, compared with that section's rows alone, but no `text_field`, which it labels; on macOS so is the `heading` over a grouped `Form`'s section, drawn at \{form_header} pt over rows at \{mac_body} in an inspector, and a `List`'s section header (text in its stock cell, a `container` that is a `part`), drawn at \{form_header} pt too, compared with its section's rows alone: either at that size or larger is not judged against rows no larger than \{mac_body} pt. On every platform, a section's header is not judged against a figure in its own rows, text no heading at title 3 or larger (\{section_figure_least(false).unwrap_or(0.0)} pt on iOS, \{section_figure_least(true).unwrap_or(0.0)} pt on macOS), its hero. A `heading` of the app's own, outside the bars, with content under it (in the capture or `beyond` its foot) is a section's too under such a figure in its column or sheet, or in a side column: text stands wholly before it, on the leading side, nothing runs across both, and no text of the column is above its first heading. It is compared with what is under it alone (in a side column, there alone), up to the next heading, and on macOS as a section's header is. Any other is the screen's, compared with all its text, a Mac sheet's and its window's apart; one in an inspector, with the inspector's text alone. Where the design plan's `## Reference` follows `a tool of one value`, its readout (a capture's largest text that is no heading, at \{readout_range.0} pt or larger) is not compared with a heading: it is the screen's hero (`tide-xcode help screens`) (AD-151, AD-144)."
+      "Warning, taste. More than \{sizes_most} distinct sizes among a capture's text, whatever their weights, the sizes the system gives a bar's title (`navigation-title`, large or inline) and buttons left out and content scrolled under a bar counted, an element that joins several texts by its `points` (its smallest) and its `largest` alone, or a `heading` smaller than other text, each told by its `largest`; on iOS and iPadOS the header of a `List`'s or `Form`'s section (text in a `container` read as a `heading`) is its section's heading, compared with that section's rows alone, but no `text_field`, which it labels; on macOS so is the `heading` over a grouped `Form`'s section, drawn at \{form_header} pt over rows at \{mac_body} in an inspector, and a `List`'s section header (text in its stock cell, a `container` that is a `part`), drawn at \{form_header} pt too, compared with its section's rows alone: either at that size or larger is not judged against rows no larger than \{mac_body} pt. On every platform, a section's header is not judged against a figure in its own rows, text no heading at title 3 or larger (\{section_figure_least(false).unwrap_or(0.0)} pt on iOS, \{section_figure_least(true).unwrap_or(0.0)} pt on macOS), its hero. A `heading` of the app's own, outside the bars, with content under it (in the capture or `beyond` its foot) is a section's too under such a figure in its column or sheet, a button's label drawn so large counting as one, or in a side column: text stands wholly before it, on the leading side, nothing runs across both, and no text of the column is above its first heading. It is compared with what is under it alone (in a side column, there alone), up to the next heading or the screen's next line (text set in the size and weight of one above the first heading, further from the row over it than the section's rows are apart), and on macOS as a section's header is. Any other is the screen's, compared with all its text, a Mac sheet's and its window's apart; one in an inspector, with the inspector's text alone. Where the design plan's `## Reference` follows `a tool of one value`, its readout (a capture's largest text that is no heading, at \{readout_range.0} pt or larger) is not compared with a heading: it is the screen's hero (`tide-xcode help screens`) (AD-151, AD-144)."
     ScriptSize =>
       "Warning. Text in a script that reads small at the system's sizes (\{small_scripts.map(s => s.0).join(", ")}) drawn at less than \{script_scale} times, short of it by more than \{script_within * 100.0}%, the size of the same screen's text in a locale that writes none of it, each the smallest size of the visible texts whose size the host told, a Mac window's title, always 15 pt, left out, in captures of the same state and variant but the locale, on every platform; not where that other locale's is \{script_largest} pt or more (AD-072, AD-073, AD-027). Its letters' core is as tall as a Latin x-height at the same size and as wide, but it stacks its vowel signs and subjoined letters into it, its strokes closer than Latin's: the Mac's 13 pt body and the iPhone's 15 and 17 pt read small in it, its 28 pt and larger titles as Latin. A locale with no capture of the other locale's to compare is not judged. Draw the locale's text larger as `ScriptSized` does (`tide-xcode help scripts`)."
     Sample =>
@@ -731,11 +739,62 @@ fn Capture::side_column(
 }
 
 ///|
+/// The rows of the section headed at `b`, of the elements `under` it: those
+/// before the first text there that is the screen's again, set as a text of
+/// its column above every heading of `beside` is (its points and weight) and
+/// further from what is over it than the section's rows are from each other
+/// and their heading.
+fn section_rows(
+  b : Box,
+  under : Array[Element],
+  beside : Array[Element],
+) -> Array[Element] {
+  let framed = (all : Array[Element]) => {
+    all.filter_map(e => {
+      match e.box() {
+        Some(f) if e.text is Some(_) => Some((e, f))
+        _ => None
+      }
+    })
+  }
+  let heads = framed(beside.filter(o => o.heading))
+  let own = framed(beside).filter(o => {
+    !o.0.heading && heads.iter().all(h => o.1.y + o.1.h <= h.1.y + 0.5)
+  })
+  let rows = framed(under)
+  rows.sort_by((o, p) => o.1.y.compare(p.1.y))
+  let mut foot = b.y + b.h
+  // The widest gap over a row so far: none before the section's first.
+  let mut apart : Double? = None
+  for row in rows {
+    let (e, f) = row
+    let gap = f.y - foot
+    // Frames are rounded to half a point.
+    if apart is Some(most) &&
+      gap > most + 0.5 &&
+      own
+      .iter()
+      .any(o => {
+        o.0.points == e.points &&
+        o.0.weight == e.weight &&
+        o.1.x < f.x + f.w &&
+        f.x < o.1.x + o.1.w
+      }) {
+      return under.filter(o => o.y is Some(y) && y < f.y)
+    }
+    apart = Some(@cmp.maximum(apart.unwrap_or(gap), gap))
+    foot = @cmp.maximum(foot, f.y + f.h)
+  }
+  under
+}
+
+///|
 /// The elements under `e`, a heading of the app's own that heads them and
 /// not the screen: those of `among`, the capture's content, from its foot to
-/// the next heading, in its own place (a split view's column, the Mac's
-/// sheet), and there in its side column, where it stands in one, else under
-/// a figure of the screen's (text no heading at title 3 or larger). None
+/// the next heading or the screen's next line (`section_rows`), in its own
+/// place (a split view's column, the Mac's sheet), and there in its side
+/// column, where it stands in one, else under a figure of the screen's (text
+/// no heading, or a button's label, at title 3 or larger). None
 /// with neither, or nothing under it, in the capture or scrolled below it:
 /// the screen's heading.
 fn Capture::section_headed(
@@ -764,7 +823,8 @@ fn Capture::section_headed(
     .iter()
     .any(o => {
       !o.heading &&
-      o.role == "text" &&
+      o.role is ("text" | "button") &&
+      o.words() is Some(_) &&
       o.largest_points() is Some(p) &&
       p >= least &&
       o.box() is Some(f) &&
@@ -787,7 +847,7 @@ fn Capture::section_headed(
   guard (side is Some(_) || figured) && (cut || !under.is_empty()) else {
     return None
   }
-  Some(under)
+  Some(section_rows(b, under, beside))
 }
 
 ///|
@@ -1692,6 +1752,7 @@ pub fn run(
   let place = reference is Some(r) && r.kind is Place
   for c in captures {
     taste(c, captures, gather, tool~, place~)
+    title_bar(c, gather)
     // Spacing: the gaps and edges the app sets between its own elements.
     spacing(c, captures, system, gather, place~)
   }

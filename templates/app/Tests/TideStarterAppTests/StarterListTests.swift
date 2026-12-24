@@ -42,6 +42,46 @@ final class StarterListTests: XCTestCase {
         XCTAssertEqual(sent, [.open(id: items[1].id)])
     }
 
+    /// What a person wrote, drawn as it is, is in the face of the app's
+    /// language, as the string catalog's words beside it are: the root says
+    /// the language where it draws its script its own way
+    /// (`typesetInItsLocale`). Drawn as with the language said around it.
+    @MainActor
+    func testWhatAPersonWroteIsDrawnInTheFaceOfTheAppsLanguage() throws {
+        func window(_ title: String, _ locale: String, said: Bool) -> NSWindow {
+            let window = NSWindow(
+                contentRect: NSRect(x: -20_000, y: -20_000, width: 1024, height: 720),
+                styleMask: [.titled], backing: .buffered, defer: false
+            )
+            window.isReleasedWhenClosed = false
+            let locale = Locale(identifier: locale)
+            let root = AppRoot(state: AppState(list: .loaded([Item("written", title)]))) { _ in }
+            window.contentView = NSHostingView(rootView: root.typesettingLanguage(locale.language, isEnabled: said).environment(\.locale, locale))
+            window.orderBack(nil)
+            return window
+        }
+        func pixels(_ window: NSWindow) throws -> Data {
+            let view = try XCTUnwrap(window.contentView)
+            let image = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+            view.cacheDisplay(in: view.bounds, to: image)
+            return try XCTUnwrap(image.tiffRepresentation)
+        }
+        // More than one language: the process's own needs none said.
+        for (locale, written, other) in [("zh-Hant", "骨直，。", "骨"), ("zh-Hans", "骨直，。", "骨"), ("ko", "骨直，。", "骨"), ("ur", "پتنگ کی ڈور", "پتنگ")] {
+            let windows = [window(written, locale, said: false), window(written, locale, said: true), window(other, locale, said: false)]
+            defer { windows.forEach { $0.close() } }
+            var same = false
+            let end = Date().addingTimeInterval(5)
+            while Date() < end, !same {
+                RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+                let drawn = try windows.map(pixels)
+                // Another title draws other pixels, once the words are drawn.
+                same = drawn[0] == drawn[1] && drawn[0] != drawn[2]
+            }
+            XCTAssertTrue(same, "\(locale): the root ends `.typesetInItsLocale()` (`tide-xcode help scripts`)")
+        }
+    }
+
     /// With no items the sidebar still holds a row: a List with none draws
     /// no background, and adding the first item would flip the column.
     @MainActor

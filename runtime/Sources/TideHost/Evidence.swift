@@ -118,8 +118,8 @@ public struct Element: Codable, Equatable {
     /// sets several.
     public var points: Double?
     /// The size of its largest text, where that is more than `points`: a
-    /// readout's figure joined with its words for VoiceOver. Written only
-    /// when so.
+    /// readout's figure joined with its words for VoiceOver, or a button's
+    /// name drawn over a smaller line. Written only when so.
     public var largest: Double?
     public var weight: String?
     /// The color of its text, `#RRGGBB`, read off the frame's pixels
@@ -182,7 +182,7 @@ struct Found {
     var needs: CGFloat?
     /// The height a text's or a progress's words broken inside a word
     /// (`broken`) take, wrapped in its width (`Evidence.misfit`): drawn
-    /// taller, it draws other words than it says.
+    /// taller, it draws other words than it says. Nil of several texts joined.
     var wraps: CGFloat?
     /// The texts a text, a progress or a control's label draws as it says
     /// them (`Evidence.misfit`): one drawn in lines narrower than its
@@ -204,7 +204,8 @@ struct Found {
     var confirmation = false
     /// Its text's font, as its view says, at the weight it is drawn in.
     var font: TextFont?
-    /// The points of the largest font its texts are set in.
+    /// The points of the largest font its texts are set in, those a control
+    /// draws under a label of its own among them.
     var largest: Double?
     /// Where the system draws a `progress`'s spinner or bar, none of its
     /// text's ink; nil where no view says.
@@ -928,29 +929,29 @@ enum Evidence {
     }
 
     /// How `words`, those said for an element of `role` or an empty field's
-    /// `prompt`, do not fit `size`: a text's or a progress's message, or any
-    /// of the texts a button's, a link's or a toggle's label joins (`pieces`),
-    /// each drawn in the frame's width, may be broken inside a word, and a
+    /// `prompt`, do not fit `size`: any of the texts the label of a text, a
+    /// progress, a button, a link or a toggle joins (`pieces`), each drawn in
+    /// the frame's width, may be broken inside a word, and a
     /// text or a prompt overflow its line; and the width a control's
     /// widest text needs on one line, which a line it draws narrower and
     /// ending in an ellipsis is cut of ("Take Off the S…"; `Found.needs`). No
     /// other role's label is drawn as said, nor is overflow told of a
     /// control's, whose label may hold more than it draws; nor is a
     /// control's label it does not draw (`drawn`) broken. Of a text or a
-    /// progress broken, the height its words take wrapped (`Found.wraps`);
+    /// progress broken, the height its words take wrapped (`Found.wraps`),
+    /// but where it joins several, how far apart they stand being unsaid;
     /// and the texts it draws as said (`Found.drawnTexts`).
     static func misfit(role: String, _ words: NSAttributedString?, prompt: Bool, in size: CGSize) -> (broken: Bool, overflows: Bool, needs: CGFloat?, wraps: CGFloat?, drawnTexts: [NSAttributedString]) {
         guard let words else { return (false, false, nil, nil, []) }
         let texts = pieces(of: words), said = ["text", "progress"].contains(role)
         let drawsThem = said || (brokenControls.contains(role) && drawn(texts, in: size))
-        let broken = said ? breaksAWord(words, in: size)
-            : drawsThem && texts.contains { breaksAWord($0, in: size) }
+        let broken = drawsThem && texts.contains { breaksAWord($0, in: size) }
         // An ellipsis of its own reads as a cut: its frame may be rounded to
         // the pixel under its width.
         let slack: CGFloat = ["…", "..."].contains(where: words.string.contains) ? 1 : 0
         return (broken, (role == "text" || prompt) && overflows(words, in: size, slack: slack), brokenControls.contains(role) ? texts.map(needed).max() : nil,
-                said && broken ? wrapped(words, in: size.width) : nil,
-                drawsThem ? (said ? [words] : texts) : [])
+                said && broken && texts.count == 1 ? wrapped(words, in: size.width) : nil,
+                drawsThem ? texts : [])
     }
 
     /// Whether one of `texts` is seen broken inside a word in one of
@@ -1392,7 +1393,8 @@ struct Pixels {
     static let inked = 1.25
     /// The most of a line of text its ink covers; text measured 0.2 to 0.61
     /// of its box, the most light on dark, which smoothing draws wide; an
-    /// ellipse is 0.785, a filled box or a picture more.
+    /// ellipse is 0.785, a filled box or a picture more. A few dense
+    /// characters of a line cover more (`offGround`).
     static let inkedMost = 0.7
 
     /// The color of the text drawn in `rect`, outside `excluding`, and of
@@ -1468,17 +1470,24 @@ struct Pixels {
 
     /// The stretches of `line`, a line of text or a part of one, that stand
     /// on another ground than the one `drawn` has for them: those where, half
-    /// as wide as the line is tall, more is ink than letters cover. A ground
-    /// that runs from color to color is followed, and none.
+    /// as wide as the line is tall, more is ink than letters cover, and some
+    /// at the line's top or foot is smooth. Dense characters cover as much
+    /// ("閣" at 13 pt, 0.78, light on dark on a Mac), and heavy ones hold
+    /// smooth ink, but none there: of 1204 such stretches of Chinese,
+    /// Japanese and Korean at 11 to 34 pt none did, and each of 144 on a
+    /// shape. A ground that runs from color to color is followed, and none.
     private func offGround(_ drawn: Contrasts, in line: CGRect) -> [(xs: Range<Int>, ys: Range<Int>)] {
         let (across, down) = box(line)
         let xs = across.clamped(to: drawn.x..<drawn.x + drawn.columns), ys = down.clamped(to: drawn.y..<drawn.y + drawn.rows)
         guard !xs.isEmpty, !ys.isEmpty else { return [] }
-        let inks = xs.map { x in ys.count { y in drawn.contrast[(y - drawn.y) * drawn.columns + x - drawn.x] > Pixels.inked } }
+        func inked(_ x: Int, _ y: Int) -> Bool { drawn.contrast[(y - drawn.y) * drawn.columns + x - drawn.x] > Pixels.inked }
+        let inks = xs.map { x in ys.count { inked(x, $0) } }
         let reach = max(1, ys.count / 4)
         return Pixels.spans(inks.indices, gap: 0) { i in
             let near = inks[max(0, i - reach)..<min(inks.count, i + reach + 1)]
             return Double(near.reduce(0, +)) > Pixels.inkedMost * Double(near.count * ys.count)
+        }.filter { stretch in
+            stretch.contains { i in [ys.lowerBound, ys.upperBound - 1].contains { inked(xs.lowerBound + i, $0) && isSmooth(xs.lowerBound + i, $0, in: (xs, ys)) } }
         }.map { ($0.lowerBound + xs.lowerBound - drawn.x..<$0.upperBound + xs.lowerBound - drawn.x, ys.lowerBound - drawn.y..<ys.upperBound - drawn.y) }
     }
 
@@ -1488,10 +1497,13 @@ struct Pixels {
     /// of 1.02:1 on a selected row's fill) is read at what it shows and not
     /// as its ground, where the row was passed on its white words (a QA
     /// trial of 0.1.87, an iPad List). Nil where any pixel is ink, or none
-    /// differs from the ground: nothing of the text shows. `lines` and `shape`
-    /// as `ink`'s.
+    /// differs from the ground: nothing of the text shows; and where
+    /// `excluding` hides most of the rect: what is left may be the ground
+    /// under its letters alone, a blurred patch's fade read as the words.
+    /// `lines` and `shape` as `ink`'s.
     func faint(in rect: CGRect, lines: [CGRect] = [], excluding: [CGRect], on shape: CGRect?) -> (text: String, on: String, contrast: Double)? {
-        guard let drawn = contrasts(in: rect, lines: lines, excluding: excluding, on: shape),
+        guard sample(rect, excluding: excluding, { _ in }) * 2 >= sample(rect, excluding: [], { _ in }),
+              let drawn = contrasts(in: rect, lines: lines, excluding: excluding, on: shape),
               let most = drawn.contrast.indices.max(by: { drawn.contrast[$0] < drawn.contrast[$1] }),
               drawn.contrast[most] > 1, drawn.contrast[most] <= Pixels.inked else { return nil }
         let rgb = color(drawn.x + most % drawn.columns, drawn.y + most / drawn.columns)
@@ -1662,6 +1674,21 @@ struct Pixels {
         return apart.max() <= slope && apart.min() >= -slope
     }
 
+    /// Whether no channel changes more than `slope` over the 5 pixels each way
+    /// round the pixel `x`, `y`, of those in `box`, as a ground's does not.
+    private func isSmooth(_ x: Int, _ y: Int, in box: (xs: Range<Int>, ys: Range<Int>)) -> Bool {
+        var (least, most) = (Pixels.channels(color(x, y)), Pixels.channels(color(x, y)))
+        for row in (y - 2..<y + 3).clamped(to: box.ys) {
+            for column in (x - 2..<x + 3).clamped(to: box.xs) {
+                let level = Pixels.channels(color(column, row))
+                least = pointwiseMin(least, level)
+                most = pointwiseMax(most, level)
+            }
+            if (most &- least).max() > Pixels.slope { return false }
+        }
+        return true
+    }
+
     /// The `grounds` of a rect `columns` wide from the pixel `x`, `y`, each
     /// followed where it runs smoothly to other colors, as a gradient does:
     /// from the pixels of a ground's own color over every one the color
@@ -1674,18 +1701,7 @@ struct Pixels {
     private func followed(_ grounds: [UInt32], x: Int, y: Int, columns: Int, inked: [Int]) -> [UInt32]? {
         let rows = grounds.count / columns
         func own(_ i: Int) -> UInt32 { color(x + i % columns, y + i / columns) }
-        func smooth(_ i: Int) -> Bool {
-            var (least, most) = (Pixels.channels(own(i)), Pixels.channels(own(i)))
-            for row in max(0, i / columns - 2)...min(rows - 1, i / columns + 2) {
-                for column in max(0, i % columns - 2)...min(columns - 1, i % columns + 2) {
-                    let level = Pixels.channels(own(row * columns + column))
-                    least = pointwiseMin(least, level)
-                    most = pointwiseMax(most, level)
-                }
-                if (most &- least).max() > Pixels.slope { return false }
-            }
-            return true
-        }
+        func smooth(_ i: Int) -> Bool { isSmooth(x + i % columns, y + i / columns, in: (x..<x + columns, y..<y + rows)) }
         guard inked.contains(where: smooth) else { return nil }
         var found = grounds
         // The smooth pixels to go on from, before those passed over.
@@ -1718,15 +1734,20 @@ struct Pixels {
 
     /// The pixels in the box of `shape`, filled with `fill` at each, that
     /// show what it stands on, each as its place in the frame: those that are ink on
-    /// the fill and that ink joins to a corner of the box. Words inside the
-    /// shape touch none, whatever their color.
+    /// the fill and that ink joins to a corner of the box, none of more
+    /// contrast than the box's border shows. Words inside the shape touch
+    /// none, whatever their color; those on a blurred one, whose fade joins
+    /// them to the corners, are told by their contrast.
     private func outside(_ shape: CGRect, of fill: (Int, Int) -> UInt32) -> Set<Int> {
         let (xs, ys) = box(shape)
         guard let right = xs.last, let foot = ys.last else { return [] }
+        func contrast(_ x: Int, _ y: Int) -> Double { Pixels.contrast(color(x, y), fill(x, y)) }
+        let border = xs.flatMap { [($0, ys.lowerBound), ($0, foot)] } + ys.flatMap { [(xs.lowerBound, $0), (right, $0)] }
+        let most = border.map(contrast).max() ?? 1
         var found: Set<Int> = []
         var next = [(xs.lowerBound, ys.lowerBound), (right, ys.lowerBound), (xs.lowerBound, foot), (right, foot)]
         while let (x, y) = next.popLast() {
-            guard xs.contains(x), ys.contains(y), !found.contains(y * width + x), Pixels.contrast(color(x, y), fill(x, y)) > Pixels.inked else { continue }
+            guard xs.contains(x), ys.contains(y), !found.contains(y * width + x), case let ink = contrast(x, y), ink > Pixels.inked, ink <= most else { continue }
             found.insert(y * width + x)
             next += [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)]
         }

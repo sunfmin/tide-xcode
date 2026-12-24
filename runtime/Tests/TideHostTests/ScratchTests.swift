@@ -8,7 +8,8 @@ import XCTest
 final class ScratchTests: XCTestCase {
     /// A host ended by a signal removes its own directory; a host starting
     /// removes one no tide-host's pid names, as SIGKILL leaves, here this
-    /// test process's, and no live host's.
+    /// test process's, and no live host's, one under a copy's name
+    /// (`HostCopy`) among them.
     func testASignalledServeLeavesNoDirectoryAndAStartRemovesThoseOfEndedHosts() throws {
         let files = FileManager.default
         let temporary = files.temporaryDirectory.appendingPathComponent("tide-scratch-\(UUID().uuidString)")
@@ -16,7 +17,9 @@ final class ScratchTests: XCTestCase {
         let hosts = temporary.appendingPathComponent("tide-hosts-\(getuid())")
         func left() throws -> Set<String> { Set(try files.contentsOfDirectory(atPath: hosts.path)) }
 
-        let first = try serving(temporary)
+        let copy = try HostCopy()
+        defer { copy.remove() }
+        let first = try serving(temporary, as: copy.executable)
         let ended = "\(getpid())"
         try files.createDirectory(at: hosts.appendingPathComponent(ended), withIntermediateDirectories: true)
         let second = try serving(temporary)
@@ -32,9 +35,9 @@ final class ScratchTests: XCTestCase {
     }
 
     /// `tide-host serve` on the reference prototype, ready, its input open.
-    private func serving(_ temporary: URL) throws -> Process {
+    private func serving(_ temporary: URL, as executable: URL? = nil) throws -> Process {
         let process = Process()
-        process.executableURL = Bundle(for: ScratchTests.self).bundleURL.deletingLastPathComponent().appendingPathComponent("tide-host")
+        process.executableURL = executable ?? Bundle(for: ScratchTests.self).bundleURL.deletingLastPathComponent().appendingPathComponent("tide-host")
         process.arguments = ["serve", "--package", HostTests.package.path, "--product", "TasksScenes"]
         process.environment = ProcessInfo.processInfo.environment.merging(["TMPDIR": temporary.path]) { $1 }
         let (stdin, stdout) = (Pipe(), Pipe())

@@ -173,6 +173,8 @@ pub struct Capture {
   mapless : Bool
   sideways : Array[Box]
   scroll : String?
+  bar_cleared : Bool?
+  banded : Bool
   grounds : Grounds?
   elements : FixedArray[Element]
 }
@@ -224,6 +226,7 @@ pub(all) struct Drawn {
   mapless : Bool
   sideways : Array[Array[Double]]
   scroll : String?
+  bar_cleared : Bool?
   elements : Array[DrawnElement]
 }
 
@@ -495,6 +498,22 @@ pub struct Recheck {
 pub fn Recheck::new(Verdict, @json.Json, captures~ : Array[(String, String)], last? : Record) -> Self?
 pub fn Recheck::read(Self, @json.Json) -> Array[Refuted] raise @input.InputError
 
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct Reconciled {
+  finding : Int32
+  asked : String
+  fix : String
+  why : String
+}
+
+pub struct Reconciliation {
+  text : String
+  asked : Array[Judged]
+  candidates : Array[(Int32, Array[Int32])]
+}
+pub fn Reconciliation::new(Verdict, captures~ : Array[(String, String)], plan~ : String?, last~ : Record, restated? : Array[Restated], refuted? : Array[Refuted]) -> Self?
+pub fn Reconciliation::read(Self, @json.Json) -> Array[Reconciled] raise @input.InputError
+
 #derive(Eq, @debug.Debug)
 pub struct Record {
   request : String
@@ -505,6 +524,7 @@ pub struct Record {
   findings : FixedArray[Judged]
   restated : FixedArray[Restated]
   refuted : FixedArray[Refuted]
+  reconciled : FixedArray[Reconciled]
   settled : FixedArray[Settled]
   preferences : FixedArray[Preference]
   notes : FixedArray[Judged]
@@ -516,10 +536,10 @@ pub struct Record {
   made_by : String?
   digest : String
 }
-pub fn Record::completed(Self, Verdict?, Array[Preference], Array[Uncompared], refuted? : Array[Refuted], elements? : Array[(String, String)], plan? : String) -> Self
+pub fn Record::completed(Self, Verdict?, Array[Preference], Array[Uncompared], refuted? : Array[Refuted], reconciled? : Array[Reconciled], elements? : Array[(String, String)], plan? : String) -> Self
 pub fn Record::intact(Self) -> Bool
 pub fn Record::lacks(Self, @json.Json, String) -> Lacked?
-pub fn Record::new(String, String, String, Verdict, preferences? : Array[Preference], captures? : Array[(String, String)], last? : Self, restated? : Array[Restated], joined? : Array[Restated], refuted? : Array[Refuted], settled? : Array[Settled], uncompared? : Array[Uncompared], inputs? : Array[(String, String)], guidance? : Array[(String, String)], elements? : Array[(String, String)], plan? : String, made_by? : String) -> Self
+pub fn Record::new(String, String, String, Verdict, preferences? : Array[Preference], captures? : Array[(String, String)], last? : Self, restated? : Array[Restated], joined? : Array[Restated], refuted? : Array[Refuted], reconciled? : Array[Reconciled], settled? : Array[Settled], uncompared? : Array[Uncompared], inputs? : Array[(String, String)], guidance? : Array[(String, String)], elements? : Array[(String, String)], plan? : String, made_by? : String) -> Self
 pub fn Record::read(@json.Json) -> Self raise @input.InputError
 pub fn Record::unexamined(Self) -> Array[String]
 pub impl @json.ToJson for Record
@@ -624,6 +644,7 @@ pub(all) enum Rule {
   Primary
   MacNavigation
   MacToolbar
+  MacTitleBar
   MacSizing
   Readable
   Card
