@@ -333,6 +333,10 @@ public struct Capture: Codable, Equatable {
     /// iOS, where the host cannot tell, or in a capture recorded before
     /// captures carried it.
     public var barCleared: Bool? = nil
+    /// Where its Mac window's title bar ends, in points from the window's
+    /// top (`Canvas.barFoot`), with a toolbar item or none. None on iOS, or
+    /// in a capture recorded before captures carried it.
+    public var barFoot: Int? = nil
     /// The IDs of the elements the frame draws with a label and neither a
     /// role nor a value, which `elements` leaves out: an ID a scenario
     /// expects shown that is one of them is drawn, and wants a role

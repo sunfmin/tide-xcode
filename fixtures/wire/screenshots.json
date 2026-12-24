@@ -5,6 +5,7 @@
         "text drawn at the Mac's text size"
       ],
       "barCleared" : false,
+      "barFoot" : 52,
       "beyond" : {
         "above" : 12,
         "below" : 640,

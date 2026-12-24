@@ -626,6 +626,36 @@ final class HostTests: XCTestCase {
         XCTAssertTrue(canvas.window.titlebarAppearsTransparent, "set by the content itself")
     }
 
+    /// A window's title bar has its foot told with a toolbar or none: a bare
+    /// view on its own ground (a concept's sketch) shows the system's bar as
+    /// a band ending there, and its ground alone once it clears the bar.
+    func testAMacCaptureTellsItsTitleBarsFootWithNoToolbarItem() throws {
+        let ground = Color(.sRGB, red: 0xA0 / 255, green: 0x47 / 255, blue: 0x2B / 255).ignoresSafeArea()
+        func drawn(_ content: some View) throws -> (canvas: TideHost.Canvas, above: [Int], below: [Int]) {
+            let canvas = Canvas(Variant("mac", platform: "Mac", width: 700, height: 300), whole: false)
+            canvas.place(NSHostingView(rootView: content))
+            canvas.turn()
+            let foot = try XCTUnwrap(canvas.barFoot)
+            let image = try XCTUnwrap(NSBitmapImageRep(data: try canvas.png(opaque: true).png))
+            return (canvas, channels(image, x: 350, y: foot - 2), channels(image, x: 350, y: foot + 2))
+        }
+        let bare = try drawn(ground)
+        defer { bare.canvas.close() }
+        XCTAssertFalse(bare.canvas.found().contains { $0.role == "toolbar" })
+        XCTAssertEqual(bare.canvas.barFoot, 32)
+        XCTAssertEqual(bare.canvas.barCleared, false)
+        XCTAssertEqual(bare.below, [0xA0, 0x47, 0x2B])
+        XCTAssertNotEqual(bare.above, bare.below, "the system's bar")
+        let cleared = try drawn(ground.modifier(Bar(visibility: .hidden)))
+        defer { cleared.canvas.close() }
+        XCTAssertEqual(cleared.canvas.barCleared, true)
+        XCTAssertEqual(cleared.above, cleared.below, "the ground under the bar")
+        let titled = try drawn(NavigationStack { ground.navigationTitle("Wall").toolbar { ToolbarItem { Button("Add", systemImage: "plus") {} } } })
+        defer { titled.canvas.close() }
+        let toolbar = try XCTUnwrap(titled.canvas.found().first { $0.role == "toolbar" })
+        XCTAssertEqual(titled.canvas.barFoot, Int(toolbar.frame.maxY.rounded()), "the toolbar's own foot")
+    }
+
     /// What a view asks of the bar is read, or told as not read.
     func testAToolbarBackgroundTheHostCannotReadIsAnApproximation() throws {
         let variant = Variant("mac", platform: "Mac", width: 300, height: 200)
