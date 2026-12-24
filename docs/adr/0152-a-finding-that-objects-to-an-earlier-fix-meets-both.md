@@ -1,4 +1,4 @@
-# 0150 · A finding that objects to an earlier fix meets both
+# 0152 · A finding that objects to an earlier fix meets both
 
 Accepted 2026-12-24, Claude for Felix, from the QA trial of 0.1.223 (app Kuein, iPad). A review asked that a pair of drawings align to the words' leading edge, or the words be centred with it. The author aligned the pair. The next review, given that record, called it packed against the leading edge. Following it would have led back near the first fault, and nothing said so.
 

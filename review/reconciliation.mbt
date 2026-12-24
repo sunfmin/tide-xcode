@@ -2,7 +2,7 @@
 // for, so it may object to what the author did because one of them asked, on
 // another element or on none. Once its verdict is in, a reviewer is shown
 // those fixes beside its findings: a finding that objects to one says so,
-// with one fix that meets both (ADR 0150).
+// with one fix that meets both (ADR 0152).
 
 ///|
 /// The kind of the question which findings object to an earlier fix.
