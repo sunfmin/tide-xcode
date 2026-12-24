@@ -1895,6 +1895,30 @@ source = "docs/adr/0082-the-subjects-own-tasks-are-its-scenarios.md:13"
 check = ["test the starter's plan names its to-do's tasks, each a core flow's scenario of the manifest"]
 
 [[promise]]
+name = "check-refuses-a-plan-whose-starting-points-have-no-end"
+says = "`tide-xcode check` refuses with `bad_project`, before it builds anything, a plan with no such section, a core task with no end from a start, or an end naming a scenario no source declares, the task and the start named."
+source = "docs/adr/0163-the-plan-names-where-people-start.md:9"
+check = ["test a plan with no starting points, a task with no end from one, and an end in no scenario are each refused by a fault of their own", "test check reads the starting points of a directory with no manifest, building nothing, and refuses each lack by its own fault"]
+
+[[promise]]
+name = "the-fresh-call-is-told-the-brief-and-tasks-alone"
+says = "It refuses until the plan's own are whole, so the author has not seen the call's list."
+source = "docs/adr/0163-the-plan-names-where-people-start.md:11"
+check = ["test starts tells its first call the brief and the tasks alone, answers what the plan leaves open, and asks nobody before the plan's own are whole"]
+
+[[promise]]
+name = "a-directory-with-no-manifest-is-checked"
+says = "A directory with no manifest is checked for its core tasks and starting points alone; there an end may name a test or a picture."
+source = "docs/adr/0163-the-plan-names-where-people-start.md:13"
+check = ["test with no manifest an end and a core task may name a test or a picture, and one that is neither is refused", "test check reads the starting points of a directory with no manifest, building nothing, and refuses each lack by its own fault"]
+
+[[promise]]
+name = "a-start-joins-two-kinds-at-most"
+says = "A start joins two kinds at most, and a line says which pairs were left out."
+source = "docs/adr/0163-the-plan-names-where-people-start.md:7"
+check = ["test what the starting points say is held to its form: each kind placed, a pair at most, a reason, an end that says what is missing"]
+
+[[promise]]
 name = "check-refuses-a-plan-without-its-signature-interaction"
 says = "Once the Brief is the app's own, `tide-xcode check` refuses with `bad_project` a plan whose core tasks name no signature interaction, or name for it one of the starter's to-do flows (`list-loaded`, `detail`, `edit-item` and the rest), which perform no app's signature."
 source = "docs/adr/0091-the-signature-interaction-is-a-core-task.md:9"
@@ -2690,6 +2714,30 @@ source = "docs/adr/0149-what-a-person-wrote-is-in-the-apps-language.md:11"
 check = ["test TypesettingTests/testTheLanguagesSaidAreThoseTheSystemDrawsTheirOwnWay"]
 
 [[promise]]
+name = "a-capture-is-drawn-by-an-app-started-in-its-language"
+says = "`captures` and `screenshots`, on either host, draw a variant whose language gives a text style another line than the host's process in an app started in that language, by `-AppleLanguages`."
+source = "docs/adr/0161-a-capture-is-drawn-by-an-app-started-in-its-language.md:7"
+check = ["test MacHostTests/testAMacCapturesLinesAreThoseOfAnAppLaunchedInItsLanguage"]
+
+[[promise]]
+name = "a-language-of-the-processs-line-is-drawn-in-that-process"
+says = "A language whose line is the process's is drawn in that process, as before, so none of its pixels change"
+source = "docs/adr/0161-a-capture-is-drawn-by-an-app-started-in-its-language.md:9"
+check = ["test MacHostTests/testAMacCapturesLinesAreThoseOfAnAppLaunchedInItsLanguage"]
+
+[[promise]]
+name = "a-run-starts-the-app-once-for-each-language"
+says = "A run starts the app once for each such language of a device class, and draws all its captures before the next. The manifest lists them in the order it did."
+source = "docs/adr/0161-a-capture-is-drawn-by-an-app-started-in-its-language.md:11"
+check = ["test CapturesTests/testTheVariantsOfALanguageAreDrawnTogetherAndListedInTheirPlace"]
+
+[[promise]]
+name = "a-served-capture-says-it-has-the-hosts-line"
+says = "their captures say in `approximations` that a text has the host's line."
+source = "docs/adr/0161-a-capture-is-drawn-by-an-app-started-in-its-language.md:13"
+check = ["test HostTests/testACaptureNamesWhatStaysInTheHostsLanguage"]
+
+[[promise]]
 name = "nastaliq-has-the-room-its-strokes-need"
 says = "In a locale read in Nastaliq `.typesetInItsLocale()` gives each line 1.2 times the system's height, all of it above the words, and room under them, so that their strokes are in the text's own box."
 source = "docs/adr/0157-nastaliq-has-the-room-its-strokes-need.md:7"
@@ -2802,28 +2850,25 @@ why = "the signals that write an account are listed in one array, those four not
 why_forever = true
 
 [[promise]]
-name = "check-refuses-a-plan-whose-starting-points-have-no-end"
-says = "`tide-xcode check` refuses with `bad_project`, before it builds anything, a plan with no such section, a core task with no end from a start, or an end naming a scenario no source declares, the task and the start named."
-source = "docs/adr/0162-the-plan-names-where-people-start.md:9"
-check = ["test a plan with no starting points, a task with no end from one, and an end in no scenario are each refused by a fault of their own", "test check reads the starting points of a directory with no manifest, building nothing, and refuses each lack by its own fault"]
+name = "a-drawings-states-keep-its-size-over-the-free-room"
+says = "For the empty, loading and failed states of such a screen AD-194 leads over AD-164."
+source = "docs/adr/0162-a-drawings-states-keep-its-size-over-the-free-room.md:7"
+check = ["test the reviewer is told a drawing's empty, loading and failed states keep its loaded size and place, over AD-164, and asks for no picture larger in one state alone"]
+why = "No concurrency: it is a sentence the reviewer is told, read off the instructions, which no order of events changes."
 
 [[promise]]
-name = "the-fresh-call-is-told-the-brief-and-tasks-alone"
-says = "It refuses until the plan's own are whole, so the author has not seen the call's list."
-source = "docs/adr/0162-the-plan-names-where-people-start.md:11"
-check = ["test starts tells its first call the brief and the tasks alone, answers what the plan leaves open, and asks nobody before the plan's own are whole"]
+name = "bare-rooms-fix-holds-in-every-state"
+says = "Where the bare room is worth a remark, its fix holds in every state: a larger picture in the loaded screen too, or the scene's ground carried down to the window's foot."
+source = "docs/adr/0162-a-drawings-states-keep-its-size-over-the-free-room.md:9"
+check = ["test the reviewer is told a drawing's empty, loading and failed states keep its loaded size and place, over AD-164, and asks for no picture larger in one state alone"]
+why = "No concurrency: it is a sentence the reviewer is told, read off the instructions, which no order of events changes."
 
 [[promise]]
-name = "a-directory-with-no-manifest-is-checked"
-says = "A directory with no manifest is checked for its core tasks and starting points alone; there an end may name a test or a picture."
-source = "docs/adr/0162-the-plan-names-where-people-start.md:13"
-check = ["test with no manifest an end and a core task may name a test or a picture, and one that is neither is refused", "test check reads the starting points of a directory with no manifest, building nothing, and refuses each lack by its own fault"]
-
-[[promise]]
-name = "a-start-joins-two-kinds-at-most"
-says = "A start joins two kinds at most, and a line says which pairs were left out."
-source = "docs/adr/0162-the-plan-names-where-people-start.md:7"
-check = ["test what the starting points say is held to its form: each kind placed, a pair at most, a reason, an end that says what is missing"]
+name = "with-no-loaded-capture-only-a-small-picture-is-raised"
+says = "A review split in parts may hold no loaded capture of a variant: the reviewer then raises only a small picture in the middle of a blank window."
+source = "docs/adr/0162-a-drawings-states-keep-its-size-over-the-free-room.md:33"
+check = ["test the reviewer is told a drawing's empty, loading and failed states keep its loaded size and place, over AD-164, and asks for no picture larger in one state alone"]
+why = "No concurrency: it is a sentence the reviewer is told, read off the instructions, which no order of events changes."
 
 [[promise]]
 name = "ad-231-opens-a-long-drawing-at-the-place-its-words-name"

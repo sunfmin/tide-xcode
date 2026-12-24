@@ -20,4 +20,4 @@ The iOS host waited 60 s for each command to an app that had ended, as its pipe 
 
 There is no limit on the whole run: each session is judged by its own.
 
-`serve`, `screenshots`, `replay` and `measure` draw on the macOS host in their own process, as before.
+`serve`, `replay` and `measure` draw on the macOS host in their own process, as before; `screenshots` draws as `captures` does since [ADR 0161](0161-a-capture-is-drawn-by-an-app-started-in-its-language.md).

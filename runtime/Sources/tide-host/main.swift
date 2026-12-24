@@ -164,6 +164,8 @@ struct Options {
             case "--samples":
                 guard let n = Int(value), n > 0 else { throw HostError.refused("--samples takes a positive number") }
                 samples = n
+            // The languages macOS runs this process in, which it reads itself.
+            case "-AppleLanguages": break
             default: throw HostError.refused("no flag \(flag)\n\(usage)")
             }
         }
@@ -210,9 +212,11 @@ func main() {
     var ended: () -> Void = {}
     defer { ended() }
     func hosting(_ variants: [Variant] = []) throws -> any Hosting {
+        // One session after another, each in an app started in its language.
+        let byLanguage = ["captures", "screenshots"].contains(options.command)
         switch options.platform {
         case .macOS:
-            guard options.command == "captures", let executable = Bundle.main.executableURL else { return try loaded() }
+            guard byLanguage, let executable = Bundle.main.executableURL else { return try loaded() }
             let host = try MacHost(Builder(package: options.package, product: options.product, arguments: options.arguments), executable: executable, scratch: scratch)
             ended = { host.close() }
             return host
@@ -222,13 +226,13 @@ func main() {
                 let hosts = try SimulatorHosts(targets: options.targets, variants: variants) { device in
                     try Simulator.leased(device) { simulator in
                         try IOSHost(package: options.package, product: options.product, arguments: options.arguments,
-                                    scratch: scratch.appendingPathComponent(device), simulator: simulator)
+                                    scratch: scratch.appendingPathComponent(device), simulator: simulator, byLanguage: byLanguage)
                     }
                 }
                 ended = { hosts.close() }
                 return hosts
             }
-            let host = try IOSHost(package: options.package, product: options.product, arguments: options.arguments, scratch: scratch.appendingPathComponent("ios"), device: options.device, pool: options.pool)
+            let host = try IOSHost(package: options.package, product: options.product, arguments: options.arguments, scratch: scratch.appendingPathComponent("ios"), device: options.device, pool: options.pool, byLanguage: byLanguage)
             ended = { host.close() }
             return host
         }

@@ -1,6 +1,6 @@
 ///|
 /// What may differ between the people who open an app, so that one meets on
-/// a core task what another does not (ADR 0162).
+/// a core task what another does not (ADR 0163).
 #derive(Eq, Debug)
 pub(all) enum StartKind {
   Device
@@ -193,7 +193,7 @@ fn end_problem(end : String, judge : (String) -> String?) -> String? {
 
 ///|
 /// What the plan's `## Starting points` lack, each a sentence naming one
-/// thing and what it may be (ADR 0162): every kind of difference placed,
+/// thing and what it may be (ADR 0163): every kind of difference placed,
 /// under a `- Start: <name> [<kinds>]: <who>` or, with why, under a
 /// `- Does not matter [<kinds>]: <why>`; a start of two kinds at most, and
 /// with more than one start a `- Pairs left out: <which, and why>`; and for

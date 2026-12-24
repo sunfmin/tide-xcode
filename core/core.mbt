@@ -111,7 +111,7 @@ pub(all) enum Request {
   /// `no_build`, only its refusals that read the sources, before any build.
   Check(dir~ : String, no_build~ : Bool)
   /// `tide-xcode starts <dir>`: the starting points a fresh reviewer names,
-  /// and those the design plan does not answer (ADR 0162).
+  /// and those the design plan does not answer (ADR 0163).
   Starts(dir~ : String)
   /// `tide-xcode clean <dir>`: removes the project's build products.
   Clean(dir~ : String)

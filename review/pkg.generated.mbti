@@ -39,6 +39,8 @@ pub fn digest(String) -> String
 
 pub let draft_kind : String
 
+pub let drawing_states_rule : String
+
 pub fn drawn(String, Array[Drawn], uncovered? : Array[Uncovered], failing? : Array[Failing], failed? : Array[Failed], left_out? : FixedArray[@design.Platform]) -> @json.Json
 
 pub let duo_column_rule : String

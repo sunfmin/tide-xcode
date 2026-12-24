@@ -99,6 +99,11 @@ public struct HostCommand: Codable, Equatable {
         self.index = index
         self.text = text
     }
+
+    /// The variant it names, of `variants`, or gives whole.
+    func drawn(in variants: [Variant]) -> Variant? {
+        store ?? variant.flatMap { id in variants.first { $0.id == id } }
+    }
 }
 
 /// A library the host does not read, by its module ABI: what the host

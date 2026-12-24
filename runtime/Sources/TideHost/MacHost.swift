@@ -6,7 +6,10 @@ import TideScene
 /// `captures` runs on: what ends or hangs the drawing costs a session, not
 /// the run. This process builds the prototype's library once and loads
 /// none of it, so each launch draws the same build
-/// (docs/adr/0030-mac-captures-in-their-own-process.md).
+/// (docs/adr/0030-mac-captures-in-their-own-process.md). A variant whose
+/// language gives a text another line than this Mac's is drawn in a process
+/// started in it, in place of the one running, its sessions with it
+/// (docs/adr/0161).
 @MainActor
 public final class MacHost: Hosting {
     public let platform = HostPlatform.macOS
@@ -20,6 +23,8 @@ public final class MacHost: Hosting {
     /// is taken for hung.
     var patience: TimeInterval
     private var drawing: Drawing
+    /// The language it was started in; none, this Mac's.
+    private var language: String?
     /// Why the drawing process answers no more, until it is launched again.
     public private(set) var stopped: Stop?
 
@@ -42,6 +47,13 @@ public final class MacHost: Hosting {
 
     public func handle(_ command: HostCommand) -> HostReply {
         guard stopped == nil else { return HostReply(error: "the macOS host's drawing process has stopped") }
+        if let wanted = command.drawn(in: catalog.variants).map(language(for:)), wanted != language {
+            language = wanted
+            do { try relaunch() } catch {
+                stopped = .hung
+                return HostReply(error: "\(error)")
+            }
+        }
         let asked = "`\(command.command.rawValue)`\(command.session.map { " of session \($0)" } ?? "")"
         switch drawing.ask(command, patience) {
         case .said(let reply):
@@ -64,8 +76,12 @@ public final class MacHost: Hosting {
 
     public func relaunch() throws {
         drawing.end()
-        (drawing, _) = try MacHost.launch(command, scratch, patience)
+        (drawing, _) = try MacHost.launch(command + AppLanguage.arguments(language, after: Locale.preferredLanguages), scratch, patience)
         stopped = nil
+    }
+
+    public func language(for variant: Variant) -> String? {
+        AppLanguage.toStart(in: Locale(identifier: variant.locale), besides: Locale.Language(identifier: Locale.preferredLanguages.first ?? "en"))
     }
 
     /// Draws one build: a saved source is the next run's.

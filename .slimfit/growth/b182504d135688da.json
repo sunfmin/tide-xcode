@@ -1,0 +1,9 @@
+{
+  "tree": "4fa09283bae338f806eb46f73bb494c80d696a77+d1fba762150c532c",
+  "lines": 73,
+  "serves": "tide-xcode#925",
+  "considered": "MacTitle's spoken attribute (ADR 0151), reused to measure a line, not deletable as serve still draws by it; IOSHost.reload and MacHost.relaunch, reused for the restart; Captures' own grouping by device class and Simulator's variant lookup, replaced by runs(of:drawing:) and HostCommand.drawn(in:); typesettingLanguage said around the view, smaller, but it mends Text(verbatim:) alone",
+  "reviewer": "grok:01a2a7f1-905c-7d03-9c61-8c5f691fb6c5:grok-4.7-build",
+  "author": "claude-code:83923035-3289-5bc8-bbc8-7b4a29c60827:opus",
+  "as_is": "Line height, launch language, and -AppleLanguages are one shared helper each, used by both hosts; runs and parted start each device once per language for captures and screenshots; the manifest sort restores listed order after that grouping, and the launch arguments have to travel the existing start path."
+}

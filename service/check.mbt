@@ -161,7 +161,7 @@ async fn check(dir : String, no_build~ : Bool) -> @core.Answer {
         platforms=Array::from_fixed_array(seen.manifest.platforms),
       ),
     )
-    // Each core task's end from each starting point (ADR 0162).
+    // Each core task's end from each starting point (ADR 0163).
     tasks.append(@project.start_problems(plan, Scenarios(sources)))
   }
   let warnings = match plan {

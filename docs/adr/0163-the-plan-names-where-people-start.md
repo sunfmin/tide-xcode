@@ -1,4 +1,4 @@
-# 0162 · The plan names where people start
+# 0163 · The plan names where people start
 
 Accepted 2026-12-24, Claude for Felix, who asked why an agent leaves it to him to notice what a person using its app runs into first. A plan named the core tasks and each screen's states, never from where a person starts, so an agent designed for the one setup it was told of. A person with no account met a spinner; an accessory switched off had no words.
 

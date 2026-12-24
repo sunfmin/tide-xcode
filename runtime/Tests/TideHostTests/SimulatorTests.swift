@@ -3063,6 +3063,38 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual(try drawn("ur").sha256, urdu.sha256, "Urdu after English")
     }
 
+    /// A capture has the lines of the app a person opens in its language, a
+    /// person's words, a sheet's date and a bar's title alike: as `Text`s of
+    /// those styles have in an app launched `-AppleLanguages` (a probe, iOS
+    /// 27.3). A language whose line is English's keeps English's, and English
+    /// drawn after another every pixel. Opt in as the tests above.
+    func testACapturesLinesAreThoseOfAnAppLaunchedInItsLanguage() throws {
+        try optIn()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let copy = try IOSHostTests.copyOfTasks(), out = IOSHostTests.scratch.appendingPathComponent("lines")
+        let hosts = try SimulatorHosts { device in
+            try Simulator.leased(device) { simulator in
+                try IOSHost(package: copy, product: "TasksScenes", scratch: out.appendingPathComponent(device), simulator: simulator, byLanguage: true)
+            }
+        }
+        defer { hosts.close() }
+        func drawn(_ scenario: String, _ locale: String) throws -> Capture {
+            let phone = Variant("iphone-\(locale)", platform: "iPhone", width: 393, height: 852, locale: locale)
+            return try Captures.capture(hosts, scenario, store: phone, to: out.appendingPathComponent("\(scenario)-\(locale).png").path)
+        }
+        let first = try drawn("detail", "en")
+        for (locale, line) in [("en", 20.3), ("he", 20.3), ("ar", 22.3), ("hi", 24.3), ("km", 27.3), ("vi", 22.3)] {
+            let due = try XCTUnwrap(drawn("compose", locale).elements.first { $0.id == "compose.due" }, locale)
+            XCTAssertEqual(due.frame[3], line, accuracy: 0.5, locale)
+        }
+        XCTAssertEqual(try drawn("detail", "en").sha256, first.sha256)
+        // Sources that do not build leave English's app running: it draws
+        // no Khmer, however often asked.
+        let broken = copy.appendingPathComponent("Sources/TasksApp/Broken.swift")
+        try Data("let broken: Int = \"\"\n".utf8).write(to: broken)
+        for _ in 1...2 { XCTAssertThrowsError(try drawn("compose", "km")) }
+    }
+
     /// Words drawn as they are take the room a string catalog's same words
     /// do in each language written in Nastaliq, where the root is typeset in
     /// its locale; and more, in the Arabic face, where it is not. In a bare

@@ -306,7 +306,7 @@ pub impl @help.Table for Rule with fn help(self) {
     Coverage =>
       "Error. A screen and state in scope lacking a capture in `light` or `dark`, in one of the design system's locales, or at one of its text sizes on iOS and iPadOS, macOS having no Dynamic Type (AD-024, AD-074, AD-122)."
     Truncated =>
-      "Warning. An element the host marks `truncated` (cut) or `broken` (a word broken inside): its words do not fit the width it is drawn in. On iOS and iPadOS eight things are looked at: the value a menu `Picker` draws, cut with an ellipsis (`Ev…hs`); a `text` of one line whose words are wider than its frame and which draws an ellipsis (`Κατασκευασ…`, a `LabeledContent`'s label beside its value); a line a `button`'s, a `link`'s or a `toggle`'s label draws, ending in an ellipsis its `label` does not hold (`Take Off the S…`); a `text`, or any of the texts a `button`'s, a `link`'s or a `toggle`'s label joins (a grid cell's name and its cadence, each in the cell's width), broken inside a word (`La/st/do/ne`, `ಮೆಣಸಿನಕಾ/ಯಿ`), in the font it draws where `.accessibilityLabel` names the control, in its frame's width or in the narrower one it is drawn in on several lines (a bar's `Editar`, its 44 pt frame wide enough, drawn `Edita/r` in its capsule), hyphenated by the system or not (`Us-/tad`), and where the edge of the window or of a scroll view cuts a control, in the lines in view, as one wrapped between its words is not (a `Label`'s title iOS wraps back under its icon, left of its frame, among them), nor a stock control's or a symbol's, nor a label a control says and does not draw (an icon-only button's); a `text_field` of a vertical axis held to one line its value is wider than, which draws no mark; and a thread's docked reply (`primary_action`'s: the capture's one field, at the window's foot, its send level with it) of one line, a `UITextField`, whose draft is wider than it, as a reply is read back before it is sent (`Queen to h5. M…`); a bar's title at rest, large or inline, drawn with an ellipsis (`December 20…`); and an empty field's one-line `prompt` drawn with one, whichever its axis. A title or a prompt iOS tightens or shrinks until it is whole is not marked. No other cut is marked (the last of several lines, a text alone in its Form row, a typed value in any other field of one line, which scrolls), nor one in a `Stepper`'s label, whose texts iOS gives no element: they are only in its halves' `label`, so a word broken there is in no evidence. On macOS, where a `List` row sets each of its texts to one line but one given `.lineLimit(nil)`, two are: a `text` of one line whose words are wider than its frame and which draws an ellipsis; and the one element a row is, a `button` whose label combines its texts (`.accessibilityElement(children: .combine)`), where a line it draws ends in an ellipsis its `label` does not hold, read in each text it draws. No ellipsis is read in a text or a row the edge of the window or of a scroll view cuts. On either platform words a view that clips them cuts where no scroll shows the rest are cut, and the host names the edge (`cut`, the message's leading or trailing edge): a `text`, or a control's label text, whose glyphs run past a `.clipped()` room's edge (words placed beside a mark on a plan beside an inspector), or past a scroll view's side it does not scroll along; and a Mac window's title whose letters are taller than its bar's line, as Burmese is in an English app (`cut` is `top` or `bottom`), or whose first letter has a stroke past the line's end, as گ has in Urdu (`left` or `right`; `help scripts` for both). A row scrolled under a bar is not cut, nor a page of a sideways row past the window's edge, which scrolls on. On either platform a text a row draws on several lines under another of its texts (a thread's last turn in two grey lines under its name, `.lineLimit(2)`) is held there by its line limit, as `help screens` draws it: the ellipsis on its last line is not marked; one on its one line, or on a line above its last, is, and so is one in a text alone in its element (a bubble's turn). A word broken inside is a finding apart from a cut, keyed by the element and `:broken` (`truncated:list/list-loaded#item-6:broken`): an explanation of a row's cut never clears its name broken, nor one of its broken name a cut. Look at the image for the rest (AD-074, AD-124)."
+      "Warning. An element the host marks `truncated` (cut) or `broken` (a word broken inside): its words do not fit the width it is drawn in. On iOS and iPadOS eight things are looked at: the value a menu `Picker` draws, cut with an ellipsis (`Ev…hs`); a `text` of one line whose words are wider than its frame and which draws an ellipsis (`Κατασκευασ…`, a `LabeledContent`'s label beside its value); a line a `button`'s, a `link`'s or a `toggle`'s label draws, ending in an ellipsis its `label` does not hold (`Take Off the S…`); a `text`, or any of the texts a `button`'s, a `link`'s or a `toggle`'s label joins (a grid cell's name and its cadence, each in the cell's width), broken inside a word (`La/st/do/ne`, `ಮೆಣಸಿನಕಾ/ಯಿ`), in the font it draws where `.accessibilityLabel` names the control, in its frame's width or in the narrower one it is drawn in on several lines (a bar's `Editar`, its 44 pt frame wide enough, drawn `Edita/r` in its capsule), hyphenated by the system or not (`Us-/tad`), and where the edge of the window or of a scroll view cuts a control, in the lines in view, as one wrapped between its words is not (a `Label`'s title iOS wraps back under its icon, left of its frame, among them), nor a stock control's or a symbol's, nor a label a control says and does not draw (an icon-only button's); a `text_field` of a vertical axis held to one line its value is wider than, which draws no mark; and a thread's docked reply (`primary_action`'s: the capture's one field, at the window's foot, its send level with it) of one line, a `UITextField`, whose draft is wider than it, as a reply is read back before it is sent (`Queen to h5. M…`); a bar's title at rest, large or inline, drawn with an ellipsis (`December 20…`); and an empty field's one-line `prompt` drawn with one, whichever its axis. A title or a prompt iOS tightens or shrinks until it is whole is not marked. No other cut is marked (the last of several lines, a text alone in its Form row, a typed value in any other field of one line, which scrolls), nor one in a `Stepper`'s label, whose texts iOS gives no element: they are only in its halves' `label`, so a word broken there is in no evidence. On macOS, where a `List` row sets each of its texts to one line but one given `.lineLimit(nil)`, two are: a `text` of one line whose words are wider than its frame and which draws an ellipsis; and the one element a row is, a `button` whose label combines its texts (`.accessibilityElement(children: .combine)`), where a line it draws ends in an ellipsis its `label` does not hold, read in each text it draws. A Mac window's title too long for its bar, which macOS ends in an ellipsis, is marked too, and is a finding only where nothing under the bar shows those words whole (a row's label, a text, a field of several lines): say the name in its row, or title the window in fewer words of the app's own and give the name a heading. No ellipsis is read in a text or a row the edge of the window or of a scroll view cuts. On either platform words a view that clips them cuts where no scroll shows the rest are cut, and the host names the edge (`cut`, the message's leading or trailing edge): a `text`, or a control's label text, whose glyphs run past a `.clipped()` room's edge (words placed beside a mark on a plan beside an inspector), or past a scroll view's side it does not scroll along; and a Mac window's title whose letters are taller than its bar's line, as Burmese is in an English app (`cut` is `top` or `bottom`), or whose first letter has a stroke past the line's end, as گ has in Urdu (`left` or `right`; `help scripts` for both). A row scrolled under a bar is not cut, nor a page of a sideways row past the window's edge, which scrolls on. On either platform a text a row draws on several lines under another of its texts (a thread's last turn in two grey lines under its name, `.lineLimit(2)`) is held there by its line limit, as `help screens` draws it: the ellipsis on its last line is not marked; one on its one line, or on a line above its last, is, and so is one in a text alone in its element (a bubble's turn). A word broken inside is a finding apart from a cut, keyed by the element and `:broken` (`truncated:list/list-loaded#item-6:broken`): an explanation of a row's cut never clears its name broken, nor one of its broken name a cut. Look at the image for the rest (AD-074, AD-124)."
     PastEdge =>
       "Warning. A shown element whose frame runs more than a point past the window's leading or trailing edge at rest, where no sideways scroll view holds it: a screen laid out wider than its window, as a button whose words may not wrap (`.fixedSize()`) widens the stack of a vertical `ScrollView`, and the picture and the buttons beside it with it. The message names the element, how far its edge is from the window's leading one, and the window's width. One wide element widens its whole stack, so several are found together: look for the one that cannot narrow, which may stand below the frame. Left out: what a sideways scroll view holds (the evidence's `sideways`, each `[x, y, width, height]`; in evidence whose `beyond` names a width and that does not say where, the whole capture), what runs on under an inspector's or a sidebar's column at that edge, a hidden element (a decorative picture bleeding off the edge), a stock control's `part`, a `container`, `toolbar` or `sidebar`, whose own content is judged, and an element whose words the host already names cut at a side edge (`truncated`'s `cut`). A described picture that fills the window past its edges by design is found, and explained. Words cut inside the window are `truncated`'s (AD-074, AD-124)."
     OpensScrolled =>
@@ -940,6 +940,36 @@ fn Capture::past_edge(self : Capture, e : Element) -> String? {
     "starts \{(-start).round()} pt before it"
   }
   Some("\{edge} edge: it \{how}, and the window is \{wb.w} pt wide")
+}
+
+///|
+/// Whether something under the bar of `title`, a Mac window's, shows its
+/// words whole: a text, a button's label or a field of several lines, in the
+/// window whole and not cut or hidden there. A field of one line scrolls, so
+/// what it holds may not all show; the en space that gives a Nastaliq title
+/// its room (`help scripts`) is no word of it.
+fn Capture::says_whole(self : Capture, title : Element) -> Bool {
+  guard title.text is Some(said) && window(self.variant) is Some(win) else {
+    return false
+  }
+  let name = said.trim(chars=" \u{2002}")
+  let foot = title.box().map_or(0.0, b => b.y + b.h)
+  let content = { ..win, y: foot, h: win.h - foot, }
+  name != "" &&
+  self
+  .shown()
+  .iter()
+  .any(e => {
+    e.id != title.id &&
+    !(e.role == "text_field" && !e.multiline) &&
+    !e.truncated &&
+    !e.covered &&
+    e.under.is_empty() &&
+    e.words() is Some(words) &&
+    words.contains(name) &&
+    e.box() is Some(b) &&
+    b.within(content)
+  })
 }
 
 ///|
@@ -1660,12 +1690,14 @@ pub fn run(
         !e.multiline &&
         e.cut is None &&
         reply != Some(e.id)
-      // Scrolled, the page has said the name whole, in its heading or its
-      // large title, before its bar took it: the system may end it there.
+      // The name is whole elsewhere, so the system may end it in the bar: on
+      // a Mac in the same window; on iOS and iPadOS, scrolled, the page has
+      // said it, in its heading or its large title, before its bar took it.
       let taken = e.id == "navigation-title" &&
-        !(c.variant.platform is MacOS) &&
-        c.beyond is Some(beyond) &&
-        beyond.above > 0
+        (match c.variant.platform {
+          MacOS => e.cut is None && c.says_whole(e)
+          _ => c.beyond is Some(beyond) && beyond.above > 0
+        })
       if e.truncated && !scrolls && !taken {
         // A view that clips it cuts it where no scroll shows the rest: the
         // room's edge beside an inspector.
@@ -1686,6 +1718,11 @@ pub fn run(
             (
               "`\{e.id}`, the window's title, has a stroke past the \{c.edge_named(edge)} end of the line macOS clips it to: the stroke is cut off, and the letter may read as another",
               "on the Mac begin the title with an en space, U+2002, which gives the stroke its room (`tide-xcode help scripts`), or with a word whose first letter keeps within the line; or explain why it may stay",
+            )
+          None if e.id == "navigation-title" && c.variant.platform is MacOS =>
+            (
+              "`\{e.id}`, the window's title, is longer than its bar has room for: macOS ends it in an ellipsis, and nothing else here says it whole",
+              "say the name whole in its row, or title the window in fewer words of the app's own and say the name whole in the content, as a heading; or explain why it may stay",
             )
           Some(edge) =>
             (

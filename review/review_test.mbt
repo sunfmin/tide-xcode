@@ -264,6 +264,91 @@ test "a progress's message is judged as text is, and it needs no name or target 
 }
 
 ///|
+test "truncated: a Mac window's title ended in an ellipsis is let go where the content says it whole; elsewhere its fix is a title's" {
+  let name = "The old lighthouse of Cabo Vilán, the stone tower of 1854"
+  let framed = (e : Map[String, Json], y : Double) => {
+    e["frame"] = [16, Json::number(y), 231, 74]
+    e
+  }
+  let title = (words : String, cut : String?) => {
+    let e = text("navigation-title", label=words)
+    e["frame"] = [284, 0, 592, 52]
+    e["truncated"] = true
+    if cut is Some(edge) {
+      e["cut"] = Json::string(edge)
+    }
+    e
+  }
+  // The starter's row: a button whose label joins the name and its state.
+  let row = (y : Double) => {
+    let e = text("item-long", label="\{name}, Unlit")
+    e["role"] = "button"
+    e.remove("text")
+    framed(e, y)
+  }
+  let marked = (e : Map[String, Json], mark : String) => {
+    e[mark] = true
+    e
+  }
+  let warned = (title : Map[String, Json], content : Array[Map[String, Json]]) => {
+    let shot = capture(
+      "list",
+      "list-long",
+      [title, ..content],
+      platform="macOS",
+      host="macOS",
+      size="880x560",
+    )
+    @review.run(evidence("r1", [shot]).captures(), [], system())
+    .map(f => f.finding())
+    .filter(f => f.key() == "truncated:list/list-long#navigation-title")
+    .map(f => (f.message, f.fix))
+  }
+  let ended = [
+    (
+      "`navigation-title`, the window's title, is longer than its bar has room for: macOS ends it in an ellipsis, and nothing else here says it whole",
+      "say the name whole in its row, or title the window in fewer words of the app's own and say the name whole in the content, as a heading; or explain why it may stay (the rule: `tide-xcode help rules-reading`, `truncated`)",
+    ),
+  ]
+  // Whole in its row, in a text, or after the en space Nastaliq is given.
+  assert_eq(warned(title(name, None), [row(258)]), [])
+  assert_eq(
+    warned(title(name, None), [framed(text("name", label=name), 258)]),
+    [],
+  )
+  assert_eq(warned(title("\u{2002}\{name}", None), [row(258)]), [])
+  // Nowhere else, or nowhere whole: cut itself, hidden, under a drawing or
+  // a control, half under the bar or past the window's foot, or typed in a
+  // field of one line, which scrolls.
+  let under = row(258)
+  under["under"] = [{ "words": Json::string(name), "over": "Add" }]
+  let field = framed(text("name", label=name), 258)
+  field["role"] = "text_field"
+  for
+    content in [
+      [],
+      [framed(text("other", label="The old lighthouse"), 258)],
+      [marked(row(258), "truncated")],
+      [marked(row(258), "hidden")],
+      [marked(row(258), "covered")],
+      [under],
+      [row(20)],
+      [row(520)],
+      [field],
+    ] {
+    assert_eq(warned(title(name, None), content), ended)
+  }
+  assert_eq(warned(title(name, None), [marked(field, "multiline")]), [])
+  // Cut at an edge, its letters are lost in the title itself: a row that
+  // says it whole changes nothing.
+  for edge in ["top", "bottom", "left", "right"] {
+    let cut = warned(title(name, Some(edge)), [])
+    assert_eq(cut.length(), 1)
+    assert_eq(warned(title(name, Some(edge)), [row(258)]), cut)
+  }
+}
+
+///|
 test "text scaling: text the same size at an accessibility size, or cut off, is a warning" {
   let fixed = text("title")
   let cut = text("caption", label="Cut off")
@@ -3383,6 +3468,22 @@ test "the reviewer is told the chevron after a drawing's part is the sign help s
       "(AD-150)", "no `fix` drops them", "trailing edge of a plain list's", "still AD-166's",
     ] {
     assert_true(@review.opening_name_rule.contains(line), msg=line)
+  }
+}
+
+///|
+test "the reviewer is told a drawing's empty, loading and failed states keep its loaded size and place, over AD-164, and asks for no picture larger in one state alone" {
+  let told = @review.instructions
+  assert_true(told.contains(@review.drawing_states_rule))
+  for
+    line in [
+      "AD-194 leads there, over AD-164", "no fault of either entry, however much of the window it is",
+      "No `fix` makes the picture larger, or moves it, in one of these states alone",
+      "a larger picture in the loaded screen too", "the ground of the scene carried down to the window's foot",
+      "a small picture in the middle of a blank window where the loaded one is large, is still AD-194's",
+      "With no loaded capture of that variant in scope, raise only a small picture in the middle of a blank window",
+    ] {
+    assert_true(@review.drawing_states_rule.contains(line), msg=line)
   }
 }
 
