@@ -10,7 +10,7 @@ Once the verdict is in, the reviewer program is asked once, fresh, which of its 
 
 A finding that objects says so in the record, quoting the earlier fix, and its fix is one that meets both. The record's `reconciled` names it, with the earlier fix copied by the tool. `verdict` keeps it as answered.
 
-Its severity stays. When no change meets both, the reviewer is told to keep what the earlier review asked for. With no answer that reads, asked twice, every finding keeps its own fix.
+It is listed as a Review item ([ADR 0159](0159-a-finding-that-objects-to-an-earlier-fix-blocks-nothing.md)). When no change meets both, the reviewer is told to keep what the earlier review asked for. With no answer that reads, asked twice, every finding keeps its own fix.
 
 ## Evidence
 

@@ -70,7 +70,7 @@ public struct Element: Codable, Equatable {
     /// a view that clips its words cuts them where no scroll brings them into
     /// view (`Drawings.Words.cut`): a `.clipped()` room beside an
     /// inspector, or a Mac's title bar whose line is lower than the title's
-    /// letters (`Canvas.cutTitle`). Such an element is `truncated` too. Written only when so.
+    /// letters, or ends before a stroke of theirs (`Canvas.cutTitle`). Such an element is `truncated` too. Written only when so.
     public var cut: String? = nil
     /// A text, or one of the texts a control's label joins, broken inside a
     /// word ("La/st/do/ne"): a fault of its own beside a cut, as a row's

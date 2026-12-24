@@ -88,7 +88,7 @@ pub async fn calibrate(flags : Map[String, String]) -> Json {
   })
   let score : Json = {
     "set": Json::string(path),
-    "reviewer": Json::string(reviewer.name),
+    "reviewer": Json::string(reviewer.answered_by()),
     "instructions": Json::string(
       @review.digest(@review.comparison_instructions),
     ),

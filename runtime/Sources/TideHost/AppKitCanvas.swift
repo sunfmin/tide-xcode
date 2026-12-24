@@ -882,20 +882,28 @@ final class Canvas {
         return Evidence.titled(found)
     }
 
-    /// The edge, `top` or `bottom`, past which a view of the title bar cuts
-    /// the glyphs of `words`, those of the window's title `element`, by more
-    /// than a point: AppKit gives a title the line of the app's language,
-    /// lower than the letters of some others (Burmese in an English app,
-    /// macOS 27.3). Nil for any other element.
+    /// The edge past which a view of the title bar cuts the glyphs of
+    /// `words`, those of the window's title `element`, by more than a point:
+    /// AppKit gives a title the line of the app's language, lower than the
+    /// letters of some others (Burmese in an English app), and no room past
+    /// the line's ends, where Nastaliq's first گ has its stroke (macOS
+    /// 27.3). Nil for any other element.
     private static func cutTitle(_ element: NSObject, _ words: NSAttributedString?) -> String? {
         guard let words, let field = (Accessibility.real(element) as? NSCell)?.controlView as? NSTextField else { return nil }
-        let glyphs = CTLineGetBoundsWithOptions(CTLineCreateWithAttributedString(words), .useGlyphPathBounds)
+        let line = CTLineCreateWithAttributedString(words)
+        let glyphs = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds), width = CTLineGetTypographicBounds(line, nil, nil, nil)
         let baseline = field.firstBaselineOffsetFromTop
+        // The field is as wide as its line, or ends it in an ellipsis: these
+        // are not then the glyphs drawn.
+        let whole = width <= field.bounds.width, start = field.bounds.midX - width / 2
         return sequence(first: field, next: \.superview).filter(\.clipsToBounds).lazy.compactMap { room in
             // The field is flipped: down is more.
             let shown = field.convert(room.bounds, from: room)
             if baseline - glyphs.minY > shown.maxY + 1 { return "bottom" }
-            return baseline - glyphs.maxY < shown.minY - 1 ? "top" : nil
+            if baseline - glyphs.maxY < shown.minY - 1 { return "top" }
+            guard whole else { return nil }
+            if start + glyphs.minX < shown.minX - 1 { return "left" }
+            return start + glyphs.maxX > shown.maxX + 1 ? "right" : nil
         }.first
     }
 

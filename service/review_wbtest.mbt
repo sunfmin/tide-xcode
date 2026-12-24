@@ -104,7 +104,7 @@ test "reviewer_json names two long objects that differ by their heads, each with
 }
 
 ///|
-/// What `ask` refuses the built-in reviewer with at a limit of 2 s, its
+/// What `ask_once` refuses the built-in reviewer with at a limit of 2 s, its
 /// engine the shell script `body`, which writes the pids it holds to
 /// `$dir/pids`; and which of those still run after.
 async fn overrun(body : String) -> (String, String) {
@@ -125,7 +125,7 @@ async fn overrun(body : String) -> (String, String) {
       ],
     }
     let message = try
-      ask(reviewer, "{}", input="\{dir}/question.json", limit=2000)
+      ask_once(reviewer, "{}", input="\{dir}/question.json", limit=2000)
     catch {
       Stop(Refused(error~, ..)) => error
       e => raise e

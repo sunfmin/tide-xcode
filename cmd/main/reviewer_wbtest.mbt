@@ -348,3 +348,162 @@ async test "a reviewer that answers whole and does not exit is answered within s
     }
   })
 }
+
+///|
+/// A stand-in `stablehand` that keeps books: `run` starts the next account of
+/// `$dir/accounts` with no limit booked, and names it on stderr as
+/// stablehand does; `limit` books one; `pick` and `run` answer none once
+/// every account has one.
+let bookkeeper : String =
+  #|touch "$dir/booked"
+  #|account=$(grep -vxF -f "$dir/booked" "$dir/accounts" | head -n 1)
+  #|none='{"none": true, "error": "none", "code": "none_picked", "until": "2026-12-24T10:30:00Z", "why": [{"reason": "limit"}]}'
+  #|case $1 in
+  #|pick) [ -n "$account" ] && echo "{\"engine\": \"claude-code\", \"account\": \"$account\"}" || echo "$none" ;;
+  #|status) grep -qxF "$2" "$dir/booked" && echo '{"accounts": [{"limit": {"at": "x"}}]}' || echo '{"accounts": [{"limit": null}]}' ;;
+  #|limit) echo "$2" >>"$dir/booked" ;;
+  #|run)
+  #|  [ -n "$account" ] || { echo "$none"; exit 1; }
+  #|  echo "$account" >>"$dir/started"
+  #|  echo "stablehand: claude-code on $account (opus)" >&2
+  #|  shift 4
+  #|  STABLEHAND_ACCOUNT=$account exec "$@" ;;
+  #|esac
+
+///|
+/// What claude prints at its account's limit, alone, exit 1.
+let spent : String = "echo \"You've hit your monthly spend limit · your 5-hour limit resets 7:30pm (Asia/Tokyo)\"; exit 1"
+
+///|
+/// `tide-xcode` run with `args` on a host whose stablehand keeps `accounts`
+/// and whose claude is `claude`: its exit code, its JSON, its stderr, the
+/// accounts started and those booked at their limit.
+async fn on_accounts(
+  accounts : Array[String],
+  claude : String,
+  args : Array[String],
+  input~ : Json = { "instructions": "judge" },
+) -> (Int32, Json, String, String, String) {
+  let exe = binary()
+  @scratch.with_dir("accounts", async fn(dir) {
+    stand_in(dir, "stablehand", bookkeeper)
+    stand_in(dir, "claude", claude)
+    @fs.write_text("\{dir}/accounts", accounts.join("\n") + "\n")
+    let path = save(dir, "input.json", input)
+    let ran = @process.run(
+      exe,
+      args.map(arg => if arg == "INPUT" { path } else { arg }),
+      extra_env=unset(dir),
+      stdin=FromFile(path),
+      stdout=Collect,
+      stderr=Collect,
+      accepted_exit_code=_ => true,
+    )
+    let kept = async fn(name : String) {
+      let path = "\{dir}/\{name}"
+      if @fs.exists(path) {
+        @fs.read_text(path)
+      } else {
+        ""
+      }
+    }
+    (
+      ran.exit_code,
+      @json.parse(ran.stdout_text()),
+      ran.stderr_text(),
+      kept("started"),
+      kept("booked"),
+    )
+  })
+}
+
+///|
+async test "a reviewer whose account met its usage limit is asked once more on the next account stablehand picks, said on stderr" {
+  let (code, out, err, started, booked) = on_accounts(
+    ["one", "two"],
+    "[ \"$STABLEHAND_ACCOUNT\" = one ] && { \{spent}; }\necho '{\"winner\": \"A\"}'",
+    ["reviewer"],
+  )
+  assert_eq((code, out), (0, { "winner": "A" }))
+  assert_eq((started, booked), ("one\ntwo\n", "one\n"))
+  assert_true(
+    err.contains("monthly spend limit") && err.contains("asking once more"),
+    msg=err,
+  )
+}
+
+///|
+async test "with no account left, or a second at its limit, the refusal says it is a usage limit and when it lifts, not that no reviewer is on PATH" {
+  for
+    c in [
+      (["one"], "one\n"),
+      (["one", "two"], "one\ntwo\n"),
+      (["one", "two", "three"], "one\ntwo\n"),
+    ] {
+    let (code, out, _, started, booked) = on_accounts(c.0, spent, ["reviewer"])
+    assert_eq((code, code_of(out)), (10, "reviewer_unavailable"))
+    assert_eq((started, booked), (c.1, c.1))
+    let message = said(out)
+    assert_true(
+      message.contains("is at its usage limit") &&
+      message.contains("resets 7:30pm (Asia/Tokyo)"),
+      msg=message,
+    )
+    assert_eq(
+      message.contains("2026-12-24T10:30:00Z"),
+      c.0.length() < 3,
+      msg=message,
+    )
+    guard field(out, "faults") is Array([fault, ..]) &&
+      field(fault, "fix") is String(fix) else {
+      fail("no fix")
+    }
+    assert_true(fix.has_prefix("wait until the limit lifts"), msg=fix)
+  }
+}
+
+///|
+async test "codex's limit, the last of what it says on stderr, is asked again on another account too" {
+  let (code, out, _, started, booked) = on_accounts(
+    ["one", "two"],
+    "[ \"$STABLEHAND_ACCOUNT\" = one ] && { for i in 1 2 3 4 5 6 7; do echo \"line $i\" >&2; done; echo \"ERROR: You've hit your usage limit.\" >&2; exit 1; }\necho '{}'",
+    ["reviewer"],
+  )
+  assert_eq((code, out), (0, {}))
+  assert_eq((started, booked), ("one\ntwo\n", "one\n"))
+}
+
+///|
+async test "a reviewer's words that quote a limit among others are no limit" {
+  let (code, out, _, started, booked) = on_accounts(
+    ["one", "two"],
+    "echo 'The banner reads:'; echo \"You've hit your weekly limit\"",
+    ["reviewer"],
+  )
+  assert_eq((code, code_of(out)), (10, "reviewer_unavailable"))
+  assert_eq((started, booked), ("one\n", ""))
+}
+
+///|
+async test "review run asks a verdict and its comparisons again on another account, and says a usage limit when none is left" {
+  let exe = binary()
+  guard @env.current_dir() is Some(here) else { fail("no current directory") }
+  let (_, request) = tide(
+    exe,
+    ["review", "request", ..change("r2", "r2", base="r1")],
+  )
+  let run = ["review", "run", "--request", "INPUT"]
+  let answers = "request=$(printf '%s' \"$*\" | sed -n 's/.*The file \\(.*\\.json\\) holds.*/\\1/p')\nexec sh '\{here}/\{fixtures}/reviewer.sh' <\"$request\""
+  let (code, record, err, _, booked) = on_accounts(
+    ["one", "two"],
+    "[ \"$STABLEHAND_ACCOUNT\" = one ] && { \{spent}; }\n\{answers}",
+    run,
+    input=request,
+  )
+  assert_eq(code, 0, msg=err)
+  assert_eq(field(record, "kind"), "tide-xcode.review")
+  assert_true(booked.contains("one\n") && !booked.contains("two"), msg=booked)
+  let (code, out, _, _, _) = on_accounts(["one"], spent, run, input=request)
+  assert_eq((code, code_of(out)), (10, "reviewer_unavailable"))
+  assert_true(said(out).contains("is at its usage limit"), msg=said(out))
+}
