@@ -619,8 +619,31 @@ async test "review run --last: a review item called a warning on a capture redra
       fail("not let go: \{second.stringify()}")
     }
     assert_eq(field(refuted, "by"), "asked")
-    // A review item on no element, which objects to the fix all the same.
+    // What `review check` answers of it: its status, and how many findings it
+    // lists under `warnings` and `review`.
+    let weighed = async fn(record : Json) {
+      let (_, json) = tide(exe, [
+        "review",
+        "check",
+        "--evidence",
+        "\{dir}/one-settled.json",
+        "--system",
+        "\{fixtures}/design-system.json",
+        "--revision",
+        "a",
+        "--record",
+        save(dir, "second.json", record),
+      ])
+      (
+        field(json, "status"),
+        keys(field(json, "warnings")).length(),
+        keys(field(json, "review")).length(),
+      )
+    }
+    // A warning on no element, which objects to the fix all the same: a
+    // review item, so that having done the fix blocks nothing (ADR 0159).
     let second = reviewed("one-settled", 100, "objects", last)
+    assert_eq(weighed(second), ("pass", 0, 1))
     guard field(second, "findings") is Array([finding]) &&
       field(finding, "finding") is String(says) else {
       fail("not one finding: \{second.stringify()}")
@@ -646,7 +669,8 @@ async test "review run --last: a review item called a warning on a capture redra
       fail("the verdict is not whole")
     }
     assert_eq(field(own, "fix"), Json::string(asked))
-    // No answer that reads, twice: it is listed with its own fix.
+    assert_eq(field(own, "severity"), "warning")
+    // No answer that reads, twice: it is listed with its own fix, and blocks.
     unanswered.val = "tide-xcode.reconciliation"
     let second = reviewed("one-settled", 100, "objects", last)
     assert_eq(field(second, "reconciled"), Json::null())
@@ -654,6 +678,7 @@ async test "review run --last: a review item called a warning on a capture redra
       field(second, "findings"),
       field(field(second, "verdict"), "findings"),
     )
+    assert_eq(weighed(second), ("blocked", 1, 0))
   })
 }
 

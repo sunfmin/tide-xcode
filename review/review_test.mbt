@@ -4648,7 +4648,7 @@ test "a finding is asked of beside the fixes the last two reviews asked for on i
       last~,
     )
   }
-  let packed = on(now.0, phone, None, "AD-164")
+  let packed = on(now.0, phone, None, "AD-164", severity="warning")
   let asked = "Use the prominent button style for Sign in."
   let answer = (pairs : Json) => {
     (
@@ -4681,6 +4681,27 @@ test "a finding is asked of beside the fixes the last two reviews asked for on i
     assert_eq(record.findings.map(f => f.fix), [both])
     assert_true(record.findings[0].finding.contains("«\{asked}»"))
     assert_eq(record.verdict.findings.map(f => f.fix), [asked])
+    // Having done what was asked blocks nothing; a warning that objects to
+    // nothing does, beside it or alone.
+    let other = on(now.0, phone, None, "AD-143", severity="warning")
+    let listed = (o : Map[String, Json], field) => {
+      guard o.get(field) is Some(Array(items)) else { 0 }
+      items.length()
+    }
+    for
+      c in [
+        ([packed], reconciled, "pass", 1, 0),
+        ([packed, other], reconciled, "blocked", 1, 1),
+        ([packed], [], "blocked", 0, 1),
+      ] {
+      let (findings, reconciled, status, items, warnings) = c
+      let o = outcome(
+        now.0,
+        Some(reviewed(now, findings, Some(last), reconciled)),
+      )
+      assert_eq(o.get("status"), Some(Json::string(status)))
+      assert_eq((listed(o, "review"), listed(o, "warnings")), (items, warnings))
+    }
     let read = @review.Record::read(ToJson::to_json(record))
     assert_eq(read, record)
     assert_true(read.intact())
@@ -4714,6 +4735,7 @@ test "a finding is asked of beside the fixes the last two reviews asked for on i
   )
   assert_eq(whole.findings.map(f => f.fix), [asked, both])
   assert_eq(whole.reconciled.map(f => f.finding), [1])
+  assert_true(whole.findings.iter().all(f => f.severity == Review))
   // Nothing was asked on another platform, nor done on a picture as it was.
   let elsewhere = phone.replace(old="@iOS", new="@macOS")
   assert_true(
