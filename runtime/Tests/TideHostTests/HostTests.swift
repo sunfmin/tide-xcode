@@ -1492,6 +1492,16 @@ final class HostTests: XCTestCase {
         }
     }
 
+    /// A Mac app started with `-AppleLanguages` alone runs left to right in
+    /// any language: a right-to-left capture says what turns it.
+    func testARightToLeftMacCaptureSaysWhatTurnsTheAppsWindow() {
+        let said = ["ur", "ar", "en"].map { locale in
+            Canvas.approximations(of: Variant("mac-\(locale)", platform: "Mac", width: 800, height: 600, locale: locale))
+                .contains { $0.contains("-AppleTextDirection YES") }
+        }
+        XCTAssertEqual(said, [true, true, false])
+    }
+
     /// The window's title, drawn by AppKit, and a field's text, Arabic or
     /// not, start at the right in an Arabic variant, at the left in an
     /// English one.
