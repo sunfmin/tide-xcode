@@ -272,6 +272,7 @@ final class Canvas {
         ] + (HostedLocale.available ? [] : ["a sheet is drawn in the host's locale, not the variant's: this macOS's SwiftUI has no environment override for its window",
                                                 "the window's title is in the host's language, not the variant's: this macOS's SwiftUI has no environment override for it"])
             + (AppDirection.available || variant.layoutDirection == .leftToRight ? [] : ["the window's title bar, toolbar and fields are laid out left to right: this macOS's AppKit does not ask for the app's direction where the host answers it"])
+            + (variant.layoutDirection == .leftToRight ? [] : ["the window runs right to left, as macOS runs the app for a person who chose its language in System Settings, which sets `AppleTextDirection` beside it: launched with `-AppleLanguages` alone it runs left to right, so add `-AppleTextDirection YES`"])
             + AppLanguage.approximations(of: Locale(identifier: variant.locale))
             + AppAccent.approximations
             + WindowToolbar.approximations

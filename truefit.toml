@@ -2658,3 +2658,21 @@ name = "a-mac-bar-over-scrolled-content-is-not-judged"
 says = "A screen that always opens scrolled is never judged."
 source = "docs/adr/0150-the-systems-bar-over-an-apps-own-ground-is-mac-title-bar.md:27"
 check = ["test mac_title_bar: a bar the app cleared, the drawing's own edge, a window on the system's ground and a band of half the window do not"]
+
+[[promise]]
+name = "the-app-declares-its-manifests-locales"
+says = "tide-xcode writes `App/Info.plist`, `CFBundleLocalizations` with each of the manifest's locales, and every app target names it as its `INFOPLIST_FILE`."
+source = "docs/adr/0153-the-app-declares-its-manifests-locales.md:7"
+check = ["test every app target declares each of the manifest's locales as the app's own"]
+
+[[promise]]
+name = "an-upgrade-brings-the-apps-locales"
+says = "The file is tide-xcode's until edited, so `upgrade` brings it to an existing project, and rewrites it when the manifest's locales change."
+source = "docs/adr/0153-the-app-declares-its-manifests-locales.md:7"
+check = ["test an upgrade after a manifest change rewrites what it owns and keeps every local edit"]
+
+[[promise]]
+name = "a-right-to-left-mac-capture-says-what-turns-the-window"
+says = "The capture keeps running right to left in a right-to-left locale, and on a Mac its approximations say what turns the app's window: `AppleTextDirection`."
+source = "docs/adr/0153-the-app-declares-its-manifests-locales.md:9"
+check = ["test HostTests/testARightToLeftMacCaptureSaysWhatTurnsTheAppsWindow"]

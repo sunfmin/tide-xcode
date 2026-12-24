@@ -340,6 +340,28 @@ pub fn targets(m : Manifest) -> Array[Target] {
 }
 
 ///|
+/// The path of what the apps' Info.plist holds besides what Xcode generates
+/// from the targets' settings.
+let info_path : String = "App/Info.plist"
+
+///|
+/// The manifest's locales as the app's own localizations, which no build
+/// setting declares: the system offers an app its languages from its own
+/// bundle alone, and looks the strings of the package's bundle up in the
+/// one it chose there.
+fn info_plist(m : Manifest) -> String {
+  let lines = [
+    "<?xml version=\"1.0\" encoding=\"UTF-8\"?>", "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">",
+    "<plist version=\"1.0\">", "<dict>", "\t<key>CFBundleLocalizations</key>", "\t<array>",
+  ]
+  for locale in m.locales {
+    lines.push("\t\t<string>\{locale}</string>")
+  }
+  lines.append(["\t</array>", "</dict>", "</plist>"])
+  lines.join("\n") + "\n"
+}
+
+///|
 /// One target's XcodeGen spec; `accent` when the asset catalog has an
 /// accent color.
 fn target_yaml(m : Manifest, t : Target, accent~ : Bool) -> String {
@@ -359,6 +381,7 @@ fn target_yaml(m : Manifest, t : Target, accent~ : Bool) -> String {
     "        MARKETING_VERSION: \"\{m.app_version}\"",
     "        CURRENT_PROJECT_VERSION: \"\{m.build}\"",
     "        GENERATE_INFOPLIST_FILE: YES",
+    "        INFOPLIST_FILE: \{info_path}",
     "        SWIFT_VERSION: \"5.0\"",
     "        SWIFT_ACTIVE_COMPILATION_CONDITIONS: \"$(inherited) EDITION_\{t.edition.to_upper()}\"",
     "        CODE_SIGN_STYLE: Automatic",
@@ -594,6 +617,7 @@ pub fn files(
     content: project_yaml(m, accent=has_accent(system)),
     ownership: Owned,
   })
+  found.push({ path: info_path, content: info_plist(m), ownership: Owned, })
   found.push({ path: ".gitignore", content: gitignore, ownership: Owned, })
   found.push({
     path: package_workspace_data,
