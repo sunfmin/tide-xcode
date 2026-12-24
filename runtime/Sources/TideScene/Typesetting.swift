@@ -32,6 +32,17 @@ private struct LocaleTypesetting: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        content.typesettingLanguage(locale.language, isEnabled: Self.drawsItsOwnWay(locale.language))
+        content.typesettingLanguage(locale.language.inItsCode, isEnabled: Self.drawsItsOwnWay(locale.language))
+    }
+}
+
+extension Locale.Language {
+    /// This language with its script and region in its code: `pa-PK` as the
+    /// code, not `pa` in Pakistan. UIKit's trait of the language to typeset
+    /// in, which a list's row and a bar's title are drawn from, keeps the
+    /// code alone (iOS 27.3): `pa-Aran` is Gurmukhi's Punjabi there, and
+    /// `zh-Hant` Simplified Chinese.
+    package var inItsCode: Locale.Language {
+        Locale.Language(languageCode: Locale.LanguageCode(minimalIdentifier))
     }
 }

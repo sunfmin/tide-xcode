@@ -35,6 +35,17 @@ final class TypesettingTests: XCTestCase {
         }
     }
 
+    /// UIKit tells a list's row and a bar's title the language's code alone
+    /// (iOS 27.3): the code said is the whole language, its script and its
+    /// region in it, for every locale the system has.
+    func testTheCodeSaidAloneIsTheWholeLanguage() throws {
+        for id in Locale.availableIdentifiers + ["pa-Aran", "ks-Aran", "nan-Hant"] {
+            let language = Locale(identifier: id).language
+            let code = try XCTUnwrap(language.inItsCode.languageCode, id)
+            XCTAssertEqual(Locale.Language(identifier: code.identifier).maximalIdentifier, language.maximalIdentifier, id)
+        }
+    }
+
     /// Of every language the system has a locale of, each that draws its
     /// letters its own way is said, and no other: there Chinese characters
     /// stay in the face the person's own languages choose.

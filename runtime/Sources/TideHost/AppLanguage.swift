@@ -1,5 +1,6 @@
 import CoreText
 import SwiftUI
+import TideScene
 #if os(macOS)
 import AppKit
 #else
@@ -127,7 +128,7 @@ enum AppLanguage {
     #else
     /// Gives what `window` draws the face of `locale`'s language.
     static func give(_ window: UIWindow, _ locale: Locale) {
-        window.traitOverrides.typesettingLanguage = hasFaceOfItsOwn(locale) ? locale.language : nil
+        window.traitOverrides.typesettingLanguage = hasFaceOfItsOwn(locale) ? locale.language.inItsCode : nil
     }
     #endif
 }
