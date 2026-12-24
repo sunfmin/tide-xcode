@@ -113,7 +113,7 @@ fn pair_record(
 ///|
 /// What the finish check's answer lacks in the plan (ADR 0129): `finish`,
 /// what follows a `Finish:` before the `Judged by:`, is `<none, or the
-/// letters less finished>. <why>`, and `judged`, what follows `Judged by:`
+/// letters still at fault>. <why>`, and `judged`, what follows `Judged by:`
 /// in lower case, says the finish was left out where a letter is named.
 fn finish_problem(
   finish : String?,
@@ -123,7 +123,7 @@ fn finish_problem(
 ) -> String? {
   guard finish is Some(finish) else {
     return Some(
-      "the design plan's concepts name no `Finish:` before its `Judged by:`: a fresh call that sees every sketch says which are less finished, and its answer comes before any judge starts (\{how})",
+      "the design plan's concepts name no `Finish:` before its `Judged by:`: a fresh call a sketch names its faults, and they answer before any judge starts (\{how})",
     )
   }
   let (head, why) = match finish.find(". ") {
@@ -136,12 +136,12 @@ fn finish_problem(
     ) ||
     words(why) < fewest_words {
     return Some(
-      "the design plan's `Finish:` is not read: write `Finish: <none, or the letters less finished, as A, C>. <the call's reason, \{fewest_words} words or more>`",
+      "the design plan's `Finish:` is not read: write `Finish: <none, or the letters still at fault, as A, C>. <the faults, or what was looked at, \{fewest_words} words or more>`",
     )
   }
   if head != "none" && judged is Some(judged) && !judged.contains("finish") {
     return Some(
-      "the design plan's `Finish:` still names \{head} less finished, and its `Judged by:` does not say the judges were told to leave the finish out: tell them, judge the pairs so, and say it on the line (\{how})",
+      "the design plan's `Finish:` still names \{head} at fault, and its `Judged by:` does not say the judges were told to leave the finish out: tell them, judge the pairs so, and say it on the line (\{how})",
     )
   }
   None
