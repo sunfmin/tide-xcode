@@ -565,7 +565,7 @@ pub impl @help.Table for Refusal with fn help(self) {
     RuleErrors =>
       "The review request holds errors the rules found, each a fault: no verdict could pass the change, so `review run` started no reviewer. Correct each, confirm it on a draft (`evidence --scenario --variant`), then run `evidence` and the review again."
     ReviewerUnavailable =>
-      "No independent review could be had: there is none, or it does not start, fails, runs past its limit, or answers no verdict on this request. The change stays blocked; nothing stands in for the review."
+      "No independent review could be had: there is none, or it does not start, fails, runs past its limit, is at its account's usage limit, or answers no verdict on this request. The change stays blocked; nothing stands in for the review."
     BadProject =>
       "The manifest, or `new`'s options, declare what a project cannot have, or (`check`) the design plan's core tasks are not the app's own: each fault names one thing and what it may be."
     NotEmpty =>

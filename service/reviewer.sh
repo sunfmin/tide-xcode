@@ -58,5 +58,8 @@ ask() {
 # in it, and ends an engine that printed one and does not exit
 # (service/review.mbt), which a filter holding the last line would hide.
 ask </dev/null 2>"$log/$stamp.err" | tee "$log/$stamp.out"
-# codex tells its whole session on stderr, its error last.
-tail -n 5 "$log/$stamp.err" >&2
+# codex tells its whole session on stderr, its error last; before it,
+# stablehand's line names the account it started on.
+awk 'NR == 1 && /^stablehand: / { print; next }
+    { last[NR] = $0 }
+    END { for (n = NR - 4; n <= NR; n++) if (n in last) print last[n] }' "$log/$stamp.err" >&2

@@ -235,6 +235,18 @@ source = "docs/adr/0102-the-tool-ships-its-reviewer.md:9"
 check = ["test with no reviewer set, doctor names the built-in one's engine: stablehand's pick, else the first found, or the one asked for", "test review run with no reviewer set records the verdict of each engine alone on PATH"]
 
 [[promise]]
+name = "reviewer-limit-asked-again"
+says = "A built-in reviewer whose account met its usage limit is asked once more, fresh, on the account stablehand picks next, and stderr says so."
+source = "docs/adr/0158-a-reviewer-at-its-usage-limit-is-asked-on-another-account.md:9"
+check = ["test a reviewer whose account met its usage limit is asked once more on the next account stablehand picks, said on stderr", "test review run asks a verdict and its comparisons again on another account, and says a usage limit when none is left"]
+
+[[promise]]
+name = "reviewer-limit-none-left"
+says = "With no account left, or the second at its limit too, `reviewer_unavailable` says it is a usage limit, quotes the engine on when it lifts, and gives stablehand's time where it has one."
+source = "docs/adr/0158-a-reviewer-at-its-usage-limit-is-asked-on-another-account.md:13"
+check = ["test with no account left, or a second at its limit, the refusal says it is a usage limit and when it lifts, not that no reviewer is on PATH"]
+
+[[promise]]
 name = "reviewer-answered-without-exiting"
 says = "A reviewer that has printed a whole JSON object and then nothing for 3 s has answered."
 source = "docs/adr/0102-the-tool-ships-its-reviewer.md:17"

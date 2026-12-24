@@ -1,0 +1,9 @@
+{
+  "tree": "ea9712fbf9998334794a166793ce8fe0771a787b+d1fba762150c532c",
+  "lines": 148,
+  "serves": "tide-xcode#923",
+  "considered": "ask_twice, which asks the same reviewer again whatever it printed; reviewer_in_use, split so its engine lookup serves the second pick; picked, whose stablehand call now serves status and limit too",
+  "reviewer": "grok:01a2a7b3-a56b-78d1-a9eb-e908e9013ab0:grok-4.7-build",
+  "author": "claude-code:82bc0bce-8c9b-5cc3-9073-e613bcfd1e57:opus",
+  "as_is": "Usage-limit detection, one fresh retry, stablehand booking, the account line, and answered_by are new; engines_found and stablehand are already the shared pieces, and a comparison must stay unanswered while a verdict raises reviewer_unavailable."
+}
