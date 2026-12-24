@@ -147,7 +147,7 @@ async fn stablehand(args : Array[String]) -> Json? {
 
 ///|
 /// A usage limit the built-in reviewer met: the account stablehand started
-/// it on, where it did, and what was said of the limit.
+/// it on, where it did, and the words that tell of it, all that was printed.
 priv struct Limit {
   account : String?
   words : String
@@ -188,10 +188,11 @@ fn Reviewer::limit_met(self : Reviewer, out : String, err : String) -> Limit? {
     [line] => [line]
     _ => []
   }
-  guard [..printed, ..told].iter().find_first(says_limit) is Some(words) else {
-    return None
-  }
-  Some({ account: told.iter().find_first(_ => true).bind(started_on), words, })
+  guard [..printed, ..told].iter().any(says_limit) else { return None }
+  Some({
+    account: told.iter().find_first(_ => true).bind(started_on),
+    words: said(out, err),
+  })
 }
 
 ///|
