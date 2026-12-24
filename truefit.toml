@@ -2514,7 +2514,7 @@ check = ["test script_size: Tibetan drawn 1.3 times larger on the Mac, as help s
 name = "a-review-item-stays-one-while-its-element-is-as-it-was"
 says = "When the next verdict names a Review item of the last record again as a warning, on the same capture and element with a shared guidance id, and that digest is the same, the record lists it as a Review item, in the new verdict's words."
 source = "docs/adr/0137-a-review-item-stays-one-while-its-element-is-as-it-was.md:9"
-check = ["test a review item stays one on a capture redrawn elsewhere while its element is as it was, and is judged anew once that is redrawn", "test review run --last: a review item called a warning on a capture redrawn elsewhere stays one, and blocks where its element was redrawn, unless it is what that item asked for"]
+check = ["test a review item stays one on a capture redrawn elsewhere while its element is as it was, and is judged anew once that is redrawn", "test review run --last: a review item called a warning on a capture redrawn elsewhere stays one, and blocks where its element was redrawn, unless it is what that item asked for; a finding that objects to its fix says so, with one that meets both"]
 
 [[promise]]
 name = "only-a-rise-is-held-back-on-a-redrawn-capture"
@@ -2532,7 +2532,20 @@ check = ["test AD-173 has a Mac toolbar's command that no symbol says show its w
 name = "a-fix-an-earlier-review-asked-for-is-no-fault"
 says = "A warning that calls a fault what one of these fixes asked for is let go: the record's `refuted` names it, `by` `asked`, with the fixes."
 source = "docs/adr/0141-a-fix-an-earlier-review-asked-for-is-no-fault.md:11"
-check = ["test a warning on an element an earlier review asked to change is asked of beside that fix, two reviews back too, and one the fix asked for is let go", "test review run --last: a review item called a warning on a capture redrawn elsewhere stays one, and blocks where its element was redrawn, unless it is what that item asked for"]
+check = ["test a warning on an element an earlier review asked to change is asked of beside that fix, two reviews back too, and one the fix asked for is let go", "test review run --last: a review item called a warning on a capture redrawn elsewhere stays one, and blocks where its element was redrawn, unless it is what that item asked for; a finding that objects to its fix says so, with one that meets both"]
+
+[[promise]]
+name = "a-finding-that-objects-to-an-earlier-fix-meets-both"
+says = "A finding that objects says so in the record, quoting the earlier fix, and its fix is one that meets both."
+source = "docs/adr/0149-a-finding-that-objects-to-an-earlier-fix-meets-both.md:11"
+check = ["test a finding is asked of beside the fixes the last two reviews asked for on its screen, on any element, and one that objects to a fix is listed with the fix that meets both", "test review run --last: a review item called a warning on a capture redrawn elsewhere stays one, and blocks where its element was redrawn, unless it is what that item asked for; a finding that objects to its fix says so, with one that meets both"]
+
+[[promise]]
+name = "an-unanswered-reconciliation-leaves-each-its-fix"
+says = "With no answer that reads, asked twice, every finding keeps its own fix."
+source = "docs/adr/0149-a-finding-that-objects-to-an-earlier-fix-meets-both.md:13"
+check = ["test review run --last: a review item called a warning on a capture redrawn elsewhere stays one, and blocks where its element was redrawn, unless it is what that item asked for; a finding that objects to its fix says so, with one that meets both"]
+why = "the question is asked once the verdict and its restatement are whole and before the record is made, the second time only after the first has answered, in one task: nothing runs beside it that touches its answer"
 
 [[promise]]
 name = "ad-228-holds-a-drawing-to-its-numbers"

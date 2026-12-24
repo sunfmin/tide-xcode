@@ -4570,6 +4570,125 @@ test "a warning on an element an earlier review asked to change is asked of besi
 }
 
 ///|
+test "a finding is asked of beside the fixes the last two reviews asked for on its screen, on any element, and one that objects to a fix is listed with the fix that meets both" {
+  let made = (picture : String) => {
+    let r = @review.request(
+      evidence("r1", covered("S", "s", [button("call")], digest=picture)),
+      None,
+      system(),
+      @design.catalog(),
+    )
+    let request = ToJson::to_json(r)
+    let (_, _, captures) = @review.Request::read(request)
+    (r, captures, @review.inputs(request))
+  }
+  let reviewed = (
+    of : (@review.Request, Array[(String, String)], Array[(String, String)]),
+    findings : Array[Json],
+    last : @review.Record?,
+    reconciled : Array[@review.Reconciled],
+  ) => {
+    let (r, captures, inputs) = of
+    @review.Record::new(
+      r.digest(),
+      r.revision(),
+      "reviewer",
+      verdict(r, findings),
+      captures~,
+      last?,
+      reconciled~,
+      inputs~,
+    )
+  }
+  let d1 = made("d1")
+  let r = d1.0
+  let phone = r.scope().ids()[0]
+  let first = reviewed(d1, [on(r, phone, Some("call"), "AD-010")], None, [])
+  let second = reviewed(made("d2"), [], Some(first), [])
+  let now = made("d3")
+  let asking = (findings, last, captures) => {
+    @review.Reconciliation::new(
+      verdict(now.0, findings),
+      captures~,
+      plan=None,
+      last~,
+    )
+  }
+  let packed = on(now.0, phone, None, "AD-164")
+  let asked = "Use the prominent button style for Sign in."
+  let answer = (pairs : Json) => {
+    (
+      { "kind": "tide-xcode.reconciled", "version": 1, "reconciled": pairs } :
+      Json)
+  }
+  let pair = (finding : Json, to : Json, fix : String) => {
+    (
+      {
+        "finding": finding,
+        "asked": to,
+        "fix": Json::string(fix),
+        "why": "It asked for the edge.",
+      } : Json)
+  }
+  let both = "Centre the pair and the heading."
+  for last in [first, second] {
+    guard asking([packed], last, now.1) is Some(question) else {
+      fail("no question")
+    }
+    let sent = @input.parse(question.text, "the question")
+    guard get(sent, "asked") is Array([earlier]) &&
+      get(sent, "findings") is Array([finding]) else {
+      fail("not one of each")
+    }
+    assert_eq(get(earlier, "fix"), Json::string(asked))
+    assert_eq(get(finding, "candidates"), [0])
+    let reconciled = question.read(answer([pair(0, 0, both)]))
+    let record = reviewed(now, [packed], Some(last), reconciled)
+    assert_eq(record.findings.map(f => f.fix), [both])
+    assert_true(record.findings[0].finding.contains("«\{asked}»"))
+    assert_eq(record.verdict.findings.map(f => f.fix), [asked])
+    let read = @review.Record::read(ToJson::to_json(record))
+    assert_eq(read, record)
+    assert_true(read.intact())
+    for
+      c in [
+        (([pair(0, 1, both)] : Json), "no candidate"),
+        ([pair(1, 0, both)], "no candidate"),
+        ([pair(0, 0, both), pair(0, 0, both)], "again"),
+        ([pair(0, 0, " ")], "no fix"),
+        (Json::null(), "lacks `reconciled`"),
+      ] {
+      let refused = try {
+        question.read(answer(c.0)) |> ignore
+        ""
+      } catch {
+        e => e.message()
+      }
+      assert_true(refused.contains(c.1), msg="\{c.1}: \{refused}")
+    }
+  }
+  // A completed record words the new verdict's finding, by its place in both.
+  let short = reviewed(now, [on(now.0, phone, Some("call"), "AD-006")], None, [])
+  guard asking([packed], first, now.1) is Some(question) else {
+    fail("no question")
+  }
+  let whole = short.completed(
+    Some(verdict(now.0, [packed])),
+    [],
+    [],
+    reconciled=question.read(answer([pair(0, 0, both)])),
+  )
+  assert_eq(whole.findings.map(f => f.fix), [asked, both])
+  assert_eq(whole.reconciled.map(f => f.finding), [1])
+  // Nothing was asked on another platform, nor done on a picture as it was.
+  let elsewhere = phone.replace(old="@iOS", new="@macOS")
+  assert_true(
+    asking([on(now.0, elsewhere, None, "AD-164")], first, now.1) is None,
+  )
+  assert_true(asking([packed], first, d1.1) is None)
+}
+
+///|
 test "a log's request carries the kind's reference shape, and the reviewer raises a first screen that is only it against AD-148" {
   let ev = evidence("r1", covered("S", "s", [text("t")]))
   let asked = (plan : String) => {
