@@ -2873,11 +2873,11 @@ check = ["test opens_scrolled: a drawing opened at the place its words name is n
 [[promise]]
 name = "a-captures-picture-and-elements-are-of-one-moment"
 says = "A capture takes its elements and its picture again until two pictures in a row 50 ms apart, and the frames read before each, are the same, for at most 1 s."
-source = "docs/adr/0164-a-captures-picture-and-elements-are-of-one-settled-moment.md:7"
+source = "docs/adr/0166-a-captures-picture-and-elements-are-of-one-settled-moment.md:7"
 check = ["test HostTests/testACapturesPictureAndItsElementsAreOfOneSettledMoment"]
 
 [[promise]]
 name = "a-screen-that-never-rests-is-captured"
 says = "A screen that never rests, as with a spinner, is captured as it is when the second ends."
-source = "docs/adr/0164-a-captures-picture-and-elements-are-of-one-settled-moment.md:9"
+source = "docs/adr/0166-a-captures-picture-and-elements-are-of-one-settled-moment.md:9"
 check = ["test HostTests/testACapturesPictureAndItsElementsAreOfOneSettledMoment"]
