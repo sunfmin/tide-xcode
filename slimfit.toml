@@ -22,8 +22,9 @@ setup = ". scripts/moon-path"
 mutants_copy_vcs = true
 
 [check]
-# A second agent picks mutants for changes since this base.
-mutants_target = "origin/main"
+# Check every change against the branch the director pushes. A second
+# agent picks mutants for that same change.
+target = "origin/main"
 
 # The Swift runtime (docs/adr/0007-native-host.md): TideScene and the host,
 # whose tests build and load the reference prototype.
