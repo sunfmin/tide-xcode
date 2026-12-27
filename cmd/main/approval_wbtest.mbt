@@ -485,7 +485,7 @@ async test "inspect opens a core flow only on the pinned owner's signed verdicts
     }
     assert_eq(why, [
       "scenario `add-item` has no capture: run `tide-xcode host <dir> captures` on the project",
-      "flow `add-item`, for macos/mac, is not recorded: record qa/flows/add-item/flow.json with trot-cli bound to macos/mac (`trot-cli explore begin --target macos/mac`), and name it in the core flow's `flows`",
+      "flow `add-item`, for macos/mac, is not recorded: record qa/flows/add-item/flow.json bound to macos/mac, and name it in the core flow's `flows`",
     ])
     // No captures named: insufficient.
     let (_, out) = tide(exe, ["inspect", dir, "--verdicts", v.file()])

@@ -377,7 +377,7 @@ test "approval keeps a core flow closed on missing evidence: no verdict, no capt
   assert_eq(open_flows(decisions), ["complete-item"])
   assert_eq(reasons(decisions, "edit-item"), [
     "scenario `edit-item` has no capture: run `tide-xcode host <dir> captures` on the project",
-    "flow `edit-item`, for ios/iphone, is not recorded: record qa/flows/edit-item/flow.json with trot-cli bound to ios/iphone (`trot-cli explore begin --target ios/iphone`), and name it in the core flow's `flows`",
+    "flow `edit-item`, for ios/iphone, is not recorded: record qa/flows/edit-item/flow.json bound to ios/iphone, and name it in the core flow's `flows`",
   ])
   // Captures that are not of the sources as they are judge nothing.
   let decisions = decide(core, {
@@ -594,7 +594,14 @@ test "approval reads a trot-cli flow as Moonlight covers it" {
       "[{\"name\":\"Open\",\"description\":\"\",\"screen\":\"List\",\"state\":\"seeded\"}]",
     ),
   )
-  assert_true(recorded({ "kind": "other" }, None) is Err(_))
+  assert_true(
+    recorded({ "kind": "other" }, None)
+    is Err("must be a version 1 `trot-cli.flow` record with a `steps` array"),
+  )
+  assert_true(
+    replay({ "kind": "other" })
+    is Err("must be a `trot-cli.replay` record with a `verdict` string"),
+  )
 }
 
 ///|
@@ -795,7 +802,7 @@ test "a recorded flow judges a target only bound to it and last replayed green o
   assert_eq(bound(IOS, iphone), "")
   assert_eq(
     bound(IOS, edit_flow),
-    "it is bound to no target, so it judges none: record it again bound to ios/iphone (`trot-cli explore begin --target ios/iphone`)",
+    "it is bound to no target, so it judges none: record it again bound to ios/iphone",
   )
   assert_eq(
     bound(MacOS, iphone),
@@ -803,7 +810,7 @@ test "a recorded flow judges a target only bound to it and last replayed green o
   )
   assert_eq(
     bound(IOS, { ..iphone, replay: None, }),
-    "it has never been replayed: run `trot-cli replay --flow <flow>` on the iOS host",
+    "it has never been replayed: run the recorded flow on the iOS host and save the result in `replay.json`",
   )
   guard iphone.replay is Some(green) else { fail("no replay") }
   assert_true(
@@ -831,7 +838,7 @@ test "a recorded flow judges a target only bound to it and last replayed green o
   assert_eq(ran(on_mac), "")
   assert_eq(
     ran(@design.runtime(MacOS, system="macOS 27.2", idiom="mac", on_mac=false)),
-    "its last replay ran on macos on a mac (device, 27.2), which no iOS target accepts: run `trot-cli replay --flow <flow>` on the iOS host",
+    "its last replay ran on macos on a mac (device, 27.2), which no iOS target accepts: run the recorded flow on the iOS host and save the result in `replay.json`",
   )
   assert_true(ran({ ..on_mac, environment: Simulator, }) != "")
 }

@@ -458,7 +458,7 @@ pub fn replay(json : Json) -> Result[Replay, String] {
   guard json is Object(o) &&
     o.get("kind") == Some(Json::string("trot-cli.replay")) &&
     o.get("verdict") is Some(String(verdict)) else {
-    return Err("is not a trot-cli replay record (`trot-cli help ledger`)")
+    return Err("must be a `trot-cli.replay` record with a `verdict` string")
   }
   Ok({
     verdict,
@@ -491,7 +491,9 @@ pub fn recorded(
     o.get("kind") == Some(Json::string("trot-cli.flow")) &&
     o.get("version") == Some(Json::number(1)) &&
     o.get("steps") is Some(Array(steps)) else {
-    return Err("is not a trot-cli flow (`trot-cli help ledger`)")
+    return Err(
+      "must be a version 1 `trot-cli.flow` record with a `steps` array",
+    )
   }
   Ok({
     steps: text_sha256(Json::array(steps).stringify()),
@@ -676,10 +678,10 @@ fn targeted(
 fn bound(platform : @design.Platform, recorded : Recorded) -> String {
   let target = platform.target()
   let wire = @project.target_name(target)
-  let replay = "`trot-cli replay --flow <flow>` on the \{platform.host().name()} host"
+  let replay = "the recorded flow on the \{platform.host().name()} host and save the result in `replay.json`"
   match recorded.target {
     None =>
-      return "it is bound to no target, so it judges none: record it again bound to \{wire} (`trot-cli explore begin --target \{wire}`)"
+      return "it is bound to no target, so it judges none: record it again bound to \{wire}"
     Some(t) if @project.target_name(t) != wire =>
       return "it is bound to \{@project.target_name(t)}, not \{wire}: name the flow recorded for \{wire} in the core flow's `flows`"
     Some(_) => ()
@@ -808,7 +810,7 @@ pub fn decide(
           )
         None =>
           fail(
-            "flow `\{name}`, for \{wire}, is not recorded: record qa/flows/\{name}/flow.json with trot-cli bound to \{wire} (`trot-cli explore begin --target \{wire}`), and name it in the core flow's `flows`",
+            "flow `\{name}`, for \{wire}, is not recorded: record qa/flows/\{name}/flow.json bound to \{wire}, and name it in the core flow's `flows`",
             Flow(name),
             None,
           )
