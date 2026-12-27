@@ -49,33 +49,11 @@ fn parse(argv : Array[String]) -> (String, Map[String, String])? {
 }
 
 ///|
-/// Use the same task format as the QA and simulator scripts. Feed the
-/// whole record through stdin so long diagnostics fit too.
-async fn plan(answer : Json) -> String {
-  let mut text = ""
-  @async.with_task_group(group => {
-    let jq = @process.spawn(
-      group,
-      "jq",
-      ["-j", "-f", "scripts/plan.jq"],
-      stdin=FeedFromParent,
-      stdout=Collect,
-      stderr=Inherit,
-    )
-    jq.stdin.text.write(answer.stringify())
-    jq.stdin.close()
-    text = jq.stdout.text.read_all()
-    let _ = jq.wait()
-  })
-  text
-}
-
-///|
 async fn main {
   let argv = @env.args()[1:].to_owned()
   guard parse(argv) is Some((verb, flags)) else {
     if !(argv is ["-h" | "help", ..]) && !argv.contains("--help") {
-      @stdio.stderr.text.write(usage + "\n")
+      eprintln(usage)
       @env.exit(2)
     }
     println(usage)
@@ -87,7 +65,10 @@ async fn main {
     _ => @service.benchmark_tasks(flags)
   }
   if flags.contains("plan") {
-    @stdio.stdout.text.write(plan(answer))
+    let text = @service.benchmark_plan(answer)
+    if text != "" {
+      println(text.trim_end(chars="\n"))
+    }
   } else {
     println(answer.stringify())
   }

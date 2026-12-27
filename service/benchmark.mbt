@@ -345,3 +345,28 @@ pub async fn benchmark_tasks(flags : Map[String, String]) -> Json {
   let record = read_record(flags.get("record").unwrap_or(default_record()))
   { "by": "tide-xcode bench", "tasks": ToJson::to_json(record.regressions()) }
 }
+
+///|
+/// Use the same task format as the QA and simulator scripts. Feed the
+/// whole record through stdin so long diagnostics fit too.
+pub async fn benchmark_plan(answer : Json) -> String {
+  let mut text = ""
+  @async.with_task_group(group => {
+    let jq = @process.spawn(
+      group,
+      "jq",
+      ["-j", "-f", "scripts/plan.jq"],
+      stdin=FeedFromParent,
+      stdout=Collect,
+      stderr=Inherit,
+    )
+    jq.stdin.text.write(answer.stringify())
+    jq.stdin.close()
+    text = jq.stdout.text.read_all()
+    let code = jq.wait()
+    if code != 0 {
+      fail("could not format the benchmark plan (jq exited \{code})")
+    }
+  })
+  text
+}

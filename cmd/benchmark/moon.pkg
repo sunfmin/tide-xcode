@@ -3,9 +3,6 @@
 // bench package's.
 import {
   "tide-xcode/service",
-  "moonbitlang/core/async",
-  "moonbitlang/core/async/process",
-  "moonbitlang/core/async/stdio",
   "moonbitlang/core/env",
 }
 
