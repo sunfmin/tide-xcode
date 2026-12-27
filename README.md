@@ -10,7 +10,7 @@ Run `tide-xcode doctor` on a new host, then `tide-xcode new`. See `tide-xcode --
 
 One director uses `ringmaster` in one directory on one branch, runs `./gate.sh` once on macOS and pushes the default branch on green. See `tide-cli help all` for the toolchain.
 
-Only when the owner asks for a release, run `sendoff plan tide-xcode`. Review the commits, versions, order and any refusals, then run `sendoff run <plan id>`.
+Only at the owner's request, review `sendoff plan tide-xcode`, then run `sendoff run <plan id>`.
 
 Run `tide-xcode clean` on every app under `~/Developments/tide-trials` ([QA trial](docs/qa/trial.md)). See also [benchmarks](bench/README.md) and `scripts/simulator-tests.sh --help`.
 
