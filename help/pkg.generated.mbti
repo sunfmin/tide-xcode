@@ -16,6 +16,8 @@ pub fn[T : Table] table_markdown(Array[T]) -> String
 
 pub fn tagged(String, Array[(String, @json.Json)], verb? : String) -> @json.Json
 
+pub fn words(@json.Json) -> String
+
 // Errors
 pub(all) suberror Faults {
   Faults(Array[String])
@@ -29,7 +31,7 @@ pub fn Arg::option(String, help~ : String, value_name? : String, default? : Stri
 pub fn Arg::positional(String, help~ : String, required? : Bool, values? : Array[(String, String)], own? : Array[String], field? : FieldType, key? : String, verbs? : Array[String]) -> Self
 
 type CommandHelp
-pub fn CommandHelp::new(String, group~ : String, text~ : String, args? : Array[Arg], stream? : Bool, request? : Bool) -> Self
+pub fn CommandHelp::new(String, group~ : String, text~ : String, args? : Array[Arg], stream? : Bool, json? : Bool, request? : Bool) -> Self
 pub fn CommandHelp::stream(Self) -> Bool
 
 #derive(Eq, @debug.Debug)
