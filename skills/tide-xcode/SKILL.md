@@ -1,6 +1,6 @@
 ---
 name: tide-xcode
-description: Use when generating, upgrading or working on SwiftUI apps for iOS, iPadOS and macOS whose interactive screens are developed and reviewed before live services are integrated: a project that keeps your edits, Apple's design guidance offline, a checked design system, and the independent review every UI change passes.
+description: Use when creating, upgrading or changing a SwiftUI app for iOS, iPadOS or macOS, or designing its screens.
 ---
 
 # tide-xcode
