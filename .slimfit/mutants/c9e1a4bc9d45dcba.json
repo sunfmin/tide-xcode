@@ -1,0 +1,16 @@
+{
+  "tree": "1b2fe3a0b041b81eaa73073cd17e9609e80699e6+d1fba762150c532c",
+  "picker": "claude-code:a66e2077002f2e979:claude-opus-5-6",
+  "author": "codex:ringmaster-16:gpt-6.3-astra",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "cmd/benchmark/main.mbt:48:34: replace || with && in main [m-ee882e59c11f894c]",
+        "why": "The one decision this change makes in the tool's own MoonBit code: with && a lone -h, help or --help falls through to parse, so help would exit 2 on stderr; only a test that runs the built benchmark binary can notice, and this shows that it runs the changed build.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 147
+}
