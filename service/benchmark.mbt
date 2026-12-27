@@ -340,7 +340,7 @@ pub async fn benchmark(flags : Map[String, String]) -> Json {
 
 ///|
 /// The benchmark's `next`: the regressions of each app's latest row in the
-/// record against the one before, as the idle tasks line reads them.
+/// record against the one before.
 pub async fn benchmark_tasks(flags : Map[String, String]) -> Json {
   let record = read_record(flags.get("record").unwrap_or(default_record()))
   { "by": "tide-xcode bench", "tasks": ToJson::to_json(record.regressions()) }

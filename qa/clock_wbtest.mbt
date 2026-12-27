@@ -1,8 +1,7 @@
 ///|
-/// What scripts/qa-clock.sh answers for the trial of issue 7 started at
-/// epoch 1000 and read at 4000, against a stand-in factorium whose issue
-/// has had the heavy runs `runs`: each when it was asked, granted and ended,
-/// epoch seconds, None what has not happened yet.
+/// What scripts/qa-clock.sh answers for a trial that started at epoch
+/// 1000 and ended at 4000. Each recorded run gives the epochs when it was
+/// requested, started and ended, with None for what has yet to happen.
 async fn clock(runs : Array[(Int32, Int32?, Int32?)]) -> Json {
   @scratch.with_dir("clock", async fn(dir) {
     let ms = (at : Int32?) => {
@@ -16,30 +15,22 @@ async fn clock(runs : Array[(Int32, Int32?, Int32?)]) -> Json {
         let (asked, started, ended) = r
         "{\"asked_at\": \{asked}000, \"started_at\": \{ms(started)}, \"ended_at\": \{ms(ended)}}"
       })
-      .join(", ")
-    @fs.write_text(
-      "\{dir}/issue.json",
-      "{\"spent\": {\"attempts\": [{\"steps\": {\"heavy\": [\{heavy}]}}]}}",
-    )
-    let factorium = "\{dir}/factorium"
-    @fs.write_text(
-      factorium,
-      (
-        #|#!/bin/sh
-        #|[ "$*" = "issue show tide-xcode 7 --steps" ] || exit 2
-        #|cat "$(dirname "$0")/issue.json"
-      ),
-    )
-    let _ = @process.run("chmod", ["+x", factorium])
+      .join("\n")
+    let args = ["scripts/qa-clock.sh"]
+    if !runs.is_empty() {
+      let file = "\{dir}/runs.jsonl"
+      @fs.write_text(file, heavy)
+      args.append(["--runs", file])
+    }
     let ran = @process.run(
       "sh",
-      ["scripts/qa-clock.sh", "7", "1000", "4000"],
-      extra_env={ "FACTORIUM": factorium },
+      args + ["1000", "4000"],
       stdin=Empty,
       stdout=Collect,
       stderr=Collect,
       accepted_exit_code=_ => true,
     )
+    assert_eq(ran.exit_code, 0, msg=ran.stderr_text())
     @json.parse(ran.stdout_text())
   })
 }

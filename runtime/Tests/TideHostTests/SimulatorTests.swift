@@ -388,7 +388,6 @@ final class SimulatorTests: XCTestCase {
     /// `TIDE_SIMULATOR_TESTS=1`, as it boots them on a Mac with an iOS
     /// simulator runtime installed (the gate's tests drive none, ADR 0002),
     /// alone: after `HostTests` the process's `xcrun` refuses simulators.
-    /// On a factorium host, hold the resource `simhangar` while it runs.
     func testCapturesInLeasedSimulatorsGrowTheTextAndNameTheirRuntime() throws {
         try optIn()
         let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("tide-sim-\(UUID().uuidString)")

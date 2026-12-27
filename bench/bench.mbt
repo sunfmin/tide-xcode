@@ -1,6 +1,6 @@
 ///|
 /// Whether `after` took longer than `before` at a step, as `regressions`
-/// judges it: worth measuring again before it is filed, as a loaded host
+/// judges it: worth measuring again before reporting it, as a loaded host
 /// slows one run.
 pub fn slower(before : Row, after : Row) -> Bool {
   regressions(before, after).iter().any(t => t.kind == "bench-slower")
@@ -59,7 +59,7 @@ pub(all) struct Record {
 }
 
 ///|
-/// One regression as the idle line files it (`factorium help idle`).
+/// One regression reported by `bench next`.
 #derive(Eq, Debug, ToJson)
 pub(all) struct Task {
   kind : String
@@ -103,8 +103,8 @@ pub fn regressions(before : Row, after : Row) -> Array[Task] {
       kind,
       summary: "\{after.project}: \{summary}",
       files: ["bench/\{after.project}"],
-      steps: "The benchmark measured the fixture bench/\{after.project} at \{before.version} and \{after.version}: find the change of `git log \{before.commit}..\{after.commit}` that did it, and correct it; an intended one, leave this task with the why (`Left task <n>: <why>`). Run the benchmark on the correction as its accept says.",
-      accept: "`moon run --target native --release cmd/benchmark -- run --record <scratch dir>` at \{before.commit}, then at the correction, then `moon run --target native --release cmd/benchmark -- next --record <scratch dir>` lists no `\{kind}` task of \{after.project}",
+      steps: "Read bench/README.md first. Find the cause in `git log \{before.commit}..\{after.commit}` and correct it. Leave the frozen app in bench/\{after.project} unchanged. If the change was intentional, report the reason.",
+      accept: "the director can compare the build at \{before.commit} with the correction using `moon run --target native --release cmd/benchmark -- run --record <scratch dir>` for each, and `moon run --target native cmd/benchmark -- next --record <scratch dir>` lists no `\{kind}` task for \{after.project}.",
     })
   }
   for step, now in after.seconds {

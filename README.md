@@ -1,16 +1,18 @@
 # tide-xcode
 
-A command-line tool for agents building SwiftUI apps from the first interactive screen through release and maintenance. It generates and upgrades a project, checks its design system, records the independent review of each UI change, and serves a prototype's sessions to WebDriver clients. [Design decisions](docs/adr/0001-lifecycle.md) describe the product under development.
+Agents use tide-xcode to generate, upgrade and release SwiftUI apps, check their design system, record independent UI reviews and serve prototype sessions to WebDriver clients. [Design decisions](docs/adr/0001-lifecycle.md).
 
 ## Use
 
-Run `tide-xcode doctor` on a new host, then `tide-xcode new` for a project. Read `tide-xcode --help` for the current command list and `tide-xcode <command> --help` for inputs and results. [Agent skill](skills/tide-xcode/SKILL.md).
+Run `tide-xcode doctor` on a new host, then `tide-xcode new`. See `tide-xcode --help` and `tide-xcode <command> --help` or the [agent skill](skills/tide-xcode/SKILL.md).
 
 ## Develop
 
-Run `./gate.sh` on macOS. See `tide-cli help all` for the toolchain.
+One director uses `ringmaster` in one directory on one branch, runs `./gate.sh` once on macOS and pushes the default branch on green. See `tide-cli help all` for the toolchain.
 
-Work under `~/Developments/tide-trials` ends with `tide-xcode clean` ([rule](docs/qa/trial.md)).
+Only at the owner's request, `packaging/release.sh cut <vX.Y.Z>` runs the `sunfmin/homebrew-tap` workflow.
+
+Run `tide-xcode clean` on every app under `~/Developments/tide-trials` ([QA trial](docs/qa/trial.md)). See also [benchmarks](bench/README.md) and `scripts/simulator-tests.sh --help`.
 
 - [Vocabulary](GLOSSARY.md)
 - [Scenes, native rendering and performance](docs/adr/0002-scenes.md)
@@ -29,7 +31,6 @@ Work under `~/Developments/tide-trials` ends with `tide-xcode clean` ([rule](doc
 - [Recordable starter flows](docs/adr/0015-recordable-starter.md)
 - [The target platform picks the host](docs/adr/0016-target-host.md)
 - [Taste judged in pairs](docs/adr/0020-pairwise-taste.md)
-- [QA trial of each release](docs/qa/trial.md), its record in `docs/qa/`
 
 ## Native host
 

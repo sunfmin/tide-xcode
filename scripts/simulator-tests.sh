@@ -1,24 +1,38 @@
 #!/bin/sh
 # The iOS host's tests that lease simulators, which no gate runs (ADR 0002)
-# and `swift test` skips: run in factorium's [idle] tasks line, so that a red
-# one is seen. Each test of SimulatorTests runs in a process of its own, as
-# one may leave a stand-in for `xcrun` behind it, <jobs> at once.
-#
-# usage: scripts/simulator-tests.sh [<jobs>] [<test>...]
-#   <jobs>   how many run at once (default 4), each leasing its simulators
-#            from simhangar, which holds more back
-#   <test>   the tests to run, by method (default every one)
-# Prints the red ones as the tasks line reads them, `{"by": "tide-xcode
-# simulator tests", "tasks": [...]}`, a task per test, and on stderr each
-# test's result and seconds. Exits 1, printing nothing on stdout, where the
-# tests do not build or none is found.
-#
-# The answer of every test is kept, and printed again without a run while
-# the runtime, the app template, `help screens` (whose code some of them
-# build), Xcode and the simulator runtimes are the same: idle comes round
-# every few hours whether or not they changed.
+# and `swift test` skips. Each runs in a process of its own, as one may
+# leave a stand-in for `xcrun` behind it. Cache the results until the runtime,
+# app template, `help screens`, Xcode or simulator runtimes change.
 set -eu
 cd "$(dirname "$0")/.."
+usage() {
+    cat <<'USAGE'
+usage: scripts/simulator-tests.sh [--plan] [<jobs>] [<test>...]
+Run SimulatorTests by method, or all of them, leasing from simhangar.
+Default concurrency is 4. Each result and its timing go to stderr.
+Print a JSON task list with one task per failure. With --plan print the
+same work as a Ringmaster plan, empty when every test passes.
+
+scripts/simulator-tests.sh --plan | ringmaster plan --crew 'tide-xcode simulator fixes' --plan-file -
+USAGE
+}
+plan=
+for arg do
+    shift
+    case "$arg" in
+    --help | -h) usage; exit 0 ;;
+    --plan) plan=yes ;;
+    -*) usage >&2; exit 2 ;;
+    *) set -- "$@" "$arg" ;;
+    esac
+done
+answer() {
+    if [ -n "$plan" ]; then
+        jq -j -f scripts/plan.jq "$1"
+    else
+        cat "$1"
+    fi
+}
 jobs=${1:-4}
 [ $# -eq 0 ] || shift
 kept=
@@ -31,7 +45,7 @@ if [ $# -eq 0 ]; then
     kept=${XDG_CACHE_HOME:-${HOME:?}/.cache}/tide-xcode-simulator-tests/$name.json
     if [ -f "$kept" ]; then
         echo "simulator-tests: nothing they test has changed since they ran" >&2
-        cat "$kept"
+        answer "$kept"
         exit 0
     fi
     # shellcheck disable=SC2046
@@ -62,12 +76,12 @@ for red in "$out"/*.red; do
     jq -n --arg test "$test" --arg why "$why" '{
         kind: "simulator-test", files: ["runtime/Tests/TideHostTests/SimulatorTests.swift"],
         summary: "SimulatorTests/\($test) is red in a leased simulator: \($why)",
-        steps: ["Run it: scripts/simulator-tests.sh 1 \($test)", "Say whether the host or the test is wrong, and fix that one"],
-        accept: "It passes 5 runs of 5"}'
+        steps: ["Read runtime/Tests/TideHostTests/SimulatorTests.swift first. Reproduce with scripts/simulator-tests.sh 1 \($test).", "Determine whether the host or the test is wrong, then fix it."],
+        accept: "the test passes 5 runs of 5."}'
 done | jq -cs '{by: "tide-xcode simulator tests", tasks: .}' >"$out/answer.json"
 if [ -n "$kept" ]; then
     mkdir -p "$(dirname "$kept")"
     find "$(dirname "$kept")" -type f -mtime +30 -delete
     cp "$out/answer.json" "$kept.$$" && mv "$kept.$$" "$kept"
 fi
-cat "$out/answer.json"
+answer "$out/answer.json"

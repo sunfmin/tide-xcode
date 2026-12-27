@@ -1,11 +1,10 @@
 #!/bin/sh
 # The QA trial's pre-flight (docs/qa/trial.md): finds a trial app's own
-# compile errors in seconds, before a build waits in factorium's queue. It
-# takes the project's targets, as `tide-xcode new` lays them out, through the
+# compile errors in seconds before a build. It takes the project's targets,
+# as `tide-xcode new` lays them out, through the
 # compiler's diagnostics for each of the manifest's SDKs, so `#if os(iOS)`
 # code is read too. It generates no code, links nothing and runs one
-# compiler at a time: light enough to run outside the queue, and it needs no
-# build before it. `tide-xcode check` is still what builds and tests.
+# compiler at a time. `tide-xcode check` still builds and tests.
 # First it asks `tide-xcode check --no-build` (TIDE_XCODE, default the one
 # on PATH) for what `check` refuses before any build, a key the sources use
 # that the string catalog has no entry for among it, in check's own words.
@@ -67,8 +66,7 @@ start=$(date +%s)
 if "$tide" check . --no-build >"$out_check"; then
     echo "preflight: sources pass in $(($(date +%s) - start))s"
 elif jq -e 'any(.faults[]?; .code == "usage")' "$out_check" >/dev/null 2>&1; then
-    # A cut made before `check --no-build` (the trial runs a cut, this script
-    # is proving's): its compiler steps below still run.
+    # Older releases lack `check --no-build`. Still run the compiler steps.
     version=$("$tide" --version 2>/dev/null | sed -n 's/^tide-xcode //p')
     echo "preflight: sources skipped: tide-xcode ${version:-$tide} has no check --no-build"
 else

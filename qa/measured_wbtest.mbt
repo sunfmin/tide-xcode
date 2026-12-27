@@ -37,7 +37,7 @@ async fn taken(between : String) -> String {
 }
 
 ///|
-async test "idle takes the measurement the gate kept of the same tree, whatever its commit" {
+async test "slimfit next can reuse the gate measurement of the same tree, whatever its commit" {
   assert_eq(taken("commit"), "gate")
 }
 

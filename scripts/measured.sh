@@ -1,9 +1,7 @@
 #!/bin/sh
-# The gate's measurement of the tests, handed to idle work, so that idle
-# does not run again the tests the landing of the same tree has run.
+# Reuse the gate's test timings for `slimfit next` on the same tree.
 #
-#   measured.sh keep    after a green gate: keeps slimfit's timed.json, the
-#                       tests' last run at a gate's priority
+#   measured.sh keep    after a green gate, keep slimfit's timed.json
 #   measured.sh take    before `slimfit next`: puts back the one kept of this
 #                       tree, if any
 #
@@ -23,7 +21,6 @@ name=$({
 case ${1:-} in
 keep)
     # Renamed into place whole: a take beside it never reads half of one.
-    # Two days outlast idle's `every` and the day a busy host adds to it.
     if mkdir -p "$kept" && cp "$timed" "$kept/$name.$$" && mv "$kept/$name.$$" "$kept/$name.json"; then
         find "$kept" -type f -mtime +2 -delete
         echo "measured: kept $name" >&2

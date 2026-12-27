@@ -26,9 +26,9 @@ set -- "$@" 'acceptance/**' 'fixtures/**' 'models/**' 'qa/**' 'cmd/benchmark/**'
 set -- "$@" 'runtime/Tests/**' 'runtime/Examples/**' runtime/sim.sh runtime/test-names.sh \
     runtime/default.profraw
 # the scripts no build runs
-for script in calibration-set.py measured.sh procs-left.sh qa-clock.sh qa-copied.sh \
+for script in calibration-set.py measured.sh plan.jq procs-left.sh qa-clock.sh qa-copied.sh \
     qa-preflight.sh qa-trial-next.sh reviewer-held.sh scratch-left.sh shipped.sh \
-    spacing-marks.py test-names.sh; do
+    simulator-tests.sh spacing-marks.py test-names.sh; do
     set -- "$@" "scripts/$script"
 done
 for path; do

@@ -2512,7 +2512,7 @@ check = ["test HostTests/testAMacCaptureDrawsNoPocketOfAClippedScrollView"]
 name = "simulator-tests-run-at-idle"
 says = "The answer is kept, and printed again without a run while the runtime, the app template, `help screens`, Xcode and the simulator runtimes are the same."
 source = "docs/adr/0132-the-simulator-tests-run-at-idle.md:9"
-check = ["test idle lists a task for each simulator test that is red, and runs none again until what they test changes"]
+check = ["test the simulator script lists each failing test and reuses results until its inputs change"]
 
 [[promise]]
 name = "a-drawings-arrangement-is-chosen-once"
