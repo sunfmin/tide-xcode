@@ -1,0 +1,10 @@
+{
+  "tree": "76b9b2cb4e21279f4f41c67ae63764ff0101c897+d1fba762150c532c",
+  "lines": 108,
+  "serves": "tide-cli skeleton 58, whose release and gate scripts no longer name the retired factorium; the 108 lines are all its help/words.mbt, help/help.mbt and output/output.mbt",
+  "considered": "The skeleton's help/words.mbt, which nothing here calls: tide-cli generates it, so it cannot be cut here. scripts/plan.jq: one formatter for three producers",
+  "reviewer": "claude-code:a895322ec75527653:claude-opus-5-6",
+  "author": "codex:ringmaster-16:gpt-6.3-astra",
+  "cut": "benchmark_plan and the --plan switches around one jq pipe, in the benchmark command and two scripts, and scripts/measured.sh with its test, which lost its only caller",
+  "answer": "All cut in 76b9b2cb, which takes the growth from 142 to 108"
+}
