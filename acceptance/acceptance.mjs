@@ -39,7 +39,7 @@ const scratchDir = (name) => mkdtempSync(join(scratchRoot, `tide-xcode-acceptanc
 const startBuilt = (pkg) => { if (opt('--built')) execFileSync('cp', ['-cR', opt('--built'), join(pkg, '.build')]) }
 
 // The registry of every endpoint started here: their own, so no Moonlight on
-// this Mac shows a test's endpoint or registers its app in Factorium.
+// this Mac shows a test's endpoint.
 const stateHome = scratchDir('state')
 process.on('exit', () => rmSync(stateHome, { recursive: true, force: true }))
 
@@ -585,7 +585,7 @@ const cases = [
   }],
   ["drives the app template's own controls, each by its own semantic ID, in every scenario", async (ctx) => {
     // The package `tide-xcode new` writes, as templates/app holds it: what a
-    // recording of its core flows acts on (`trot-cli explore record`).
+    // recording of its core flows acts on.
     const e = await ctx.endpoint({ pkg: resolve('templates/app'), product: 'TideStarterScenes' })
     const b = await open(e.url)
     try {

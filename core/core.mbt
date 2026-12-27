@@ -170,7 +170,7 @@ pub(all) enum Request {
   )
   /// `tide-xcode live <dir>`: puts the project on the live list and serves it
   /// on each host its platforms need, by the service where one is installed,
-  /// else itself; with `unbind`, its app kept out of Factorium first.
+  /// else itself. With `unbind`, Moonlight keeps reviews local.
   Live(dir~ : String, unbind~ : Bool)
   /// `tide-xcode live <dir> --off`: takes the project off the live list and
   /// stops its endpoints.
@@ -602,7 +602,7 @@ pub impl @help.Table for Refusal with fn help(self) {
     OutdatedTool =>
       "The project's scenes library speaks a module ABI newer than the host this tide-xcode built reads (a newer tide-xcode wrote its TideScene; ADR 0019): upgrade tide-xcode, then run the command again."
     UnbindFailed =>
-      "`live --unbind` could not have Moonlight keep the app out of Factorium, so it served nothing: the message says what `moonlight unbind` answered."
+      "`live --unbind` served nothing because `moonlight unbind` failed. The message gives Moonlight's answer."
     NoService =>
       "The service that keeps projects live does not run though its agent is installed, or launchd did not load or unload that agent: the message says which. A project `live` was asked for stays on the list."
     Busy =>

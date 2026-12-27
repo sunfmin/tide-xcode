@@ -239,6 +239,10 @@ async test "live --unbind has Moonlight unbind the app before it serves, and ser
     assert_eq((exit, code(out)), (26, "unbind_failed"))
     assert_eq(@fs.read_text(asked), "unbind LivePad\n")
     assert_true(out.stringify().contains("no store"), msg=out.stringify())
+    assert_true(
+      out.stringify().contains("keep reviews local"),
+      msg=out.stringify(),
+    )
     assert_eq(world.registered(), [])
   })
 }

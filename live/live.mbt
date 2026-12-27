@@ -147,8 +147,8 @@ fn escaped(text : String) -> String {
 }
 
 ///|
-/// A project on the list: its directory's real path, whether its app is kept
-/// out of Factorium, and when `live` last asked for it, in milliseconds.
+/// A project on the list, its real path, whether Moonlight was asked to keep
+/// reviews local, and when `live` last asked for it, in milliseconds.
 #derive(Eq, Debug, ToJson, FromJson)
 pub(all) struct Listed {
   project : String

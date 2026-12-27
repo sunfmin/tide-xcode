@@ -845,7 +845,7 @@ let verdicts_topic : @help.Topic = @help.Topic::new(
     #|
     #|## The owner's critiques
     #|
-    #|The owner's critiques are their taste memory. When the owner rejects or comments on a capture (lightbox, Moonlight verdicts), ask them for the reason in one line and keep it in a critiques file, `{"kind": "tide-xcode.critiques", "version": 1, "critiques": [{"capture": <capture as evidence holds it>, "verdict": "rejected" | "commented" | "revised", "change"?, "to"?, "reason": "<one line>", "by": "<who>"}]}`. Ask for a revision, what to `change` and what `to`, with its reason, never which of two captures they prefer: a ranking carries least (ADR 0020), passed as `--critiques` to `request` and `check`. The three critiques most like each capture of scope go into the request's `critiques` and each comparison. A reason given more than once is answered under `recurring_critiques`: propose it as a review rule in an issue.
+    #|The owner's critiques are their taste memory. When the owner rejects or comments on a capture in Moonlight, ask them for the reason in one line and keep it in a critiques file, `{"kind": "tide-xcode.critiques", "version": 1, "critiques": [{"capture": <capture as evidence holds it>, "verdict": "rejected" | "commented" | "revised", "change"?, "to"?, "reason": "<one line>", "by": "<who>"}]}`. Ask for a revision, what to `change` and what `to`, with its reason, never which of two captures they prefer: a ranking carries least (ADR 0020), passed as `--critiques` to `request` and `check`. The three critiques most like each capture of scope go into the request's `critiques` and each comparison. A reason given more than once is answered under `recurring_critiques`: propose it as a review rule in a GitHub issue.
     #|
     #|## A reviewer program
     #|
@@ -1470,7 +1470,7 @@ impl @help.Command for Command with fn help(self) {
           #|
           #|Once it listens it prints `{"serving": "<url>", "provider", "profile", "host", "prototypes"}` on a line of its own (`prototypes` from the macOS host alone); a client (WebdriverIO, the Moonlight conformance suite) connects to that URL. It serves until its stdin closes, then ends every session and the host and answers `{"stopped": "<url>", "requests": <n>}`; SIGTERM and SIGINT end it too, with no answer.
           #|
-          #|While it listens it is registered (ADR 0032): a file of its own, `<pid>-<port>.json`, in `$XDG_STATE_HOME/moonlight-protocol/providers/` (default `~/.local/state/…`), says its url, pid, provider, runtimes, app and package, so a running `moonlight serve` shows it with no `--provider`, and registers its app's source in Factorium when someone leaves a live note. It removes the file as it stops. Give a run nobody should find, such as a test's, an `XDG_STATE_HOME` of its own. To serve a whole project, run `tide-xcode live <dir>` instead.
+          #|While it listens it is registered (ADR 0032): a file of its own, `<pid>-<port>.json`, in `$XDG_STATE_HOME/moonlight-protocol/providers/` (default `~/.local/state/…`), says its url, pid, provider, runtimes, app and package, so a running `moonlight serve` shows it with no `--provider`. It removes the file as it stops. Give a run nobody should find, such as a test's, an `XDG_STATE_HOME` of its own. To serve a whole project, run `tide-xcode live <dir>` instead.
           #|
           #|The host runs only while a session needs it (ADR 0033). At the start the command builds what the host runs, which takes minutes the first time, and starts none: a registered endpoint with no session holds no app and no identifier of the iOS host's. The first New Session starts the host and is answered once it draws, so give it time (seconds; longer when sources changed); sessions after it find it running. Ten seconds after the last session is deleted or ends by `--idle`, the host ends and gives its identifier back, whatever `--idle` is, and the next New Session starts it again. A host that cannot start fails New Session with `session not created` and why: with every identifier of its pool held, the pool and the pids that hold them.
           #|
@@ -1553,7 +1553,7 @@ impl @help.Command for Command with fn help(self) {
           #|
           #|`live <dir> --off` takes the project off the list and stops its endpoints of the `live` pool, whoever started them; the directory may be gone. It answers `{"off": "<project>", "changed", "stopped": ["<url>"], "undo": ["<command>"]}`.
           #|
-          #|A live note registers its app's source in Factorium. For a trial or a fixture project, which must stay out, pass `--unbind`. A run nobody should find, such as a test's, takes an `XDG_STATE_HOME` of its own: its registry, its list and its service are then its own too.
+          #|For a trial or fixture project, pass `--unbind` to keep reviews local to this Mac. A run nobody should find, such as a test's, takes an `XDG_STATE_HOME` of its own: its registry, its list and its service are then its own too.
         ),
         args=[
           @help.Arg::positional(
@@ -1563,7 +1563,7 @@ impl @help.Command for Command with fn help(self) {
           ),
           @help.Arg::flag(
             "unbind",
-            help="First run `moonlight unbind <the project's name>`, so no note on it registers it in Factorium; refuses with `unbind_failed`, serving nothing, when that fails. The list records the choice.",
+            help="Run `moonlight unbind <the project's name>` first to keep reviews local. If it fails, `live` refuses with `unbind_failed` and serves nothing. The list records the choice.",
           ),
           @help.Arg::flag(
             "off",

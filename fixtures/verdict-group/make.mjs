@@ -21,7 +21,7 @@ const here=dirname(fileURLToPath(import.meta.url))
 const {chromium}=createRequire(join(process.argv[2]??'.','package.json'))('playwright-core')
 const moonlight=execFileSync('/bin/sh',['-c','command -v moonlight'],{encoding:'utf8'}).trim()
 const cwd=mkdtempSync(join(tmpdir(),'verdict-group-'))
-const env={...process.env,MOONLIGHT_DB:join(cwd,'moonlight.db'),FACTORIUM_DB:join(cwd,'tracker.json'),
+const env={...process.env,MOONLIGHT_DB:join(cwd,'moonlight.db'),
   XDG_STATE_HOME:join(cwd,'state')}
 const cli=(...args)=>JSON.parse(execFileSync(moonlight,args,{cwd,env,encoding:'utf8',timeout:30000}))
 const target={platform:'ios',deviceFamily:'iphone'}

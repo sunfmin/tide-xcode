@@ -413,12 +413,7 @@ async fn rehearse(dir : String) -> @core.Answer {
 /// step is the owner's own, in App Store Connect: this build carries no
 /// client of it, so no request can leave it.
 fn owner_only(verb : String) -> @core.Answer {
-  let worker = @env.get_env_vars().get("FACTORIUM_WORKER") is Some(_)
-  let why = if worker {
-    "`release \{verb}` runs under a factorium worker (FACTORIUM_WORKER is set): an irreversible store action is never an agent's"
-  } else {
-    "`release \{verb}` is the owner's own action: \{@core.binary} carries no App Store Connect client and sends nothing"
-  }
+  let why = "`release \{verb}` is the owner's own action. \{@core.binary} carries no App Store Connect client and sends nothing"
   let fix = if verb == "submit" {
     "the owner uploads the archive `release rehearse` names with Xcode's Organizer, then submits the build for review in App Store Connect, signed in to their own account"
   } else {

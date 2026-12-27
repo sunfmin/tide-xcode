@@ -830,12 +830,11 @@ async test "rehearse archives unsigned and names what it would upload, uploading
     assert_eq(code, 20)
     assert_true(out.stringify().contains("export.Mac-macOS.version"))
     for verb in ["submit", "publish"] {
-      let (code, out) = tide(exe, ["release", verb, dir], env={
-        "FACTORIUM_WORKER": "test",
-      })
+      let (code, out) = tide(exe, ["release", verb, dir])
       assert_eq((code, code_of(out)), (18, "owner_only"))
       guard field(out, "error") is String(error) else { fail("no error") }
-      assert_true(error.contains("FACTORIUM_WORKER"), msg=error)
+      assert_true(error.contains("the owner's own action"), msg=error)
+      assert_true(error.contains("sends nothing"), msg=error)
     }
   })
 }

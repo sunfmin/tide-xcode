@@ -234,16 +234,14 @@ async fn stop(r : @protocol.Registration) -> Unit {
 }
 
 ///|
-/// Has Moonlight keep the app `name` out of Factorium (`moonlight unbind`):
-/// nothing is served when it does not, as a live note would then register
-/// the app's source.
+/// Ask Moonlight to keep reviews local before serving the app.
 async fn unbind_app(name : String) -> Unit {
   let refused = why => {
     Stop(
       @core.Answer::refuse(
         UnbindFailed,
         "`moonlight unbind \{name}` failed, so nothing is served: \{why}",
-        "correct what it says (`moonlight unbind --help`), or run `live` without `--unbind` for an app whose notes may reach Factorium",
+        "to keep reviews local, correct the failure (`moonlight unbind --help`) and retry `live --unbind`",
       ),
     )
   }
