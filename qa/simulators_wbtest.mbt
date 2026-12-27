@@ -8,7 +8,7 @@ async fn simulated(between : String) -> (Json, Json, String) {
     let script =
       #|set -e
       #|mkdir -p "$1/repo/scripts" "$1/repo/runtime" "$1/repo/templates/app" "$1/repo/cmd/main" "$1/bin"
-      #|cp scripts/simulator-tests.sh scripts/plan.jq "$1/repo/scripts"
+      #|cp scripts/simulator-tests.sh "$1/repo/scripts"
       #|cd "$1/repo"
       #|printf 'echo SimulatorTests/testGreen\necho SimulatorTests/testRed\necho HostTests/testOther\n' >runtime/test-names.sh
       #|echo app >templates/app/a
@@ -31,10 +31,8 @@ async fn simulated(between : String) -> (Json, Json, String) {
       #|scripts/simulator-tests.sh 2
       #|eval "$2"
       #|scripts/simulator-tests.sh 2
-      #|scripts/simulator-tests.sh --plan 2 >"$1/plan"
       #|sort "$1/ran"
-      #|scripts/simulator-tests.sh 1 testGreen --plan >"$1/empty"
-      #|test ! -s "$1/empty"
+      #|scripts/simulator-tests.sh 1 testGreen >"$1/green"
     let ran = @process.run(
       "sh",
       ["-c", script, "sh", dir, between],
@@ -44,7 +42,14 @@ async fn simulated(between : String) -> (Json, Json, String) {
       accepted_exit_code=_ => true,
     )
     assert_eq(ran.exit_code, 0, msg=ran.stderr_text())
-    let plan = @fs.read_text("\{dir}/plan")
+    guard ran.stdout_text().split("\n").map(l => l.to_owned()).collect()
+      is [first, second, .. log] else {
+      fail(ran.stdout_text())
+    }
+    let again = @json.parse(second)
+    let plan = plan_text(again)
+    let green = @json.parse(@fs.read_text("\{dir}/green"))
+    assert_eq(plan_text(green), "")
     assert_true(
       plan.has_prefix(
         "=== simulator-test-1\nfiles: runtime/Tests/TideHostTests/SimulatorTests.swift\nkind: simulator-test\n\nSimulatorTests/testRed ",
@@ -54,11 +59,7 @@ async fn simulated(between : String) -> (Json, Json, String) {
     assert_true(plan.contains("scripts/simulator-tests.sh 1 testRed"))
     assert_true(plan.contains("5 runs of 5"))
     assert_false(plan.contains("testGreen"))
-    guard ran.stdout_text().split("\n").map(l => l.to_owned()).collect()
-      is [first, second, .. log] else {
-      fail(ran.stdout_text())
-    }
-    (@json.parse(first), @json.parse(second), log.join("\n"))
+    (@json.parse(first), again, log.join("\n"))
   })
 }
 

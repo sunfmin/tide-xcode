@@ -2,7 +2,7 @@
 /// How to run it: its verbs and flags.
 let usage : String =
   #|usage: bench run [--record <dir>] [--tool <tide-xcode>] [--fixtures <dir>]
-  #|       bench next [--record <dir>] [--plan]
+  #|       bench next [--record <dir>]
   #|       bench calibrate [--set <file>] [--record <dir>]
   #|
   #|Measures tide-xcode on the frozen projects of bench/ and lists regressions (bench/README.md).
@@ -12,8 +12,8 @@ let usage : String =
   #|        A version at a commit the record holds a row of for every project is measured no more: it answers
   #|        `{"skipped": "<version>"}`.
   #|  next  Compares each project's latest two rows and prints `{"by": "tide-xcode bench", "tasks": [...]}`.
-  #|        --plan uses jq to print a Ringmaster plan, empty when there are no regressions.
-  #|        moon run --target native cmd/benchmark -- next --plan | ringmaster plan --crew 'tide-xcode regressions' --plan-file -
+  #|        Use set -o pipefail in bash or zsh. A jq error goes to stderr and emits no tasks.
+  #|        moon run --target native cmd/benchmark -- next | jq -j -f scripts/plan.jq | ringmaster plan --crew 'tide-xcode regressions' --plan-file -
   #|  calibrate  Asks the reviewer in use each pair of a set whose better capture
   #|        is known, in both orders as `review run` does, and answers how often its orders agreed and
   #|        how often it settled right: `{"all": {...}, "by_source": {...}, "pairs": [...]}`, its
@@ -32,18 +32,12 @@ fn parse(argv : Array[String]) -> (String, Map[String, String])? {
     return None
   }
   let flags = Map([])
-  for i = 0; i < rest.length(); {
-    if rest[i] == "--plan" && verb == "next" && !flags.contains("plan") {
-      flags["plan"] = ""
-      continue i + 1
-    }
+  for i = 0; i < rest.length(); i = i + 2 {
     guard i + 1 < rest.length() &&
-      !rest[i + 1].has_prefix("--") &&
       ["--record", "--tool", "--fixtures", "--set"].contains(rest[i]) else {
       return None
     }
     flags[rest[i].strip_prefix("--").unwrap().to_owned()] = rest[i + 1]
-    continue i + 2
   }
   Some((verb, flags))
 }
@@ -51,25 +45,18 @@ fn parse(argv : Array[String]) -> (String, Map[String, String])? {
 ///|
 async fn main {
   let argv = @env.args()[1:].to_owned()
-  guard parse(argv) is Some((verb, flags)) else {
-    if !(argv is ["-h" | "help", ..]) && !argv.contains("--help") {
-      eprintln(usage)
-      @env.exit(2)
-    }
+  if argv is ["-h" | "help", ..] || argv.contains("--help") {
     println(usage)
     return
+  }
+  guard parse(argv) is Some((verb, flags)) else {
+    eprintln(usage)
+    @env.exit(2)
   }
   let answer = match verb {
     "run" => @service.benchmark(flags)
     "calibrate" => @service.calibrate(flags)
     _ => @service.benchmark_tasks(flags)
   }
-  if flags.contains("plan") {
-    let text = @service.benchmark_plan(answer)
-    if text != "" {
-      println(text.trim_end(chars="\n"))
-    }
-  } else {
-    println(answer.stringify())
-  }
+  println(answer.stringify())
 }

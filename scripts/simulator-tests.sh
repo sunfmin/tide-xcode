@@ -7,32 +7,21 @@ set -eu
 cd "$(dirname "$0")/.."
 usage() {
     cat <<'USAGE'
-usage: scripts/simulator-tests.sh [--plan] [<jobs>] [<test>...]
+usage: scripts/simulator-tests.sh [<jobs>] [<test>...]
 Run SimulatorTests by method, or all of them, leasing from simhangar.
 Default concurrency is 4. Each result and its timing go to stderr.
-Print a JSON task list with one task per failure. With --plan print the
-same work as a Ringmaster plan, empty when every test passes.
+Print a JSON task list with one task per failure.
 
-scripts/simulator-tests.sh --plan | ringmaster plan --crew 'tide-xcode simulator fixes' --plan-file -
+In bash or zsh, use set -o pipefail. A jq error goes to stderr and emits no tasks.
+scripts/simulator-tests.sh | jq -j -f scripts/plan.jq | ringmaster plan --crew 'tide-xcode simulator fixes' --plan-file -
 USAGE
 }
-plan=
 for arg do
-    shift
     case "$arg" in
     --help | -h) usage; exit 0 ;;
-    --plan) plan=yes ;;
     -*) usage >&2; exit 2 ;;
-    *) set -- "$@" "$arg" ;;
     esac
 done
-answer() {
-    if [ -n "$plan" ]; then
-        jq -j -f scripts/plan.jq "$1"
-    else
-        cat "$1"
-    fi
-}
 jobs=${1:-4}
 [ $# -eq 0 ] || shift
 kept=
@@ -45,7 +34,7 @@ if [ $# -eq 0 ]; then
     kept=${XDG_CACHE_HOME:-${HOME:?}/.cache}/tide-xcode-simulator-tests/$name.json
     if [ -f "$kept" ]; then
         echo "simulator-tests: nothing they test has changed since they ran" >&2
-        answer "$kept"
+        cat "$kept"
         exit 0
     fi
     # shellcheck disable=SC2046
@@ -84,4 +73,4 @@ if [ -n "$kept" ]; then
     find "$(dirname "$kept")" -type f -mtime +30 -delete
     cp "$out/answer.json" "$kept.$$" && mv "$kept.$$" "$kept"
 fi
-answer "$out/answer.json"
+cat "$out/answer.json"

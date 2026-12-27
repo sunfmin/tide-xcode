@@ -16,11 +16,16 @@ Each step runs whatever the one before answered, so a newer tide-xcode measures 
 
 `check` may refuse what a newer tide-xcode asks of an app (the plan's `## Concepts`, `## Core tasks`, `## Starting points` and `## Assumptions`, catalog keys naming one string symbol): the evidence is still drawn and reviewed, the refusal kept in `<record>/work/<app>/out/check.json`.
 
-An app with a step slower than the version before is measured once more, each step's faster time kept. Each app's row is appended to the record, `~/.local/state/tide-xcode/bench/record.json`, with each capture's pixels against the last version's captures, kept beside it. A version already measured at its commit is not measured again.
+A slower step triggers one rerun. Each step keeps its faster time. `~/.local/state/tide-xcode/bench/record.json` stores each row and pixel changes since the previous captures, kept beside it. Each version is measured once per commit.
 
-`moon run --target native cmd/benchmark -- next` lists regressions between each app's latest two rows in JSON. It flags slowdowns beyond `bench/bench.mbt` thresholds, fewer captures, new uncovered variants, failed platforms, crashes, false positives and reviews that stopped passing. `pixels` lists changed captures separately.
+`next` lists regressions between each app's latest two rows in JSON. It flags slowdowns past `bench/bench.mbt` thresholds, fewer captures, new uncovered variants, failed platforms, crashes, false positives and reviews that stopped passing. `pixels` lists changed captures separately.
 
-For a Ringmaster plan (empty if none), use `moon run --target native cmd/benchmark -- next --plan | ringmaster plan --crew 'tide-xcode regressions' --plan-file -`.
+Run in bash or zsh. `jq` emits nothing for an empty list. On error it writes to stderr and sends no jobs.
+
+```sh
+set -o pipefail
+moon run --target native cmd/benchmark -- next | jq -j -f scripts/plan.jq | ringmaster plan --crew 'tide-xcode regressions' --plan-file -
+```
 
 `--record <dir>` keeps a trial run's record apart from the real one.
 

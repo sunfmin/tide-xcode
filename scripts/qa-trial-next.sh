@@ -6,22 +6,21 @@ set -eu
 cd "$(dirname "$0")/.."
 usage() {
     cat <<'USAGE'
-usage: scripts/qa-trial-next.sh [--plan] [--cut <vX.Y.Z>] [record]
+usage: scripts/qa-trial-next.sh [--cut <vX.Y.Z>] [record]
 Print a JSON task list for the installed tide-xcode (TIDE_XCODE overrides it).
 --cut uses a release just published at HEAD, even before it is installed.
 The record defaults to docs/qa/trials.jsonl. Only a newer release that
 ships changes qualifies. Skip a trial already on GitHub or while another
 trial is open. Reading issues requires gh. No issues or workers are created.
 
---plan prints the same work as a Ringmaster plan, empty when none is due.
-scripts/qa-trial-next.sh --plan | ringmaster plan --crew 'tide-xcode QA' --plan-file -
+In bash or zsh, use set -o pipefail. A jq error goes to stderr and emits no tasks.
+scripts/qa-trial-next.sh | jq -j -f scripts/plan.jq | ringmaster plan --crew 'tide-xcode QA' --plan-file -
 USAGE
 }
-plan= cut= record=
+cut= record=
 while [ "$#" -gt 0 ]; do
     case "$1" in
     --help | -h) usage; exit 0 ;;
-    --plan) plan=yes ;;
     --cut)
         [ "$#" -ge 2 ] && printf '%s\n' "$2" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || { usage >&2; exit 2; }
         cut=$2
@@ -34,7 +33,7 @@ while [ "$#" -gt 0 ]; do
 done
 record=${record:-docs/qa/trials.jsonl}
 none() {
-    [ -n "$plan" ] || echo '{"by": "tide-xcode qa-trial", "tasks": []}'
+    echo '{"by": "tide-xcode qa-trial", "tasks": []}'
     exit 0
 }
 if [ -n "$cut" ]; then
@@ -66,7 +65,7 @@ duplicate=$(printf '%s' "$issues" | jq -r --arg title "$title" '
     any(.[]; .title == $title or (.state == "OPEN" and (.title | test("^QA trial of v[0-9]"))))')
 [ "$duplicate" = false ] || none
 
-tasks=$(jq -cn --arg title "$title" --arg v "$installed" '{
+jq -cn --arg title "$title" --arg v "$installed" '{
     by: "tide-xcode qa-trial",
     tasks: [{
         kind: "qa-trial", files: ["docs/qa/v\($v).md", "docs/qa/trials.jsonl"],
@@ -74,9 +73,4 @@ tasks=$(jq -cn --arg title "$title" --arg v "$installed" '{
         steps: "Read docs/qa/trial.md and docs/qa/log.md first. Try tide-xcode \($v) as a first-time user. Pick a first screen unlike the last three trials in docs/qa/trials.jsonl. Build from `tide-xcode new` and the installed help alone. Never read or copy sources from another app. Judge the captures, verify earlier fixes and record timings.",
         accept: "docs/qa/v\($v).md and one new trials.jsonl row with times and kind are committed together. The log records the fresh start, fixes, design judgement and timing, with scripts/qa-copied.sh exiting 0 as the last step. Match each ranked tool problem to a GitHub issue or file it with evidence. Include those issues, the log path and the Moonlight projects in your ringmaster done report."
     }]
-}')
-if [ -n "$plan" ]; then
-    printf '%s\n' "$tasks" | jq -j -f scripts/plan.jq
-else
-    printf '%s\n' "$tasks"
-fi
+}'

@@ -1,6 +1,11 @@
 # QA trial of a tide-xcode release
 
-From the director's Rex pane, run `scripts/qa-trial-next.sh --plan | ringmaster plan --crew 'tide-xcode QA' --plan-file -` when a trial is due. The script prints nothing if no release qualifies.
+From the director's Rex pane, run this in bash or zsh when a trial is due. The script prints JSON. `jq` emits nothing if no release qualifies. On error it writes to stderr and sends no jobs.
+
+```sh
+set -o pipefail
+scripts/qa-trial-next.sh | jq -j -f scripts/plan.jq | ringmaster plan --crew 'tide-xcode QA' --plan-file -
+```
 
 The director can use `ringmaster start` for another agent, `ringmaster log` for crew reports and `ringmaster changes --since <cursor>` to follow updates. Keep deferred work in GitHub issues.
 

@@ -86,32 +86,26 @@ async fn next(
       Some(v) => ["scripts/qa-trial-next.sh", "--cut", v, record]
       None => ["scripts/qa-trial-next.sh", record]
     }
-    let run = async fn(args : Array[String]) {
-      @process.run(
-        "sh",
-        args,
-        extra_env={
-          "TIDE_XCODE": tool,
-          "PATH": "\{dir}:\{@env.get_env_var("PATH").unwrap_or("")}",
-          "GIT_DIR": "\{dir}/repo/.git",
-        },
-        stdin=Empty,
-        stdout=Collect,
-        stderr=Collect,
-        accepted_exit_code=_ => true,
-      )
-    }
-    let ran = run(args)
-    let plan = run(["scripts/qa-trial-next.sh", "--plan", ..args[1:]])
-    assert_eq(plan.exit_code, ran.exit_code, msg=plan.stderr_text())
-    assert_true(plan.stderr_text().contains(says), msg=plan.stderr_text())
-    let json = if ran.exit_code == 0 {
-      @json.parse(ran.stdout_text())
-    } else {
+    let ran = @process.run(
+      "sh",
+      args,
+      extra_env={
+        "TIDE_XCODE": tool,
+        "PATH": "\{dir}:\{@env.get_env_var("PATH").unwrap_or("")}",
+        "GIT_DIR": "\{dir}/repo/.git",
+      },
+      stdin=Empty,
+      stdout=Collect,
+      stderr=Collect,
+      accepted_exit_code=_ => true,
+    )
+    assert_true(ran.stderr_text().contains(says), msg=ran.stderr_text())
+    if ran.exit_code != 0 {
       assert_eq(ran.stdout_text(), "")
-      Json::null()
+      return (ran.exit_code, Json::null(), ran.stdout_text())
     }
-    (ran.exit_code, json, plan.stdout_text())
+    let json = @json.parse(ran.stdout_text())
+    (ran.exit_code, json, plan_text(json))
   })
 }
 
@@ -119,7 +113,7 @@ async fn next(
 let none : Json = { "by": "tide-xcode qa-trial", "tasks": [] }
 
 ///|
-async test "a newer release yields one standalone QA trial in both formats" {
+async test "a newer release yields one standalone QA trial as JSON and through the plan filter" {
   let (code, json, plan) = next("0.1.17", ["0.1.5", "0.1.16", "0.1.9"])
   assert_eq(code, 0)
   guard json
